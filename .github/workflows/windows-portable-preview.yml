@@ -1,0 +1,75 @@
+name: Windows portable preview
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*-windows-portable-preview.*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+          cache: yarn
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build Windows x64 portable executable
+        run: yarn build:win:portable
+        env:
+          MAIN_VITE_API_URL: ${{ vars.MAIN_VITE_API_URL }}
+          MAIN_VITE_AUTH_URL: ${{ vars.MAIN_VITE_AUTH_URL }}
+
+      - name: Prepare download
+        shell: pwsh
+        run: |
+          $executables = @(Get-ChildItem dist/*-portable.exe -File)
+          if ($executables.Count -ne 1) { throw "Expected one portable executable" }
+          $exe = $executables[0]
+          $hash = (Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hydra-windows-x64-portable
+          path: |
+            dist/*-portable.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hydra-windows-x64-portable
+      - name: Publish Windows portable preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$RELEASE_TAG" ./*-portable.exe SHA256SUMS.txt \
+            --verify-tag --prerelease --latest=false \
+            --title "Hydra More Integrations — Windows portable preview" \
+            --notes "Windows x64 portable preview with itch.io library import. Run the executable from a writable directory. The profile and default downloads live in Hydra-Portable-Data beside it. Live account testing is pending."
