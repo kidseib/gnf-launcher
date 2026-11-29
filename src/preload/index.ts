@@ -1119,6 +1119,10 @@ contextBridge.exposeInMainWorld("electron", {
     title: string,
     platform?: string | null
   ) => ipcRenderer.invoke("addGameToLibrary", shop, objectId, title, platform),
+  importItchLibrary: (apiKey: string) =>
+    ipcRenderer.invoke("importItchLibrary", apiKey),
+  openItchGame: (objectId: string) =>
+    ipcRenderer.invoke("openItchGame", objectId),
   addCustomGameToLibrary: (
     title: string,
     executablePath: string,

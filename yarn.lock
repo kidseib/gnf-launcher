@@ -1595,6 +1595,14 @@
   resolved "https://registry.yarnpkg.com/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.0.3.tgz#7f6724fd8a6ca315d6bb7f63f0e4d079060da246"
   integrity sha512-SI7kyKHq4XXDRozw+r9GlRZkia1ZkFrpLW98r2IC2Bpr8YkFGE3fvjzmxCG0x78A++69HmDNrDvSMYBZmHGpKA==
 
+"@itchio/butlerd@15.0.0":
+  version "15.0.0"
+  resolved "https://registry.yarnpkg.com/@itchio/butlerd/-/butlerd-15.0.0.tgz#0eb94af748555312b2c9f2af28e134df1b6894c6"
+  integrity sha512-zPhQDpi6EOM6YLO0Sas+wWQXDoj1CnghcXCz5ik1Ro1vhX3jWePvIkVTjYr37Ufp2AU8DNGcBdCU6Ufi1hWyJQ==
+  dependencies:
+    debug "^4.4.3"
+    split2 "^4.2.0"
+
 "@javascript-obfuscator/escodegen@2.4.2":
   version "2.4.2"
   resolved "https://registry.yarnpkg.com/@javascript-obfuscator/escodegen/-/escodegen-2.4.2.tgz#8a18dac7727e9ce873322207ca13db4841f73250"
@@ -8769,7 +8777,7 @@ source-map@^0.6.0, source-map@~0.6.1:
   resolved "https://registry.yarnpkg.com/source-map/-/source-map-0.6.1.tgz#74722af32e9614e9c287a8d0bbde48b5e2f1a263"
   integrity sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==
 
-split2@^4.0.0:
+split2@^4.0.0, split2@^4.2.0:
   version "4.2.0"
   resolved "https://registry.yarnpkg.com/split2/-/split2-4.2.0.tgz#c9c5920904d148bab0b9f67145f245a86aadbfa4"
   integrity sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==

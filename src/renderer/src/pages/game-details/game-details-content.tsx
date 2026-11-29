@@ -28,7 +28,13 @@ import { cloudSyncContext, gameDetailsContext } from "@renderer/context";
 
 import cloudIconAnimated from "@renderer/assets/icons/cloud-animated.gif";
 import tvEffectVideo from "@renderer/assets/emulation/tv-effect.mp4";
-import { useUserDetails, useLibrary, useAppSelector } from "@renderer/hooks";
+import {
+  useUserDetails,
+  useLibrary,
+  useAppSelector,
+  useToast,
+} from "@renderer/hooks";
+import { Button } from "@renderer/components";
 import {
   CLASSICS_PS_PLATFORM_LABELS,
   resolveClassicsBadge,
@@ -258,6 +264,7 @@ export function GameDetailsContent() {
   const hideClassicsBookmark = userPreferences?.hideClassicsBookmark ?? false;
   const classicsUseHeroLayout = userPreferences?.classicsUseHeroLayout ?? false;
 
+  const { showErrorToast } = useToast();
   const isCustomGame = game?.shop === "custom";
   const isLaunchboxGame = shop === "launchbox";
   const renderClassicsHero = isLaunchboxGame && !classicsUseHeroLayout;
@@ -492,6 +499,21 @@ export function GameDetailsContent() {
             </div>
 
             <div className="game-details__hero-panel">
+              {isCustomGame && game?.objectId.startsWith("itch-") && (
+                <Button
+                  onClick={() =>
+                    void window.electron
+                      .openItchGame(game.objectId)
+                      .catch(() =>
+                        showErrorToast(
+                          "Install the itch.io desktop app to open this game."
+                        )
+                      )
+                  }
+                >
+                  Open in itch.io
+                </Button>
+              )}
               <HeroPanel />
             </div>
           </div>

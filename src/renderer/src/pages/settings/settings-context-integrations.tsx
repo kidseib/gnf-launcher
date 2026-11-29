@@ -3,6 +3,7 @@ import { SettingsDebrid } from "./settings-debrid";
 import { SettingsRetroAchievements } from "./settings-retroachievements";
 import { SettingsSteam } from "./settings-steam";
 import { SettingsEpic } from "./settings-epic";
+import { SettingsItch } from "./settings-itch";
 
 export function SettingsContextIntegrations() {
   const { t } = useTranslation("settings");
@@ -12,6 +13,7 @@ export function SettingsContextIntegrations() {
       <div className="settings-context-panel__group">
         <SettingsSteam />
         <SettingsEpic />
+        <SettingsItch />
         <SettingsRetroAchievements />
       </div>
 

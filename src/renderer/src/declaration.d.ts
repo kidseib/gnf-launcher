@@ -430,6 +430,10 @@ declare global {
       title: string,
       platform?: string | null
     ) => Promise<void>;
+    importItchLibrary: (
+      apiKey: string
+    ) => Promise<{ added: number; owned: number } | null>;
+    openItchGame: (objectId: string) => Promise<void>;
     addCustomGameToLibrary: (
       title: string,
       executablePath: string,

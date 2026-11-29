@@ -3,16 +3,35 @@ import path from "node:path";
 import fs from "node:fs";
 import { SystemPath } from "./services/system-path";
 
-// Opt-in isolation for local API testing; packaged installs keep their paths.
-const developmentUserDataPath = import.meta.env.MAIN_VITE_USER_DATA_PATH;
-if (!app.isPackaged && developmentUserDataPath) {
-  fs.mkdirSync(developmentUserDataPath, { recursive: true, mode: 0o700 });
-  app.setPath("userData", developmentUserDataPath);
+// electron-builder exposes the launcher path, even when running from its
+// temporary extraction directory. AppImage exposes its original path too.
+const portableExecutable = app.isPackaged
+  ? process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE
+  : undefined;
+
+export const portableRoot =
+  portableExecutable && path.isAbsolute(portableExecutable)
+    ? path.join(path.dirname(portableExecutable), "Hydra-Portable-Data")
+    : undefined;
+
+const userDataPath =
+  portableRoot ||
+  (!app.isPackaged ? import.meta.env.MAIN_VITE_USER_DATA_PATH : undefined);
+
+if (userDataPath) {
+  fs.mkdirSync(userDataPath, { recursive: true, mode: 0o700 });
+  app.setPath("userData", userDataPath);
+  if (portableRoot) app.setPath("sessionData", userDataPath);
 }
 
-export const defaultDownloadsPath = SystemPath.getPath("downloads");
+export const defaultDownloadsPath = portableRoot
+  ? path.join(portableRoot, "Downloads")
+  : SystemPath.getPath("downloads");
 
-export const isStaging = import.meta.env.MAIN_VITE_API_URL.includes("staging");
+if (portableRoot) fs.mkdirSync(defaultDownloadsPath, { recursive: true });
+
+export const isStaging =
+  import.meta.env.MAIN_VITE_API_URL?.includes("staging") ?? false;
 
 export const windowsStartMenuPath = path.join(
   SystemPath.getPath("appData"),

@@ -94,6 +94,25 @@ The native build includes a Rust wrapper around pinned libtorrent. Development a
 
 On Windows x64 and Linux x64, the libtorrent bridge comes prebuilt from `native/torrent-bridge/prebuilt`, so installs skip compiling libtorrent through vcpkg. Other platforms build it from source. When a branch push changes `native/torrent-bridge` or `scripts/build-torrent-bridge.cjs`, the "Torrent bridge prebuilts" workflow rebuilds the binaries and commits them to that branch; until then, installs build the bridge from source. Set `HYDRA_TORRENT_BRIDGE_FROM_SOURCE=1` to always build it from source.
 
+## Portable build and itch.io preview
+
+On Windows, run `yarn build:win:portable` after installing the build prerequisites
+and running `yarn install`. This builds the standalone portable executable
+without publishing it. The Windows portable executable and Linux AppImage keep
+the profile and default downloads in `Hydra-Portable-Data` beside the launcher.
+Use a writable directory and keep that folder with the launcher when moving it.
+Existing profiles are independent. Games installed by other clients and paths
+pointing to another machine or drive may need to be set up again. Portable builds
+are updated by replacing the executable.
+
+In **Settings > Integrations > itch.io**, enter an
+[itch.io API key](https://itch.io/user/settings/api-keys) and select an official
+[Butler executable](https://itch.io/docs/butler/installing.html). The preview
+imports owned games into the local library and skips games already imported.
+The import uses a temporary Butler database and does not retain the key.
+Open an imported entry and select **Open in itch.io** to let the installed
+itch.io desktop app handle installation or launch.
+
 ## Contributors
 
 <a href="https://github.com/hydralauncher/hydra/graphs/contributors">
