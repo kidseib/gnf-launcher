@@ -50,9 +50,26 @@ jobs:
         run: yarn check:seams
 
       - name: Typecheck and unit tests
+        shell: bash
         run: |
-          yarn typecheck
-          yarn test
+          set +e
+          yarn typecheck > tc.log 2>&1
+          tc=$?
+          echo "typecheck_exit=$tc"
+          if [ $tc -ne 0 ]; then
+            tail -40 tc.log
+            echo "::error::typecheck failed: $(tail -25 tc.log | tr '\r\n' '  ' | cut -c1-2500)"
+            exit 1
+          fi
+          yarn test > test.log 2>&1
+          ts=$?
+          echo "tests_exit=$ts"
+          tail -60 test.log
+          if [ $ts -ne 0 ]; then
+            echo "::error::tests failed names: $(grep -E '^# (Subtest|failing)|^not ok' test.log | head -30 | tr '\r\n' '  ' | cut -c1-2500)"
+            echo "::error::tests tail: $(tail -25 test.log | tr '\r\n' '  ' | cut -c1-2500)"
+          fi
+          exit $ts
 
       - name: Build installer and portable executable
         run: yarn build:win --publish never
