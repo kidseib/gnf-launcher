@@ -101,5 +101,11 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
-            gh release create "$RELEASE_TAG" --verify-tag --title "Hydra More Integrations $RELEASE_TAG" --notes "See docs/release-notes/$RELEASE_TAG.md"
-          gh release upload "$RELEASE_TAG" ./*.AppImage ./*.deb ./*.blockmap ./*.yml SHA256SUMS.txt --clobber
+            gh release create "$RELEASE_TAG" --verify-tag --prerelease \
+              --title "Hydra More Integrations $RELEASE_TAG" \
+              --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
+          files=()
+          for f in ./*.AppImage ./*.deb ./*.blockmap ./*.yml SHA256SUMS.txt; do
+            if [ -e "$f" ]; then files+=("$f"); fi
+          done
+          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
