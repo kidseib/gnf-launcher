@@ -2,6 +2,12 @@ import { app } from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import { SystemPath } from "./services/system-path";
+import { BRAND } from "./branding";
+import {
+  ensureWritableDirectory,
+  markProfileAdopted,
+  selectProfileRoot,
+} from "./profile-migration";
 
 // electron-builder exposes the launcher path, even when running from its
 // temporary extraction directory. AppImage exposes its original path too.
@@ -9,26 +15,88 @@ const portableExecutable = app.isPackaged
   ? process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE
   : undefined;
 
-export const portableRoot =
+const portableRootCandidate =
   portableExecutable && path.isAbsolute(portableExecutable)
     ? path.join(path.dirname(portableExecutable), "Hydra-Portable-Data")
     : undefined;
 
-const userDataPath =
-  portableRoot ||
-  (!app.isPackaged ? import.meta.env.MAIN_VITE_USER_DATA_PATH : undefined);
+/** True for builds whose files cannot be replaced while running. */
+export const isPortableBuild = Boolean(portableRootCandidate);
+
+const getAppDataPath = (): string | undefined => {
+  try {
+    return app.getPath("appData");
+  } catch {
+    return undefined;
+  }
+};
+
+const developmentUserDataPath = !app.isPackaged
+  ? import.meta.env.MAIN_VITE_USER_DATA_PATH
+  : undefined;
+
+const profileSelection = selectProfileRoot({
+  appDataPath: getAppDataPath(),
+  portableRoot: portableRootCandidate,
+  explicitUserDataPath: developmentUserDataPath,
+  brandFolderName: BRAND.userDataFolderName,
+  legacyFolderNames: BRAND.legacyUserDataFolderNames,
+  profileDirOverride: process.env.MI_PROFILE_DIR,
+  separateProfileMode: process.env.MI_PROFILE_MODE === "separate",
+});
+
+const resolveUsableProfilePath = (): string | undefined => {
+  if (!profileSelection.path) return undefined;
+
+  const writable = ensureWritableDirectory(profileSelection.path);
+  if (writable.ok) return writable.path;
+
+  // A read-only location (mounted AppImage, Program Files, read-only USB)
+  // must degrade to a per-user profile instead of throwing before any window
+  // exists — that used to kill the app with no UI at all.
+  const appDataPath = getAppDataPath();
+  if (!appDataPath) return undefined;
+
+  const fallbackPath = path.join(appDataPath, BRAND.userDataFolderName);
+  const fallback = ensureWritableDirectory(fallbackPath);
+
+  // eslint-disable-next-line no-console
+  console.error(
+    `[profile] ${profileSelection.path} is not writable (${writable.error}); using ${fallbackPath}`
+  );
+
+  return fallback.ok ? fallback.path : undefined;
+};
+
+const userDataPath = resolveUsableProfilePath();
+
+/** Data directory beside the executable, only when it is actually in use. */
+export const portableRoot =
+  profileSelection.source === "portable" &&
+  userDataPath === portableRootCandidate
+    ? portableRootCandidate
+    : undefined;
 
 if (userDataPath) {
-  fs.mkdirSync(userDataPath, { recursive: true, mode: 0o700 });
   app.setPath("userData", userDataPath);
   if (portableRoot) app.setPath("sessionData", userDataPath);
 }
+
+if (profileSelection.source === "adopted-legacy-profile" && userDataPath) {
+  // Zero-copy adoption: the profile is reused where it is, never duplicated.
+  markProfileAdopted(userDataPath, BRAND.appId, profileSelection.adoptedFrom);
+}
+
+export const profileSource = profileSelection.source;
+export const profilePath = userDataPath;
+export const adoptedLegacyProfile =
+  profileSelection.source === "adopted-legacy-profile";
 
 export const defaultDownloadsPath = portableRoot
   ? path.join(portableRoot, "Downloads")
   : SystemPath.getPath("downloads");
 
-if (portableRoot) fs.mkdirSync(defaultDownloadsPath, { recursive: true });
+if (portableRoot) ensureWritableDirectory(defaultDownloadsPath);
 
 export const isStaging =
   import.meta.env.MAIN_VITE_API_URL?.includes("staging") ?? false;
@@ -40,7 +108,6 @@ export const windowsStartMenuPath = path.join(
   "Start Menu",
   "Programs"
 );
-
 export const publicProfilePath = "C:/Users/Public";
 
 export const levelDatabasePath = path.join(
@@ -118,3 +185,12 @@ export const HYDRA_DECKY_PLUGIN_LOCATION = path.join(
   DECKY_PLUGINS_LOCATION,
   "Hydra"
 );
+
+// Re-exported so callers do not need to import node:fs just to inspect a path.
+export const pathExists = (target: string): boolean => {
+  try {
+    return fs.existsSync(target);
+  } catch {
+    return false;
+  }
+};

@@ -1,0 +1,102 @@
+name: Release (Linux)
+
+# AppImage and deb with checksums. Publishing only happens for `mi-v*` tags.
+
+on:
+  push:
+    tags:
+      - "mi-v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux x64 AppImage + deb
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+          cache: yarn
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libtool automake autoconf pkg-config \
+            libssl-dev libfuse2 rpm
+
+      - name: Activate yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Verify custom seams
+        run: yarn check:seams
+
+      - name: Typecheck and unit tests
+        run: |
+          yarn typecheck
+          yarn test
+
+      - name: Build AppImage and deb
+        run: yarn build:linux --publish never
+        env:
+          MAIN_VITE_API_URL: ${{ vars.MAIN_VITE_API_URL }}
+          MAIN_VITE_AUTH_URL: ${{ vars.MAIN_VITE_AUTH_URL }}
+
+      - name: Prepare checksums
+        run: |
+          cd dist
+          files=$(ls ./*.AppImage ./*.deb 2>/dev/null || true)
+          if [ -z "$files" ]; then echo "No Linux distributables were produced"; exit 1; fi
+          sha256sum $files > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hydra-more-integrations-linux-x64
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.blockmap
+            dist/*.yml
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish release assets
+    if: startsWith(github.ref, 'refs/tags/mi-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hydra-more-integrations-linux-x64
+
+      - name: Verify checksums before publishing
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" --verify-tag --title "Hydra More Integrations $RELEASE_TAG" --notes "See docs/release-notes/$RELEASE_TAG.md"
+          gh release upload "$RELEASE_TAG" ./*.AppImage ./*.deb ./*.blockmap ./*.yml SHA256SUMS.txt --clobber

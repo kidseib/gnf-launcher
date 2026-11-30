@@ -4,7 +4,7 @@ import path from "node:path";
 import { Client, Instance, createRequest } from "@itchio/butlerd";
 import { db, gamesSublevel, levelKeys } from "@main/level";
 import type { Game } from "@types";
-import { assertTrustedEpicSender } from "../epic/assert-trusted-sender";
+import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
 
 type OwnedKeysPage = {
@@ -23,11 +23,11 @@ const ownedKeys = createRequest<
 let importing = false;
 
 registerEvent("importItchLibrary", async (event, key: unknown) => {
-  assertTrustedEpicSender(event);
+  assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
   const apiKey =
     typeof key === "string" && key.length <= 1024 ? key.trim() : "";
-  if (!apiKey || importing)
-    throw new Error("Enter an itch.io API key and try again.");
+  if (importing) throw new Error("An itch.io import is already running.");
+  if (!apiKey) throw new Error("Enter an itch.io API key and try again.");
 
   importing = true;
   try {
@@ -146,7 +146,7 @@ registerEvent("importItchLibrary", async (event, key: unknown) => {
 });
 
 registerEvent("openItchGame", async (event, objectId: unknown) => {
-  assertTrustedEpicSender(event);
+  assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
   if (typeof objectId !== "string" || !/^itch-[1-9]\d{0,15}$/.test(objectId)) {
     throw new Error("Invalid itch.io game.");
   }

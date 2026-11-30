@@ -4,7 +4,8 @@ import { AppUpdaterEvent, UserPreferences } from "@types";
 import { app } from "electron";
 import { publishNotificationUpdateReadyToInstall } from "@main/services/notifications";
 import { db, levelKeys } from "@main/level";
-import { portableRoot } from "@main/constants";
+import { isPortableBuild } from "@main/constants";
+import { decideUpdate } from "@main/update-policy";
 
 const { autoUpdater } = updater;
 const sendEventsForDebug = false;
@@ -12,6 +13,12 @@ const sendEventsForDebug = false;
 export class UpdateManager {
   private static hasNotified = false;
   private static newVersion = "";
+  private static lastDecisionReason: string | null = null;
+
+  /** Exposed for diagnostics pages and support bundles. */
+  public static getLastDecisionReason() {
+    return this.lastDecisionReason;
+  }
 
   private static mockValuesForDebug() {
     this.sendEvent({ type: "update-available", info: { version: "3.3.1" } });
@@ -43,11 +50,35 @@ export class UpdateManager {
   }
 
   public static async checkForUpdates() {
-    if (portableRoot) return false;
+    if (isPortableBuild) {
+      logger.info(
+        "Skipping update check: portable builds are updated by replacing the executable"
+      );
+      return false;
+    }
+
+    const isAutoInstallAvailable = await this.isAutoInstallEnabled();
 
     autoUpdater
       .removeAllListeners()
       .on("update-available", (info: UpdateInfo) => {
+        const decision = decideUpdate({
+          currentVersion: app.getVersion(),
+          candidateVersion: info.version,
+          isPortable: isPortableBuild,
+          platform: process.platform,
+          autoInstallAllowed: isAutoInstallAvailable,
+        });
+
+        this.lastDecisionReason = decision.reason;
+
+        if (decision.action === "ignore") {
+          logger.warn(
+            `Ignoring update ${info.version} (${decision.reason}); this build is not replaced by that release`
+          );
+          return;
+        }
+
         this.sendEvent({ type: "update-available", info });
         this.newVersion = info.version;
       })
@@ -59,8 +90,6 @@ export class UpdateManager {
           publishNotificationUpdateReadyToInstall(this.newVersion);
         }
       });
-
-    const isAutoInstallAvailable = await this.isAutoInstallEnabled();
 
     if (app.isPackaged) {
       autoUpdater.autoDownload = isAutoInstallAvailable;

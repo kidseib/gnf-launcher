@@ -1,5 +1,5 @@
-appId: gg.hydralauncher.hydra
-productName: Hydra
+appId: gg.hydra.moreintegrations
+productName: Hydra More Integrations
 beforePack: scripts/legendary-before-pack.cjs
 afterPack: scripts/legendary-after-pack.cjs
 afterSign: scripts/legendary-after-pack.cjs
@@ -66,7 +66,7 @@ win:
     - nsis
     - portable
 nsis:
-  artifactName: ${name}-${version}-setup.${ext}
+  artifactName: hydra-more-integrations-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
@@ -74,7 +74,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   include: installer.nsh
 portable:
-  artifactName: ${name}-${version}-portable.${ext}
+  artifactName: hydra-more-integrations-${version}-portable.${ext}
   unpackDirName: false
 mac:
   sign: scripts/legendary-mac-sign.cjs
@@ -97,7 +97,7 @@ mac:
     - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: hydra-more-integrations-${version}.${ext}
 linux:
   extraResources:
     - from: binaries/epic-prerequisite-runner/x64
@@ -136,7 +136,7 @@ linux:
   mimeTypes:
     - x-scheme-handler/hydralauncher
 appImage:
-  artifactName: ${name}-${version}.${ext}
+  artifactName: hydra-more-integrations-${version}.${ext}
 deb:
   fpm:
     - --deb-compression-level=9
@@ -145,7 +145,8 @@ snap:
 npmRebuild: false
 publish:
   provider: github
-  owner: hydralauncher
-  repo: hydra
+  owner: kidseib
+  repo: hydra-more-integrations
+  channel: mi-stable
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/

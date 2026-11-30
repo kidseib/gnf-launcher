@@ -1,0 +1,72 @@
+# Backlog
+
+Ordered work queue. Do not start an item whose dependency is open. Full design
+reference: the reviewed planning document (architecture, provider matrix, plugin
+spec, threat model, test strategy).
+
+## M0 — Baseline and release identity (in progress)
+
+- [x] T-001 Merge upstream `0efc3fa..76cefb4` (hoster User-Agent fixes + 4.4.2)
+- [x] T-003 Safe profile resolution + writability fallback (`profile-migration.ts`)
+- [x] T-004 Independent appId/productName, own update feed, policy gate, portable guard
+- [x] T-005 Fork CI + release workflows (Windows, Linux) with checksums
+- [x] T-006 Seam checker + `docs/FORK.md` / `UPSTREAM_SYNC.md` / `PARITY.md`
+- [x] T-007 Neutral renderer trust guard; Epic delegates; itch uses it
+- [ ] T-008 **Run the baseline gate** on real Windows and Linux (blocking everything)
+- [ ] T-009 Record test count + idle budget in `docs/baseline.md`
+- [ ] T-010 Verify portable from a writable and a read-only folder
+- [ ] T-011 Enable issues on the fork (repo settings — external action)
+
+## M1 — Provider contract and identity
+
+- [ ] T-020 `ProviderAdapter` v1 + registry + capability declarations
+- [ ] T-021 Canonical identity + source merging (`LibraryGamePresentation.members`)
+- [ ] T-022 Sync scheduler, backoff, offline queue, error taxonomy
+- [ ] T-023 Import progress + cancellation
+- [ ] T-024 Typed preload bridge for provider/plugin namespaces (flag-guarded)
+
+## M2 — Plugin platform
+
+- [ ] T-030 Plugin host (`utilityProcess`) + capability broker
+- [ ] T-031 Manifest schema + Ed25519 verification + deterministic unzip
+- [ ] T-032 Lifecycle: install/update/rollback/uninstall/crash-loop breaker
+- [ ] T-033 Credential vault (`safeStorage`, tickets, audit log)
+- [ ] T-034 Signed index client, trust tiers, revocation
+- [ ] T-035 Plugins UI (Discover/Installed/Configure/Developer/Diagnostics)
+- [ ] T-036 SDK package, `create-hydra-plugin`, templates, samples
+- [ ] T-037 Malicious-plugin corpus (11 tests, must fail closed)
+
+## M3 — itch.io as a real adapter
+
+- [ ] T-040 Add `"itch"` to `GameShop`; shop icon, filters, fallbacks
+- [ ] T-041 Idempotent migration `custom:itch-*` → `itch:*` (resumable, backup first)
+- [ ] T-042 Installed detection via Butler DB; direct launch + playtime attribution
+- [ ] T-043 Update check (`butler status`) and explicit deep-link fallback
+- [ ] T-044 Artwork/metadata through the existing pipeline
+- [ ] T-045 Localise all itch strings; pass text-integrity CI
+- [ ] T-046 Key stored via vault; butler path persisted with hash
+
+## M7 — Free save sync
+
+- [ ] T-070 `SaveBackend` interface + `folder` backend
+- [ ] T-071 WebDAV backend (Nextcloud/ownCloud)
+- [ ] T-072 SMB/NAS backend (credentials in vault)
+- [ ] T-073 Syncthing folder index (snapshot browsing + rollback)
+- [ ] T-074 `SaveLocationResolver` (Ludusavi → custom paths → provider hints)
+- [ ] T-075 Conflict review UI + pre-restore backup + recovery flows
+- [ ] T-076 Two-device + offline recovery test suite
+
+## M4–M6 — Providers
+
+- [ ] GOG (detection, launch, delegated install, flagged library sync)
+- [ ] Xbox/Game Pass (launch/detection first; library behind app registration)
+- [ ] Amazon Games (installed-only)
+- [ ] Battle.net, EA, Ubisoft, Rockstar, Riot, Meta
+- [ ] Minecraft, Roblox, RecompLauncher/emulator unification
+
+## Cross-cutting
+
+- [ ] Account-optional mode: hide social surfaces without breaking shared services
+- [ ] Portable profile in a sync folder → warning
+- [ ] Plugin/provider settings rendered from JSON Schema
+- [ ] Release notes template + `docs/release-notes/`

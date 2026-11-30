@@ -1,6 +1,6 @@
 {
   "name": "hydralauncher",
-  "version": "4.4.2",
+  "version": "4.4.2-mi.1",
   "description": "Hydra",
   "main": "./out/main/index.js",
   "author": "Los Broxas",
@@ -22,6 +22,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "check:ota-bridge": "node scripts/check-ota-bridge.mjs",
+    "check:seams": "node scripts/check-custom-seams.mjs",
     "build:native": "node ./scripts/build-native-addon.cjs",
     "prepare:legendary": "node ./scripts/prepare-legendary.cjs",
     "start": "electron-vite preview",

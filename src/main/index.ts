@@ -61,6 +61,7 @@ import {
   resumeEpicPlaytime,
 } from "./services/epic";
 import { removeAppImageLibraryPath } from "./helpers/remove-appimage-library-path";
+import { BRAND, getUpdateFeed } from "./branding";
 
 if (process.platform === "linux") removeAppImageLibraryPath();
 
@@ -70,11 +71,9 @@ crashReporter.start({
 
 const { autoUpdater } = updater;
 
-autoUpdater.setFeedURL({
-  provider: "github",
-  owner: "hydralauncher",
-  repo: "hydra",
-});
+// Only our own feed. Never the upstream repository: an official Hydra build
+// installed over this fork would remove every custom feature.
+autoUpdater.setFeedURL(getUpdateFeed());
 
 autoUpdater.logger = logger;
 
@@ -125,7 +124,7 @@ if (process.defaultApp) {
 
 const initializeApp = async () => {
   refreshPortableShortcutLauncher();
-  electronApp.setAppUserModelId("gg.hydralauncher.hydra");
+  electronApp.setAppUserModelId(BRAND.appId);
 
   logger.info("Crash dumps directory", app.getPath("crashDumps"));
 
