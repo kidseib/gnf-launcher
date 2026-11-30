@@ -76,7 +76,7 @@ jobs:
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
             "$hash  $($file.Name)"
           }
-          $lines | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          $lines | Set-Content -Encoding ascii dist/SHA256SUMS-windows.txt
           Get-Content dist/SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
@@ -86,7 +86,7 @@ jobs:
             dist/*.exe
             dist/*.blockmap
             dist/*.yml
-            dist/SHA256SUMS.txt
+            dist/SHA256SUMS-windows.txt
           if-no-files-found: error
           compression-level: 0
 
@@ -103,7 +103,7 @@ jobs:
           name: hydra-more-integrations-windows-x64
 
       - name: Verify checksums before publishing
-        run: sha256sum -c SHA256SUMS.txt
+        run: sha256sum -c SHA256SUMS-windows.txt
 
       - name: Publish
         env:
@@ -116,7 +116,7 @@ jobs:
               --title "Hydra More Integrations $RELEASE_TAG" \
               --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
           files=()
-          for f in ./*.exe ./*.blockmap ./*.yml SHA256SUMS.txt; do
+          for f in ./*.exe ./*.blockmap ./*.yml SHA256SUMS-windows.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber

@@ -64,8 +64,8 @@ jobs:
           cd dist
           files=$(ls ./*.AppImage ./*.deb 2>/dev/null || true)
           if [ -z "$files" ]; then echo "No Linux distributables were produced"; exit 1; fi
-          sha256sum $files > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum $files > SHA256SUMS-linux.txt
+          cat SHA256SUMS-linux.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -75,7 +75,7 @@ jobs:
             dist/*.deb
             dist/*.blockmap
             dist/*.yml
-            dist/SHA256SUMS.txt
+            dist/SHA256SUMS-linux.txt
           if-no-files-found: error
           compression-level: 0
 
@@ -92,7 +92,7 @@ jobs:
           name: hydra-more-integrations-linux-x64
 
       - name: Verify checksums before publishing
-        run: sha256sum -c SHA256SUMS.txt
+        run: sha256sum -c SHA256SUMS-linux.txt
 
       - name: Publish
         env:
@@ -105,7 +105,7 @@ jobs:
               --title "Hydra More Integrations $RELEASE_TAG" \
               --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
           files=()
-          for f in ./*.AppImage ./*.deb ./*.blockmap ./*.yml SHA256SUMS.txt; do
+          for f in ./*.AppImage ./*.deb ./*.blockmap ./*.yml SHA256SUMS-linux.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
