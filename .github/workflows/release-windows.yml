@@ -77,7 +77,7 @@ jobs:
             "$hash  $($file.Name)"
           }
           $lines | Set-Content -Encoding ascii dist/SHA256SUMS-windows.txt
-          Get-Content dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS-windows.txt
 
       - uses: actions/upload-artifact@v4
         with:
