@@ -2705,6 +2705,7 @@
     "context_menu_remove_from_library": "Remover da Biblioteca",
     "context_menu_add_to_library": "Adicionar à Biblioteca",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Importado da biblioteca Epic vinculada a este perfil.",
     "imported_from_steam_and_epic": "Importado das bibliotecas Steam e Epic Games vinculadas a este perfil.",
     "available_on_steam_and_epic": "Disponível na Steam e Epic Games",

@@ -1183,6 +1183,7 @@
     "disk_usage_tooltip": "Installed size on disk",
     "installer_size_tooltip": "Installer size",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Importováno z knihovny Epic propojené s tímto profilem.",
     "imported_from_steam_and_epic": "Importováno z knihoven Steam a Epic Games propojených s tímto profilem.",
     "available_on_steam_and_epic": "Dostupné na Steamu a Epic Games",

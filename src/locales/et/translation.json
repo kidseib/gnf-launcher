@@ -1181,6 +1181,7 @@
     "disk_usage_tooltip": "Installed size on disk",
     "installer_size_tooltip": "Installer size",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Imporditud selle profiiliga seotud Epici teegist.",
     "imported_from_steam_and_epic": "Imporditud selle profiiliga seotud Steami ja Epic Gamesi teekidest.",
     "available_on_steam_and_epic": "Saadaval Steamis ja Epic Gamesis",

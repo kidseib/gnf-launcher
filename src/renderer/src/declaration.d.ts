@@ -7,6 +7,8 @@ import type {
   SystemPowerAction,
   AppUpdaterEvent,
   GameShop,
+  ItchImportProgress,
+  ItchImportResult,
   Steam250Game,
   DownloadProgress,
   SeedingStatus,
@@ -430,9 +432,11 @@ declare global {
       title: string,
       platform?: string | null
     ) => Promise<void>;
-    importItchLibrary: (
-      apiKey: string
-    ) => Promise<{ added: number; owned: number } | null>;
+    importItchLibrary: (apiKey: string) => Promise<ItchImportResult | null>;
+    cancelItchImport: () => Promise<boolean>;
+    onItchImportProgress: (
+      cb: (progress: ItchImportProgress) => void
+    ) => () => void;
     openItchGame: (objectId: string) => Promise<void>;
     addCustomGameToLibrary: (
       title: string,

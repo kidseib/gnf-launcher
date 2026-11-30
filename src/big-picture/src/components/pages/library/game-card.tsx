@@ -87,11 +87,13 @@ function LibraryCatalogueBadge({
   preferences: UserPreferences | null;
 }) {
   const source = getLibraryPresentationBadgeSource(game);
+  // This badge marks Steam/Epic catalogue imports; itch.io games are local
+  // entries, so they carry no catalogue-import badge.
+  if (source !== "steam" && source !== "epic") return null;
   if (
-    !source ||
-    (source === "steam"
+    source === "steam"
       ? preferences?.hideSteamLibraryBadges
-      : preferences?.hideEpicLibraryBadges)
+      : preferences?.hideEpicLibraryBadges
   ) {
     return null;
   }

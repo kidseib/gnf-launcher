@@ -11,7 +11,8 @@ import type { RemotePlayTimeInput } from "../../../shared/playtime";
 import { libraryWriteQueue, withHydraClaim } from "./library-write-queue";
 
 export const createGame = async (game: Game) => {
-  if (game.shop === "custom" || game.source === "epic") return;
+  if (game.shop === "custom" || game.shop === "itch" || game.source === "epic")
+    return;
   const context = HydraApi.getAuthContext();
   const key = levelKeys.game(game.shop, game.objectId);
   const current = () =>

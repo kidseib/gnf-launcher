@@ -29,6 +29,7 @@ const uploadLocalGamesAndMerge = async () => {
           !game.isDeleted &&
           game.remoteId === null &&
           game.shop !== "custom" &&
+          game.shop !== "itch" &&
           game.source !== "epic"
       );
     });

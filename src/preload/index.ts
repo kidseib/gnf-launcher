@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import type {
   SystemPowerAction,
   GameShop,
+  ItchImportProgress,
   DownloadProgress,
   UserPreferences,
   ScreenshotInputStatus,
@@ -1121,6 +1122,14 @@ contextBridge.exposeInMainWorld("electron", {
   ) => ipcRenderer.invoke("addGameToLibrary", shop, objectId, title, platform),
   importItchLibrary: (apiKey: string) =>
     ipcRenderer.invoke("importItchLibrary", apiKey),
+  cancelItchImport: () => ipcRenderer.invoke("cancelItchImport"),
+  onItchImportProgress: (cb: (progress: ItchImportProgress) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: unknown) =>
+      cb(progress as ItchImportProgress);
+    ipcRenderer.on("on-itch-import-progress", listener);
+    return () =>
+      ipcRenderer.removeListener("on-itch-import-progress", listener);
+  },
   openItchGame: (objectId: string) =>
     ipcRenderer.invoke("openItchGame", objectId),
   addCustomGameToLibrary: (

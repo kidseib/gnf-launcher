@@ -1735,6 +1735,7 @@
     "context_menu_remove_from_library": "Xóa khỏi thư viện",
     "context_menu_add_to_library": "Thêm vào thư viện",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Được nhập từ thư viện Epic liên kết với hồ sơ này.",
     "imported_from_steam_and_epic": "Được nhập từ các thư viện Steam và Epic Games liên kết với hồ sơ này.",
     "available_on_steam_and_epic": "Có trên Steam và Epic Games",

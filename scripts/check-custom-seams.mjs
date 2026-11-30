@@ -53,6 +53,26 @@ const seams = [
     description: "itch.io renderer typing",
   },
   {
+    file: "src/main/services/providers/provider-contract.ts",
+    marker: "planProviderImport",
+    description: "provider identity/merge contract",
+  },
+  {
+    file: "src/main/services/itch/itch-service.ts",
+    marker: "migrateItchLibraryOnStartup",
+    description: "itch legacy migration and service",
+  },
+  {
+    file: "src/main/events/library/itch-library.ts",
+    marker: "importItchLibraryWithButler",
+    description: "itch import provider wiring",
+  },
+  {
+    file: "src/main/index.ts",
+    marker: "migrateItchLibraryOnStartup",
+    description: "itch startup migration registration",
+  },
+  {
     file: "electron-builder.yml",
     marker: "repo: hydra-more-integrations",
     description: "fork publish target",

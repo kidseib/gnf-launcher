@@ -1181,6 +1181,7 @@
     "disk_usage_tooltip": "Installed size on disk",
     "installer_size_tooltip": "Installer size",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Importerat från Epic-biblioteket som är länkat till den här profilen.",
     "imported_from_steam_and_epic": "Importerat från Steam- och Epic Games-biblioteken som är kopplade till den här profilen.",
     "available_on_steam_and_epic": "Tillgängligt på Steam och Epic Games",

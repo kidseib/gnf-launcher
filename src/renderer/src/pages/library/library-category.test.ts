@@ -340,15 +340,20 @@ describe("Steam badge", () => {
           { shop: "epic", hasActiveEpicImport: true, isDeleted: true },
         ],
       }),
-      { steam: true, epic: true }
+      { steam: true, epic: true, itch: false }
     );
     assert.deepEqual(
       getLibraryPresentationImportSources({
         shop: "epic",
         hasActiveEpicImport: true,
       }),
-      { steam: false, epic: true }
+      { steam: false, epic: true, itch: false }
     );
+    assert.deepEqual(getLibraryPresentationImportSources({ shop: "itch" }), {
+      steam: false,
+      epic: false,
+      itch: true,
+    });
   });
 
   it("uses real imports instead of catalogue availability or preferred metadata", () => {

@@ -1,0 +1,254 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import type { Game } from "@types";
+import {
+  ProviderCancelledError,
+  createProviderLibraryGame,
+  importProviderGames,
+  mergeProviderGame,
+  normalizeProviderObjectId,
+  planProviderImport,
+  providerIdentityKey,
+  storedGameIdentityKeys,
+  throwIfProviderCancelled,
+  type ProviderGame,
+  type ProviderImportStore,
+} from "./provider-contract.js";
+import { createCloudLibraryProvider } from "./provider-adapters.js";
+import type { ProviderProgress } from "./provider-contract.js";
+
+const makeGame = (overrides: Partial<Game> = {}): Game => ({
+  shop: "steam",
+  objectId: "10",
+  title: "Ten",
+  iconUrl: null,
+  logoImageUrl: null,
+  libraryHeroImageUrl: null,
+  remoteId: null,
+  isDeleted: false,
+  playTimeInMilliseconds: 0,
+  lastTimePlayed: null,
+  addedToLibraryAt: new Date("2024-01-01T00:00:00Z"),
+  favorite: false,
+  ...overrides,
+});
+
+const itchGame = (overrides: Partial<ProviderGame> = {}): ProviderGame => ({
+  shop: "itch",
+  objectId: "123",
+  title: "Overland",
+  ...overrides,
+});
+
+test("normalises legacy itch object ids to their canonical form", () => {
+  assert.equal(normalizeProviderObjectId("itch", "123"), "123");
+  assert.equal(normalizeProviderObjectId("itch", "itch-123"), "123");
+  assert.equal(normalizeProviderObjectId("itch", " 123 "), "123");
+  assert.equal(normalizeProviderObjectId("steam", "itch-123"), "itch-123");
+  assert.equal(providerIdentityKey("itch", "itch-123"), "itch:123");
+});
+
+test("a legacy custom:itch record is reachable under its canonical identity", () => {
+  const legacy = makeGame({ shop: "custom", objectId: "itch-123" });
+
+  assert.deepEqual(storedGameIdentityKeys(legacy), [
+    "custom:itch-123",
+    "itch:123",
+  ]);
+  assert.deepEqual(storedGameIdentityKeys(makeGame()), ["steam:10"]);
+});
+
+test("an import merges with an existing game instead of duplicating it", () => {
+  const existing = makeGame({
+    shop: "itch",
+    objectId: "123",
+    title: "Old title",
+    playTimeInMilliseconds: 5_000,
+    favorite: true,
+  });
+
+  const plan = planProviderImport(
+    "itch",
+    [["itch:123", existing]],
+    [
+      itchGame({
+        title: "Overland",
+        executablePath: "/games/overland/Overland.exe",
+      }),
+    ]
+  );
+
+  assert.equal(plan.stats.added, 0);
+  assert.equal(plan.stats.updated, 1);
+  assert.equal(plan.actions[0]?.kind, "update");
+
+  const action = plan.actions[0];
+  assert.equal(action?.kind, "update");
+  if (action?.kind !== "update") return;
+
+  const merged = mergeProviderGame(action.existing, action.game);
+  assert.equal(merged.title, "Overland");
+  assert.equal(merged.executablePath, "/games/overland/Overland.exe");
+  assert.equal(merged.playTimeInMilliseconds, 5_000);
+  assert.equal(merged.favorite, true);
+  assert.equal(merged.shop, "itch");
+  assert.equal(merged.objectId, "123");
+});
+
+test("a legacy custom:itch record is adopted under the canonical key", async () => {
+  const legacy = makeGame({
+    shop: "custom",
+    objectId: "itch-123",
+    playTimeInMilliseconds: 4_000,
+  });
+  const store = new Map<string, Game>([["custom:itch-123", legacy]]);
+  const deleted: string[] = [];
+
+  const result = await importProviderGames({
+    providerId: "itch",
+    games: [itchGame({ executablePath: "/games/overland/Overland.exe" })],
+    store: {
+      existingEntries: async () => Array.from(store.entries()),
+      put: async (key, game) => {
+        store.set(key, game);
+      },
+      del: async (key) => {
+        deleted.push(key);
+        store.delete(key);
+      },
+    },
+  });
+
+  assert.equal(result.added, 0);
+  assert.equal(result.updated, 1);
+  assert.deepEqual(Array.from(store.keys()), ["itch:123"]);
+  assert.deepEqual(deleted, ["custom:itch-123"]);
+  assert.equal(store.get("itch:123")?.playTimeInMilliseconds, 4_000);
+  assert.equal(store.get("itch:123")?.shop, "itch");
+});
+
+test("duplicate provider rows collapse to the most informative one", () => {
+  const plan = planProviderImport(
+    "itch",
+    [],
+    [itchGame(), itchGame({ executablePath: "/games/overland/Overland.exe" })]
+  );
+
+  assert.equal(plan.stats.added, 1);
+  assert.equal(plan.stats.duplicates, 1);
+  assert.equal(plan.actions.length, 1);
+
+  const action = plan.actions[0];
+  assert.equal(action?.kind, "add");
+  if (action?.kind !== "add") return;
+  assert.equal(action.game.executablePath, "/games/overland/Overland.exe");
+});
+
+test("new provider games are added with defaults", () => {
+  const game = createProviderLibraryGame(
+    itchGame({ installRecordId: "cave-1" }),
+    {
+      now: new Date("2025-01-02T03:04:05Z"),
+    }
+  );
+
+  assert.equal(game.shop, "itch");
+  assert.equal(game.objectId, "123");
+  assert.equal(game.isDeleted, false);
+  assert.equal(game.playTimeInMilliseconds, 0);
+  assert.equal(game.itchCaveId, "cave-1");
+  assert.equal(
+    game.addedToLibraryAt?.toISOString(),
+    "2025-01-02T03:04:05.000Z"
+  );
+});
+
+test("importing twice is idempotent and preserves local progress", async () => {
+  const store = new Map<string, Game>();
+  const memoryStore: ProviderImportStore = {
+    existingEntries: async () => Array.from(store.entries()),
+    put: async (key, game) => {
+      store.set(key, game);
+    },
+    del: async (key) => {
+      store.delete(key);
+    },
+  };
+
+  const first = await importProviderGames({
+    providerId: "itch",
+    games: [itchGame({ executablePath: "/games/overland/Overland.exe" })],
+    store: memoryStore,
+    now: new Date("2025-01-01T00:00:00Z"),
+  });
+
+  assert.deepEqual(
+    { added: first.added, updated: first.updated },
+    { added: 1, updated: 0 }
+  );
+
+  const stored = store.get("itch:123");
+  assert.ok(stored);
+  store.set("itch:123", { ...stored, playTimeInMilliseconds: 90_000 });
+
+  const second = await importProviderGames({
+    providerId: "itch",
+    games: [itchGame({ executablePath: "/games/overland/Overland.exe" })],
+    store: memoryStore,
+  });
+
+  assert.deepEqual(
+    { added: second.added, updated: second.updated },
+    { added: 0, updated: 1 }
+  );
+  assert.equal(store.size, 1);
+  assert.equal(store.get("itch:123")?.playTimeInMilliseconds, 90_000);
+});
+
+test("cancellation is cooperative and typed", () => {
+  const controller = new AbortController();
+  controller.abort();
+
+  assert.throws(
+    () => throwIfProviderCancelled("itch", controller.signal),
+    ProviderCancelledError
+  );
+  assert.throws(
+    () => throwIfProviderCancelled("itch", controller.signal),
+    /provider-cancelled:itch/
+  );
+  assert.doesNotThrow(() => throwIfProviderCancelled("itch", undefined));
+});
+
+test("an existing library source is exposed through the contract unchanged", async () => {
+  const source = [
+    { shop: "steam" as const, objectId: "440", title: "Team Fortress 2" },
+    {
+      shop: "epic" as const,
+      objectId: "abc",
+      title: "Some Epic Game",
+      iconUrl: "https://example.test/icon.png",
+    },
+  ];
+  const progress: ProviderProgress[] = [];
+  const provider = createCloudLibraryProvider({
+    listGames: async () => source,
+  });
+
+  const games = await provider.enumerate({
+    signal: new AbortController().signal,
+    onProgress: (entry) => progress.push(entry),
+  });
+
+  assert.equal(provider.id, "cloud");
+  assert.deepEqual(
+    games.map((game) => [game.shop, game.objectId, game.title]),
+    source.map((game) => [game.shop, game.objectId, game.title])
+  );
+  assert.equal(games[1]?.iconUrl, "https://example.test/icon.png");
+  assert.deepEqual(
+    progress.map((entry) => entry.phase),
+    ["enumerating", "finalizing"]
+  );
+});

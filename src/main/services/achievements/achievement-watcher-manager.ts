@@ -278,7 +278,7 @@ export class AchievementWatcherManager {
     shop: GameShop,
     objectId: string
   ) {
-    if (shop === "custom" || shop === "epic") return;
+    if (shop === "custom" || shop === "epic" || shop === "itch") return;
 
     const gameKey = levelKeys.game(shop, objectId);
     if (this.alreadySyncedGames.get(gameKey)) return;

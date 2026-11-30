@@ -2386,6 +2386,7 @@
     "context_menu_remove_from_library": "Удалить из библиотеки",
     "context_menu_add_to_library": "Добавить в библиотеку",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Импортировано из библиотеки Epic, связанной с этим профилем.",
     "imported_from_steam_and_epic": "Импортировано из библиотек Steam и Epic Games, связанных с этим профилем.",
     "available_on_steam_and_epic": "Доступно в Steam и Epic Games",

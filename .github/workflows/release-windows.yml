@@ -29,6 +29,15 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # Packaging builds the Epic prerequisite helper for the gnu Windows target.
+      - name: Prepare Windows cross toolchain
+        shell: pwsh
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          if (-not (Get-Command x86_64-w64-mingw32-gcc -ErrorAction SilentlyContinue)) {
+            choco install mingw --no-progress -y
+          }
+
       - name: Activate yarn
         run: |
           corepack enable

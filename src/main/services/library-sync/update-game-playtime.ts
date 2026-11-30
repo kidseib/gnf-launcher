@@ -16,7 +16,8 @@ export const trackGamePlaytime = async (
   deltaInMillis: number,
   lastTimePlayed: Date
 ) => {
-  if (game.shop === "custom") return;
+  // itch.io is a local, account-optional provider: no Hydra profile record exists.
+  if (game.shop === "custom" || game.shop === "itch") return;
   const context = HydraApi.getAuthContext();
   const key = levelKeys.game(game.shop, game.objectId);
   const current = () =>

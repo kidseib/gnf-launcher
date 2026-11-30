@@ -1168,6 +1168,7 @@
     "disk_usage_tooltip": "Telepített méret a lemezen",
     "installer_size_tooltip": "Telepítő mérete",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Az ehhez a profilhoz kapcsolt Epic-könyvtárból importálva.",
     "imported_from_steam_and_epic": "Importálva az ehhez a profilhoz kapcsolt Steam- és Epic Games-könyvtárakból.",
     "available_on_steam_and_epic": "Elérhető a Steamen és az Epic Gamesen",

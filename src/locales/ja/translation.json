@@ -1170,6 +1170,7 @@
     "disk_usage_tooltip": "ディスクのインストールサイズ",
     "installer_size_tooltip": "インストーラーサイズ",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "このプロフィールにリンクされたEpicライブラリからインポートされました。",
     "imported_from_steam_and_epic": "このプロフィールに連携された Steam と Epic Games のライブラリからインポートされました。",
     "available_on_steam_and_epic": "Steam と Epic Games で利用可能",

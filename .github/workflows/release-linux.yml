@@ -28,11 +28,14 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      # Linux packaging cross-builds the Windows Epic prerequisite helper, so it
+      # needs the mingw linker and the gnu Rust target (mirrors upstream build.yml).
       - name: Install build prerequisites
         run: |
+          rustup target add x86_64-pc-windows-gnu
           sudo apt-get update
-          sudo apt-get install -y build-essential libtool automake autoconf pkg-config \
-            libssl-dev libfuse2 rpm
+          sudo apt-get install -y build-essential cmake ninja-build pkg-config curl \
+            zip unzip tar autoconf automake libtool gcc-mingw-w64-x86-64 libfuse2 rpm
 
       - name: Activate yarn
         run: |

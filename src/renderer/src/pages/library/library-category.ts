@@ -1,6 +1,6 @@
 export type LibraryCategory = "all" | "pc" | "classics";
 
-export type LibrarySource = "hydra" | "steam" | "epic";
+export type LibrarySource = "hydra" | "steam" | "epic" | "itch";
 
 export const LIBRARY_CATEGORIES: readonly LibraryCategory[] = [
   "all",
@@ -12,9 +12,25 @@ export const LIBRARY_SOURCES: readonly LibrarySource[] = [
   "hydra",
   "steam",
   "epic",
+  "itch",
 ];
 
 export const LEGACY_STEAM_LIBRARY_CATEGORY = "steam_library";
+
+// Sources that existed before itch.io became a library source. A stored
+// selection covering all of them meant "every library", and must keep that
+// meaning after a new source is added.
+const LEGACY_LIBRARY_SOURCES: readonly LibrarySource[] = [
+  "hydra",
+  "steam",
+  "epic",
+];
+
+const isEveryLibrarySourceSelected = (
+  sources: readonly LibrarySource[]
+): boolean =>
+  LIBRARY_SOURCES.every((source) => sources.includes(source)) ||
+  LEGACY_LIBRARY_SOURCES.every((source) => sources.includes(source));
 
 export interface LibraryCategoryGame {
   shop: string;
@@ -57,7 +73,7 @@ export const parseStoredLibrarySources = (
     if (!Array.isArray(parsed)) return [];
 
     const sources = LIBRARY_SOURCES.filter((source) => parsed.includes(source));
-    return sources.length > 0 && sources.length < LIBRARY_SOURCES.length
+    return sources.length > 0 && !isEveryLibrarySourceSelected(sources)
       ? sources
       : [];
   } catch {
@@ -104,12 +120,15 @@ export const isClassicsGame = (game: LibraryCategoryGame) =>
 
 export const getLibraryGameSource = (
   game: LibraryCategoryGame
-): LibrarySource =>
-  game.shop === "epic" && game.hasActiveEpicImport
+): LibrarySource => {
+  if (game.shop === "itch") return "itch";
+
+  return game.shop === "epic" && game.hasActiveEpicImport
     ? "epic"
     : isSteamLibraryGame(game)
       ? "steam"
       : "hydra";
+};
 
 export const hasSteamLibraryGames = (games: LibraryCategoryGame[]) =>
   games.some(isSteamLibraryGame);
@@ -229,6 +248,7 @@ export const hasImportedLibraryGames = (games: LibraryCategoryGame[]) =>
     (game.members ?? [game]).some(
       (member) =>
         isSteamLibraryGame(member) ||
+        member.shop === "itch" ||
         (member.shop === "epic" && member.hasActiveEpicImport)
     )
   );
@@ -242,18 +262,19 @@ export const getLibraryPresentationImportSources = (
   return {
     steam: activeMembers.some((member) => member.hasActiveSteamImport === true),
     epic: activeMembers.some((member) => member.hasActiveEpicImport === true),
+    itch: activeMembers.some((member) => member.shop === "itch"),
   };
 };
 
 export const getLibraryPresentationBadgeSource = (
   game: LibraryCategoryGame
-): "steam" | "epic" | null => {
+): "steam" | "epic" | "itch" | null => {
   const activeMembers = (game.members ?? [game]).filter(
     (member) => !member.isDeleted
   );
   if (activeMembers.some((member) => member.hasActiveSteamImport === true))
     return "steam";
-  return activeMembers.some((member) => member.hasActiveEpicImport === true)
-    ? "epic"
-    : null;
+  if (activeMembers.some((member) => member.hasActiveEpicImport === true))
+    return "epic";
+  return activeMembers.some((member) => member.shop === "itch") ? "itch" : null;
 };

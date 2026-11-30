@@ -37,6 +37,7 @@ import { isWaylandSession } from "./services/linux-game-capture-session";
 import { recompilationGameSessions } from "./services/game-running-state";
 import { refreshPortableShortcutLauncher } from "./helpers/shortcut-launch";
 import { lookupCachedPlatform } from "./events/library/get-library";
+import { migrateItchLibraryOnStartup } from "./services/itch";
 import { loadState } from "./main";
 import {
   loadSocialWindowsBounds,
@@ -209,6 +210,10 @@ const initializeApp = async () => {
   await initializeEpicIntegration().catch((error) => {
     logger.warn("Epic integration initialization unavailable", error);
   });
+
+  // itch.io is account-optional. The migration is idempotent and swallows its
+  // own failures, so it can never block startup.
+  await migrateItchLibraryOnStartup();
 
   // Suspend can outlive the 60s stall watchdog; reconnect right away instead
   powerMonitor.on("suspend", suspendEpicPlaytime);

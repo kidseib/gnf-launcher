@@ -108,6 +108,12 @@ export interface Game extends LibraryCatalogueMetadata {
   newDownloadOptionsCount?: number;
   installedSizeInBytes?: number | null;
   installerSizeInBytes?: number | null;
+  /** itch.io install folder resolved from a butler cave. */
+  installFolderPath?: string | null;
+  /** Stable itch.io cave id for the installed copy. */
+  itchCaveId?: string | null;
+  /** True when butler reports a newer upload for this cave. */
+  itchUpdateAvailable?: boolean;
   steamShortcutAppId?: number;
   platform?: string | null;
   discs?: ClassicsDisc[];

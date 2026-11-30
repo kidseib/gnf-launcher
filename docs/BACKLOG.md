@@ -4,7 +4,7 @@ Ordered work queue. Do not start an item whose dependency is open. Full design
 reference: the reviewed planning document (architecture, provider matrix, plugin
 spec, threat model, test strategy).
 
-## M0 — Baseline and release identity (in progress)
+## M0 — Baseline and release identity (code complete; runtime gate open)
 
 - [x] T-001 Merge upstream `0efc3fa..76cefb4` (hoster User-Agent fixes + 4.4.2)
 - [x] T-003 Safe profile resolution + writability fallback (`profile-migration.ts`)
@@ -19,11 +19,11 @@ spec, threat model, test strategy).
 
 ## M1 — Provider contract and identity
 
-- [ ] T-020 `ProviderAdapter` v1 + registry + capability declarations
-- [ ] T-021 Canonical identity + source merging (`LibraryGamePresentation.members`)
+- [x] T-020 `ProviderAdapter` v1 + registry + capability declarations
+- [x] T-021 Canonical identity + source merging (`LibraryGamePresentation.members`)
 - [ ] T-022 Sync scheduler, backoff, offline queue, error taxonomy
-- [ ] T-023 Import progress + cancellation
-- [ ] T-024 Typed preload bridge for provider/plugin namespaces (flag-guarded)
+- [x] T-023 Import progress + cancellation
+- [ ] T-024 Typed preload bridge for provider/plugin namespaces (flag-guarded) — itch methods typed, plugin namespace pending
 
 ## M2 — Plugin platform
 
@@ -38,13 +38,13 @@ spec, threat model, test strategy).
 
 ## M3 — itch.io as a real adapter
 
-- [ ] T-040 Add `"itch"` to `GameShop`; shop icon, filters, fallbacks
-- [ ] T-041 Idempotent migration `custom:itch-*` → `itch:*` (resumable, backup first)
-- [ ] T-042 Installed detection via Butler DB; direct launch + playtime attribution
-- [ ] T-043 Update check (`butler status`) and explicit deep-link fallback
-- [ ] T-044 Artwork/metadata through the existing pipeline
-- [ ] T-045 Localise all itch strings; pass text-integrity CI
-- [ ] T-046 Key stored via vault; butler path persisted with hash
+- [x] T-040 Add `"itch"` to `GameShop`; shop icon, filters, fallbacks
+- [x] T-041 Idempotent migration `custom:itch-*` → `itch:*` (startup + resumable)
+- [x] T-042 Installed detection via Butler caves; direct launch + playtime attribution
+- [x] T-043 Update check (`CheckUpdate`/cave update ids) and explicit deep-link fallback
+- [x] T-044 Artwork/metadata through the existing pipeline (owned-key cover → icon)
+- [ ] T-045 Localise all itch strings; pass text-integrity CI — `library_itch` in 35 locales, settings text still English
+- [ ] T-046 Key stored via vault; butler path persisted with hash — key is still session-only
 
 ## M7 — Free save sync
 

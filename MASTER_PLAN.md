@@ -2,7 +2,7 @@
 
 **Fork:** `kidseib/hydra-more-integrations` · **Upstream:** `hydralauncher/hydra` (MIT)
 **Current base:** upstream `76cefb4` (v4.4.2) · **Fork version:** `4.4.2-mi.1`
-**Last revised:** 2026-11-30 · **Status:** M0 in progress (baseline + release identity)
+**Last revised:** 2026-11-30 · **Status:** M0 code complete; M1 contract + M3 itch adapter landed and code-verified. Runtime/packaging gate still open (see §7).
 
 This file is the living plan. The full architecture study, provider feasibility
 matrix, plugin SDK specification, security threat model and test strategy live in
@@ -36,15 +36,15 @@ working backlog).
 | F-04 | AppImage/profile in read-only location crashed before any window               | S1       | **Fixed in code** — writability probe + per-user fallback                      |
 | F-05 | Portable profile puts credentials/LevelDB on removable/synced media            | S1       | Partly mitigated (marker + documented); encryption track in M7                 |
 | F-06 | `isStaging` divergence unrecorded                                              | S3       | Documented in `docs/FORK.md`                                                   |
-| F-07 | itch games stored as `shop: "custom"` — no artwork/metadata/installed state    | S1       | Open (M3)                                                                      |
-| F-08 | itch import can create duplicate entries                                       | S1       | Open (M3/M1 identity)                                                          |
-| F-09 | itch "launch" is `itch://install…&launch`; no playtime attribution             | S1       | Open (M3)                                                                      |
+| F-07 | itch games stored as `shop: "custom"` — no artwork/metadata/installed state    | S1       | **Fixed in code** — `shop: "itch"`, coverage art, cave install state (M3)      |
+| F-08 | itch import can create duplicate entries                                       | S1       | **Fixed in code** — canonical key + contract dedupe; legacy key removed        |
+| F-09 | itch "launch" is `itch://install…&launch`; no playtime attribution             | S1       | **Fixed in code** — executable launch through `launchGame`; deep link fallback |
 | F-10 | itch API key travels through IPC, not persisted in a vault                     | S1       | Partial — guard + no retention; vault in M2                                    |
 | F-11 | Provider guard misappropriated (`assertTrustedEpicSender` for itch)            | S1       | **Fixed in code** — shared neutral guard, Epic delegates                       |
-| F-12 | Import has no progress or cancellation                                         | S2       | Open (M1/M3)                                                                   |
+| F-12 | Import has no progress or cancellation                                         | S2       | **Fixed in code** — staged progress events + abortable butler session          |
 | F-13 | Import failure swallowed and generic                                           | S2       | Partial — concurrent-import message clarified                                  |
-| F-14 | New UI strings not localised                                                   | S2       | Open (M3)                                                                      |
-| F-15 | Artwork pipeline unused for itch                                               | S2       | Open (M3)                                                                      |
+| F-14 | New UI strings not localised                                                   | S2       | Partial — `library_itch` in all 35 locales; itch settings text still English   |
+| F-15 | Artwork pipeline unused for itch                                               | S2       | **Fixed in code** — owned-key cover becomes the library icon/artwork           |
 | F-16 | Fork CI pointed at upstream publish targets                                    | S3       | **Fixed** — fork CI + own release workflows                                    |
 | F-17 | Fork issues disabled                                                           | S3       | External action needed (repo settings)                                         |
 | F-18 | Divergence undocumented                                                        | S3       | **Fixed** — `docs/FORK.md`, `docs/UPSTREAM_SYNC.md`                            |
@@ -66,17 +66,17 @@ working backlog).
 
 ## 3. Milestones
 
-| ID  | Milestone                                                                              | Status          | Notes                                                                                                                     |
-| --- | -------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| M0  | Baseline, drift recovery, release plumbing                                             | **In progress** | Upstream merged; identity/policy/profile/guards/CI/docs landed. Baseline test run pending deps install on a real machine. |
-| M1  | Provider contract, identity/merge, hardened IPC seams                                  | Not started     | `ProviderAdapter` v1, dedupe, progress/cancel, typed bridge                                                               |
-| M2  | Plugin host, SDK, security model, Plugins UI                                           | Not started     | Capability broker, Ed25519, vault, rollback, templates                                                                    |
-| M3  | itch → real adapter; Steam/Epic equivalence proof                                      | Not started     | `shop: "itch"`, migration, installed detection, direct launch, artwork, i18n                                              |
-| M4  | GOG, Xbox/Game Pass, Amazon (installed-only)                                           | Not started     | A/B-class providers                                                                                                       |
-| M5  | Battle.net, EA, Ubisoft, Rockstar, Riot, Meta                                          | Not started     | Client-delegated, disclosure + kill switches                                                                              |
-| M6  | Minecraft, Roblox, RecompLauncher, emulator unification                                | Not started     | Optional surfaces                                                                                                         |
-| M7  | Free save sync backends (folder, WebDAV, SMB, Syncthing index, Drive/OneDrive/Dropbox) | Not started     | Reuses `cloud-save/*` + Ludusavi + native guardrails                                                                      |
-| M8  | Platform polish, Big Picture, release verification                                     | Not started     | Windows + Linux artifacts, checksums, notes                                                                               |
+| ID  | Milestone                                                                              | Status            | Notes                                                                                                                        |
+| --- | -------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| M0  | Baseline, drift recovery, release plumbing                                             | **Code complete** | Upstream merged; identity/policy/profile/guards/CI/docs landed. Linux build/typecheck/test green; Windows runtime gate open. |
+| M1  | Provider contract, identity/merge, hardened IPC seams                                  | **In progress**   | `ProviderAdapter` v1 + registry + identity/merge/import progress/cancel landed; scheduler and plugin bridge still open.      |
+| M2  | Plugin host, SDK, security model, Plugins UI                                           | Not started       | Capability broker, Ed25519, vault, rollback, templates                                                                       |
+| M3  | itch → real adapter; Steam/Epic equivalence proof                                      | **In progress**   | `shop: "itch"`, migration, installed detection, direct launch, artwork, i18n landed and unit-verified; runtime smoke open.   |
+| M4  | GOG, Xbox/Game Pass, Amazon (installed-only)                                           | Not started       | A/B-class providers                                                                                                          |
+| M5  | Battle.net, EA, Ubisoft, Rockstar, Riot, Meta                                          | Not started       | Client-delegated, disclosure + kill switches                                                                                 |
+| M6  | Minecraft, Roblox, RecompLauncher, emulator unification                                | Not started       | Optional surfaces                                                                                                            |
+| M7  | Free save sync backends (folder, WebDAV, SMB, Syncthing index, Drive/OneDrive/Dropbox) | Not started       | Reuses `cloud-save/*` + Ludusavi + native guardrails                                                                         |
+| M8  | Platform polish, Big Picture, release verification                                     | Not started       | Windows + Linux artifacts, checksums, notes                                                                                  |
 
 ---
 
@@ -176,14 +176,23 @@ Run on Windows x64 and Linux x64 with Node 22 and Rust stable:
 9. Upgrade smoke: official 4.4.2 profile adopted in place, library/settings intact
 10. Portable smoke: writable folder works; read-only folder degrades with a log line
 
-**Current evidence (Linux cloud workspace, Node 24, no display server):**
+**Current evidence (Linux cloud workspace, Node 24, no display server), M0 + M1/M3 slice:**
 
-- Steps 1–5 verified: install (`--ignore-scripts`) exit 0, `check:seams` 11/11,
-  `typecheck` (node + web) exit 0, `test` **2943 tests / 2921 pass / 0 fail /
-  22 skipped**, `format-check` clean.
-- Steps 6–10 **not yet run**: no product build, no packaging, no display server,
-  no vendor clients and no Windows host in this workspace. They remain
-  release-blocking gates and must be executed on real Windows/Linux machines.
+- Steps 1–5 verified: `check:seams` **15/15**, `typecheck` (node + web) exit 0,
+  `test` **2972 tests / 2956 pass / 0 fail / 16 skipped**, `lint` exit 0
+  (0 errors, 78 pre-existing warnings), `format-check` clean.
+- Step 6 partly verified: `yarn build` (electron-vite) exit 0 with `out/main`,
+  `out/preload`, `out/renderer` produced. `yarn build:unpack` not run.
+- Step 7 **blocked in this VM**: the Rust addon compiles (`hydra-native.node`,
+  21 MB), but the post-build Electron load check needs glib/GTK/NSS system
+  libraries that cannot be installed (no root, `no new privileges`).
+  `electron-builder --linux` additionally cross-builds the Windows Epic helper
+  and stops without a mingw linker. No AppImage/deb was produced.
+- Steps 8–10 **not run**: no display server, no vendor clients, no Windows host.
+- **No artifact was published.** Packaging gates did not pass.
+- `release-linux.yml` / `release-windows.yml` now install the Rust
+  `x86_64-pc-windows-gnu` target and the mingw cross toolchain their packaging
+  step needs; both workflows remain unexecuted.
 
 ---
 
@@ -210,6 +219,8 @@ Run on Windows x64 and Linux x64 with Node 22 and Rust stable:
 | Headset/VR verification                   | No VR hardware in CI                                                                                   |
 | Vendor API drift                          | C-class surfaces can break; kill switches + disclosure required                                        |
 | This workspace                            | Linux only, no display server, no vendor clients — Windows/Linux smoke tests must run on real machines |
+| Local packaging                           | No root: Electron's glib/GTK/NSS libraries and mingw-w64 cannot be installed here                      |
+| Pushing the checkpoint                    | No GitHub credentials in this workspace; commit stays local until auth is provided                     |
 
 ---
 

@@ -1347,6 +1347,7 @@
     "empty_collection_title": "This collection is empty",
     "empty_collection_description": "Right-click any game, open Collection, and add it here.",
     "library_epic": "Epic",
+    "library_itch": "itch.io",
     "imported_from_epic": "Importato dalla libreria di Epic collegata a questo profilo.",
     "imported_from_steam_and_epic": "Importato dalle librerie Steam ed Epic Games collegate a questo profilo.",
     "available_on_steam_and_epic": "Disponibile su Steam ed Epic Games",
