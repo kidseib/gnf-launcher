@@ -1,0 +1,63 @@
+name: Diag Windows tests
+
+# Temporary diagnostic: reproduces the release Windows check step and reports
+# the failing output through annotations, because job logs are too large to read
+# from a distance. Not part of the release path.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Windows typecheck and tests (diagnostic)
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+          cache: yarn
+
+      - name: Activate yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Typecheck
+        shell: bash
+        run: |
+          set +e
+          yarn typecheck > tc.log 2>&1
+          code=$?
+          echo "typecheck_exit=$code"
+          if [ $code -ne 0 ]; then
+            tail -40 tc.log
+            flat=$(tail -25 tc.log | tr '\r\n' '  ' | cut -c1-2500)
+            echo "::error::typecheck failed: $flat"
+          fi
+          exit 0
+
+      - name: Unit tests
+        shell: bash
+        run: |
+          set +e
+          yarn test > test.log 2>&1
+          code=$?
+          echo "tests_exit=$code"
+          tail -60 test.log
+          if [ $code -ne 0 ]; then
+            names=$(grep -E "^# (Subtest|failing)|^not ok" test.log | head -30 | tr '\r\n' '  ' | cut -c1-2500)
+            tail=$(tail -25 test.log | tr '\r\n' '  ' | cut -c1-2500)
+            echo "::error::tests failed: $names"
+            echo "::error::tests tail: $tail"
+          fi
