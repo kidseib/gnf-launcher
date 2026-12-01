@@ -13,6 +13,7 @@
  *   node scripts/smoke-packaged-runtime.mjs --app "dist/win-unpacked/...exe"
  */
 import { spawn } from "node:child_process";
+import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
@@ -26,8 +27,56 @@ const appArgIndex = args.indexOf("--app");
 const explicitApp = appArgIndex >= 0 ? args[appArgIndex + 1] : undefined;
 const headed = args.includes("--headed");
 
+const findExecutableInDirectory = async (directory) => {
+  const preferred = [
+    "hydra-more-integrations",
+    "hydra-more-integrations.exe",
+    "hydra",
+    "Hydra More Integrations.exe",
+    "Hydra.exe",
+  ];
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+
+  for (const name of preferred) {
+    const match = files.find(
+      (file) => file.toLowerCase() === name.toLowerCase()
+    );
+    if (match) return path.join(directory, match);
+  }
+
+  // Fall back to a large executable, skipping helpers such as chrome-sandbox.
+  const skipped = new Set(["chrome-sandbox", "chrome_crashpad_handler", "elevate.exe"]);
+  for (const name of files) {
+    if (skipped.has(name)) continue;
+    const candidate = path.join(directory, name);
+    const stats = await fs.stat(candidate);
+    if (stats.size < 5 * 1024 * 1024) continue;
+    if (process.platform === "win32") {
+      if (name.toLowerCase().endsWith(".exe")) return candidate;
+      continue;
+    }
+    try {
+      await fs.access(candidate, fsConstants.X_OK);
+      return candidate;
+    } catch {
+      // not executable
+    }
+  }
+  return null;
+};
+
 const findApp = async () => {
-  if (explicitApp) return path.resolve(explicitApp);
+  if (explicitApp) {
+    const resolved = path.resolve(explicitApp);
+    const stats = await fs.stat(resolved).catch(() => null);
+    if (stats?.isDirectory()) {
+      const executable = await findExecutableInDirectory(resolved);
+      if (executable) return executable;
+      throw new Error(`No executable found in ${resolved}`);
+    }
+    return resolved;
+  }
 
   const candidates =
     process.platform === "win32"
@@ -41,6 +90,7 @@ const findApp = async () => {
           ]
         : [
             "dist/linux-unpacked/hydra",
+            "dist/linux-unpacked/hydra-more-integrations",
             "dist/linux-unpacked/Hydra More Integrations",
           ];
 

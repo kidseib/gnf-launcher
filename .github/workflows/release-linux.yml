@@ -69,7 +69,7 @@ jobs:
         run: yarn build:linux --publish never
 
       - name: Packaged runtime smoke test
-        run: xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked/hydra
+        run: xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked
 
       - name: Prepare checksums
         run: |

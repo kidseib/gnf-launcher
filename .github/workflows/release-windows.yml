@@ -90,7 +90,7 @@ jobs:
         run: yarn build:win --publish never
 
       - name: Packaged runtime smoke test
-        run: node scripts/smoke-packaged-runtime.mjs --app dist/win-unpacked/Hydra.exe
+        run: node scripts/smoke-packaged-runtime.mjs --app dist/win-unpacked
 
       - name: Prepare checksums
         shell: pwsh
