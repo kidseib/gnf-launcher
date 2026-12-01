@@ -10,8 +10,19 @@ including itch.io and custom games.
 ## Setup
 
 1. Choose a folder. Hydra creates `Hydra Save Sync/` inside it.
-2. Turn on **Sync this game**.
-3. Use **Back up now** for the first snapshot.
+2. If automatic detection cannot find this game, choose its save file or folder.
+3. Turn on **Sync this game**.
+4. Use **Back up now** for the first snapshot.
+
+## Finding the right saves
+
+Steam and Epic games are looked up in Ludusavi by store id. Custom, itch and
+LaunchBox records are looked up by display title, because their local ids are
+not Ludusavi manifest keys. If the title is not in the manifest, or an emulator
+stores saves somewhere unusual, use **Choose save file or folder** in the Save
+Sync panel. The path is checked for read/write access and stored in the local
+Ludusavi config for that game. **Use automatic detection** removes the override.
+All manual and automatic snapshots, plus restores, use the same resolved path.
 
 The selected folder can be:
 
@@ -63,8 +74,9 @@ client can replicate them. Avoid editing them by hand.
 
 When a game with Save Sync enabled exits, Hydra takes an `After playing`
 snapshot in the background. Emulator and LaunchBox session close uses the same
-hook, so emulated games are covered as well as native processes. A failure is
-logged and never interrupts playtime persistence. Because the folder is an ordinary directory, an offline laptop
+hook, so emulated games are covered when Ludusavi resolves the title or a save
+path was bound. A failure is logged and never interrupts playtime persistence.
+Because the folder is an ordinary directory, an offline laptop
 keeps writing locally and the sync client uploads when it reconnects. No queue
 or background daemon is owned by Hydra.
 
@@ -80,7 +92,8 @@ current machine's effective prefix. A Windows game launched through Proton on
 Linux can therefore restore a snapshot taken on Windows as long as Ludusavi
 resolves the game's save locations on the current machine. Ludusavi's own
 manifest supplies those locations, including emulator memory cards and per-game
-emulator saves.
+emulator saves; the per-game save path override covers memory cards or folders
+the manifest does not know.
 
 ## Not yet implemented
 

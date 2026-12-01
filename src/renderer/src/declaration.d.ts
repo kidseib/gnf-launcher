@@ -208,6 +208,14 @@ declare global {
       shop: GameShop,
       objectId: string
     ) => Promise<FreeSaveSyncOverview>;
+    selectFreeSaveSyncSavePath: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<FreeSaveSyncOverview>;
+    clearFreeSaveSyncSavePath: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<FreeSaveSyncOverview>;
     createFreeSaveSyncBackup: (
       shop: GameShop,
       objectId: string,

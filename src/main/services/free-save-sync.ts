@@ -12,6 +12,7 @@ import { updateGameRecord } from "@main/services/game-record-updater";
 import {
   getFreeSaveSyncFolderPath,
   getFreeSaveSyncGameRoot,
+  getFreeSaveSyncLudusaviName,
   isFreeSaveSyncFolderAvailable,
   prepareFreeSaveSyncFolder,
   validateBackupId,
@@ -138,6 +139,7 @@ const createBackup = async (
 
   const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
   if (!game) throw new Error("game/not-found-local");
+  const ludusaviName = getFreeSaveSyncLudusaviName(game);
   const winePrefix = Wine.getEffectivePrefixPath(game.winePrefixPath, objectId);
   const id = new Date().toISOString().replace(/[:.]/g, "-");
   const directory = path.join(gameRoot(folder, shop, objectId), id);
@@ -146,7 +148,7 @@ const createBackup = async (
   try {
     const result = await Ludusavi.backupGame(
       shop,
-      objectId,
+      ludusaviName,
       directory,
       winePrefix
     );
@@ -214,7 +216,12 @@ const restoreBackup = async (
     game?.winePrefixPath,
     objectId
   );
-  await Ludusavi.restoreGame(shop, objectId, directory, winePrefix);
+  await Ludusavi.restoreGame(
+    shop,
+    game ? getFreeSaveSyncLudusaviName(game) : objectId,
+    directory,
+    winePrefix
+  );
   return toSummary(metadata);
 };
 
@@ -241,12 +248,15 @@ const getOverview = async (
     : null;
   const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
   const backups = folder ? await listBackups(folder, shop, objectId) : [];
+  const ludusaviName = game ? getFreeSaveSyncLudusaviName(game) : objectId;
 
   return {
     folderPath: folder,
     folderConfigured: Boolean(selectedFolder),
     folderAvailable: isFreeSaveSyncFolderAvailable(selectedFolder),
     enabled: game?.freeSaveSyncEnabled === true,
+    ludusaviName,
+    customSavePath: await Ludusavi.getCustomGamePath(ludusaviName),
     lastBackupAt: game?.freeSaveSyncLastAt
       ? new Date(game.freeSaveSyncLastAt).toISOString()
       : (backups[0]?.createdAt ?? null),
@@ -268,6 +278,34 @@ const selectFolder = async (rawFolderPath: string): Promise<void> => {
     { ...preferences, saveSyncFolderPath: resolved },
     { valueEncoding: "json" }
   );
+};
+
+const setCustomSavePath = async (
+  shop: GameShop,
+  objectId: string,
+  rawSavePath: string | null
+): Promise<void> => {
+  const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
+  if (!game) throw new Error("game/not-found-local");
+
+  const ludusaviName = getFreeSaveSyncLudusaviName(game);
+  if (rawSavePath === null) {
+    await Ludusavi.addCustomGame(ludusaviName, null);
+    return;
+  }
+
+  const savePath = path.resolve(rawSavePath);
+  const stats = await fsp.stat(savePath);
+  if (!stats.isDirectory() && !stats.isFile()) {
+    throw new Error("save-sync/invalid-save-path");
+  }
+  const writable = await fsp
+    .access(savePath, fs.constants.W_OK)
+    .then(() => true)
+    .catch(() => false);
+  if (!writable) throw new Error("save-sync/save-path-not-writable");
+
+  await Ludusavi.addCustomGame(ludusaviName, savePath);
 };
 
 const setEnabled = async (
@@ -302,6 +340,7 @@ export const runFreeSaveSyncOnGameClose = async (game: {
 export const FreeSaveSync = {
   getOverview,
   selectFolder,
+  setCustomSavePath,
   setEnabled,
   createBackup,
   restoreBackup,

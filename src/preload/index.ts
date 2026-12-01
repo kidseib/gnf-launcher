@@ -219,6 +219,18 @@ contextBridge.exposeInMainWorld("electron", {
       shop,
       objectId
     ) as Promise<FreeSaveSyncOverview>,
+  selectFreeSaveSyncSavePath: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "selectFreeSaveSyncSavePath",
+      shop,
+      objectId
+    ) as Promise<FreeSaveSyncOverview>,
+  clearFreeSaveSyncSavePath: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "clearFreeSaveSyncSavePath",
+      shop,
+      objectId
+    ) as Promise<FreeSaveSyncOverview>,
   createFreeSaveSyncBackup: (
     shop: GameShop,
     objectId: string,

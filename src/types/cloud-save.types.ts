@@ -400,6 +400,10 @@ export interface FreeSaveSyncOverview {
   folderConfigured: boolean;
   folderAvailable: boolean;
   enabled: boolean;
+  /** Human/name key used by Ludusavi for automatic manifest lookup. */
+  ludusaviName: string;
+  /** Explicit save file or folder bound by the user, if any. */
+  customSavePath: string | null;
   lastBackupAt: string | null;
   backups: FreeSaveSyncBackup[];
   gameRunning: boolean;

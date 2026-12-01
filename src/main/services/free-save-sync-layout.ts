@@ -37,6 +37,20 @@ export const isFreeSaveSyncFolderAvailable = (
   selectedFolder: string | null | undefined
 ) => Boolean(selectedFolder && fs.existsSync(selectedFolder));
 
+/**
+ * Ludusavi identifies catalogued Steam/Epic games by their store id. Custom,
+ * itch and LaunchBox records use local ids, so look those up by title instead
+ * and let the user bind a save file or folder when automatic lookup misses.
+ */
+export const getFreeSaveSyncLudusaviName = (game: {
+  shop: GameShop;
+  objectId: string;
+  title?: string | null;
+}) => {
+  if (game.shop === "steam" || game.shop === "epic") return game.objectId;
+  return game.title?.trim() || game.objectId;
+};
+
 export const getFreeSaveSyncGameRoot = (
   folder: string,
   shop: GameShop,

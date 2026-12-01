@@ -15,7 +15,9 @@ same local-first library, plugin platform and free Save Sync design.
   before the first backup.
 - Emulator and LaunchBox sessions now run the same after-exit Save Sync hook as
   native games. A game opted into automatic sync gets a snapshot when the
-  emulator session ends, including custom and LaunchBox records.
+  emulator session ends if Ludusavi can identify its save data. `mi.13` adds
+  the per-game save file/folder binding needed for the remaining custom,
+  itch and emulator records.
 - Installing a plugin update now stops the previous plugin host after the new
   package is committed. The next import launches the new code and uses the new
   manifest permissions instead of reusing the old process.

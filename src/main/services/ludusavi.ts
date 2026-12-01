@@ -145,6 +145,17 @@ export class Ludusavi {
     };
   }
 
+  public static async getCustomGamePath(title: string): Promise<string | null> {
+    try {
+      const config = await this.getConfig();
+      return (
+        config.customGames.find((game) => game.name === title)?.files[0] ?? null
+      );
+    } catch {
+      return null;
+    }
+  }
+
   static async addCustomGame(title: string, savePath: string | null) {
     const config = await this.getConfig();
     const filteredGames = config.customGames.filter(

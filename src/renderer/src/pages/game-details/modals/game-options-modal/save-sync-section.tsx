@@ -35,6 +35,12 @@ const describeError = (error: unknown) => {
   if (message.includes("save-sync/folder-not-writable")) {
     return "That folder is not writable. Choose another folder or fix its permissions.";
   }
+  if (message.includes("save-sync/save-path-not-writable")) {
+    return "That save file or folder is not writable. Choose another location or fix its permissions.";
+  }
+  if (message.includes("save-sync/invalid-save-path")) {
+    return "That location is not a save file or folder.";
+  }
   return message.replace(/^Error invoking remote method '[^']+': Error: /, "");
 };
 
@@ -90,6 +96,19 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
     run(
       () => window.electron.selectFreeSaveSyncFolder(game.shop, game.objectId),
       "Synchronization folder updated"
+    );
+
+  const chooseSavePath = () =>
+    run(
+      () =>
+        window.electron.selectFreeSaveSyncSavePath(game.shop, game.objectId),
+      "Save location updated"
+    );
+
+  const clearSavePath = () =>
+    run(
+      () => window.electron.clearFreeSaveSyncSavePath(game.shop, game.objectId),
+      "Using automatic save detection"
     );
 
   const backupNow = () =>
@@ -185,6 +204,47 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             </span>
           )}
         </div>
+      </div>
+
+      <div className="save-sync__folder">
+        <FileDirectoryIcon size={16} />
+        <div>
+          <strong>
+            {overview?.customSavePath
+              ? "Custom save file or folder"
+              : "Save files found automatically"}
+          </strong>
+          <small>
+            {overview?.customSavePath ??
+              `Ludusavi looks for “${overview?.ludusaviName ?? game.title}” in its game database.`}
+          </small>
+          <small>
+            Custom, itch and emulator games often need an explicit save file or
+            folder. Hydra never guesses or overwrites one silently.
+          </small>
+        </div>
+      </div>
+
+      <div className="save-sync__path-actions">
+        <button
+          type="button"
+          className="save-sync__button save-sync__button--secondary"
+          disabled={isBusy}
+          onClick={() => void chooseSavePath()}
+        >
+          <FileDirectoryIcon size={16} />
+          Choose save file or folder
+        </button>
+        {overview?.customSavePath && (
+          <button
+            type="button"
+            className="save-sync__button save-sync__button--secondary"
+            disabled={isBusy}
+            onClick={() => void clearSavePath()}
+          >
+            Use automatic detection
+          </button>
+        )}
       </div>
 
       {overview?.nativeCloudWarning && (

@@ -59,6 +59,33 @@ const selectFreeSaveSyncFolder = async (
   return FreeSaveSync.getOverview(shop, objectId);
 };
 
+const selectFreeSaveSyncSavePath = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  const result = await dialog.showOpenDialog({
+    title: "Choose this game's save file or folder",
+    properties: ["openFile", "openDirectory"],
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return FreeSaveSync.getOverview(shop, objectId);
+  }
+  await FreeSaveSync.setCustomSavePath(shop, objectId, result.filePaths[0]!);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
+const clearFreeSaveSyncSavePath = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  await FreeSaveSync.setCustomSavePath(shop, objectId, null);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
 const createFreeSaveSyncBackup = async (
   event: Electron.IpcMainInvokeEvent,
   shop: GameShop,
@@ -111,6 +138,12 @@ registerEvent("getFreeSaveSyncOverview", getFreeSaveSyncOverview, {
   jsonSafeResult: true,
 });
 registerEvent("selectFreeSaveSyncFolder", selectFreeSaveSyncFolder, {
+  jsonSafeResult: true,
+});
+registerEvent("selectFreeSaveSyncSavePath", selectFreeSaveSyncSavePath, {
+  jsonSafeResult: true,
+});
+registerEvent("clearFreeSaveSyncSavePath", clearFreeSaveSyncSavePath, {
   jsonSafeResult: true,
 });
 registerEvent("createFreeSaveSyncBackup", createFreeSaveSyncBackup, {

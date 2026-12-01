@@ -6,6 +6,7 @@ import test from "node:test";
 
 import {
   getFreeSaveSyncGameRoot,
+  getFreeSaveSyncLudusaviName,
   isFreeSaveSyncFolderAvailable,
   prepareFreeSaveSyncFolder,
   SAVE_SYNC_FOLDER_NAME,
@@ -79,6 +80,49 @@ test("rejects a selected save-sync path that is not a directory", async () => {
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }
+});
+
+test("looks up catalogue games by store id and local games by title", () => {
+  assert.equal(
+    getFreeSaveSyncLudusaviName({
+      shop: "steam",
+      objectId: "730",
+      title: "Counter-Strike 2",
+    }),
+    "730"
+  );
+  assert.equal(
+    getFreeSaveSyncLudusaviName({
+      shop: "epic",
+      objectId: "abc",
+      title: "Fortnite",
+    }),
+    "abc"
+  );
+  assert.equal(
+    getFreeSaveSyncLudusaviName({
+      shop: "custom",
+      objectId: "3f1a-uuid",
+      title: "  Pokémon Emerald  ",
+    }),
+    "Pokémon Emerald"
+  );
+  assert.equal(
+    getFreeSaveSyncLudusaviName({
+      shop: "launchbox",
+      objectId: "external-id",
+      title: "Chrono Trigger",
+    }),
+    "Chrono Trigger"
+  );
+  assert.equal(
+    getFreeSaveSyncLudusaviName({
+      shop: "custom",
+      objectId: "fallback-id",
+      title: "   ",
+    }),
+    "fallback-id"
+  );
 });
 
 test("accepts only canonical snapshot ids", () => {
