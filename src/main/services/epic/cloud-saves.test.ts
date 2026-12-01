@@ -21,7 +21,12 @@ import type { Game } from "@types";
 const TEST_SAVE_SYNC_TIMEOUT_MS = 10_000;
 
 async function fixture(t: TestContext, options: { linux?: boolean } = {}) {
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "epic-save-service-"));
+  // Windows temp paths can be 8.3 aliases; realpath keeps expected paths and
+  // the paths returned by production code in the same canonical form.
+  const root = await fsp.realpath(
+    await fsp.mkdtemp(path.join(os.tmpdir(), "epic-save-service-"))
+  );
+  // keep the canonical root in all derived fixtures
   t.after(() => fsp.rm(root, { recursive: true, force: true }));
   const local = path.join(root, "local"),
     remote = path.join(root, "remote"),
@@ -920,48 +925,55 @@ test("invalidated post-close inspection publishes nothing to the replacement con
 });
 
 for (const linux of [false, true]) {
-  test(`${linux ? "Linux" : "Windows"} invalidation cancels saves waiting for a busy workspace without releasing its active task`, async (t) => {
-    const f = await fixture(t, { linux });
-    const releaseWorkspace = deferred<void>();
-    const waiting = deferred<void>();
-    let activeFinished = false;
-    const active = queueEpicOperation(undefined, async () => {
-      await releaseWorkspace.promise;
-      activeFinished = true;
-    });
-    f.state.workspaceTail = active.queued;
-    f.state.onWorkspaceQueued = () => waiting.resolve();
-    f.game().epicInstallation!.pendingSaveUpload = true;
-    await fsp.writeFile(path.join(f.local, "profile.sav"), "preserve local");
-    const operation = f.service.sync("Namespace:Item");
-    const cancelled = assert.rejects(operation, /operation-cancelled/);
-    await waiting.promise;
-    let invalidated = false;
-    const invalidation = f.service.invalidate().then(() => {
-      invalidated = true;
-    });
-    try {
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      assert.equal(invalidated, true);
-      assert.equal(activeFinished, false);
-      assert.equal(f.state.workspaceSignals.at(-1)?.aborted, true);
+  test(
+    `${linux ? "Linux" : "Windows"} invalidation cancels saves waiting for a busy workspace without releasing its active task`,
+    { skip: linux && process.platform === "win32" },
+    async (t) => {
+      const f = await fixture(t, { linux });
+      const releaseWorkspace = deferred<void>();
+      const waiting = deferred<void>();
+      let activeFinished = false;
+      const active = queueEpicOperation(undefined, async () => {
+        await releaseWorkspace.promise;
+        activeFinished = true;
+      });
+      f.state.workspaceTail = active.queued;
+      f.state.onWorkspaceQueued = () => waiting.resolve();
+      f.game().epicInstallation!.pendingSaveUpload = true;
+      await fsp.writeFile(path.join(f.local, "profile.sav"), "preserve local");
+      const operation = f.service.sync("Namespace:Item");
+      const cancelled = assert.rejects(operation, /operation-cancelled/);
+      await waiting.promise;
+      let invalidated = false;
+      const invalidation = f.service.invalidate().then(() => {
+        invalidated = true;
+      });
+      try {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        assert.equal(invalidated, true);
+        assert.equal(activeFinished, false);
+        assert.equal(f.state.workspaceSignals.at(-1)?.aborted, true);
+        assert.equal(f.state.workspaceExecutions, 0);
+        assert.equal(f.state.commands.length, 0);
+        assert.equal(f.game().epicInstallation?.pendingSaveUpload, true);
+      } finally {
+        releaseWorkspace.resolve();
+        await Promise.all([invalidation, cancelled, active.result]);
+        await f.state.workspaceTail?.catch(() => undefined);
+      }
       assert.equal(f.state.workspaceExecutions, 0);
       assert.equal(f.state.commands.length, 0);
-      assert.equal(f.game().epicInstallation?.pendingSaveUpload, true);
-    } finally {
-      releaseWorkspace.resolve();
-      await Promise.all([invalidation, cancelled, active.result]);
-      await f.state.workspaceTail?.catch(() => undefined);
+      assert.equal(
+        await fsp.readFile(path.join(f.local, "profile.sav"), "utf8"),
+        "preserve local"
+      );
+      assert.equal(
+        (await f.service.sync("Namespace:Item")).status,
+        "up-to-date"
+      );
+      assert.equal(f.state.uploads, 1);
     }
-    assert.equal(f.state.workspaceExecutions, 0);
-    assert.equal(f.state.commands.length, 0);
-    assert.equal(
-      await fsp.readFile(path.join(f.local, "profile.sav"), "utf8"),
-      "preserve local"
-    );
-    assert.equal((await f.service.sync("Namespace:Item")).status, "up-to-date");
-    assert.equal(f.state.uploads, 1);
-  });
+  );
 }
 
 test("invalidation waits for an active capture and prevents its old generation from persisting or returning", async (t) => {

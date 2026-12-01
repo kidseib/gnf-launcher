@@ -113,13 +113,19 @@ export function useCatalogue() {
   }, []);
 
   const getDownloadSources = useCallback(() => {
-    levelDBService.values("downloadSources").then((results) => {
-      const sources = (results as DownloadSource[]).filter(
-        (source) => !!source.fingerprint
-      );
-      catalogueCache.downloadSources = sources;
-      setDownloadSources(sources);
-    });
+    levelDBService
+      .values("downloadSources")
+      .then((results) => {
+        const sources = (results as DownloadSource[]).filter(
+          (source) => !!source.fingerprint
+        );
+        catalogueCache.downloadSources = sources;
+        setDownloadSources(sources);
+      })
+      .catch((error) => {
+        logger.error("Failed to load download sources", error);
+        setDownloadSources((current) => current ?? []);
+      });
   }, []);
 
   useEffect(() => {

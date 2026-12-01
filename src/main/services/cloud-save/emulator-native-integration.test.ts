@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdtempSync,
   mkdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -44,7 +45,9 @@ describe("emulator Cloud Save V2 native contract", () => {
       `builds and maps a ${scenario.name} across hosts`,
       { skip: !existsSync(addonPath) && "native addon is not built" },
       async () => {
-        const root = mkdtempSync(path.join(os.tmpdir(), "hydra-emulator-v2-"));
+        const root = realpathSync(
+          mkdtempSync(path.join(os.tmpdir(), "hydra-emulator-v2-"))
+        );
         try {
           const native = require(addonPath);
           const source = path.join(root, scenario.localFile);
@@ -111,8 +114,8 @@ describe("emulator Cloud Save V2 native contract", () => {
           assert.deepEqual(restore.deferred, []);
           assert.equal(restore.actions.length, 1);
           assert.equal(
-            restore.actions[0].targetPath,
-            path.join(root, scenario.target)
+            path.normalize(restore.actions[0].targetPath),
+            path.normalize(path.join(root, scenario.target))
           );
         } finally {
           rmSync(root, { recursive: true, force: true });

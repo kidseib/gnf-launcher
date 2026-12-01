@@ -8,9 +8,16 @@ import { encodeCloudSaveCustomPath } from "./custom-path.ts";
 import { resolveSelectedCustomPathApproval } from "./custom-path-approval-selection.ts";
 
 it("binds a remote file to an existing file with a different name", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "hydra-file-rebind-"));
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), "hydra-file-rebind-"))
+  );
   try {
-    const context = { platform: "linux" as const, homeDir: root };
+    const context = {
+      platform: (process.platform === "win32" ? "windows" : "linux") as
+        | "windows"
+        | "linux",
+      homeDir: root,
+    };
     const rawPath = encodeCloudSaveCustomPath(
       path.join(root, "old.srm"),
       context
@@ -41,9 +48,16 @@ it("binds a remote file to an existing file with a different name", async () => 
 });
 
 it("rejects choosing a file for a directory snapshot", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "hydra-dir-rebind-"));
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), "hydra-dir-rebind-"))
+  );
   try {
-    const context = { platform: "linux" as const, homeDir: root };
+    const context = {
+      platform: (process.platform === "win32" ? "windows" : "linux") as
+        | "windows"
+        | "linux",
+      homeDir: root,
+    };
     const file = path.join(root, "state.state1");
     await fs.writeFile(file, "state");
     const rawPath = encodeCloudSaveCustomPath(root, context).rawPath;

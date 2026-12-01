@@ -18,15 +18,18 @@ import {
 } from "./retroarch-save-config.js";
 
 describe("RetroArch save layout", () => {
+  // These fixtures model an absolute Unix-style layout. Build them from the
+  // host filesystem root so path.resolve doesn't prepend a Windows drive.
+  const filesystemRoot = path.parse(process.cwd()).root;
   const configPath = path.join(
-    path.sep,
+    filesystemRoot,
     "home",
     "user",
     "retroarch",
     "retroarch.cfg"
   );
-  const romPath = path.join(path.sep, "roms", "gba", "Metroid.gba");
-  const homeDir = path.join(path.sep, "home", "user");
+  const romPath = path.join(filesystemRoot, "roms", "gba", "Metroid.gba");
+  const homeDir = path.join(filesystemRoot, "home", "user");
 
   it("reads quoted values and ignores comments", () => {
     assert.deepEqual(

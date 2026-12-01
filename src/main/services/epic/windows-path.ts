@@ -24,12 +24,17 @@ export function selectWindowsPathSegment(entries: string[], segment: string) {
 export async function resolveEpicWindowsPath(root: string, reference: string) {
   if (reference.includes("\0") || /^[a-z]:|^[/\\]{2}/i.test(reference))
     throw new EpicManagedError("invalid-path");
+  // Windows may hand us an 8.3 short path (RUNNER~1) while realpath returns
+  // the long form. Canonicalize the root once so containment compares like
+  // with like instead of rejecting every path below such a directory.
+  const canonicalRoot = await fs.realpath(root).catch(() => root);
   const relative = reference.replaceAll("\\", "/").replace(/^\/+/, "");
-  const candidate = path.resolve(root, relative);
-  if (!contained(root, candidate)) throw new EpicManagedError("invalid-path");
-  let current = root;
+  const candidate = path.resolve(canonicalRoot, relative);
+  if (!contained(canonicalRoot, candidate))
+    throw new EpicManagedError("invalid-path");
+  let current = canonicalRoot;
   for (const segment of path
-    .relative(root, candidate)
+    .relative(canonicalRoot, candidate)
     .split(path.sep)
     .filter(Boolean)) {
     let entries: string[];
@@ -47,7 +52,8 @@ export async function resolveEpicWindowsPath(root: string, reference: string) {
     const selected = selectWindowsPathSegment(entries, segment);
     if (!selected) return null;
     current = await fs.realpath(path.join(current, selected));
-    if (!contained(root, current)) throw new EpicManagedError("invalid-path");
+    if (!contained(canonicalRoot, current))
+      throw new EpicManagedError("invalid-path");
   }
   return current;
 }

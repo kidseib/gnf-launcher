@@ -43,15 +43,23 @@ const linuxPathEquals = (left: string, right: string) =>
 export class EpicManagedProcessTracker {
   private readonly observed = new Map<number, string>();
   private readonly linuxObserved = new Map<number, string>();
+  private readonly canonicalInstallPath: Promise<string>;
   constructor(
     private readonly rootPid: number,
     private readonly installPath: string,
     private readonly linuxContext?: EpicLinuxProcessContext
-  ) {}
+  ) {
+    // Windows can report an 8.3 short root (RUNNER~1) while realpath returns
+    // the long form; compare canonical paths on both sides.
+    this.canonicalInstallPath = fs
+      .realpath(installPath)
+      .catch(() => installPath);
+  }
   async scan(
     processes: EpicProcessNode[]
   ): Promise<{ complete: boolean; paths: string[] }> {
     if (this.linuxContext) return this.scanLinux(processes);
+    const canonicalInstallPath = await this.canonicalInstallPath;
     const byPid = new Map(processes.map((entry) => [entry.pid, entry]));
     const descendant = (process: EpicProcessNode) => {
       const visited = new Set<number>();
@@ -79,7 +87,7 @@ export class EpicManagedProcessTracker {
           entry.pid !== this.rootPid &&
           !this.observed.has(entry.pid) &&
           entry.exe &&
-          isPathInside(this.installPath, entry.exe)
+          isPathInside(canonicalInstallPath, entry.exe)
       )
     )
       complete = false;
@@ -101,10 +109,7 @@ export class EpicManagedProcessTracker {
       // Retain proven intermediary ancestry even when a wrapper lives outside
       // the installation; it may spawn the real executable after its parent exits.
       this.observed.set(process.pid, executable);
-      if (
-        !isPathInside(this.installPath, process.exe) ||
-        !isPathInside(this.installPath, executable)
-      ) {
+      if (!isPathInside(canonicalInstallPath, executable)) {
         complete = false;
         continue;
       }

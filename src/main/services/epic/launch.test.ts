@@ -15,8 +15,10 @@ import * as ownershipToken from "./ownership-token.js";
 import * as windowsPath from "./windows-path.js";
 
 async function fixture(t: TestContext, options: { linux?: boolean } = {}) {
-  const root = await fsp.mkdtemp(
-    path.join(os.tmpdir(), "epic-launch-session-")
+  // Windows temp paths can be 8.3 aliases; realpath keeps expected paths and
+  // the paths returned by production code in the same canonical form.
+  const root = await fsp.realpath(
+    await fsp.mkdtemp(path.join(os.tmpdir(), "epic-launch-session-"))
   );
   t.after(() => fsp.rm(root, { recursive: true, force: true }));
   const executable = path.join(root, "Game with spaces.exe");

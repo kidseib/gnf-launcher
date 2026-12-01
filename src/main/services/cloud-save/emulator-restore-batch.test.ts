@@ -206,16 +206,22 @@ describe("emulator restore batch", () => {
         assert.deepEqual(safePlan.deferred, []);
         assert.equal(safePlan.actions.length, 3);
         assert.deepEqual(
-          safePlan.actions.map((action) => action.targetPath),
+          safePlan.actions.map((action) => path.normalize(action.targetPath)),
           [
-            path.join(sample.location.saveDirectory!, "Super Mario World.srm"),
-            path.join(
-              sample.location.stateDirectory!,
-              "Super Mario World.state1"
+            path.normalize(
+              path.join(sample.location.saveDirectory!, "Super Mario World.srm")
             ),
-            path.join(
-              sample.location.stateDirectory!,
-              "Super Mario World.state2"
+            path.normalize(
+              path.join(
+                sample.location.stateDirectory!,
+                "Super Mario World.state1"
+              )
+            ),
+            path.normalize(
+              path.join(
+                sample.location.stateDirectory!,
+                "Super Mario World.state2"
+              )
             ),
           ]
         );

@@ -33,7 +33,13 @@ before(() => {
 });
 
 after(() => {
-  fs.rmSync(workingDirectory, { recursive: true, force: true });
+  // sharp can still hold the animated GIF handle briefly on Windows.
+  fs.rmSync(workingDirectory, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
 });
 
 describe("buildDownloadFileName", () => {

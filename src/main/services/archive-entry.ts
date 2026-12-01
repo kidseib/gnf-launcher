@@ -52,7 +52,11 @@ export const listArchiveEntries = async (
         return [line.slice(0, separator), line.slice(separator + 3)];
       })
     );
-    const name = fields.get("Path");
+    // 7-Zip on Windows reports archive paths with backslashes; keep archive
+    // entry names in their portable, slash-separated form.
+    const rawName = fields.get("Path");
+    const name =
+      process.platform === "win32" ? rawName?.replaceAll("\\", "/") : rawName;
     const size = Number(fields.get("Size"));
     if (
       !name ||

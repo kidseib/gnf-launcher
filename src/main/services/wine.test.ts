@@ -13,8 +13,10 @@ import {
 const roots: string[] = [];
 
 const createRoot = async () => {
-  const root = await fs.promises.mkdtemp(
-    path.join(os.tmpdir(), "hydra-wine-prefix-")
+  // Windows temp paths can be 8.3 aliases; canonicalize once so path fixtures
+  // and realpath assertions use the same form.
+  const root = await fs.promises.realpath(
+    await fs.promises.mkdtemp(path.join(os.tmpdir(), "hydra-wine-prefix-"))
   );
   roots.push(root);
   return root;

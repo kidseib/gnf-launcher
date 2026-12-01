@@ -118,14 +118,22 @@ const getFreePort = () =>
     });
   });
 
-const waitForJson = async (url, timeoutMs) => {
+const waitForPageTarget = async (url, timeoutMs) => {
   const deadline = Date.now() + timeoutMs;
   let lastError;
   while (Date.now() < deadline) {
     try {
       const response = await fetch(url);
-      if (response.ok) return await response.json();
-      lastError = new Error(`HTTP ${response.status}`);
+      if (response.ok) {
+        const targets = await response.json();
+        const page = targets.find(
+          (target) => target.type === "page" && target.webSocketDebuggerUrl
+        );
+        if (page) return page;
+        lastError = new Error(`no page target among ${targets.length}`);
+      } else {
+        lastError = new Error(`HTTP ${response.status}`);
+      }
     } catch (error) {
       lastError = error;
     }
@@ -245,14 +253,10 @@ const main = async () => {
 
   let ws;
   try {
-    const targets = await waitForJson(
+    const page = await waitForPageTarget(
       `http://127.0.0.1:${port}/json/list`,
       90_000
     );
-    const page = targets.find(
-      (target) => target.type === "page" && target.webSocketDebuggerUrl
-    );
-    if (!page) throw new Error("No page target found");
 
     ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
@@ -296,6 +300,16 @@ const main = async () => {
       homeArtwork
         ? `${homeArtwork.width}px ${homeArtwork.src?.slice(0, 80)}`
         : "no image"
+    );
+
+    // Artwork pipeline used by the library must resolve public assets.
+    const gameAssets = await cdp.evaluate(
+      `window.electron.getGameAssets('730', 'steam').then((assets) => ({ icon: assets?.iconUrl ?? null, library: assets?.libraryHeroImageUrl ?? assets?.libraryImageUrl ?? null })).catch((error) => ({ error: String(error?.message ?? error) }))`
+    );
+    check(
+      "Game artwork pipeline returns public images",
+      Boolean(gameAssets?.icon || gameAssets?.library),
+      JSON.stringify(gameAssets).slice(0, 240)
     );
 
     // Catalogue: results and filter metadata.
@@ -419,7 +433,11 @@ const main = async () => {
     }
     child.kill();
     await delay(500);
-    if (!child.killed) child.kill("SIGKILL");
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // already gone
+    }
     await fs.rm(profileDir, { recursive: true, force: true }).catch(() => {});
   }
 

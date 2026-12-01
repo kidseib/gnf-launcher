@@ -7,9 +7,12 @@ export const retroArchConfigRoots = (
   homeDir = os.homedir(),
   appData = process.env.APPDATA
 ): string[] => {
+  // Resolve with the target platform's separators, not the host's, so tests
+  // and diagnostics produce the same logical candidates on every runner.
+  const pathApi = platform === "win32" ? path.win32 : path.posix;
   if (executablePath.includes("org.libretro.RetroArch")) {
     return [
-      path.join(
+      pathApi.join(
         homeDir,
         ".var",
         "app",
@@ -20,15 +23,15 @@ export const retroArchConfigRoots = (
     ];
   }
 
-  const roots = [path.dirname(executablePath)];
+  const roots = [pathApi.dirname(executablePath)];
   if (platform === "win32") {
-    if (appData) roots.push(path.join(appData, "RetroArch"));
+    if (appData) roots.push(pathApi.join(appData, "RetroArch"));
   } else if (platform === "darwin") {
     roots.push(
-      path.join(homeDir, "Library", "Application Support", "RetroArch")
+      pathApi.join(homeDir, "Library", "Application Support", "RetroArch")
     );
   } else {
-    roots.push(path.join(homeDir, ".config", "retroarch"));
+    roots.push(pathApi.join(homeDir, ".config", "retroarch"));
   }
   return roots;
 };
@@ -40,8 +43,11 @@ export const retroArchConfigCandidates = (
   appData = process.env.APPDATA
 ) =>
   retroArchConfigRoots(executablePath, platform, homeDir, appData).flatMap(
-    (root) => [
-      path.join(root, "retroarch.cfg"),
-      path.join(root, "config", "retroarch.cfg"),
-    ]
+    (root) => {
+      const pathApi = platform === "win32" ? path.win32 : path.posix;
+      return [
+        pathApi.join(root, "retroarch.cfg"),
+        pathApi.join(root, "config", "retroarch.cfg"),
+      ];
+    }
   );

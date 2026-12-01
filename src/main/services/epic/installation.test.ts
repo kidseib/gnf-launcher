@@ -110,7 +110,9 @@ const game: Game = {
 };
 
 async function fixture(t: TestContext, platform: NodeJS.Platform = "win32") {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "hydra-epic-install-"));
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), "hydra-epic-install-"))
+  );
   let local = structuredClone(game);
   let remoteOwned = true;
   let activeAuth = auth;

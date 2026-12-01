@@ -17,31 +17,43 @@ async function fixture(t: TestContext) {
   return { root, prefix, profile };
 }
 
-test("automatic Windows save references keep real casing and preserve a missing suffix", async (t) => {
-  const f = await fixture(t);
-  const local = path.join(f.profile, "AppData", "local");
-  await fs.mkdir(local, { recursive: true });
-  const result = await resolveLinuxEpicSavePath(
-    path.join(f.profile, "appdata", "Local", "New Game", "Saves")
-  );
-  assert.equal(result, path.join(local, "New Game", "Saves"));
-  const variables = await linuxEpicSaveVariables(f.prefix, { path: f.profile });
-  assert.equal(variables["{appdata}"], local);
-});
+test(
+  "automatic Windows save references keep real casing and preserve a missing suffix",
+  { skip: process.platform === "win32" && "Wine paths are Linux-only" },
+  async (t) => {
+    const f = await fixture(t);
+    const local = path.join(f.profile, "AppData", "local");
+    await fs.mkdir(local, { recursive: true });
+    const result = await resolveLinuxEpicSavePath(
+      path.join(f.profile, "appdata", "Local", "New Game", "Saves")
+    );
+    assert.equal(result, path.join(local, "New Game", "Saves"));
+    const variables = await linuxEpicSaveVariables(f.prefix, {
+      path: f.profile,
+    });
+    assert.equal(variables["{appdata}"], local);
+  }
+);
 
-test("known folder symlinks resolve to the actual Wine user directory without a host fallback", async (t) => {
-  const f = await fixture(t);
-  const documents = path.join(f.root, "Documents on another volume");
-  await fs.mkdir(documents);
-  await fs.symlink(
-    documents,
-    path.join(f.profile, "Documents"),
-    process.platform === "win32" ? "junction" : "dir"
-  );
-  const variables = await linuxEpicSaveVariables(f.prefix, { path: f.profile });
-  assert.equal(variables["{userdir}"], await fs.realpath(documents));
-  assert.equal(variables["{userprofile}"], await fs.realpath(f.profile));
-});
+test(
+  "known folder symlinks resolve to the actual Wine user directory without a host fallback",
+  { skip: process.platform === "win32" && "Wine paths are Linux-only" },
+  async (t) => {
+    const f = await fixture(t);
+    const documents = path.join(f.root, "Documents on another volume");
+    await fs.mkdir(documents);
+    await fs.symlink(
+      documents,
+      path.join(f.profile, "Documents"),
+      process.platform === "win32" ? "junction" : "dir"
+    );
+    const variables = await linuxEpicSaveVariables(f.prefix, {
+      path: f.profile,
+    });
+    assert.equal(variables["{userdir}"], await fs.realpath(documents));
+    assert.equal(variables["{userprofile}"], await fs.realpath(f.profile));
+  }
+);
 
 test(
   "registry known folders use prefix drive mappings, expanded values and actual casing",
