@@ -114,7 +114,7 @@ jobs:
       - name: Prepare checksums
         shell: pwsh
         run: |
-          $artifacts = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap|yml)$' -and $_.Name -notmatch '\.nsis\.7z' })
+          $artifacts = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -eq 'mi-stable.yml' })
           if ($artifacts.Count -eq 0) { throw "No distributables were produced" }
           $lines = foreach ($file in $artifacts) {
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
@@ -129,7 +129,7 @@ jobs:
           path: |
             dist/*.exe
             dist/*.blockmap
-            dist/*.yml
+            dist/mi-stable.yml
             dist/SHA256SUMS-windows.txt
           if-no-files-found: error
           compression-level: 0
@@ -160,7 +160,7 @@ jobs:
               --title "Hydra More Integrations $RELEASE_TAG" \
               --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
           files=()
-          for f in ./*.exe ./*.blockmap ./*.yml SHA256SUMS-windows.txt; do
+          for f in ./*.exe ./*.blockmap ./mi-stable.yml SHA256SUMS-windows.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber

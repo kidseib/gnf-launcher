@@ -108,7 +108,7 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.blockmap
-            dist/*.yml
+            dist/mi-stable-linux.yml
             dist/SHA256SUMS-linux.txt
           if-no-files-found: error
           compression-level: 0
@@ -139,7 +139,7 @@ jobs:
               --title "Hydra More Integrations $RELEASE_TAG" \
               --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
           files=()
-          for f in ./*.AppImage ./*.deb ./*.blockmap ./*.yml SHA256SUMS-linux.txt; do
+          for f in ./*.AppImage ./*.deb ./*.blockmap ./mi-stable-linux.yml SHA256SUMS-linux.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber

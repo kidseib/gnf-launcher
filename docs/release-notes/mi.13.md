@@ -30,3 +30,10 @@ OAuth/WebDAV/SMB client; it works with folders already mounted or synchronized
 by the user's provider. Trusted remote plugin repositories, custom plugin HTML
 panels and additional core shops remain documented future work. See
 `mi.11.md` for the full inherited limitation list.
+
+## Release integrity
+
+The Windows and Linux jobs used to upload the same `builder-debug.yml`, which
+made the Windows checksum file stale after the Linux upload. Release assets and
+checksum files now include only the platform distributables and update metadata;
+build diagnostics are no longer published.
