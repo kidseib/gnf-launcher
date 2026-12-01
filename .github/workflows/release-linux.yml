@@ -68,8 +68,30 @@ jobs:
       - name: Build AppImage and deb
         run: yarn build:linux --publish never
 
-      - name: Packaged runtime smoke test
+      - name: Unpacked runtime smoke test
         run: xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked
+
+      # AppImage and deb are separate delivery formats. Drive the payload of
+      # each one so packaging, not only electron-builder's staging directory,
+      # is covered by the runtime check.
+      - name: AppImage runtime smoke test
+        run: |
+          appimage=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
+          if [ -z "$appimage" ]; then echo 'No AppImage was produced'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/appimage"
+          (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
+          xvfb-run -a node scripts/smoke-packaged-runtime.mjs \
+            --app "$RUNNER_TEMP/appimage/squashfs-root"
+
+      - name: deb runtime smoke test
+        run: |
+          deb=$(find dist -maxdepth 1 -name '*.deb' -print -quit)
+          if [ -z "$deb" ]; then echo 'No deb was produced'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/deb"
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/deb"
+          app_dir=$(find "$RUNNER_TEMP/deb/opt" -mindepth 1 -maxdepth 1 -type d -print -quit)
+          if [ -z "$app_dir" ]; then echo 'No application directory in deb'; exit 1; fi
+          xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app "$app_dir"
 
       - name: Prepare checksums
         run: |

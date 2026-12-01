@@ -47,6 +47,7 @@ import {
   onScreenshotGameClosed,
   onScreenshotGameStarted,
 } from "../screenshots";
+import { runFreeSaveSyncOnGameClose } from "../free-save-sync";
 
 export type EmulatorSessionSystem = EmulatorSystem | RetroArchPlatform;
 
@@ -442,6 +443,7 @@ const finalizeEmulatorSession = async (gameKey: string): Promise<void> => {
   };
 
   await gamesSublevel.put(gameKey, updated);
+  void runFreeSaveSyncOnGameClose(updated);
   await trophyWatcherFinished;
 
   if (session.system === "ps4") {

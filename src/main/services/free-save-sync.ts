@@ -10,8 +10,10 @@ import { Wine } from "@main/services/wine";
 import { isGameRunning } from "@main/services/game-running-state";
 import { updateGameRecord } from "@main/services/game-record-updater";
 import {
+  getFreeSaveSyncFolderPath,
   getFreeSaveSyncGameRoot,
-  SAVE_SYNC_FOLDER_NAME,
+  isFreeSaveSyncFolderAvailable,
+  prepareFreeSaveSyncFolder,
   validateBackupId,
 } from "./free-save-sync-layout";
 import type {
@@ -40,7 +42,7 @@ const getConfiguredFolder = async (): Promise<string | null> => {
   const preferences = await getPreferences();
   const selected = preferences?.saveSyncFolderPath;
   if (!selected) return null;
-  return path.join(selected, SAVE_SYNC_FOLDER_NAME);
+  return getFreeSaveSyncFolderPath(selected);
 };
 
 const ensureSyncFolder = async (folder: string) => {
@@ -235,7 +237,7 @@ const getOverview = async (
   const preferences = await getPreferences();
   const selectedFolder = preferences?.saveSyncFolderPath ?? null;
   const folder = selectedFolder
-    ? path.join(selectedFolder, SAVE_SYNC_FOLDER_NAME)
+    ? getFreeSaveSyncFolderPath(selectedFolder)
     : null;
   const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
   const backups = folder ? await listBackups(folder, shop, objectId) : [];
@@ -243,7 +245,7 @@ const getOverview = async (
   return {
     folderPath: folder,
     folderConfigured: Boolean(selectedFolder),
-    folderAvailable: folder ? fs.existsSync(folder) : false,
+    folderAvailable: isFreeSaveSyncFolderAvailable(selectedFolder),
     enabled: game?.freeSaveSyncEnabled === true,
     lastBackupAt: game?.freeSaveSyncLastAt
       ? new Date(game.freeSaveSyncLastAt).toISOString()
@@ -259,8 +261,7 @@ const getOverview = async (
 
 const selectFolder = async (rawFolderPath: string): Promise<void> => {
   const resolved = path.resolve(rawFolderPath);
-  const stats = await fsp.stat(resolved);
-  if (!stats.isDirectory()) throw new Error("save-sync/not-a-directory");
+  await prepareFreeSaveSyncFolder(resolved);
   const preferences = (await getPreferences()) ?? {};
   await db.put<string, UserPreferences>(
     levelKeys.userPreferences,

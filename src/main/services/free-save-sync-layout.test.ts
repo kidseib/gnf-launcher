@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import fsp from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 import {
   getFreeSaveSyncGameRoot,
+  isFreeSaveSyncFolderAvailable,
+  prepareFreeSaveSyncFolder,
+  SAVE_SYNC_FOLDER_NAME,
   validateBackupId,
 } from "./free-save-sync-layout.ts";
 
@@ -42,6 +47,37 @@ test("rejects object ids that would collapse the game root", () => {
       () => getFreeSaveSyncGameRoot(root, "itch", objectId),
       /invalid-game/
     );
+  }
+});
+
+test("creates the child folder for a fresh save-sync selection", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-save-sync-"));
+  try {
+    const folder = await prepareFreeSaveSyncFolder(root);
+
+    assert.equal(folder, path.join(root, SAVE_SYNC_FOLDER_NAME));
+    assert.equal((await fsp.stat(folder)).isDirectory(), true);
+    assert.equal(isFreeSaveSyncFolderAvailable(root), true);
+    assert.equal(
+      isFreeSaveSyncFolderAvailable(path.join(root, "missing")),
+      false
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects a selected save-sync path that is not a directory", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-save-sync-"));
+  const file = path.join(root, "not-a-directory");
+  await fsp.writeFile(file, "");
+  try {
+    await assert.rejects(
+      prepareFreeSaveSyncFolder(file),
+      /save-sync\/not-a-directory/
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
   }
 });
 

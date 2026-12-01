@@ -38,7 +38,6 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   applyLibraryGroupAction,
-  AuthPage,
   groupLibraryGames,
   removeDiacritics,
 } from "@shared";
@@ -515,13 +514,8 @@ export default function Library() {
   }, [updateLibrary]);
 
   const handleCreateCollectionButtonClick = useCallback(() => {
-    if (!userDetails) {
-      window.electron.openAuthWindow(AuthPage.SignIn);
-      return;
-    }
-
     setShowCreateCollectionModal(true);
-  }, [userDetails]);
+  }, []);
 
   useEffect(() => {
     if (!selectedCollectionId) return;
@@ -819,7 +813,6 @@ export default function Library() {
   }, [
     sortedLibrary,
     sortedHiddenGames,
-    userDetails,
     deferredSearchQuery,
     selectedCollectionId,
     effectiveCategory,

@@ -175,6 +175,8 @@ Private keys must never be committed or shipped in a package.
 ## Install, update and rollback
 
 - The previous version is staged as a rollback copy before replacement.
+- Installing an update stops the old plugin host after the package is committed;
+  the next import starts the new code and re-reads the new manifest permissions.
 - `Roll back` restores that copy and re-enables the plugin.
 - `Remove` deletes plugin code and its rollback copy. It does not remove games
   already imported into the library.

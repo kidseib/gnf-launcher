@@ -62,8 +62,9 @@ client can replicate them. Avoid editing them by hand.
 ## Automatic and offline behavior
 
 When a game with Save Sync enabled exits, Hydra takes an `After playing`
-snapshot in the background. A failure is logged and never interrupts playtime
-persistence. Because the folder is an ordinary directory, an offline laptop
+snapshot in the background. Emulator and LaunchBox session close uses the same
+hook, so emulated games are covered as well as native processes. A failure is
+logged and never interrupts playtime persistence. Because the folder is an ordinary directory, an offline laptop
 keeps writing locally and the sync client uploads when it reconnects. No queue
 or background daemon is owned by Hydra.
 

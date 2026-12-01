@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  AuthPage,
   applyLibraryGroupAction,
   getRemoveFilesTarget,
   isLibraryGameDownloading,
@@ -42,7 +41,6 @@ import {
   useDownload,
   useGameCollections,
   useToast,
-  useUserDetails,
   useLibrary,
   useLibraryGamePresentation,
   useSteamUninstallAction,
@@ -78,7 +76,6 @@ export function GameContextMenu({
 }: GameContextMenuProps) {
   const { t } = useTranslation("game_details");
   const { showSuccessToast, showErrorToast } = useToast();
-  const { userDetails } = useUserDetails();
   const group = useLibraryGamePresentation(game);
   const preferenceGame = group ?? game;
   const { library, updateLibrary } = useLibrary();
@@ -201,9 +198,9 @@ export function GameContextMenu({
   }, [visible]);
 
   useEffect(() => {
-    if (!visible || !userDetails) return;
+    if (!visible) return;
     void loadCollections();
-  }, [visible, loadCollections, userDetails]);
+  }, [visible, loadCollections]);
 
   useEffect(() => {
     if (!visible) return;
@@ -338,11 +335,6 @@ export function GameContextMenu({
       icon: <PlusIcon size={16} />,
       separator: collections.length > 0,
       onClick: () => {
-        if (!userDetails) {
-          window.electron.openAuthWindow(AuthPage.SignIn);
-          return;
-        }
-
         setShowCreateCollectionModal(true);
       },
       closeOnClick: false,

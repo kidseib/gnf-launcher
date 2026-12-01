@@ -1,9 +1,41 @@
+import fs from "node:fs";
+import fsp from "node:fs/promises";
 import path from "node:path";
 
 import type { GameShop } from "@types";
 
 export const SAVE_SYNC_FOLDER_NAME = "Hydra Save Sync";
 export const BACKUP_ID_PATTERN = /^\d{4}-\d{2}-\d{2}T[\d-]+Z$/;
+
+export const getFreeSaveSyncFolderPath = (selectedFolder: string) =>
+  path.join(path.resolve(selectedFolder), SAVE_SYNC_FOLDER_NAME);
+
+/**
+ * The selected folder may be a fresh cloud-drive directory. Create the Hydra
+ * child immediately so the first backup is not blocked by a missing directory.
+ */
+export const prepareFreeSaveSyncFolder = async (
+  selectedFolder: string
+): Promise<string> => {
+  const resolved = path.resolve(selectedFolder);
+  const stats = await fsp.stat(resolved);
+  if (!stats.isDirectory()) throw new Error("save-sync/not-a-directory");
+
+  const folder = getFreeSaveSyncFolderPath(resolved);
+  await fsp.mkdir(folder, { recursive: true });
+  const writable = await fsp
+    .access(folder, fs.constants.W_OK)
+    .then(() => true)
+    .catch(() => false);
+  if (!writable) throw new Error("save-sync/folder-not-writable");
+  return folder;
+};
+
+/** Availability means the selected parent is reachable; the child can be
+ * recreated on demand if a cloud client removed it. */
+export const isFreeSaveSyncFolderAvailable = (
+  selectedFolder: string | null | undefined
+) => Boolean(selectedFolder && fs.existsSync(selectedFolder));
 
 export const getFreeSaveSyncGameRoot = (
   folder: string,

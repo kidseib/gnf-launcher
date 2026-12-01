@@ -262,7 +262,13 @@ export class PluginService {
         throw new Error("plugin/unsigned-not-allowed");
       }
 
-      return await this.store.installFromDirectory(sourceDirectory, { trust });
+      const installed = await this.store.installFromDirectory(sourceDirectory, {
+        trust,
+      });
+      // The package files were replaced. Never let the next import reuse a
+      // host that still has the old code and manifest permissions in memory.
+      this.stopHost(installed.manifest.id);
+      return installed;
     } finally {
       if (temporaryDirectory) {
         await fsp.rm(temporaryDirectory, { recursive: true, force: true });
