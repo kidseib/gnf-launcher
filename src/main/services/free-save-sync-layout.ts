@@ -51,6 +51,21 @@ export const getFreeSaveSyncLudusaviName = (game: {
   return game.title?.trim() || game.objectId;
 };
 
+/** A stable Ludusavi custom-game key; display titles can collide or change. */
+export const getFreeSaveSyncOverrideKey = (game: {
+  shop: GameShop;
+  objectId: string;
+}) => `hydra:${game.shop}:${game.objectId}`;
+
+/** Use the explicit binding when present, otherwise the manifest lookup name. */
+export const resolveFreeSaveSyncLudusaviTarget = (
+  game: { shop: GameShop; objectId: string; title?: string | null },
+  customSavePath: string | null
+) =>
+  customSavePath
+    ? getFreeSaveSyncOverrideKey(game)
+    : getFreeSaveSyncLudusaviName(game);
+
 export const getFreeSaveSyncGameRoot = (
   folder: string,
   shop: GameShop,

@@ -62,12 +62,19 @@ const selectFreeSaveSyncFolder = async (
 const selectFreeSaveSyncSavePath = async (
   event: Electron.IpcMainInvokeEvent,
   shop: GameShop,
-  objectId: string
+  objectId: string,
+  kind: "file" | "folder"
 ) => {
   assertGameIdentity(event, shop, objectId);
+  if (kind !== "file" && kind !== "folder") {
+    throw new Error("save-sync/invalid-save-path-kind");
+  }
   const result = await dialog.showOpenDialog({
-    title: "Choose this game's save file or folder",
-    properties: ["openFile", "openDirectory"],
+    title:
+      kind === "file"
+        ? "Choose this game's save file"
+        : "Choose this game's save folder",
+    properties: [kind === "file" ? "openFile" : "openDirectory"],
   });
   if (result.canceled || result.filePaths.length === 0) {
     return FreeSaveSync.getOverview(shop, objectId);

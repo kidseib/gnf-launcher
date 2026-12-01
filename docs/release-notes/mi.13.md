@@ -9,11 +9,12 @@ itch, LaunchBox and emulator games.
   manifest lookup. Custom, itch and LaunchBox records now use their display
   title instead of an internal UUID or external store id, so automatic save
   detection can find games Ludusavi knows by name.
-- The game options Save Sync panel now offers **Choose save file or folder**
-  and **Use automatic detection**. The chosen path is stored in the local
-  Ludusavi config under the resolved game name, so manual backups, automatic
-  after-exit snapshots and restores all use the same source. Save paths are
-  checked for read/write access before being accepted.
+- The game options Save Sync panel now offers separate **Choose save file**
+  and **Choose save folder** actions plus **Use automatic detection**. The
+  chosen path is checked for read/write access and stored under a stable
+  `hydra:<shop>:<object id>` key, so duplicate titles and renames cannot share
+  or lose a binding. Manual backups, automatic after-exit snapshots and
+  restores all use the same resolved source.
 - Existing `mi.12` fixes remain: signed-out collection creation, prepared
   first-run sync folders, emulator after-exit sync, plugin host restart after
   updates and real-artifact runtime smoke tests in CI.

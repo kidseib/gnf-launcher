@@ -210,7 +210,8 @@ declare global {
     ) => Promise<FreeSaveSyncOverview>;
     selectFreeSaveSyncSavePath: (
       shop: GameShop,
-      objectId: string
+      objectId: string,
+      kind: "file" | "folder"
     ) => Promise<FreeSaveSyncOverview>;
     clearFreeSaveSyncSavePath: (
       shop: GameShop,

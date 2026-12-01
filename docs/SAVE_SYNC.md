@@ -20,9 +20,12 @@ Steam and Epic games are looked up in Ludusavi by store id. Custom, itch and
 LaunchBox records are looked up by display title, because their local ids are
 not Ludusavi manifest keys. If the title is not in the manifest, or an emulator
 stores saves somewhere unusual, use **Choose save file or folder** in the Save
-Sync panel. The path is checked for read/write access and stored in the local
-Ludusavi config for that game. **Use automatic detection** removes the override.
-All manual and automatic snapshots, plus restores, use the same resolved path.
+Sync panel: **Choose save file** for a single `.srm`/`.sav`/memory-card file,
+**Choose save folder** for a directory, or **Use automatic detection** to remove
+the override. The path is checked for read/write access and stored under a
+stable `hydra:<shop>:<object id>` key, so two games with the same title or a
+renamed game keep separate bindings. All manual and automatic snapshots, plus
+restores, use the same resolved source.
 
 The selected folder can be:
 

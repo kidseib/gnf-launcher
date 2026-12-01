@@ -7,8 +7,10 @@ import test from "node:test";
 import {
   getFreeSaveSyncGameRoot,
   getFreeSaveSyncLudusaviName,
+  getFreeSaveSyncOverrideKey,
   isFreeSaveSyncFolderAvailable,
   prepareFreeSaveSyncFolder,
+  resolveFreeSaveSyncLudusaviTarget,
   SAVE_SYNC_FOLDER_NAME,
   validateBackupId,
 } from "./free-save-sync-layout.ts";
@@ -122,6 +124,33 @@ test("looks up catalogue games by store id and local games by title", () => {
       title: "   ",
     }),
     "fallback-id"
+  );
+});
+
+test("binds custom paths to a stable game identity", () => {
+  const first = { shop: "custom" as const, objectId: "uuid-1", title: "Sonic" };
+  const second = {
+    shop: "custom" as const,
+    objectId: "uuid-2",
+    title: "Sonic",
+  };
+
+  assert.equal(getFreeSaveSyncOverrideKey(first), "hydra:custom:uuid-1");
+  assert.notEqual(
+    getFreeSaveSyncOverrideKey(first),
+    getFreeSaveSyncOverrideKey(second)
+  );
+  assert.equal(
+    resolveFreeSaveSyncLudusaviTarget(first, "C:\\saves\\sonic.srm"),
+    "hydra:custom:uuid-1"
+  );
+  assert.equal(resolveFreeSaveSyncLudusaviTarget(first, null), "Sonic");
+  assert.equal(
+    resolveFreeSaveSyncLudusaviTarget(
+      { shop: "steam", objectId: "730", title: "Counter-Strike 2" },
+      null
+    ),
+    "730"
   );
 });
 

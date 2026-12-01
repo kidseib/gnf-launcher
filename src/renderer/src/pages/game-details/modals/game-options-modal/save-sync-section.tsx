@@ -98,11 +98,15 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       "Synchronization folder updated"
     );
 
-  const chooseSavePath = () =>
+  const chooseSavePath = (kind: "file" | "folder") =>
     run(
       () =>
-        window.electron.selectFreeSaveSyncSavePath(game.shop, game.objectId),
-      "Save location updated"
+        window.electron.selectFreeSaveSyncSavePath(
+          game.shop,
+          game.objectId,
+          kind
+        ),
+      kind === "file" ? "Save file selected" : "Save folder selected"
     );
 
   const clearSavePath = () =>
@@ -220,7 +224,8 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           </small>
           <small>
             Custom, itch and emulator games often need an explicit save file or
-            folder. Hydra never guesses or overwrites one silently.
+            folder. Choose the file for a single save, or the folder for a
+            memory-card directory. Hydra never guesses or overwrites silently.
           </small>
         </div>
       </div>
@@ -230,10 +235,18 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           type="button"
           className="save-sync__button save-sync__button--secondary"
           disabled={isBusy}
-          onClick={() => void chooseSavePath()}
+          onClick={() => void chooseSavePath("file")}
+        >
+          Choose save file
+        </button>
+        <button
+          type="button"
+          className="save-sync__button save-sync__button--secondary"
+          disabled={isBusy}
+          onClick={() => void chooseSavePath("folder")}
         >
           <FileDirectoryIcon size={16} />
-          Choose save file or folder
+          Choose save folder
         </button>
         {overview?.customSavePath && (
           <button
