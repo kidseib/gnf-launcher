@@ -209,6 +209,8 @@ class Cdp {
 }
 
 const results = [];
+let runtimeCdp;
+let runtimeOutput = "";
 const check = (name, condition, detail) => {
   results.push({ name, ok: Boolean(condition), detail });
   console.log(
@@ -247,11 +249,12 @@ const main = async () => {
     }
   );
 
-  let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk.toString()));
-  child.stderr.on("data", (chunk) => (output += chunk.toString()));
+  runtimeOutput = "";
+  child.stdout.on("data", (chunk) => (runtimeOutput += chunk.toString()));
+  child.stderr.on("data", (chunk) => (runtimeOutput += chunk.toString()));
 
   let ws;
+  let cdp;
   try {
     const page = await waitForPageTarget(
       `http://127.0.0.1:${port}/json/list`,
@@ -263,9 +266,11 @@ const main = async () => {
       ws.once("open", resolve);
       ws.once("error", reject);
     });
-    const cdp = new Cdp(ws);
+    cdp = new Cdp(ws);
+    runtimeCdp = cdp;
     await cdp.send("Runtime.enable");
     await cdp.send("Page.enable");
+    await cdp.send("Log.enable");
 
     await cdp.waitFor(
       "document.readyState === 'complete' && Boolean(document.querySelector('.home__content, .catalogue, .library'))",
@@ -444,14 +449,63 @@ const main = async () => {
   const failed = results.filter((result) => !result.ok);
   if (failed.length > 0) {
     console.error(`\n${failed.length} runtime smoke check(s) failed.`);
-    console.error(output.split("\n").slice(-80).join("\n"));
+    console.error(runtimeOutput.split("\n").slice(-80).join("\n"));
     process.exit(1);
   }
 
   console.log(`\nAll ${results.length} runtime smoke checks passed.`);
 };
 
-main().catch((error) => {
+const printRuntimeDiagnostics = async (cdp, output) => {
+  if (cdp) {
+    try {
+      const diagnostics = await cdp.evaluate(`(async () => {
+        const result = {
+          hash: location.hash,
+          body: document.body?.innerText?.slice(0, 1500) ?? "",
+          homeError: document.querySelector('.home__error')?.textContent ?? null,
+          homeState: document.querySelector('.home__content')?.className ?? null,
+        };
+        try {
+          const response = await fetch('https://hydra-api-us-east-1.losbroxas.org/catalogue/hot');
+          result.api = { status: response.status, body: (await response.text()).slice(0, 300) };
+        } catch (error) {
+          result.api = { error: String(error?.message ?? error) };
+        }
+        try {
+          const data = await window.electron.hydraApi.get('/catalogue/hot', {
+            params: { take: 1, skip: 0, downloadSourceIds: [] },
+            needsAuth: false,
+          });
+          result.hydraApi = { ok: true, items: Array.isArray(data) ? data.length : null };
+        } catch (error) {
+          result.hydraApi = { ok: false, error: String(error?.message ?? error) };
+        }
+        return result;
+      })()`);
+      console.error("Renderer diagnostics:", JSON.stringify(diagnostics, null, 2));
+    } catch (error) {
+      console.error("Renderer diagnostics failed:", error.message);
+    }
+    const messages = cdp.events
+      .filter((event) =>
+        ["Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Log.entryAdded"].includes(
+          event.method
+        )
+      )
+      .slice(-20)
+      .map((event) => JSON.stringify(event.params).slice(0, 500));
+    if (messages.length) {
+      console.error("Renderer events:\n" + messages.join("\n"));
+    }
+  }
+  if (output.trim()) {
+    console.error("Application output (tail):\n" + output.split("\n").slice(-120).join("\n"));
+  }
+};
+
+main().catch(async (error) => {
   console.error("Runtime smoke test crashed:", error);
+  await printRuntimeDiagnostics(runtimeCdp, runtimeOutput);
   process.exit(1);
 });

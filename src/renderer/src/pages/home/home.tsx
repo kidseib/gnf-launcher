@@ -46,10 +46,18 @@ export default function Home() {
       setCurrentCatalogueCategory(category);
       setIsLoading(true);
 
-      const sources = (await levelDBService.values(
-        "downloadSources"
-      )) as DownloadSource[];
-      const downloadSources = orderBy(sources, "createdAt", "desc");
+      // Local metadata must never blank discovery. If the profile database is
+      // unavailable, Home still shows the service catalogue without source
+      // filters instead of replacing the page with an error.
+      let downloadSources: DownloadSource[] = [];
+      try {
+        const sources = (await levelDBService.values(
+          "downloadSources"
+        )) as DownloadSource[];
+        downloadSources = orderBy(sources, "createdAt", "desc");
+      } catch (error) {
+        logger.error("Failed to load download sources for Home", error);
+      }
 
       const params = {
         take: 12,
