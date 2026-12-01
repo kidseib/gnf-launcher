@@ -17,7 +17,7 @@ import {
   VideoIcon,
   ShieldCheckIcon,
 } from "@primer/octicons-react";
-import { Camera, Gamepad2, Wrench } from "lucide-react";
+import { Camera, Gamepad2, Puzzle, Wrench } from "lucide-react";
 import { SettingsContextGeneral } from "./settings-context-general";
 import { SettingsContextDownloads } from "./settings-context-downloads";
 import { SettingsContextDownloadSources } from "./settings-context-download-sources";
@@ -28,6 +28,7 @@ import { SettingsContextIntegrations } from "./settings-context-integrations";
 import { SettingsContextCompatibility } from "./settings-context-compatibility";
 import { SettingsContextBigPicture } from "./settings-context-big-picture";
 import { SettingsContextEmulation } from "./emulation/settings-context-emulation";
+import { SettingsPlugins } from "./settings-plugins";
 
 export default function Settings() {
   const { t } = useTranslation("settings");
@@ -76,6 +77,11 @@ export default function Settings() {
         id: "integrations" as const,
         label: t("integrations"),
         icon: <CloudIcon size={16} />,
+      },
+      {
+        id: "plugins" as const,
+        label: t("plugins"),
+        icon: <Puzzle size={16} />,
       },
       {
         id: "compatibility" as const,
@@ -142,6 +148,10 @@ export default function Settings() {
 
             if (selectedCategoryId === "integrations") {
               return <SettingsContextIntegrations />;
+            }
+
+            if (selectedCategoryId === "plugins") {
+              return <SettingsPlugins />;
             }
 
             if (selectedCategoryId === "compatibility") {

@@ -143,6 +143,8 @@ export interface ProviderImportStats {
   updated: number;
   /** Entries reported more than once by the provider within one enumeration. */
   duplicates: number;
+  /** Previously removed entries the user did not ask to restore. */
+  skipped: number;
 }
 
 export interface ProviderImportPlan {
@@ -181,7 +183,12 @@ export const planProviderImport = (
 
   const actions: ProviderImportAction[] = [];
   const actionByIdentity = new Map<string, number>();
-  const stats: ProviderImportStats = { added: 0, updated: 0, duplicates: 0 };
+  const stats: ProviderImportStats = {
+    added: 0,
+    updated: 0,
+    duplicates: 0,
+    skipped: 0,
+  };
 
   for (const game of incomingGames) {
     const identity = providerIdentityKey(game.shop, game.objectId);
@@ -200,6 +207,13 @@ export const planProviderImport = (
     }
 
     const existing = existingByIdentity.get(identity);
+
+    // Removing an entry is a local library decision. A later provider resync
+    // must not resurrect it; only an explicit user add may clear isDeleted.
+    if (existing?.game.isDeleted) {
+      stats.skipped += 1;
+      continue;
+    }
 
     if (existing) {
       actions.push({
@@ -239,7 +253,6 @@ export const mergeProviderGame = (
     objectId,
     title: title.length > 0 ? title : existing.title,
     iconUrl: incoming.iconUrl ?? existing.iconUrl,
-    isDeleted: false,
     ...(incoming.executablePath
       ? { executablePath: incoming.executablePath }
       : {}),

@@ -37,18 +37,17 @@ export const getCloudGameSettingsCategories = (
   legacyPurpose: "active" | "archive"
 ): GameSettingsCategoryId[] => {
   const categories: GameSettingsCategoryId[] = [];
-  const showHydra = availability.cloudSaveAccessAction !== "sign-in";
-  if (showHydra && availability.showCloudSaveV2Settings) {
-    categories.push("hydra_cloud");
-  }
-  const showLegacy = showHydra && availability.showLegacyCloudSaveSettings;
-  if (showLegacy && legacyPurpose === "active") {
-    categories.push("hydra_cloud_legacy");
-  }
+  // Paid Hydra Cloud is no longer a game settings destination. Games always
+  // get the free Save Sync category instead. Existing legacy save archives are
+  // still reachable for signed-in users so no purchased data is lost.
   if (availability.showEpicCloudSettings) {
     categories.push("epic_cloud");
   }
-  if (showLegacy && legacyPurpose === "archive") {
+  if (
+    availability.showLegacyCloudSaveSettings &&
+    legacyPurpose === "archive" &&
+    availability.cloudSaveAccessAction !== "sign-in"
+  ) {
     categories.push("hydra_cloud_legacy");
   }
   return categories;
@@ -71,18 +70,14 @@ export const getAvailableGameSettingsCategory = (
   category: GameSettingsCategoryId,
   availability: GameSettingsCategoryAvailability
 ): GameSettingsCategoryId => {
-  if (
-    category === "hydra_cloud" &&
-    (!availability.showCloudSaveV2Settings ||
-      availability.cloudSaveAccessAction !== "open")
-  ) {
-    return "general";
+  if (category === "hydra_cloud") {
+    return "save_sync";
   }
 
   if (
     category === "hydra_cloud_legacy" &&
     (!availability.showLegacyCloudSaveSettings ||
-      availability.cloudSaveAccessAction !== "open")
+      availability.cloudSaveAccessAction === "sign-in")
   ) {
     return "general";
   }

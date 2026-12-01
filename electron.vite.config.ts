@@ -81,6 +81,12 @@ export default defineConfig(({ mode }) => {
       build: {
         minify,
         sourcemap,
+        rollupOptions: {
+          input: {
+            index: resolve("src/main/index.ts"),
+            "plugin-host": resolve("src/main/plugin-host.ts"),
+          },
+        },
       },
       resolve: {
         alias: {

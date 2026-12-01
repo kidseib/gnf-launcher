@@ -86,23 +86,16 @@ export const mergeImportedProfileGame = (
     hasActiveSteamImport: remoteGame.hasActiveSteamImport === true,
     hasActiveEpicImport:
       remoteGame.hasActiveEpicImport ?? localGame.hasActiveEpicImport ?? false,
-    isDeleted: resolveLibraryIsDeleted(
-      localGame.isDeleted,
-      undefined,
-      remoteGame.hasActiveSteamImport === true,
-      remoteGame.hasActiveEpicImport === true
-    ),
+    isDeleted: resolveLibraryIsDeleted(localGame.isDeleted),
     hasManuallyUpdatedPlaytime:
       remoteGame.hasManuallyUpdatedPlaytime ??
       localGame.hasManuallyUpdatedPlaytime,
-    favorite: remoteGame.isFavorite ?? localGame.favorite,
-    isPinned: remoteGame.isPinned ?? localGame.isPinned,
-    collectionIds: remoteGame.collectionIds ?? localGame.collectionIds,
+    favorite: localGame.favorite ?? remoteGame.isFavorite ?? false,
+    isPinned: localGame.isPinned ?? remoteGame.isPinned ?? false,
+    collectionIds: localGame.collectionIds ?? remoteGame.collectionIds,
     collectionPositions: pickLibraryCollectionPositions(
-      Object.hasOwn(remoteGame, "collectionPositions")
-        ? remoteGame.collectionPositions
-        : localGame.collectionPositions,
-      remoteGame.collectionIds ?? localGame.collectionIds ?? []
+      localGame.collectionPositions ?? remoteGame.collectionPositions,
+      localGame.collectionIds ?? remoteGame.collectionIds ?? []
     ),
   };
 

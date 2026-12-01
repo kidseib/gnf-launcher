@@ -13,6 +13,7 @@ export type GameOptionsCategoryId =
   | "general"
   | "locations"
   | "assets"
+  | "save_sync"
   | "hydra_cloud"
   | "epic_cloud"
   | "hydra_cloud_legacy"

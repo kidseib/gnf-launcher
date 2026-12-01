@@ -84,6 +84,42 @@ export class Ludusavi {
     });
   }
 
+  public static async restoreGame(
+    _shop: GameShop,
+    objectId: string,
+    backupPath: string,
+    winePrefix?: string | null
+  ): Promise<LudusaviBackup> {
+    return new Promise((resolve, reject) => {
+      const args = [
+        "--config",
+        this.configPath,
+        "restore",
+        objectId,
+        "--api",
+        "--force",
+        "--no-cloud-sync",
+        "--path",
+        backupPath,
+      ];
+
+      if (winePrefix) args.push("--wine-prefix", winePrefix);
+
+      cp.execFile(
+        this.binaryPath,
+        args,
+        (err: cp.ExecFileException | null, stdout: string) => {
+          if (err) return reject(err);
+          try {
+            return resolve(JSON.parse(stdout) as LudusaviBackup);
+          } catch (error) {
+            return reject(error);
+          }
+        }
+      );
+    });
+  }
+
   public static async getBackupPreview(
     _shop: GameShop,
     objectId: string,

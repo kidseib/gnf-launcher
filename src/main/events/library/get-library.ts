@@ -201,8 +201,6 @@ registerEvent(
     getLibrary(includeConcealed ? "all" : "visible"),
   { jsonSafeResult: true }
 );
-registerEvent(
-  "getHiddenLibrary",
-  () => (HydraApi.isLoggedIn() ? getLibrary("hidden") : Promise.resolve([])),
-  { jsonSafeResult: true }
-);
+registerEvent("getHiddenLibrary", () => getLibrary("hidden"), {
+  jsonSafeResult: true,
+});

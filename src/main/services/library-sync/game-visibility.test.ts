@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import type { Game } from "@types";
 import {
   belongsToLibraryCollection,
+  isLocalOnlyLibraryShop,
   resetAccountScopedGameState,
+  shouldSyncLibraryPreferenceToAccount,
 } from "./game-visibility.ts";
 
 describe("account game visibility", () => {
@@ -39,18 +41,45 @@ describe("account game visibility", () => {
     });
   });
 
-  it("keeps a local custom game concealed across accounts", () => {
-    const game = {
-      shop: "custom",
-      objectId: "local-game",
-      remoteId: null,
-      isHiddenFromOthers: false,
-      isConcealed: true,
-      isDeleted: false,
-      title: "Homebrew",
-      playTimeInMilliseconds: 0,
-    } as Game;
+  it("keeps local-only game visibility across accounts", () => {
+    for (const shop of ["custom", "itch", "launchbox"] as const) {
+      const game = {
+        shop,
+        objectId: "local-game",
+        remoteId: null,
+        isHiddenFromOthers: true,
+        isConcealed: true,
+        isDeleted: false,
+        title: "Local game",
+        playTimeInMilliseconds: 0,
+      } as Game;
 
-    assert.equal(resetAccountScopedGameState(game).isConcealed, true);
+      const reset = resetAccountScopedGameState(game);
+      assert.equal(reset.isConcealed, true, shop);
+      assert.equal(reset.isHiddenFromOthers, true, shop);
+    }
+  });
+});
+
+describe("library preference ownership", () => {
+  it("treats imported providers as local-only", () => {
+    for (const shop of ["itch", "custom", "launchbox"] as const) {
+      assert.equal(isLocalOnlyLibraryShop(shop), true, shop);
+      assert.equal(
+        shouldSyncLibraryPreferenceToAccount(shop, true),
+        false,
+        shop
+      );
+    }
+
+    assert.equal(isLocalOnlyLibraryShop("steam"), false);
+    assert.equal(isLocalOnlyLibraryShop("epic"), false);
+  });
+
+  it("only syncs official stores while signed in", () => {
+    assert.equal(shouldSyncLibraryPreferenceToAccount("steam", true), true);
+    assert.equal(shouldSyncLibraryPreferenceToAccount("epic", true), true);
+    assert.equal(shouldSyncLibraryPreferenceToAccount("steam", false), false);
+    assert.equal(shouldSyncLibraryPreferenceToAccount("epic", false), false);
   });
 });

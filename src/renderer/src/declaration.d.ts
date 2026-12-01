@@ -9,6 +9,9 @@ import type {
   GameShop,
   ItchImportProgress,
   ItchImportResult,
+  InstalledPlugin,
+  PluginProviderImportResult,
+  PluginSettingValue,
   Steam250Game,
   DownloadProgress,
   SeedingStatus,
@@ -33,6 +36,7 @@ import type {
   UserAchievement,
   ComparedAchievements,
   LibraryGame,
+  GameCollection,
   GameRunning,
   TorBoxUser,
   Theme,
@@ -104,6 +108,7 @@ import type {
   RetroArchLocalBatteryCandidate,
   RetroArchLegacyBatteryCandidate,
   CloudSaveOverview,
+  FreeSaveSyncOverview,
   CloudSaveV2FileDetails,
   AchievementSouvenirSyncCleanupResult,
   AchievementSouvenirSyncDetails,
@@ -195,6 +200,34 @@ declare global {
     onCloudSaveAutomaticSync: (
       callback: (event: CloudSaveAutomaticSyncEvent) => void
     ) => () => void;
+    getFreeSaveSyncOverview: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<FreeSaveSyncOverview>;
+    selectFreeSaveSyncFolder: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<FreeSaveSyncOverview>;
+    createFreeSaveSyncBackup: (
+      shop: GameShop,
+      objectId: string,
+      label: string | null
+    ) => Promise<FreeSaveSyncOverview>;
+    restoreFreeSaveSyncBackup: (
+      shop: GameShop,
+      objectId: string,
+      backupId: string
+    ) => Promise<FreeSaveSyncOverview>;
+    deleteFreeSaveSyncBackup: (
+      shop: GameShop,
+      objectId: string,
+      backupId: string
+    ) => Promise<FreeSaveSyncOverview>;
+    setFreeSaveSyncEnabled: (
+      shop: GameShop,
+      objectId: string,
+      enabled: boolean
+    ) => Promise<FreeSaveSyncOverview>;
     getCloudSaveOverview: (
       objectId: string,
       shop: GameShop
@@ -432,7 +465,29 @@ declare global {
       title: string,
       platform?: string | null
     ) => Promise<void>;
-    importItchLibrary: (apiKey: string) => Promise<ItchImportResult | null>;
+    importItchLibrary: (
+      apiKey: string,
+      remember?: boolean
+    ) => Promise<ItchImportResult | null>;
+    hasStoredItchApiKey: () => Promise<boolean>;
+    clearStoredItchApiKey: () => Promise<void>;
+    getPlugins: () => Promise<InstalledPlugin[]>;
+    getPluginUnsignedSetting: () => Promise<boolean>;
+    setPluginUnsignedSetting: (allowUnsigned: boolean) => Promise<void>;
+    installPlugin: () => Promise<InstalledPlugin | null>;
+    installPluginFromFolder: () => Promise<InstalledPlugin | null>;
+    setPluginEnabled: (pluginId: string, enabled: boolean) => Promise<void>;
+    uninstallPlugin: (pluginId: string) => Promise<void>;
+    rollbackPlugin: (pluginId: string) => Promise<InstalledPlugin>;
+    setPluginSettings: (
+      pluginId: string,
+      values: Record<string, PluginSettingValue>
+    ) => Promise<Record<string, PluginSettingValue>>;
+    importPluginProvider: (
+      pluginId: string,
+      providerId: string
+    ) => Promise<PluginProviderImportResult>;
+    onPluginsUpdated: (cb: () => void) => () => void;
     cancelItchImport: () => Promise<boolean>;
     onItchImportProgress: (
       cb: (progress: ItchImportProgress) => void
@@ -526,6 +581,13 @@ declare global {
       objectId: string,
       collectionIds: string[]
     ) => Promise<void>;
+    getLibraryCollections: () => Promise<GameCollection[]>;
+    createLibraryCollection: (name: string) => Promise<GameCollection>;
+    renameLibraryCollection: (
+      id: string,
+      name: string
+    ) => Promise<GameCollection>;
+    deleteLibraryCollection: (id: string) => Promise<void>;
     setCollectionGameOrder: (
       collectionId: string,
       games: { shop: GameShop; objectId: string }[]

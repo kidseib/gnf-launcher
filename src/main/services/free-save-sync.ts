@@ -1,0 +1,308 @@
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+
+import { db, gamesSublevel, levelKeys } from "@main/level";
+import { logger } from "@main/services/logger";
+import { Ludusavi } from "@main/services/ludusavi";
+import { Wine } from "@main/services/wine";
+import { isGameRunning } from "@main/services/game-running-state";
+import { updateGameRecord } from "@main/services/game-record-updater";
+import {
+  getFreeSaveSyncGameRoot,
+  SAVE_SYNC_FOLDER_NAME,
+  validateBackupId,
+} from "./free-save-sync-layout";
+import type {
+  FreeSaveSyncBackup,
+  FreeSaveSyncOverview,
+  GameShop,
+  UserPreferences,
+} from "@types";
+
+interface BackupMetadata extends FreeSaveSyncBackup {
+  version: 1;
+  shop: GameShop;
+  objectId: string;
+  title: string;
+  hostname: string;
+  platform: string;
+  winePrefixPath: string | null;
+}
+
+const getPreferences = () =>
+  db.get<string, UserPreferences | null>(levelKeys.userPreferences, {
+    valueEncoding: "json",
+  });
+
+const getConfiguredFolder = async (): Promise<string | null> => {
+  const preferences = await getPreferences();
+  const selected = preferences?.saveSyncFolderPath;
+  if (!selected) return null;
+  return path.join(selected, SAVE_SYNC_FOLDER_NAME);
+};
+
+const ensureSyncFolder = async (folder: string) => {
+  await fsp.mkdir(folder, { recursive: true });
+  const writable = await fsp
+    .access(folder, fs.constants.W_OK)
+    .then(() => true)
+    .catch(() => false);
+  if (!writable) throw new Error("save-sync/folder-not-writable");
+};
+
+const gameRoot = getFreeSaveSyncGameRoot;
+
+const readMetadata = async (
+  directory: string
+): Promise<BackupMetadata | null> => {
+  try {
+    const parsed = JSON.parse(
+      await fsp.readFile(path.join(directory, "metadata.json"), "utf8")
+    ) as Partial<BackupMetadata>;
+    if (
+      parsed.version !== 1 ||
+      typeof parsed.id !== "string" ||
+      typeof parsed.createdAt !== "string" ||
+      typeof parsed.fileCount !== "number" ||
+      typeof parsed.totalBytes !== "number"
+    ) {
+      return null;
+    }
+    return parsed as BackupMetadata;
+  } catch {
+    return null;
+  }
+};
+
+const toSummary = (metadata: BackupMetadata): FreeSaveSyncBackup => ({
+  id: metadata.id,
+  createdAt: metadata.createdAt,
+  label: metadata.label,
+  fileCount: metadata.fileCount,
+  totalBytes: metadata.totalBytes,
+  hostname: metadata.hostname,
+  platform: metadata.platform,
+});
+
+const listBackups = async (
+  folder: string,
+  shop: GameShop,
+  objectId: string
+): Promise<FreeSaveSyncBackup[]> => {
+  const root = gameRoot(folder, shop, objectId);
+  let entries;
+  try {
+    entries = await fsp.readdir(root, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const backups: FreeSaveSyncBackup[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    try {
+      validateBackupId(entry.name);
+    } catch {
+      continue;
+    }
+    const metadata = await readMetadata(path.join(root, entry.name));
+    if (metadata) backups.push(toSummary(metadata));
+  }
+  return backups.sort((left, right) => right.id.localeCompare(left.id));
+};
+
+const countBackupFiles = (
+  backup: Awaited<ReturnType<typeof Ludusavi.backupGame>>
+) =>
+  Object.values(backup.games).reduce(
+    (total, game) => total + Object.keys(game.files).length,
+    0
+  );
+
+const createBackup = async (
+  shop: GameShop,
+  objectId: string,
+  label: string | null,
+  options: { quiet?: boolean; allowWhileRunning?: boolean } = {}
+): Promise<FreeSaveSyncBackup> => {
+  const folder = await getConfiguredFolder();
+  if (!folder) throw new Error("save-sync/folder-not-configured");
+  if (!options.allowWhileRunning && isGameRunning(objectId, shop)) {
+    throw new Error("save-sync/game-running");
+  }
+  await ensureSyncFolder(folder);
+
+  const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
+  if (!game) throw new Error("game/not-found-local");
+  const winePrefix = Wine.getEffectivePrefixPath(game.winePrefixPath, objectId);
+  const id = new Date().toISOString().replace(/[:.]/g, "-");
+  const directory = path.join(gameRoot(folder, shop, objectId), id);
+  await fsp.mkdir(directory, { recursive: true });
+
+  try {
+    const result = await Ludusavi.backupGame(
+      shop,
+      objectId,
+      directory,
+      winePrefix
+    );
+    const fileCount = countBackupFiles(result);
+    if (fileCount === 0) {
+      throw new Error("save-sync/no-saves");
+    }
+
+    const metadata: BackupMetadata = {
+      version: 1,
+      id,
+      createdAt: new Date().toISOString(),
+      label: label?.trim().slice(0, 200) || "Manual backup",
+      fileCount,
+      totalBytes: result.overall.processedBytes,
+      hostname: os.hostname(),
+      platform: process.platform,
+      shop,
+      objectId,
+      title: game.title,
+      winePrefixPath: winePrefix ?? null,
+    };
+    await fsp.writeFile(
+      path.join(directory, "metadata.json"),
+      JSON.stringify(metadata, null, 2)
+    );
+    await updateGameRecord(levelKeys.game(shop, objectId), {
+      freeSaveSyncLastAt: new Date(metadata.createdAt),
+    });
+    return toSummary(metadata);
+  } catch (error) {
+    await fsp.rm(directory, { recursive: true, force: true }).catch(() => {});
+    if (!options.quiet) logger.warn("Free save sync backup failed", error);
+    throw error;
+  }
+};
+
+const restoreBackup = async (
+  shop: GameShop,
+  objectId: string,
+  backupId: string
+): Promise<FreeSaveSyncBackup> => {
+  const folder = await getConfiguredFolder();
+  if (!folder) throw new Error("save-sync/folder-not-configured");
+  if (isGameRunning(objectId, shop)) throw new Error("save-sync/game-running");
+  const id = validateBackupId(backupId);
+  const directory = path.join(gameRoot(folder, shop, objectId), id);
+  const metadata = await readMetadata(directory);
+  if (!metadata) throw new Error("save-sync/backup-not-found");
+
+  // Always keep the current state before overwriting anything. If the current
+  // save set is empty (fresh install), there is nothing to protect.
+  await createBackup(shop, objectId, "Before restore", { quiet: true }).catch(
+    (error) => {
+      if (!(error instanceof Error) || !error.message.includes("no-saves")) {
+        throw error;
+      }
+    }
+  );
+
+  const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
+  // Snapshot metadata records the source prefix for diagnostics. Restoring
+  // must target this machine's prefix so a cross-OS snapshot still works.
+  const winePrefix = Wine.getEffectivePrefixPath(
+    game?.winePrefixPath,
+    objectId
+  );
+  await Ludusavi.restoreGame(shop, objectId, directory, winePrefix);
+  return toSummary(metadata);
+};
+
+const deleteBackup = async (
+  shop: GameShop,
+  objectId: string,
+  backupId: string
+): Promise<void> => {
+  const folder = await getConfiguredFolder();
+  if (!folder) throw new Error("save-sync/folder-not-configured");
+  const id = validateBackupId(backupId);
+  const directory = path.join(gameRoot(folder, shop, objectId), id);
+  await fsp.rm(directory, { recursive: true, force: true });
+};
+
+const getOverview = async (
+  shop: GameShop,
+  objectId: string
+): Promise<FreeSaveSyncOverview> => {
+  const preferences = await getPreferences();
+  const selectedFolder = preferences?.saveSyncFolderPath ?? null;
+  const folder = selectedFolder
+    ? path.join(selectedFolder, SAVE_SYNC_FOLDER_NAME)
+    : null;
+  const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
+  const backups = folder ? await listBackups(folder, shop, objectId) : [];
+
+  return {
+    folderPath: folder,
+    folderConfigured: Boolean(selectedFolder),
+    folderAvailable: folder ? fs.existsSync(folder) : false,
+    enabled: game?.freeSaveSyncEnabled === true,
+    lastBackupAt: game?.freeSaveSyncLastAt
+      ? new Date(game.freeSaveSyncLastAt).toISOString()
+      : (backups[0]?.createdAt ?? null),
+    backups,
+    gameRunning: isGameRunning(objectId, shop),
+    nativeCloudWarning:
+      shop === "steam" || shop === "epic"
+        ? "Your Steam or Epic client may also sync this game. Keep only one save system enabled for it."
+        : null,
+  };
+};
+
+const selectFolder = async (rawFolderPath: string): Promise<void> => {
+  const resolved = path.resolve(rawFolderPath);
+  const stats = await fsp.stat(resolved);
+  if (!stats.isDirectory()) throw new Error("save-sync/not-a-directory");
+  const preferences = (await getPreferences()) ?? {};
+  await db.put<string, UserPreferences>(
+    levelKeys.userPreferences,
+    { ...preferences, saveSyncFolderPath: resolved },
+    { valueEncoding: "json" }
+  );
+};
+
+const setEnabled = async (
+  shop: GameShop,
+  objectId: string,
+  enabled: boolean
+) => {
+  await updateGameRecord(levelKeys.game(shop, objectId), {
+    freeSaveSyncEnabled: enabled,
+  });
+};
+
+/**
+ * Called after a game exits. Never allowed to interrupt shutdown or playtime
+ * persistence: an unavailable sync folder just skips this snapshot.
+ */
+export const runFreeSaveSyncOnGameClose = async (game: {
+  shop: GameShop;
+  objectId: string;
+  freeSaveSyncEnabled?: boolean;
+}) => {
+  if (!game.freeSaveSyncEnabled) return;
+  try {
+    await createBackup(game.shop, game.objectId, "After playing", {
+      allowWhileRunning: true,
+    });
+  } catch (error) {
+    logger.warn("Free save sync on game close failed", error);
+  }
+};
+
+export const FreeSaveSync = {
+  getOverview,
+  selectFolder,
+  setEnabled,
+  createBackup,
+  restoreBackup,
+  deleteBackup,
+};

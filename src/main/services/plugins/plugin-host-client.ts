@@ -1,0 +1,252 @@
+import { utilityProcess, type UtilityProcess } from "electron";
+
+export interface PluginHostMessage {
+  type: "ready" | "log" | "invoke" | "enumerate-result" | "fatal";
+  requestId?: string;
+  method?: string;
+  params?: unknown;
+  ok?: boolean;
+  result?: unknown;
+  error?: string;
+  level?: "info" | "warn" | "error";
+  message?: string;
+  providers?: string[];
+  games?: unknown;
+}
+
+export interface PluginHostCallbacks {
+  onLog?: (level: "info" | "warn" | "error", message: string) => void;
+  invoke: (method: string, params: unknown) => Promise<unknown>;
+}
+
+const START_TIMEOUT_MS = 10_000;
+const ENUMERATE_TIMEOUT_MS = 60_000;
+
+export class PluginHostClient {
+  private child: UtilityProcess | null = null;
+  private readyPromise: Promise<string[]> | null = null;
+  private pending = new Map<
+    string,
+    { resolve: (games: unknown) => void; reject: (error: Error) => void }
+  >();
+  private requestSequence = 0;
+  private fatalError: string | null = null;
+  private startReject: ((error: Error) => void) | null = null;
+  private generation = 0;
+
+  constructor(
+    private readonly hostPath: string,
+    private readonly pluginDirectory: string,
+    private readonly callbacks: PluginHostCallbacks
+  ) {}
+
+  get activeProviders(): string[] {
+    return this.providers;
+  }
+
+  private providers: string[] = [];
+
+  private getPluginId() {
+    return this.pluginDirectory.split(/[\\/]/).pop() ?? this.pluginDirectory;
+  }
+
+  start(): Promise<string[]> {
+    if (this.readyPromise) return this.readyPromise;
+    this.fatalError = null;
+
+    const generation = this.generation;
+    this.readyPromise = new Promise<string[]>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        // A stopped host may have been replaced by a newer generation. Only the
+        // generation that owns this timer can stop the current child.
+        if (this.generation !== generation) return;
+        reject(new Error("plugin/host-start-timeout"));
+        this.stop();
+      }, START_TIMEOUT_MS);
+
+      let settled = false;
+      this.startReject = reject;
+      const settle = (error: Error | null, providers?: string[]) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.startReject = null;
+        if (error) reject(error);
+        else resolve(providers ?? []);
+      };
+
+      let child: UtilityProcess;
+      try {
+        child = utilityProcess.fork(this.hostPath, [this.pluginDirectory], {
+          serviceName: `hydra-plugin-${this.getPluginId()}`,
+          stdio: "pipe",
+          env: {
+            ...process.env,
+            HYDRA_PLUGIN_HOST: "1",
+          },
+        });
+        this.child = child;
+      } catch (error) {
+        settle(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
+
+      child.stdout?.on("data", (data: Buffer) => {
+        this.callbacks.onLog?.(
+          "info",
+          `[plugin:${this.getPluginId()}] ${data.toString().trim()}`
+        );
+      });
+      child.stderr?.on("data", (data: Buffer) => {
+        this.callbacks.onLog?.(
+          "warn",
+          `[plugin:${this.getPluginId()}] ${data.toString().trim()}`
+        );
+      });
+
+      child.on("message", (message: unknown) => {
+        if (this.child !== child) return;
+        this.handleMessage(message as PluginHostMessage, settle);
+      });
+
+      child.on("exit", (code) => {
+        // A deliberately stopped host can exit after its replacement starts.
+        // Only the current child may tear down current state.
+        if (this.child !== child) return;
+        const error = `plugin/host-exited:${code ?? "unknown"}`;
+        this.fatalError = error;
+        this.callbacks.onLog?.("error", error);
+        this.rejectPendingRequests(error);
+        settle(new Error(error));
+        this.child = null;
+        this.readyPromise = null;
+        this.providers = [];
+      });
+    });
+
+    return this.readyPromise;
+  }
+
+  private handleMessage(
+    message: PluginHostMessage,
+    settle: (error: Error | null, providers?: string[]) => void
+  ) {
+    if (!message || typeof message !== "object") return;
+
+    switch (message.type) {
+      case "ready":
+        this.providers = Array.isArray(message.providers)
+          ? message.providers.filter(
+              (provider): provider is string => typeof provider === "string"
+            )
+          : [];
+        settle(null, this.providers);
+        return;
+
+      case "fatal":
+        this.fatalError = message.error ?? "plugin/host-fatal";
+        settle(new Error(this.fatalError));
+        return;
+
+      case "log":
+        this.callbacks.onLog?.(
+          message.level ?? "info",
+          `[plugin:${this.getPluginId()}] ${message.message ?? ""}`
+        );
+        return;
+
+      case "invoke": {
+        const requestId = message.requestId;
+        if (!requestId) return;
+        void this.callbacks
+          .invoke(message.method ?? "", message.params)
+          .then((result) => {
+            this.post({
+              type: "invoke-result",
+              requestId,
+              ok: true,
+              result,
+            });
+          })
+          .catch((error: unknown) => {
+            this.post({
+              type: "invoke-result",
+              requestId,
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          });
+        return;
+      }
+
+      case "enumerate-result": {
+        const request = message.requestId
+          ? this.pending.get(message.requestId)
+          : undefined;
+        if (!request || !message.requestId) return;
+        this.pending.delete(message.requestId);
+        if (message.ok) request.resolve(message.games);
+        else
+          request.reject(new Error(message.error ?? "plugin/enumerate-failed"));
+        return;
+      }
+    }
+  }
+
+  private post(message: unknown) {
+    this.child?.postMessage(message);
+  }
+
+  async enumerate(providerId: string): Promise<unknown> {
+    if (this.fatalError) throw new Error(this.fatalError);
+    await this.start();
+
+    const requestId = `${this.getPluginId()}:${++this.requestSequence}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId);
+        // A plugin that never settles is consuming its process; stop it so a
+        // stuck provider cannot accumulate runaway CPU or memory.
+        this.stop();
+        reject(new Error("plugin/enumerate-timeout"));
+      }, ENUMERATE_TIMEOUT_MS);
+
+      this.pending.set(requestId, {
+        resolve: (games) => {
+          clearTimeout(timer);
+          resolve(games);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      this.post({ type: "enumerate", requestId, providerId });
+    });
+  }
+
+  private rejectPendingRequests(reason: string) {
+    for (const request of this.pending.values()) {
+      request.reject(new Error(reason));
+    }
+    this.pending.clear();
+  }
+
+  stop() {
+    this.generation += 1;
+    const child = this.child;
+    this.child = null;
+    this.readyPromise = null;
+    this.providers = [];
+    this.startReject?.(new Error("plugin/host-stopped"));
+    this.startReject = null;
+    this.rejectPendingRequests("plugin/host-stopped");
+    if (!child) return;
+    try {
+      child.postMessage({ type: "shutdown" });
+    } catch {
+      // The host is already gone.
+    }
+    setTimeout(() => child.kill(), 500);
+  }
+}

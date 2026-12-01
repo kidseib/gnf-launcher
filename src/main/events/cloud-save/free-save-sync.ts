@@ -1,0 +1,127 @@
+import { dialog } from "electron";
+
+import { FreeSaveSync } from "@main/services/free-save-sync";
+import type { GameShop } from "@types";
+import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
+import { registerEvent } from "../register-event";
+
+const CORE_SHOPS: readonly GameShop[] = [
+  "steam",
+  "epic",
+  "itch",
+  "custom",
+  "launchbox",
+];
+
+const assertGameIdentity = (
+  event: Electron.IpcMainInvokeEvent,
+  shop: unknown,
+  objectId: unknown
+): void => {
+  assertTrustedRendererSender(event, {
+    errorMessage: "save-sync-ipc-untrusted",
+  });
+  if (!CORE_SHOPS.includes(shop as GameShop)) {
+    throw new Error("save-sync/invalid-shop");
+  }
+  if (
+    typeof objectId !== "string" ||
+    objectId.length === 0 ||
+    objectId.length > 500
+  ) {
+    throw new Error("save-sync/invalid-game");
+  }
+};
+
+const getFreeSaveSyncOverview = (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
+const selectFreeSaveSyncFolder = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  const result = await dialog.showOpenDialog({
+    title: "Choose a save synchronization folder",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (result.canceled || result.filePaths.length === 0) {
+    return FreeSaveSync.getOverview(shop, objectId);
+  }
+  await FreeSaveSync.selectFolder(result.filePaths[0]!);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
+const createFreeSaveSyncBackup = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string,
+  label: string | null
+) => {
+  assertGameIdentity(event, shop, objectId);
+  await FreeSaveSync.createBackup(
+    shop,
+    objectId,
+    typeof label === "string" ? label : null
+  );
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
+const restoreFreeSaveSyncBackup = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string,
+  backupId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  await FreeSaveSync.restoreBackup(shop, objectId, backupId);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
+const deleteFreeSaveSyncBackup = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string,
+  backupId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  await FreeSaveSync.deleteBackup(shop, objectId, backupId);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
+const setFreeSaveSyncEnabled = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string,
+  enabled: boolean
+) => {
+  assertGameIdentity(event, shop, objectId);
+  await FreeSaveSync.setEnabled(shop, objectId, enabled === true);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
+registerEvent("getFreeSaveSyncOverview", getFreeSaveSyncOverview, {
+  jsonSafeResult: true,
+});
+registerEvent("selectFreeSaveSyncFolder", selectFreeSaveSyncFolder, {
+  jsonSafeResult: true,
+});
+registerEvent("createFreeSaveSyncBackup", createFreeSaveSyncBackup, {
+  jsonSafeResult: true,
+});
+registerEvent("restoreFreeSaveSyncBackup", restoreFreeSaveSyncBackup, {
+  jsonSafeResult: true,
+});
+registerEvent("deleteFreeSaveSyncBackup", deleteFreeSaveSyncBackup, {
+  jsonSafeResult: true,
+});
+registerEvent("setFreeSaveSyncEnabled", setFreeSaveSyncEnabled, {
+  jsonSafeResult: true,
+});

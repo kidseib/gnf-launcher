@@ -66,7 +66,7 @@ describe("game options category selection", () => {
         showEpicCloudSettings: false,
         showDownloadSettings: true,
       }),
-      "general"
+      "save_sync"
     );
     assert.equal(
       getAvailableGameSettingsCategory("hydra_cloud_legacy", {
@@ -80,7 +80,7 @@ describe("game options category selection", () => {
     );
   });
 
-  it("falls back when cloud access is lost", () => {
+  it("routes paid Cloud entry points to free Save Sync", () => {
     assert.equal(
       getAvailableGameSettingsCategory("hydra_cloud", {
         cloudSaveAccessAction: "paywall",
@@ -89,7 +89,7 @@ describe("game options category selection", () => {
         showEpicCloudSettings: false,
         showDownloadSettings: true,
       }),
-      "general"
+      "save_sync"
     );
   });
 
@@ -132,7 +132,7 @@ describe("game options category selection", () => {
     );
   });
 
-  it("places Epic after active Hydra Cloud and before legacy archives", () => {
+  it("keeps Epic and read-only legacy archives, without paid Cloud tabs", () => {
     const availability = {
       cloudSaveAccessAction: "open" as const,
       showCloudSaveV2Settings: true,
@@ -141,7 +141,6 @@ describe("game options category selection", () => {
       showDownloadSettings: true,
     };
     assert.deepEqual(getCloudGameSettingsCategories(availability, "archive"), [
-      "hydra_cloud",
       "epic_cloud",
       "hydra_cloud_legacy",
     ]);
@@ -150,12 +149,26 @@ describe("game options category selection", () => {
         { ...availability, showCloudSaveV2Settings: false },
         "active"
       ),
-      ["hydra_cloud_legacy", "epic_cloud"]
+      ["epic_cloud"]
     );
     assert.deepEqual(
       getCloudGameSettingsCategories(
         { ...availability, cloudSaveAccessAction: "sign-in" },
         "archive"
+      ),
+      ["epic_cloud"]
+    );
+    assert.deepEqual(
+      getCloudGameSettingsCategories(
+        { ...availability, cloudSaveAccessAction: "paywall" },
+        "archive"
+      ),
+      ["epic_cloud", "hydra_cloud_legacy"]
+    );
+    assert.deepEqual(
+      getCloudGameSettingsCategories(
+        { ...availability, cloudSaveAccessAction: "paywall" },
+        "active"
       ),
       ["epic_cloud"]
     );

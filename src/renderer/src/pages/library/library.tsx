@@ -36,8 +36,13 @@ import {
   SyncIcon,
 } from "@primer/octicons-react";
 import { useTranslation } from "react-i18next";
-import { AuthPage, groupLibraryGames, removeDiacritics } from "@shared";
-import { GameCollection, LibraryGame } from "@types";
+import {
+  applyLibraryGroupAction,
+  AuthPage,
+  groupLibraryGames,
+  removeDiacritics,
+} from "@shared";
+import { GameCollection, LibraryGame, LibraryGamePresentation } from "@types";
 import {
   Button,
   ConfirmationModal,
@@ -59,6 +64,7 @@ import {
   type SortOption,
   type ViewMode,
 } from "./library-display-menu";
+import { LibraryBulkMenu } from "./library-bulk-menu";
 import { CategoryFilter, LibraryCategory } from "./category-filter";
 import { LibraryFiltersMenu } from "./library-filters-menu";
 import { LibraryGamesSkeleton } from "./library-games-skeleton";
@@ -121,7 +127,6 @@ import "./library.scss";
 
 const FAVORITES_COLLECTION_ID = "__favorites__";
 const HIDDEN_COLLECTION_ID = "__hidden__";
-const EMPTY_HIDDEN_GAMES: LibraryGame[] = [];
 const GAP = 16;
 const LARGE_CARD_ESTIMATED_HEIGHT = 300;
 const FALLBACK_ITEM_WIDTH = 150;
@@ -180,55 +185,36 @@ export default function Library() {
   const { showErrorToast, showSuccessToast } = useToast();
   const { userDetails } = useUserDetails();
   const accountId = userDetails?.id ?? null;
-  const activeAccountIdRef = useRef(accountId);
-  activeAccountIdRef.current = accountId;
-  const [hiddenGamesState, setHiddenGamesState] = useState<{
-    ownerId: string | null;
-    games: LibraryGame[];
-  }>({ ownerId: null, games: [] });
-  const hiddenGames =
-    accountId && hiddenGamesState.ownerId === accountId
-      ? hiddenGamesState.games
-      : EMPTY_HIDDEN_GAMES;
+  const [hiddenGames, setHiddenGames] = useState<LibraryGame[]>([]);
   const [hiddenGamesLoadFailed, setHiddenGamesLoadFailed] = useState(false);
   const [hiddenGamesLoading, setHiddenGamesLoading] = useState(true);
+  const hiddenRequestRef = useRef(0);
   const updateHiddenGames = useCallback(async () => {
-    if (!accountId) {
-      setHiddenGamesState({ ownerId: null, games: [] });
-      setHiddenGamesLoading(false);
-      return;
-    }
+    const request = ++hiddenRequestRef.current;
     try {
       const games = await window.electron.getHiddenLibrary();
-      if (activeAccountIdRef.current === accountId) {
-        setHiddenGamesState({ ownerId: accountId, games });
+      if (hiddenRequestRef.current === request) {
+        setHiddenGames(games);
         setHiddenGamesLoadFailed(false);
       }
     } catch {
-      if (activeAccountIdRef.current === accountId) {
+      if (hiddenRequestRef.current === request) {
         setHiddenGamesLoadFailed(true);
       }
     } finally {
-      if (activeAccountIdRef.current === accountId) {
+      if (hiddenRequestRef.current === request) {
         setHiddenGamesLoading(false);
       }
     }
-  }, [accountId]);
+  }, []);
 
   const retryHiddenGames = useCallback(async () => {
     setHiddenGamesLoading(true);
     await window.electron.refreshLibraryAssets().catch(() => {});
-    if (activeAccountIdRef.current === accountId) {
-      await Promise.allSettled([updateLibrary(), updateHiddenGames()]);
-    }
-  }, [accountId, updateLibrary, updateHiddenGames]);
+    await Promise.allSettled([updateLibrary(), updateHiddenGames()]);
+  }, [updateLibrary, updateHiddenGames]);
   useEffect(() => {
-    if (accountId) {
-      void updateHiddenGames();
-    } else {
-      setHiddenGamesState({ ownerId: null, games: [] });
-      setHiddenGamesLoadFailed(false);
-    }
+    void updateHiddenGames();
   }, [accountId, updateHiddenGames]);
   const {
     collections,
@@ -277,6 +263,8 @@ export default function Library() {
   const [showCreateCollectionModal, setShowCreateCollectionModal] =
     useState(false);
   const [showAddGameModal, setShowAddGameModal] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [showBulkRemoveModal, setShowBulkRemoveModal] = useState(false);
   const { isScanSupported, isScanning, openScanModal } = useScanGames();
 
   const [storedFilters] = useState(() =>
@@ -538,10 +526,7 @@ export default function Library() {
   useEffect(() => {
     if (!selectedCollectionId) return;
     if (selectedCollectionId === FAVORITES_COLLECTION_ID) return;
-    if (selectedCollectionId === HIDDEN_COLLECTION_ID) {
-      if (!userDetails) handleCollectionSelect(null);
-      return;
-    }
+    if (selectedCollectionId === HIDDEN_COLLECTION_ID) return;
 
     if (hasLoadedCollections) {
       const hasCollection = collections.some(
@@ -655,23 +640,14 @@ export default function Library() {
       const knownKeys = new Set(
         [...library, ...hiddenGames].map(getLibraryGameOrderKey)
       );
-      const hasCurrentHiddenGames =
-        !accountId ||
-        (hiddenGamesState.ownerId === accountId && !hiddenGamesLoadFailed);
-      const nextOrder = hasCurrentHiddenGames
-        ? order.filter((key) => knownKeys.has(key))
-        : order;
+      const nextOrder = hiddenGamesLoadFailed
+        ? order
+        : order.filter((key) => knownKeys.has(key));
 
       setCustomOrder(nextOrder);
       writeLibraryCustomOrder(localStorage, accountId, nextOrder);
     },
-    [
-      library,
-      hiddenGames,
-      hiddenGamesState.ownerId,
-      hiddenGamesLoadFailed,
-      accountId,
-    ]
+    [library, hiddenGames, hiddenGamesLoadFailed, accountId]
   );
 
   const handleSortChange = useCallback((nextSortBy: SortOption) => {
@@ -795,9 +771,7 @@ export default function Library() {
   const filteredLibrary = useMemo(() => {
     let filtered =
       selectedCollectionId === HIDDEN_COLLECTION_ID
-        ? userDetails
-          ? sortedHiddenGames
-          : []
+        ? sortedHiddenGames
         : sortedLibrary;
 
     if (selectedCollectionId) {
@@ -855,6 +829,75 @@ export default function Library() {
     showInstalledOnly,
   ]);
 
+  const bulkMembers = useMemo(() => {
+    const members = new Map<string, LibraryGame>();
+    for (const game of filteredLibrary) {
+      const groupMembers = (game as LibraryGamePresentation).members ?? [
+        game as LibraryGame,
+      ];
+      for (const member of groupMembers) {
+        members.set(`${member.shop}:${member.objectId}`, member);
+      }
+    }
+    return [...members.values()];
+  }, [filteredLibrary]);
+
+  const runBulkAction = async (
+    action: (game: LibraryGame) => Promise<unknown>,
+    successMessage: string
+  ) => {
+    if (bulkBusy || bulkMembers.length === 0) return;
+    setBulkBusy(true);
+    try {
+      await applyLibraryGroupAction(bulkMembers, action);
+      await Promise.allSettled([updateLibrary(), updateHiddenGames()]);
+      showSuccessToast(successMessage);
+    } catch {
+      showErrorToast(
+        "Some games could not be updated. The successful changes were kept."
+      );
+    } finally {
+      setBulkBusy(false);
+      setShowBulkRemoveModal(false);
+    }
+  };
+
+  const hideBulkGames = () =>
+    runBulkAction(
+      (game) =>
+        window.electron.setGameVisibility(
+          game.shop,
+          game.objectId,
+          "isConcealed",
+          true
+        ),
+      `${bulkMembers.length} games hidden. Find them under Hidden games.`
+    );
+
+  const unhideBulkGames = () =>
+    runBulkAction(
+      (game) =>
+        window.electron.setGameVisibility(
+          game.shop,
+          game.objectId,
+          "isConcealed",
+          false
+        ),
+      `${bulkMembers.length} games restored to the library.`
+    );
+
+  const favoriteBulkGames = () =>
+    runBulkAction(
+      (game) => window.electron.addGameToFavorites(game.shop, game.objectId),
+      `${bulkMembers.length} games added to favorites.`
+    );
+
+  const removeBulkGames = () =>
+    runBulkAction(
+      (game) => window.electron.removeGameFromLibrary(game.shop, game.objectId),
+      `${bulkMembers.length} games removed from the library. Installed files were kept.`
+    );
+
   useEffect(() => {
     if (uniquePlatforms.length === 0 || selectedPlatforms.length === 0) return;
 
@@ -879,9 +922,8 @@ export default function Library() {
         name: t("favorites"),
         gamesCount: favoritesCount,
       },
-      ...(userDetails &&
-      (groupedHiddenGames.length > 0 ||
-        selectedCollectionId === HIDDEN_COLLECTION_ID)
+      ...(groupedHiddenGames.length > 0 ||
+      selectedCollectionId === HIDDEN_COLLECTION_ID
         ? [
             {
               id: HIDDEN_COLLECTION_ID,
@@ -904,7 +946,6 @@ export default function Library() {
     groupedHiddenGames,
     selectedCollectionId,
     t,
-    userDetails,
   ]);
 
   const columnsCount = useMemo(
@@ -1192,8 +1233,8 @@ export default function Library() {
 
   const hasGames =
     library.length > 0 ||
-    (Boolean(userDetails) && hiddenGames.length > 0) ||
-    (selectedCollectionId === HIDDEN_COLLECTION_ID && Boolean(userDetails));
+    hiddenGames.length > 0 ||
+    selectedCollectionId === HIDDEN_COLLECTION_ID;
   const showControls = hasGames || Boolean(userDetails);
   const hasNoFilteredGames = filteredLibrary.length === 0;
   const isHiddenCollectionSelected =
@@ -1272,6 +1313,17 @@ export default function Library() {
           )}
 
           <div className="library__actions">
+            {showControls && filteredLibrary.length > 0 && (
+              <LibraryBulkMenu
+                count={bulkMembers.length}
+                isHiddenView={isHiddenCollectionSelected}
+                isBusy={bulkBusy}
+                onHide={() => void hideBulkGames()}
+                onUnhide={() => void unhideBulkGames()}
+                onFavorite={() => void favoriteBulkGames()}
+                onRemove={() => setShowBulkRemoveModal(true)}
+              />
+            )}
             {showControls && (
               <LibraryDisplayMenu
                 sortBy={sortBy}
@@ -1480,6 +1532,17 @@ export default function Library() {
           onCollectionContextMenu={openCollectionContextMenu}
         />
       )}
+
+      <ConfirmationModal
+        visible={showBulkRemoveModal}
+        title="Remove games from your library?"
+        descriptionText={`${bulkMembers.length} games will be removed from Hydra's library. Installed files, saves, achievements and store ownership are not changed. They can be imported again later.`}
+        confirmButtonLabel="Remove from library"
+        cancelButtonLabel={t("cancel", { ns: "sidebar" })}
+        confirmButtonTheme="danger"
+        onClose={() => setShowBulkRemoveModal(false)}
+        onConfirm={() => void removeBulkGames()}
+      />
 
       <ConfirmationModal
         visible={showResetCustomOrderModal}

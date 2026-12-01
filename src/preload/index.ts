@@ -7,6 +7,9 @@ import type {
   SystemPowerAction,
   GameShop,
   ItchImportProgress,
+  InstalledPlugin,
+  PluginProviderImportResult,
+  PluginSettingValue,
   DownloadProgress,
   UserPreferences,
   ScreenshotInputStatus,
@@ -64,6 +67,7 @@ import type {
   CloudSaveAutomaticSyncEvent,
   CloudSaveConflictResolution,
   CloudSaveOverview,
+  FreeSaveSyncOverview,
   RetroArchLocalBatteryCandidate,
   RetroArchLegacyBatteryCandidate,
   CloudSaveV2FileDetails,
@@ -203,6 +207,62 @@ contextBridge.exposeInMainWorld("electron", {
     return () =>
       ipcRenderer.removeListener("on-cloud-save-automatic-sync", listener);
   },
+  getFreeSaveSyncOverview: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "getFreeSaveSyncOverview",
+      shop,
+      objectId
+    ) as Promise<FreeSaveSyncOverview>,
+  selectFreeSaveSyncFolder: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "selectFreeSaveSyncFolder",
+      shop,
+      objectId
+    ) as Promise<FreeSaveSyncOverview>,
+  createFreeSaveSyncBackup: (
+    shop: GameShop,
+    objectId: string,
+    label: string | null
+  ) =>
+    ipcRenderer.invoke(
+      "createFreeSaveSyncBackup",
+      shop,
+      objectId,
+      label
+    ) as Promise<FreeSaveSyncOverview>,
+  restoreFreeSaveSyncBackup: (
+    shop: GameShop,
+    objectId: string,
+    backupId: string
+  ) =>
+    ipcRenderer.invoke(
+      "restoreFreeSaveSyncBackup",
+      shop,
+      objectId,
+      backupId
+    ) as Promise<FreeSaveSyncOverview>,
+  deleteFreeSaveSyncBackup: (
+    shop: GameShop,
+    objectId: string,
+    backupId: string
+  ) =>
+    ipcRenderer.invoke(
+      "deleteFreeSaveSyncBackup",
+      shop,
+      objectId,
+      backupId
+    ) as Promise<FreeSaveSyncOverview>,
+  setFreeSaveSyncEnabled: (
+    shop: GameShop,
+    objectId: string,
+    enabled: boolean
+  ) =>
+    ipcRenderer.invoke(
+      "setFreeSaveSyncEnabled",
+      shop,
+      objectId,
+      enabled
+    ) as Promise<FreeSaveSyncOverview>,
   getCloudSaveOverview: (objectId: string, shop: GameShop) =>
     ipcRenderer.invoke(
       "getCloudSaveOverview",
@@ -1120,8 +1180,12 @@ contextBridge.exposeInMainWorld("electron", {
     title: string,
     platform?: string | null
   ) => ipcRenderer.invoke("addGameToLibrary", shop, objectId, title, platform),
-  importItchLibrary: (apiKey: string) =>
-    ipcRenderer.invoke("importItchLibrary", apiKey),
+  importItchLibrary: (apiKey: string, remember = false) =>
+    ipcRenderer.invoke("importItchLibrary", apiKey, remember),
+  hasStoredItchApiKey: () =>
+    ipcRenderer.invoke("hasStoredItchApiKey") as Promise<boolean>,
+  clearStoredItchApiKey: () =>
+    ipcRenderer.invoke("clearStoredItchApiKey") as Promise<void>,
   cancelItchImport: () => ipcRenderer.invoke("cancelItchImport"),
   onItchImportProgress: (cb: (progress: ItchImportProgress) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, progress: unknown) =>
@@ -1132,6 +1196,45 @@ contextBridge.exposeInMainWorld("electron", {
   },
   openItchGame: (objectId: string) =>
     ipcRenderer.invoke("openItchGame", objectId),
+  getPlugins: () =>
+    ipcRenderer.invoke("getPlugins") as Promise<InstalledPlugin[]>,
+  getPluginUnsignedSetting: () =>
+    ipcRenderer.invoke("getPluginUnsignedSetting") as Promise<boolean>,
+  setPluginUnsignedSetting: (allowUnsigned: boolean) =>
+    ipcRenderer.invoke(
+      "setPluginUnsignedSetting",
+      allowUnsigned
+    ) as Promise<void>,
+  installPlugin: () =>
+    ipcRenderer.invoke("installPlugin") as Promise<InstalledPlugin | null>,
+  installPluginFromFolder: () =>
+    ipcRenderer.invoke(
+      "installPluginFromFolder"
+    ) as Promise<InstalledPlugin | null>,
+  setPluginEnabled: (pluginId: string, enabled: boolean) =>
+    ipcRenderer.invoke("setPluginEnabled", pluginId, enabled) as Promise<void>,
+  uninstallPlugin: (pluginId: string) =>
+    ipcRenderer.invoke("uninstallPlugin", pluginId) as Promise<void>,
+  rollbackPlugin: (pluginId: string) =>
+    ipcRenderer.invoke("rollbackPlugin", pluginId) as Promise<InstalledPlugin>,
+  setPluginSettings: (
+    pluginId: string,
+    values: Record<string, PluginSettingValue>
+  ) =>
+    ipcRenderer.invoke("setPluginSettings", pluginId, values) as Promise<
+      Record<string, PluginSettingValue>
+    >,
+  importPluginProvider: (pluginId: string, providerId: string) =>
+    ipcRenderer.invoke(
+      "importPluginProvider",
+      pluginId,
+      providerId
+    ) as Promise<PluginProviderImportResult>,
+  onPluginsUpdated: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on("on-plugins-updated", listener);
+    return () => ipcRenderer.removeListener("on-plugins-updated", listener);
+  },
   addCustomGameToLibrary: (
     title: string,
     executablePath: string,
@@ -1241,6 +1344,13 @@ contextBridge.exposeInMainWorld("electron", {
     collectionIds: string[]
   ) =>
     ipcRenderer.invoke("assignGameToCollection", shop, objectId, collectionIds),
+  getLibraryCollections: () => ipcRenderer.invoke("getLibraryCollections"),
+  createLibraryCollection: (name: string) =>
+    ipcRenderer.invoke("createLibraryCollection", name),
+  renameLibraryCollection: (id: string, name: string) =>
+    ipcRenderer.invoke("renameLibraryCollection", id, name),
+  deleteLibraryCollection: (id: string) =>
+    ipcRenderer.invoke("deleteLibraryCollection", id),
   setCollectionGameOrder: (
     collectionId: string,
     games: { shop: GameShop; objectId: string }[]

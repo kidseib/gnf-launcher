@@ -1,0 +1,318 @@
+import type { GameShop } from "../../types/game.types.js";
+import {
+  PLUGIN_SDK_VERSION,
+  type PluginManifest,
+  type PluginPermission,
+  type PluginProviderManifest,
+  type PluginSettingDefinition,
+  type PluginSettingOption,
+} from "./types.js";
+import {
+  PLUGIN_SETTING_KEY_PATTERN,
+  isValidPluginSettingValue,
+} from "./settings.js";
+
+export const PLUGIN_ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
+export const PLUGIN_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+export const PLUGIN_ENTRY_PATTERN = /^[A-Za-z0-9._/-]+\.(?:js|cjs)$/;
+
+const SHOPS: readonly GameShop[] = [
+  "steam",
+  "epic",
+  "itch",
+  "custom",
+  "launchbox",
+];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const optionalString = (
+  value: unknown,
+  field: string,
+  maxLength: number
+): string | undefined => {
+  if (value === undefined) return undefined;
+  if (
+    typeof value !== "string" ||
+    value.length === 0 ||
+    value.length > maxLength
+  ) {
+    throw new Error(`plugin/manifest-invalid:${field}`);
+  }
+  return value;
+};
+
+export const isPluginPermission = (
+  value: unknown
+): value is PluginPermission => {
+  if (typeof value !== "string") return false;
+  if (value === "library:read" || value === "credentials:own") return true;
+  if (value === "ui:settings-panel") return true;
+  if (value.startsWith("library:import:")) {
+    return SHOPS.includes(value.slice("library:import:".length) as GameShop);
+  }
+  if (value.startsWith("network:https:")) {
+    const host = value.slice("network:https:".length);
+    return (
+      host.length > 0 &&
+      host.length <= 253 &&
+      !host.includes("/") &&
+      !host.includes("\\") &&
+      !host.includes("*") &&
+      !host.includes(" ")
+    );
+  }
+  return false;
+};
+
+const validateSettingOptions = (
+  value: unknown,
+  settingKey: string
+): PluginSettingOption[] => {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 50) {
+    throw new Error(`plugin/manifest-invalid:setting-options:${settingKey}`);
+  }
+  const options = value.map((option) => {
+    if (
+      !isRecord(option) ||
+      Object.keys(option).some((key) => key !== "value" && key !== "label") ||
+      typeof option.value !== "string" ||
+      option.value.length === 0 ||
+      option.value.length > 200 ||
+      typeof option.label !== "string" ||
+      option.label.length === 0 ||
+      option.label.length > 200
+    ) {
+      throw new Error(`plugin/manifest-invalid:setting-options:${settingKey}`);
+    }
+    return { value: option.value, label: option.label };
+  });
+  if (new Set(options.map((option) => option.value)).size !== options.length) {
+    throw new Error(`plugin/manifest-invalid:setting-options:${settingKey}`);
+  }
+  return options;
+};
+
+const validateSetting = (value: unknown): PluginSettingDefinition => {
+  if (!isRecord(value)) throw new Error("plugin/manifest-invalid:settings");
+  const allowedKeys = [
+    "key",
+    "label",
+    "description",
+    "type",
+    "default",
+    "options",
+  ];
+  if (Object.keys(value).some((key) => !allowedKeys.includes(key))) {
+    throw new Error("plugin/manifest-invalid:setting-field");
+  }
+  if (
+    typeof value.key !== "string" ||
+    !PLUGIN_SETTING_KEY_PATTERN.test(value.key)
+  ) {
+    throw new Error("plugin/manifest-invalid:setting-key");
+  }
+  if (
+    typeof value.label !== "string" ||
+    value.label.trim().length === 0 ||
+    value.label.length > 120
+  ) {
+    throw new Error(`plugin/manifest-invalid:setting-label:${value.key}`);
+  }
+  if (!["text", "boolean", "select"].includes(value.type as string)) {
+    throw new Error(`plugin/manifest-invalid:setting-type:${value.key}`);
+  }
+
+  const setting: PluginSettingDefinition = {
+    key: value.key,
+    label: value.label.trim(),
+    type: value.type as PluginSettingDefinition["type"],
+  };
+  if (value.description !== undefined) {
+    if (
+      typeof value.description !== "string" ||
+      value.description.length === 0 ||
+      value.description.length > 500
+    ) {
+      throw new Error(
+        `plugin/manifest-invalid:setting-description:${value.key}`
+      );
+    }
+    setting.description = value.description;
+  }
+  if (setting.type === "select") {
+    setting.options = validateSettingOptions(value.options, setting.key);
+  } else if (value.options !== undefined) {
+    throw new Error(`plugin/manifest-invalid:setting-options:${setting.key}`);
+  }
+  if (value.default !== undefined) {
+    if (!isValidPluginSettingValue(setting, value.default)) {
+      throw new Error(`plugin/manifest-invalid:setting-default:${setting.key}`);
+    }
+    setting.default = value.default;
+  } else if (setting.type === "select") {
+    setting.default = setting.options![0]!.value;
+  }
+  return setting;
+};
+
+const validateProvider = (
+  value: unknown,
+  pluginId: string
+): PluginProviderManifest => {
+  if (!isRecord(value)) throw new Error("plugin/manifest-invalid:providers");
+  if (typeof value.id !== "string" || !PLUGIN_ID_PATTERN.test(value.id)) {
+    throw new Error("plugin/manifest-invalid:provider-id");
+  }
+  if (typeof value.name !== "string" || value.name.trim().length === 0) {
+    throw new Error("plugin/manifest-invalid:provider-name");
+  }
+  if (
+    typeof value.shop !== "string" ||
+    !SHOPS.includes(value.shop as GameShop)
+  ) {
+    throw new Error("plugin/manifest-invalid:provider-shop");
+  }
+  if (!pluginId.startsWith("org.") && !pluginId.startsWith("gg.")) {
+    // Reverse-DNS only; this also keeps ids usable as folder names.
+    throw new Error("plugin/manifest-invalid:id");
+  }
+  return {
+    id: value.id,
+    name: value.name.trim(),
+    shop: value.shop as GameShop,
+  };
+};
+
+/**
+ * Validates a package manifest. Unknown top-level keys are rejected so a
+ * manifest cannot smuggle future capabilities a current host would ignore.
+ */
+export const parsePluginManifest = (value: unknown): PluginManifest => {
+  if (!isRecord(value)) throw new Error("plugin/manifest-invalid:root");
+
+  const allowedKeys = [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "sdkVersion",
+    "description",
+    "author",
+    "homepage",
+    "entry",
+    "permissions",
+    "providers",
+    "settings",
+  ];
+  if (Object.keys(value).some((key) => !allowedKeys.includes(key))) {
+    throw new Error("plugin/manifest-invalid:unknown-field");
+  }
+
+  if (value.schemaVersion !== 1) {
+    throw new Error("plugin/manifest-invalid:schema-version");
+  }
+  if (typeof value.id !== "string" || !PLUGIN_ID_PATTERN.test(value.id)) {
+    throw new Error("plugin/manifest-invalid:id");
+  }
+  if (!value.id.startsWith("org.") && !value.id.startsWith("gg.")) {
+    throw new Error("plugin/manifest-invalid:id");
+  }
+  if (typeof value.name !== "string" || value.name.trim().length === 0) {
+    throw new Error("plugin/manifest-invalid:name");
+  }
+  if (
+    typeof value.version !== "string" ||
+    !PLUGIN_VERSION_PATTERN.test(value.version)
+  ) {
+    throw new Error("plugin/manifest-invalid:version");
+  }
+  if (value.sdkVersion !== PLUGIN_SDK_VERSION) {
+    throw new Error("plugin/manifest-incompatible-sdk");
+  }
+  if (
+    typeof value.entry !== "string" ||
+    !PLUGIN_ENTRY_PATTERN.test(value.entry) ||
+    value.entry.startsWith("/") ||
+    value.entry.split("/").some((part) => part === ".." || part === ".")
+  ) {
+    throw new Error("plugin/manifest-invalid:entry");
+  }
+  if (!Array.isArray(value.permissions)) {
+    throw new Error("plugin/manifest-invalid:permissions");
+  }
+  const permissions = value.permissions.map((permission) => {
+    if (!isPluginPermission(permission)) {
+      throw new Error("plugin/manifest-invalid:permission");
+    }
+    return permission;
+  });
+  if (new Set(permissions).size !== permissions.length) {
+    throw new Error("plugin/manifest-invalid:duplicate-permission");
+  }
+
+  const providers = Array.isArray(value.providers)
+    ? value.providers.map((provider) =>
+        validateProvider(provider, value.id as string)
+      )
+    : [];
+  if (
+    new Set(providers.map((provider) => provider.id)).size !== providers.length
+  ) {
+    throw new Error("plugin/manifest-invalid:duplicate-provider");
+  }
+  for (const provider of providers) {
+    if (!permissions.includes(`library:import:${provider.shop}`)) {
+      throw new Error("plugin/manifest-invalid:provider-permission");
+    }
+  }
+
+  if (value.settings !== undefined && !Array.isArray(value.settings)) {
+    throw new Error("plugin/manifest-invalid:settings");
+  }
+  const settings = Array.isArray(value.settings)
+    ? value.settings.map(validateSetting)
+    : [];
+  if (settings.length > 24) {
+    throw new Error("plugin/manifest-invalid:settings");
+  }
+  if (
+    new Set(settings.map((setting) => setting.key)).size !== settings.length
+  ) {
+    throw new Error("plugin/manifest-invalid:duplicate-setting");
+  }
+  if (settings.length > 0 && !permissions.includes("ui:settings-panel")) {
+    throw new Error("plugin/manifest-invalid:setting-permission");
+  }
+
+  return {
+    schemaVersion: 1,
+    id: value.id,
+    name: value.name.trim(),
+    version: value.version,
+    sdkVersion: value.sdkVersion,
+    description: optionalString(value.description, "description", 500),
+    author: optionalString(value.author, "author", 120),
+    homepage: optionalString(value.homepage, "homepage", 500),
+    entry: value.entry,
+    permissions,
+    ...(providers.length > 0 ? { providers } : {}),
+    ...(settings.length > 0 ? { settings } : {}),
+  };
+};
+
+/** Compares `major.minor.patch` and ignores prerelease suffixes. */
+export const comparePluginVersions = (left: string, right: string): number => {
+  const parse = (version: string) => {
+    const core = version.split("-")[0] ?? version;
+    return core.split(".").map((part) => Number(part));
+  };
+  const a = parse(left);
+  const b = parse(right);
+  for (let index = 0; index < 3; index += 1) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+};

@@ -3,6 +3,7 @@ import "./itch-library";
 import "./add-game-to-favorites";
 import "./add-game-to-library";
 import "./assign-game-to-collection";
+import "./library-collections";
 import "./change-game-playtime";
 import "./cleanup-unused-assets";
 import "./clear-new-download-options";

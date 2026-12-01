@@ -36,7 +36,9 @@ const findExecutableInDirectory = async (directory) => {
     "Hydra.exe",
   ];
   const entries = await fs.readdir(directory, { withFileTypes: true });
-  const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
 
   for (const name of preferred) {
     const match = files.find(
@@ -46,7 +48,11 @@ const findExecutableInDirectory = async (directory) => {
   }
 
   // Fall back to a large executable, skipping helpers such as chrome-sandbox.
-  const skipped = new Set(["chrome-sandbox", "chrome_crashpad_handler", "elevate.exe"]);
+  const skipped = new Set([
+    "chrome-sandbox",
+    "chrome_crashpad_handler",
+    "elevate.exe",
+  ]);
   for (const name of files) {
     if (skipped.has(name)) continue;
     const candidate = path.join(directory, name);
@@ -494,15 +500,20 @@ const printRuntimeDiagnostics = async (cdp, output) => {
         }
         return result;
       })()`);
-      console.error("Renderer diagnostics:", JSON.stringify(diagnostics, null, 2));
+      console.error(
+        "Renderer diagnostics:",
+        JSON.stringify(diagnostics, null, 2)
+      );
     } catch (error) {
       console.error("Renderer diagnostics failed:", error.message);
     }
     const messages = cdp.events
       .filter((event) =>
-        ["Runtime.consoleAPICalled", "Runtime.exceptionThrown", "Log.entryAdded"].includes(
-          event.method
-        )
+        [
+          "Runtime.consoleAPICalled",
+          "Runtime.exceptionThrown",
+          "Log.entryAdded",
+        ].includes(event.method)
       )
       .slice(-20)
       .map((event) => JSON.stringify(event.params).slice(0, 500));
@@ -511,7 +522,9 @@ const printRuntimeDiagnostics = async (cdp, output) => {
     }
   }
   if (output.trim()) {
-    console.error("Application output (tail):\n" + output.split("\n").slice(-120).join("\n"));
+    console.error(
+      "Application output (tail):\n" + output.split("\n").slice(-120).join("\n")
+    );
   }
 };
 

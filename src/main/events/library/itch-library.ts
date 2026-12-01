@@ -1,6 +1,11 @@
-import { dialog } from "electron";
-import path from "node:path";
 import { WindowManager, logger } from "@main/services";
+import { ensureButlerExecutable } from "@main/services/itch/butler-manager";
+import {
+  clearStoredItchApiKey,
+  hasStoredItchApiKey,
+  readStoredItchApiKey,
+  storeItchApiKey,
+} from "@main/services/itch/itch-credentials";
 import {
   importItchLibraryWithButler,
   isItchObjectId,
@@ -13,62 +18,80 @@ import { registerEvent } from "../register-event";
 
 let activeImport: AbortController | null = null;
 
-registerEvent("importItchLibrary", async (event, key: unknown) => {
-  assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
+registerEvent(
+  "importItchLibrary",
+  async (event, key: unknown, remember: unknown) => {
+    assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
 
-  const apiKey =
-    typeof key === "string" && key.length <= 1024 ? key.trim() : "";
+    const typedKey =
+      typeof key === "string" && key.length <= 1024 ? key.trim() : "";
+    const apiKey = typedKey || readStoredItchApiKey() || "";
 
-  if (!apiKey) throw new Error("Enter an itch.io API key and try again.");
-  if (activeImport) throw new Error("An itch.io import is already running.");
+    if (!apiKey) throw new Error("Enter an itch.io API key and try again.");
+    if (activeImport) throw new Error("An itch.io import is already running.");
 
-  const selection = await dialog.showOpenDialog({
-    title: "Select the official itch.io Butler executable",
-    properties: ["openFile"],
-  });
+    const controller = new AbortController();
+    activeImport = controller;
 
-  if (selection.canceled) return null;
+    try {
+      // Idempotent, and it guarantees the import never writes a legacy key.
+      const executable = await ensureButlerExecutable();
+      await runItchLegacyMigration();
 
-  const executable = selection.filePaths[0];
+      const result = await importItchLibraryWithButler({
+        apiKey,
+        butlerExecutable: executable,
+        signal: controller.signal,
+        onProgress: (progress) =>
+          WindowManager.sendToAppWindows("on-itch-import-progress", progress),
+      });
 
-  if (!executable || !/^butler(?:\.exe)?$/i.test(path.basename(executable))) {
-    throw new Error("Select butler or butler.exe from itch.io.");
-  }
+      if (remember === true && typedKey) {
+        await storeItchApiKey(typedKey).catch((error) => {
+          logger.warn("[itch] could not store the API key securely", error);
+        });
+      }
 
-  const controller = new AbortController();
-  activeImport = controller;
+      return {
+        added: result.added,
+        updated: result.updated,
+        owned: result.owned,
+        installed: result.installed,
+        usedStoredKey: !typedKey,
+      };
+    } catch (error) {
+      if (controller.signal.aborted) {
+        logger.info("[itch] import cancelled by the user");
+        return null;
+      }
 
-  try {
-    // Idempotent, and it guarantees the import never writes a legacy key.
-    await runItchLegacyMigration();
-
-    const result = await importItchLibraryWithButler({
-      apiKey,
-      butlerExecutable: executable,
-      signal: controller.signal,
-      onProgress: (progress) =>
-        WindowManager.sendToAppWindows("on-itch-import-progress", progress),
-    });
-
-    return {
-      added: result.added,
-      updated: result.updated,
-      owned: result.owned,
-      installed: result.installed,
-    };
-  } catch (error) {
-    if (controller.signal.aborted) {
-      logger.info("[itch] import cancelled by the user");
-      return null;
+      logger.error("[itch] import failed", error);
+      const message = error instanceof Error ? error.message : "";
+      if (message.startsWith("itch-butler")) {
+        throw new Error(
+          "Could not install the official itch.io Butler automatically. Check your connection and try again."
+        );
+      }
+      if (message.includes("itch-login")) {
+        throw new Error("That itch.io API key was not accepted.");
+      }
+      throw new Error(
+        "Could not import itch.io games. Check your API key and connection, then try again."
+      );
+    } finally {
+      activeImport = null;
     }
-
-    logger.error("[itch] import failed", error);
-    throw new Error(
-      "Could not import itch.io games. Check Butler, your API key, and your connection."
-    );
-  } finally {
-    activeImport = null;
   }
+);
+
+registerEvent("hasStoredItchApiKey", async (event) => {
+  assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
+  return hasStoredItchApiKey();
+});
+
+registerEvent("clearStoredItchApiKey", async (event) => {
+  assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
+  await clearStoredItchApiKey();
 });
 
 registerEvent("cancelItchImport", async (event) => {

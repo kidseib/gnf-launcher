@@ -249,6 +249,63 @@ test("Epic merge preserves Hydra runtime, preferences, installs and achievement 
   assert.equal(result.unlockedAchievementCount, 2);
   assert.equal(result.epicImportScope?.connectionId, connectionId);
 });
+test("local preferences and collection membership survive a stale remote snapshot", async () => {
+  const f = fixture();
+  f.local.set(key, {
+    ...game,
+    isConcealed: true,
+    isPinned: true,
+    collectionIds: ["local-collection"],
+    collectionPositions: { "local-collection": 1 },
+  });
+  f.state.remote = [
+    {
+      ...remote,
+      isFavorite: false,
+      isConcealed: false,
+      isPinned: false,
+      isHiddenFromOthers: false,
+      collectionIds: ["stale-remote-collection"],
+      collectionPositions: { "stale-remote-collection": 1 },
+    } as unknown as typeof remote,
+  ];
+
+  assert.equal(await f.merge(), true);
+  const result = f.local.get(key)!;
+  assert.equal(result.favorite, true);
+  assert.equal(result.isConcealed, true);
+  assert.equal(result.isPinned, true);
+  assert.deepEqual(result.collectionIds, ["local-collection"]);
+  assert.equal(result.collectionPositions?.["local-collection"], 1);
+});
+
+test("legacy records without preference fields adopt the remote values", async () => {
+  const f = fixture();
+  const legacy = { ...game };
+  delete legacy.favorite;
+  f.local.set(key, legacy);
+  f.state.remote = [
+    {
+      ...remote,
+      isFavorite: true,
+      isPinned: true,
+      isConcealed: true,
+      isHiddenFromOthers: true,
+      collectionIds: ["remote-collection"],
+      collectionPositions: { "remote-collection": 2 },
+    } as unknown as typeof remote,
+  ];
+
+  assert.equal(await f.merge(), true);
+  const result = f.local.get(key)!;
+  assert.equal(result.favorite, true);
+  assert.equal(result.isPinned, true);
+  assert.equal(result.isConcealed, true);
+  assert.equal(result.isHiddenFromOthers, true);
+  assert.deepEqual(result.collectionIds, ["remote-collection"]);
+  assert.equal(result.collectionPositions?.["remote-collection"], 2);
+});
+
 test("confirmed removal restores deletion even with historical Hydra time, without deleting data", async () => {
   const f = fixture();
   f.state.remote = [];
@@ -270,7 +327,7 @@ test("confirmed removal restores deletion even with historical Hydra time, witho
   );
 });
 
-test("a terminal Epic entry needs no repeated owner probe and a positive snapshot still reactivates it", async () => {
+test("a terminal Epic entry needs no repeated owner probe and a positive snapshot does not resurrect it", async () => {
   const f = fixture();
   f.state.remote = [];
   f.local.set(key, {
@@ -287,7 +344,7 @@ test("a terminal Epic entry needs no repeated owner probe and a positive snapsho
   f.state.remote = [{ ...remote }];
   assert.equal(await f.merge(), true);
   assert.equal(f.state.ownerReads, 0);
-  assert.equal(f.local.get(key)?.isDeleted, false);
+  assert.equal(f.local.get(key)?.isDeleted, true);
   assert.equal(f.local.get(key)?.hasActiveEpicImport, true);
   assert.equal(f.local.get(key)?.epicPlayTimeInMilliseconds, 100000);
   assert.equal(f.local.get(key)?.executablePath, game.executablePath);

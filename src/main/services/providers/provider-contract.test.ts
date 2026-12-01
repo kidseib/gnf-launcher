@@ -81,6 +81,7 @@ test("an import merges with an existing game instead of duplicating it", () => {
 
   assert.equal(plan.stats.added, 0);
   assert.equal(plan.stats.updated, 1);
+  assert.equal(plan.stats.skipped, 0);
   assert.equal(plan.actions[0]?.kind, "update");
 
   const action = plan.actions[0];
@@ -126,6 +127,36 @@ test("a legacy custom:itch record is adopted under the canonical key", async () 
   assert.deepEqual(deleted, ["custom:itch-123"]);
   assert.equal(store.get("itch:123")?.playTimeInMilliseconds, 4_000);
   assert.equal(store.get("itch:123")?.shop, "itch");
+});
+
+test("a removed game is not resurrected by resync", () => {
+  const removed = makeGame({
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+    isDeleted: true,
+  });
+  const plan = planProviderImport(
+    "itch",
+    [["itch:123", removed]],
+    [itchGame({ executablePath: "/games/overland/Overland.exe" })]
+  );
+
+  assert.equal(plan.stats.added, 0);
+  assert.equal(plan.stats.updated, 0);
+  assert.equal(plan.stats.skipped, 1);
+  assert.equal(plan.actions.length, 0);
+});
+
+test("merging provider data preserves a removed marker until the user adds it", () => {
+  const removed = makeGame({ isDeleted: true });
+  const merged = mergeProviderGame(removed, {
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+  });
+
+  assert.equal(merged.isDeleted, true);
 });
 
 test("duplicate provider rows collapse to the most informative one", () => {
@@ -184,8 +215,12 @@ test("importing twice is idempotent and preserves local progress", async () => {
   });
 
   assert.deepEqual(
-    { added: first.added, updated: first.updated },
-    { added: 1, updated: 0 }
+    {
+      added: first.added,
+      updated: first.updated,
+      skipped: first.skipped,
+    },
+    { added: 1, updated: 0, skipped: 0 }
   );
 
   const stored = store.get("itch:123");
@@ -199,8 +234,12 @@ test("importing twice is idempotent and preserves local progress", async () => {
   });
 
   assert.deepEqual(
-    { added: second.added, updated: second.updated },
-    { added: 0, updated: 1 }
+    {
+      added: second.added,
+      updated: second.updated,
+      skipped: second.skipped,
+    },
+    { added: 0, updated: 1, skipped: 0 }
   );
   assert.equal(store.size, 1);
   assert.equal(store.get("itch:123")?.playTimeInMilliseconds, 90_000);

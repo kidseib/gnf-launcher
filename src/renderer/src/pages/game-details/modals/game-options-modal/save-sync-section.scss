@@ -1,0 +1,248 @@
+.save-sync {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 4px 2px 32px;
+
+  &__loading {
+    padding: 24px;
+    color: var(--text-secondary-color, #a0a0a0);
+  }
+
+  &__hero {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+
+    h3 {
+      margin: 0 0 6px;
+    }
+
+    p {
+      margin: 0;
+      max-width: 640px;
+      color: var(--text-secondary-color, #a0a0a0);
+      line-height: 1.55;
+    }
+  }
+
+  &__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 6px;
+    background: var(--button-background, #2c2c2c);
+    color: var(--text-color, #fff);
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    &--secondary {
+      background: transparent;
+    }
+
+    &--danger {
+      border-color: rgba(255, 92, 92, 0.55);
+      background: rgba(255, 92, 92, 0.12);
+      color: #ff9a9a;
+    }
+  }
+
+  &__folder {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    small {
+      color: var(--text-secondary-color, #a0a0a0);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__warning,
+  &__error {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #e9c463;
+  }
+
+  &__error {
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 92, 92, 0.4);
+    border-radius: 6px;
+    background: rgba(255, 92, 92, 0.08);
+    color: #ffb4b4;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+  }
+
+  &__toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+
+    input {
+      margin-top: 2px;
+    }
+
+    span {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    small {
+      color: var(--text-secondary-color, #a0a0a0);
+    }
+  }
+
+  &__snapshots {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      h4 {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+      }
+
+      > span {
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        padding: 1px 8px;
+        font-size: 11px;
+      }
+    }
+  }
+
+  &__empty {
+    padding: 24px;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    text-align: center;
+    color: var(--text-secondary-color, #a0a0a0);
+
+    p {
+      margin: 0 0 4px;
+      color: var(--text-color, #fff);
+    }
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__snapshot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  &__snapshot-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    small {
+      color: var(--text-secondary-color, #a0a0a0);
+    }
+  }
+
+  &__snapshot-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__icon-button {
+    display: inline-flex;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-secondary-color, #a0a0a0);
+    padding: 6px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-color, #fff);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  &__footnote {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.5;
+    color: var(--text-secondary-color, #888);
+  }
+
+  &__spin {
+    animation: save-sync-spin 1s linear infinite;
+  }
+}
+
+@keyframes save-sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

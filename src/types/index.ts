@@ -147,10 +147,31 @@ export interface UserLibraryResponse {
   pinnedGames: UserGame[];
 }
 
+export type {
+  InstalledPlugin,
+  PluginManifest,
+  PluginPermission,
+  PluginProviderImportResult,
+  PluginRegistryState,
+  PluginSettingDefinition,
+  PluginSettingValue,
+} from "../shared/plugins/types";
+
 export interface GameCollection {
   id: string;
   name: string;
   gamesCount: number;
+}
+
+export interface LocalGameCollection {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Tombstone: hides a collection deleted locally before account sync. */
+  deletedAt?: string;
+  /** A local rename still needs to reach the account. */
+  pendingRemoteRename?: boolean;
 }
 
 export interface GameRunning {

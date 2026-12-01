@@ -44,7 +44,6 @@ import {
   useToast,
   useUserDetails,
 } from "@renderer/hooks";
-import { useSubscription } from "@renderer/hooks/use-subscription";
 import { useGameLinuxCompatibility } from "@renderer/hooks/use-game-linux-compatibility";
 import { RemoveGameFromLibraryModal } from "./remove-from-library-modal";
 import { ResetAchievementsModal } from "./reset-achievements-modal";
@@ -82,6 +81,7 @@ import {
   isLegacyCloudSaveSettingsAvailable,
 } from "../cloud-save-visibility";
 import { LegacySavesSection } from "./game-options-modal/legacy-saves-section";
+import { SaveSyncSection } from "./game-options-modal/save-sync-section";
 import {
   getAvailableGameSettingsCategory,
   getCloudGameSettingsCategories,
@@ -263,7 +263,6 @@ export function GameOptionsModal({
     useDownload();
   const { userDetails, hasActiveSubscription } = useUserDetails();
   const { artifacts } = useContext(cloudSyncContext);
-  const { showHydraCloudModal } = useSubscription();
   const cloudSaveAccessAction = getCloudSaveAccessAction(
     Boolean(userDetails),
     hasActiveSubscription
@@ -1006,6 +1005,11 @@ export function GameOptionsModal({
         label: t("settings_category_customization"),
         icon: <ImageIcon size={16} />,
       },
+      {
+        id: "save_sync" as const,
+        label: t("settings_category_save_sync"),
+        icon: <CloudIcon size={16} />,
+      },
       ...getCloudGameSettingsCategories(
         {
           cloudSaveAccessAction,
@@ -1091,15 +1095,15 @@ export function GameOptionsModal({
 
     setSelectedCategory(availableCategory);
 
-    const isRequestedCloudCategoryAvailable =
+    const isRequestedPaidCloudCategory =
       (category === "hydra_cloud" && showCloudSaveV2Settings) ||
-      (category === "hydra_cloud_legacy" && showLegacyCloudSaveSettings);
+      (category === "hydra_cloud_legacy" &&
+        showLegacyCloudSaveSettings &&
+        legacyPurpose !== "archive");
 
-    if (
-      isRequestedCloudCategoryAvailable &&
-      cloudSaveAccessAction === "paywall"
-    ) {
-      showHydraCloudModal("backup");
+    if (isRequestedPaidCloudCategory && cloudSaveAccessAction !== "open") {
+      // Free Save Sync replaces the paid Cloud Saves entry point.
+      setSelectedCategory("save_sync");
     }
   }, [
     cloudSaveAccessAction,
@@ -1108,7 +1112,6 @@ export function GameOptionsModal({
     showCloudSaveV2Settings,
     showLegacyCloudSaveSettings,
     showEpicCloudSettings,
-    showHydraCloudModal,
     visible,
   ]);
 
@@ -1142,13 +1145,16 @@ export function GameOptionsModal({
       return;
     }
 
+    if (category === "hydra_cloud" && cloudSaveAccessAction !== "open") {
+      setSelectedCategory("save_sync");
+      return;
+    }
     if (
-      (category === "hydra_cloud" || category === "hydra_cloud_legacy") &&
-      cloudSaveAccessAction !== "open"
+      category === "hydra_cloud_legacy" &&
+      cloudSaveAccessAction !== "open" &&
+      legacyPurpose !== "archive"
     ) {
-      if (cloudSaveAccessAction === "paywall") {
-        showHydraCloudModal("backup");
-      }
+      setSelectedCategory("save_sync");
       return;
     }
     setSelectedCategory(category);
@@ -1418,6 +1424,9 @@ export function GameOptionsModal({
                 shopDetails={shopDetails}
                 onGameUpdated={updateGame}
               />
+            )}
+            {selectedCategory === "save_sync" && (
+              <SaveSyncSection game={game} />
             )}
             {selectedCategory === "hydra_cloud" && showCloudSaveV2Settings && (
               <HydraCloudV2SettingsSection

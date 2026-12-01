@@ -23,6 +23,7 @@ import "./library";
 import "./leveldb";
 import "./main-window-controls";
 import "./misc";
+import "./plugins";
 import "./recompilation";
 import "./notifications";
 import "./profile";

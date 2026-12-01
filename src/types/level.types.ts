@@ -104,6 +104,9 @@ export interface Game extends LibraryCatalogueMetadata {
   reportedUnlockedAchievementCount?: number;
   pinnedDate?: Date | null;
   automaticCloudSync?: boolean;
+  /** Opt-in free save synchronization through the user's own folder. */
+  freeSaveSyncEnabled?: boolean;
+  freeSaveSyncLastAt?: Date | null;
   hasManuallyUpdatedPlaytime?: boolean;
   newDownloadOptionsCount?: number;
   installedSizeInBytes?: number | null;
@@ -204,6 +207,8 @@ export interface DownloadDirectoryPreference {
 
 export interface UserPreferences {
   downloadsPath?: string | null;
+  /** Root folder (Drive/OneDrive/Dropbox/NAS/SMB/WebDAV mount) for free saves. */
+  saveSyncFolderPath?: string | null;
   defaultWinePrefixPath?: string | null;
   downloadDirectories?: DownloadDirectoryPreference[];
   optionalDownloadsPaths?: string[];

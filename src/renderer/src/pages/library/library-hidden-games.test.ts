@@ -214,6 +214,7 @@ async function renderLibrary(
     "./library-game-card": { LibraryGameCard: gameCard },
     "./library-game-card-large": { LibraryGameCardLarge: gameCard },
     "./library-display-menu": { LibraryDisplayMenu: () => null },
+    "./library-bulk-menu": { LibraryBulkMenu: () => null },
     "./category-filter": { CategoryFilter: () => null },
     "./library-filters-menu": { LibraryFiltersMenu: () => null },
     "./library-games-skeleton": { LibraryGamesSkeleton: () => null },

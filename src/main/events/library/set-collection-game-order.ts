@@ -78,22 +78,9 @@ const saveCollectionGameOrder = async (
     requestedGames,
     storedGames
   );
-
-  await HydraApi.put(
-    `/profile/games/collections/${encodeURIComponent(collectionId)}/order`,
-    {
-      games: games
-        .filter((game) => game.shop !== "custom")
-        .map(({ shop, objectId }) => ({ shop, objectId })),
-    },
-    { timeout: ORDER_SAVE_TIMEOUT_MS, authContext: authContext ?? undefined }
-  );
-
   const positions = getLibraryCollectionOrderPositions(games);
 
   await libraryWriteQueue.run(async () => {
-    if (authContext && !HydraApi.isAuthContextCurrent(authContext)) return;
-
     const currentGames = await gamesSublevel.iterator().all();
     const updates = currentGames.flatMap(([key, game]) => {
       const collectionPositions = applyLibraryCollectionOrder(
@@ -120,6 +107,35 @@ const saveCollectionGameOrder = async (
     if (updates.length) await gamesSublevel.batch(updates);
     markCollectionOrderChanged(collectionId);
   });
+
+  // Local order is authoritative and complete. The account only mirrors it
+  // for remote collections; local-only shops never reach the profile API.
+  if (
+    HydraApi.isLoggedIn() &&
+    !collectionId.startsWith("local-") &&
+    authContext &&
+    HydraApi.isAuthContextCurrent(authContext)
+  ) {
+    try {
+      await HydraApi.put(
+        `/profile/games/collections/${encodeURIComponent(collectionId)}/order`,
+        {
+          games: games
+            .filter((game) => game.shop !== "custom")
+            .map(({ shop, objectId }) => ({ shop, objectId })),
+        },
+        {
+          timeout: ORDER_SAVE_TIMEOUT_MS,
+          authContext: authContext ?? undefined,
+        }
+      );
+    } catch (error) {
+      logger.warn(
+        `Collection order for ${collectionId} kept locally; account sync failed`,
+        error
+      );
+    }
+  }
 };
 
 const setCollectionGameOrder = async (

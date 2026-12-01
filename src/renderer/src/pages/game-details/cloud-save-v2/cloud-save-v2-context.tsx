@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import {
-  AuthPage,
   getCloudSaveAccessAction,
   discCloudSaveWrongGameErrorCode,
   getCloudSaveEmulatorProvider,
@@ -23,7 +22,6 @@ import {
 import { Button, ConfirmationModal, Modal } from "@renderer/components";
 import { gameDetailsContext } from "@renderer/context";
 import { useToast, useUserDetails } from "@renderer/hooks";
-import { useSubscription } from "@renderer/hooks/use-subscription";
 import type {
   CloudSaveConflictResolution,
   CloudSaveCustomPathApproval,
@@ -188,7 +186,6 @@ export function CloudSaveV2Provider({
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { userDetails, hasActiveSubscription } = useUserDetails();
-  const { showHydraCloudModal } = useSubscription();
   const { showErrorToast, showSuccessToast, showWarningToast } = useToast();
   const detailsContext = useContext(gameDetailsContext);
   const { setShowGameOptionsModal, setGameOptionsInitialCategory } =
@@ -470,12 +467,11 @@ export function CloudSaveV2Provider({
     nextSearchParams.delete("openCloudSaveConflict");
     setSearchParams(nextSearchParams, { replace: true });
 
-    if (cloudSaveAccessAction === "sign-in") {
-      window.electron.openAuthWindow(AuthPage.SignIn);
-      return;
-    }
-    if (cloudSaveAccessAction === "paywall") {
-      showHydraCloudModal("backup");
+    if (cloudSaveAccessAction !== "open") {
+      // Paid Cloud Saves is not offered here; free Save Sync is the local-first
+      // replacement and does not require an account.
+      setGameOptionsInitialCategory("save_sync");
+      setShowGameOptionsModal(true);
       return;
     }
 
@@ -487,8 +483,9 @@ export function CloudSaveV2Provider({
     isV2Eligible,
     searchParams,
     setSearchParams,
+    setGameOptionsInitialCategory,
+    setShowGameOptionsModal,
     shop,
-    showHydraCloudModal,
   ]);
 
   useEffect(() => {
@@ -654,18 +651,21 @@ export function CloudSaveV2Provider({
     t,
   ]);
 
+  const openSaveSync = useCallback(() => {
+    setWasOpenedFromLaunchConflict(false);
+    setIsModalVisible(false);
+    setGameOptionsInitialCategory("save_sync");
+    setShowGameOptionsModal(true);
+  }, [setGameOptionsInitialCategory, setShowGameOptionsModal]);
+
   const openManager = useCallback(() => {
-    if (cloudSaveAccessAction === "sign-in") {
-      window.electron.openAuthWindow(AuthPage.SignIn);
-      return;
-    }
-    if (cloudSaveAccessAction === "paywall") {
-      showHydraCloudModal("backup");
+    if (cloudSaveAccessAction !== "open") {
+      openSaveSync();
       return;
     }
     setWasOpenedFromLaunchConflict(false);
     setIsModalVisible(true);
-  }, [cloudSaveAccessAction, showHydraCloudModal]);
+  }, [cloudSaveAccessAction, openSaveSync]);
 
   const handleSelectExecutable = () => {
     setIsModalVisible(false);
@@ -813,12 +813,9 @@ export function CloudSaveV2Provider({
         throw new Error("cloud_save_retroarch_not_configured");
       }
       if (cloudSaveAccessAction !== "open") {
-        if (cloudSaveAccessAction === "sign-in") {
-          window.electron.openAuthWindow(AuthPage.SignIn);
-        } else {
-          showHydraCloudModal("backup");
-        }
-        throw new Error("Cloud Saves require an active subscription");
+        throw new Error(
+          "Paid Cloud Saves are unavailable; use free Save Sync instead"
+        );
       }
       try {
         await window.electron.setCloudSaveAutomaticSyncEnabled(
@@ -843,7 +840,6 @@ export function CloudSaveV2Provider({
       refresh,
       shop,
       showErrorToast,
-      showHydraCloudModal,
       t,
     ]
   );
@@ -1086,12 +1082,10 @@ export function CloudSaveV2Provider({
   const openFileBrowser = useCallback(() => {
     if (cloudSaveAccessAction === "open") {
       setIsFileBrowserVisible(true);
-    } else if (cloudSaveAccessAction === "sign-in") {
-      window.electron.openAuthWindow(AuthPage.SignIn);
     } else {
-      showHydraCloudModal("backup");
+      openSaveSync();
     }
-  }, [cloudSaveAccessAction, showHydraCloudModal]);
+  }, [cloudSaveAccessAction, openSaveSync]);
   const value = useMemo<CloudSaveV2ContextValue>(
     () => ({
       overview,

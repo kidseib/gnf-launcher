@@ -16,6 +16,7 @@ export type SettingsCategoryId =
   | "content_gameplay"
   | "screenshots"
   | "integrations"
+  | "plugins"
   | "compatibility"
   | "account_privacy"
   | "big_picture"
@@ -39,6 +40,7 @@ const isSettingsCategoryId = (value: string): value is SettingsCategoryId => {
     "content_gameplay",
     "screenshots",
     "integrations",
+    "plugins",
     "compatibility",
     "account_privacy",
     "big_picture",

@@ -16,4 +16,6 @@ export interface ItchImportResult {
   updated: number;
   owned: number;
   installed: number;
+  skipped?: number;
+  usedStoredKey?: boolean;
 }

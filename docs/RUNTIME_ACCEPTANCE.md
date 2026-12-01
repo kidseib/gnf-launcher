@@ -7,13 +7,13 @@ Windows confirmation is still required before this foundation is called stable.
 
 ## Reported symptoms
 
-| Surface | Symptom | Root cause |
-| --- | --- | --- |
-| Home → Hot Now | Blank; no cards and no error | `MAIN_VITE_API_URL` was empty, so Axios received a relative `/catalogue/hot` URL. Home had no `catch`, so the rejection was only logged. |
-| Catalogue | Skeleton placeholders forever; zero results and genres | The same empty API origin. `debouncedSearch` had no `catch/finally`, so `setIsLoading(false)` never ran. Filter loaders also had unhandled rejections. |
-| Library artwork | The Sims 4 detected, no artwork | Artwork is fetched through `/games/:shop/:objectId/assets`. With an empty origin the fetch failed, and `getGameAssets` rethrew instead of using cached assets. |
-| Add download source | “Failed to add download source. Please try again.” | `POST /download-sources` failed for the same reason. The modal discarded the actual service/network reason. |
-| Surprise Me | Worked | It does not use the Hydra API at all: `steam-250.ts` scrapes `https://steam250.com` directly. This is why one discovery feature worked while all API-backed surfaces failed. |
+| Surface             | Symptom                                                | Root cause                                                                                                                                                                   |
+| ------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home → Hot Now      | Blank; no cards and no error                           | `MAIN_VITE_API_URL` was empty, so Axios received a relative `/catalogue/hot` URL. Home had no `catch`, so the rejection was only logged.                                     |
+| Catalogue           | Skeleton placeholders forever; zero results and genres | The same empty API origin. `debouncedSearch` had no `catch/finally`, so `setIsLoading(false)` never ran. Filter loaders also had unhandled rejections.                       |
+| Library artwork     | The Sims 4 detected, no artwork                        | Artwork is fetched through `/games/:shop/:objectId/assets`. With an empty origin the fetch failed, and `getGameAssets` rethrew instead of using cached assets.               |
+| Add download source | “Failed to add download source. Please try again.”     | `POST /download-sources` failed for the same reason. The modal discarded the actual service/network reason.                                                                  |
+| Surprise Me         | Worked                                                 | It does not use the Hydra API at all: `steam-250.ts` scrapes `https://steam250.com` directly. This is why one discovery feature worked while all API-backed surfaces failed. |
 
 The fork release workflows passed `${{ vars.MAIN_VITE_API_URL }}` and
 `${{ vars.MAIN_VITE_AUTH_URL }}`. The fork repository has no such Actions
@@ -26,14 +26,14 @@ The values below were read from the published official Hydra 4.4.2 Linux
 package (`hydralauncher_4.4.2_amd64.deb` → `resources/app.asar`), then probed
 signed-out:
 
-| Purpose | Upstream variable | Verified value | Probe |
-| --- | --- | --- | --- |
-| Hydra API | `MAIN_VITE_API_URL` | `https://hydra-api-us-east-1.losbroxas.org` | `/catalogue/hot`, `/catalogue/search`, `/games/:shop/:id/assets` return 200 |
-| Sign-in | `MAIN_VITE_AUTH_URL` | `https://auth.hydra.losbroxas.org` | 200, Hydra sign-in document |
-| Checkout | `MAIN_VITE_CHECKOUT_URL` | `https://checkout.hydralauncher.gg` | 200, Hydra Cloud document |
-| Optional bundle | `RENDERER_VITE_EXTERNAL_RESOURCES_URL` / `MAIN_VITE_EXTERNAL_RESOURCES_URL` | `https://assets.hydralauncher.gg` | `bundle.js` returns 200 |
-| Nimbus | `MAIN_VITE_NIMBUS_API_URL` | not consumed by 4.4.2 source | no call site; left optional |
-| Remote renderer | `MAIN_VITE_LAUNCHER_SUBDOMAIN` | intentionally unset | the fork packages and loads its own renderer |
+| Purpose         | Upstream variable                                                           | Verified value                              | Probe                                                                       |
+| --------------- | --------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------- |
+| Hydra API       | `MAIN_VITE_API_URL`                                                         | `https://hydra-api-us-east-1.losbroxas.org` | `/catalogue/hot`, `/catalogue/search`, `/games/:shop/:id/assets` return 200 |
+| Sign-in         | `MAIN_VITE_AUTH_URL`                                                        | `https://auth.hydra.losbroxas.org`          | 200, Hydra sign-in document                                                 |
+| Checkout        | `MAIN_VITE_CHECKOUT_URL`                                                    | `https://checkout.hydralauncher.gg`         | 200, Hydra Cloud document                                                   |
+| Optional bundle | `RENDERER_VITE_EXTERNAL_RESOURCES_URL` / `MAIN_VITE_EXTERNAL_RESOURCES_URL` | `https://assets.hydralauncher.gg`           | `bundle.js` returns 200                                                     |
+| Nimbus          | `MAIN_VITE_NIMBUS_API_URL`                                                  | not consumed by 4.4.2 source                | no call site; left optional                                                 |
+| Remote renderer | `MAIN_VITE_LAUNCHER_SUBDOMAIN`                                              | intentionally unset                         | the fork packages and loads its own renderer                                |
 
 No private credentials, tokens or unofficial endpoints are used.
 
@@ -187,6 +187,6 @@ All 13 runtime smoke checks passed.
 - A signed Windows installer is not available (no certificate).
 - Runtime smoke covers the signed-out discovery path, not vendor client
   integrations or real downloads.
-- A *successful* download-source import still needs a lawful public source URL;
+- A _successful_ download-source import still needs a lawful public source URL;
   the automatic check covers the service error path and the local import code,
   not a third-party JSON payload.

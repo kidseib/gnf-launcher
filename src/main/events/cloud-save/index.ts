@@ -5,6 +5,7 @@ import "./get-cloud-save-v2-file-details";
 import "./get-emulator-disc-identity-status";
 import "./get-game-backup-preview";
 import "./delete-game-cloud-save-data";
+import "./free-save-sync";
 import "./sync-game-cloud-save";
 import "./sync-game-cloud-save-from-modal";
 import "./sync-cloud-save-after-custom-path-rebind";

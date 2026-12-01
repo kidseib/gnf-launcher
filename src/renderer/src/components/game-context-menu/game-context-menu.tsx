@@ -449,24 +449,20 @@ export function GameContextMenu({
           onClick: () => handleOpenGameOptions("assets"),
           disabled: isDeleting,
         },
-        ...(game.shop === "custom"
-          ? []
-          : [
-              {
-                id: "hide-game",
-                label: visibility.isHiddenFromOthers
-                  ? t("unhide_game")
-                  : t("hide_game"),
-                icon: <EyeClosedIcon size={16} />,
-                onClick: () =>
-                  void handleVisibilityChange(
-                    "isHiddenFromOthers",
-                    !visibility.isHiddenFromOthers
-                  ),
-                closeOnClick: false,
-                disabled: isDeleting || isVisibilityPending || !userDetails,
-              },
-            ]),
+        {
+          id: "hide-game",
+          label: visibility.isHiddenFromOthers
+            ? t("unhide_game")
+            : t("hide_game"),
+          icon: <EyeClosedIcon size={16} />,
+          onClick: () =>
+            void handleVisibilityChange(
+              "isHiddenFromOthers",
+              !visibility.isHiddenFromOthers
+            ),
+          closeOnClick: false,
+          disabled: isDeleting || isVisibilityPending,
+        },
         {
           id: "conceal-game",
           label: visibility.isConcealed ? t("reveal_game") : t("conceal_game"),
@@ -474,7 +470,7 @@ export function GameContextMenu({
           onClick: () =>
             void handleVisibilityChange("isConcealed", !visibility.isConcealed),
           closeOnClick: false,
-          disabled: isDeleting || isVisibilityPending || !userDetails,
+          disabled: isDeleting || isVisibilityPending,
         },
         ...(hasPs4GameFolder
           ? [

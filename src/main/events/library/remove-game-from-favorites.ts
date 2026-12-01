@@ -2,6 +2,7 @@ import { updateGameRecord } from "@main/services/game-record-updater";
 import { registerEvent } from "../register-event";
 import { gamesSublevel, levelKeys } from "@main/level";
 import { HydraApi } from "@main/services";
+import { shouldSyncLibraryPreferenceToAccount } from "@main/services/library-sync/game-visibility";
 import type { GameShop } from "@types";
 
 const removeGameFromFavorites = async (
@@ -14,7 +15,7 @@ const removeGameFromFavorites = async (
   const game = await gamesSublevel.get(gameKey);
   if (!game) return;
 
-  if (shop !== "custom") {
+  if (shouldSyncLibraryPreferenceToAccount(shop, HydraApi.isLoggedIn())) {
     HydraApi.put(`/profile/games/${shop}/${objectId}/unfavorite`).catch(
       () => {}
     );

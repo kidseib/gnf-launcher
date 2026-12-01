@@ -21,18 +21,8 @@ export const resolveLibrarySource = (
   return "hydra";
 };
 
-export const resolveLibraryIsDeleted = (
-  localIsDeleted: boolean,
-  remoteSource?: string | null,
-  hasActiveSteamImport = false,
-  hasActiveEpicImport = false
-): boolean =>
-  remoteSource === "steam" ||
-  remoteSource === "epic" ||
-  hasActiveSteamImport ||
-  hasActiveEpicImport
-    ? false
-    : localIsDeleted;
+export const resolveLibraryIsDeleted = (localIsDeleted: boolean): boolean =>
+  localIsDeleted;
 
 export const resolveMissingSteamImport = (
   game: { shop: string; hasActiveSteamImport?: boolean },

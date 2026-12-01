@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "org.hydra.example-catalogue",
+  "name": "Example catalogue",
+  "version": "1.0.0",
+  "sdkVersion": 1,
+  "description": "Development example: imports the sample games stored by this plugin.",
+  "author": "Hydra contributors",
+  "entry": "index.js",
+  "permissions": ["library:import:custom", "ui:settings-panel"],
+  "providers": [
+    {
+      "id": "org.hydra.example-catalogue.provider",
+      "name": "Example catalogue",
+      "shop": "custom"
+    }
+  ],
+  "settings": [
+    {
+      "key": "includeDemo",
+      "label": "Include the demo game",
+      "description": "Turn this off to import only games stored by the plugin.",
+      "type": "boolean",
+      "default": true
+    }
+  ]
+}

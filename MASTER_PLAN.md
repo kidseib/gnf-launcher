@@ -228,3 +228,39 @@ Run on Windows x64 and Linux x64 with Node 22 and Rust stable:
 
 See `docs/BACKLOG.md` for the ordered task list and `docs/CHECKPOINTS.md` for the
 rollback points.
+
+---
+
+## 11. Implementation status at `mi.11` (2026-12-01)
+
+Implemented in this checkpoint:
+
+- Local-first library preferences for all five core shops: visibility,
+  concealment, favorites, pins, collections, custom artwork and removal all
+  write locally first. Signed-out users can use collections and hidden games.
+- Bulk hide/restore/favorite/remove-only actions for the games currently shown.
+- Provider resync skips user-removed records and preserves hidden flags.
+- Plugin store, signed package validation, utility-process host with a
+  JSON-only context bridge, install/update/enable/disable/rollback/remove UI,
+  permissions display, schema-driven settings form and `hydra.settings.get()`,
+  example package, signing tool and `docs/PLUGINS.md`.
+- Automatic Butler detection/official install and OS-vault API-key retention for
+  itch.io; no manual executable picker.
+- Free per-game Save Sync using Ludusavi, folder-backed personal storage,
+  post-exit snapshots and mandatory pre-restore safety snapshots.
+
+Still not implemented (do not report as complete):
+
+- Trusted remote plugin repositories/discovery, fully custom plugin HTML
+  panels, background plugin sync, and plugin-owned install/launch actions.
+- Moving itch.io itself into a plugin; the native provider remains supported.
+- Direct Google Drive/OneDrive/Dropbox OAuth, WebDAV/SMB clients, LAN pairing and
+  at-rest encryption for Save Sync.
+- Amazon Games, Battle.net, EA, GOG, Meta, Riot, Rockstar, Ubisoft, Xbox/Game
+  Pass and RecompLauncher providers. The current upstream core supports Steam,
+  Epic, itch.io, custom and LaunchBox only.
+- Windows code signing and macOS packaging.
+
+The plugin section in §6 describes the target design; the `mi.11` SDK exposes a
+smaller closed capability set (library read/import, scoped HTTPS, own
+credentials/storage). Read `docs/PLUGINS.md` for the exact supported surface.

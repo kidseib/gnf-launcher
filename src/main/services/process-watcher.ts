@@ -66,6 +66,7 @@ import {
 } from "./linux-game-capture-session";
 import { updateGameRecord } from "./game-record-updater";
 import { onScreenshotGameClosed, onScreenshotGameStarted } from "./screenshots";
+import { runFreeSaveSyncOnGameClose } from "./free-save-sync";
 import { GameExecutables } from "./game-executables";
 import {
   onManagedEpicClosed,
@@ -761,6 +762,12 @@ const onCloseGame = (game: Game, options: { isShutdown?: boolean } = {}) => {
   void persistGamePlaytime(gameKey, updatedGame, authContext, delta);
 
   if (!options.isShutdown) onScreenshotGameClosed(gameKey);
+
+  // Free save synchronization is independent of Hydra Cloud and of the shop.
+  // It only runs when the user explicitly opted this game in.
+  if (!options.isShutdown) {
+    void runFreeSaveSyncOnGameClose(game);
+  }
 
   if (game.shop === "custom") return;
 

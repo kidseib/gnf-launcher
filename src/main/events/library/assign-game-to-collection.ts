@@ -4,6 +4,10 @@ import { createGame } from "@main/services/library-sync";
 import { gamesSublevel, levelKeys } from "@main/level";
 import { HydraApi, logger } from "@main/services";
 import { pickLibraryCollectionPositions } from "@shared";
+import {
+  resetAccountScopedGameState,
+  shouldSyncLibraryPreferenceToAccount,
+} from "@main/services/library-sync/game-visibility";
 import type { GameShop } from "@types";
 
 const isGameNotFoundError = (error: unknown) => {
@@ -28,35 +32,39 @@ const assignGameToCollection = async (
     throw new Error("game/not-found-local");
   }
 
+  // Keep membership locally first. Imported itch/custom/launchbox entries are
+  // never known to the profile API, and a network failure must not discard the
+  // user's collection change.
+  await updateGameRecord(gameKey, (latest) => ({
+    collectionIds,
+    collectionPositions: pickLibraryCollectionPositions(
+      latest.collectionPositions,
+      collectionIds
+    ),
+  }));
+
+  if (!shouldSyncLibraryPreferenceToAccount(shop, HydraApi.isLoggedIn())) {
+    return;
+  }
+
   try {
-    if (shop !== "custom") {
-      const syncCollection = () =>
-        HydraApi.put(`/profile/games/${shop}/${objectId}/collection`, {
-          collectionIds,
-        });
+    const syncCollection = () =>
+      HydraApi.put(`/profile/games/${shop}/${objectId}/collection`, {
+        collectionIds,
+      });
 
-      try {
-        await syncCollection();
-      } catch (error) {
-        if (!isGameNotFoundError(error)) {
-          throw error;
-        }
-
-        await createGame(game);
-        await syncCollection();
-      }
+    try {
+      await syncCollection();
+    } catch (error) {
+      if (!isGameNotFoundError(error)) throw error;
+      await createGame(resetAccountScopedGameState(game));
+      await syncCollection();
     }
-
-    await updateGameRecord(gameKey, (latest) => ({
-      collectionIds,
-      collectionPositions: pickLibraryCollectionPositions(
-        latest.collectionPositions,
-        collectionIds
-      ),
-    }));
   } catch (error) {
-    logger.error("Failed to assign game to collection", error);
-    throw new Error(`Failed to assign game to collection: ${error}`);
+    logger.warn(
+      `Failed to sync collections for ${shop}:${objectId}; kept them locally`,
+      error
+    );
   }
 };
 

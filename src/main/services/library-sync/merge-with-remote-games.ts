@@ -242,11 +242,13 @@ const mergeExistingGame = (
   addedToLibraryAt: localGame.addedToLibraryAt ?? remoteAddedToLibraryAt,
   lastTimePlayed: getLatestLastTimePlayed(localGame, remoteGame),
   ...mergeLocalAndRemotePlayTime(localGame, remoteGame),
-  favorite: remoteGame.isFavorite ?? localGame.favorite,
+  // Library preferences are local-first. A stale remote snapshot must never
+  // clear a hide, favorite, pin or collection change the user just made.
+  favorite: localGame.favorite ?? remoteGame.isFavorite ?? false,
   isHiddenFromOthers:
-    remoteGame.isHiddenFromOthers ?? localGame.isHiddenFromOthers,
-  isConcealed: remoteGame.isConcealed ?? localGame.isConcealed ?? false,
-  isPinned: remoteGame.isPinned ?? localGame.isPinned,
+    localGame.isHiddenFromOthers ?? remoteGame.isHiddenFromOthers ?? false,
+  isConcealed: localGame.isConcealed ?? remoteGame.isConcealed ?? false,
+  isPinned: localGame.isPinned ?? remoteGame.isPinned ?? false,
   collectionIds,
   ...mergePersistedAchievementTotals(
     remoteGame.shop,
@@ -259,12 +261,9 @@ const mergeExistingGame = (
   hasActiveSteamImport: remoteGame.hasActiveSteamImport === true,
   hasActiveEpicImport:
     remoteGame.hasActiveEpicImport ?? localGame.hasActiveEpicImport ?? false,
-  isDeleted: resolveLibraryIsDeleted(
-    localGame.isDeleted,
-    remoteGame.source,
-    remoteGame.hasActiveSteamImport === true,
-    remoteGame.hasActiveEpicImport === true
-  ),
+  // Only an explicit add-to-library clears this tombstone. A provider resync
+  // must never resurrect a game the user removed.
+  isDeleted: resolveLibraryIsDeleted(localGame.isDeleted),
   ...(canReconcileCustomArtwork
     ? {
         customIconUrl: reconcileCustomAsset(
@@ -362,13 +361,14 @@ const buildMergedGame = (
   const hasRemoteCollectionField =
     Array.isArray(remoteGame.collectionIds) ||
     Object.hasOwn(remoteGame, "collectionId");
-  const collectionIds = hasRemoteCollectionField
-    ? getCollectionIds(remoteGame)
-    : getCollectionIds(localGame);
+  // An existing local record owns its collection membership and order. Remote
+  // values initialize a game that this installation has never seen.
+  const localCollectionIds = localGame?.collectionIds;
+  const collectionIds =
+    localCollectionIds ??
+    (hasRemoteCollectionField ? getCollectionIds(remoteGame) : []);
   const collectionPositions = pickLibraryCollectionPositions(
-    Object.hasOwn(remoteGame, "collectionPositions")
-      ? remoteGame.collectionPositions
-      : localGame?.collectionPositions,
+    localGame?.collectionPositions ?? remoteGame.collectionPositions,
     collectionIds
   );
   const remoteAddedToLibraryAt = remoteGame.createdAt

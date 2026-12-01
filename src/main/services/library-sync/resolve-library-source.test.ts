@@ -28,22 +28,9 @@ describe("resolveLibrarySource", () => {
 });
 
 describe("resolveLibraryIsDeleted", () => {
-  it("undeletes when the remote game is steam-sourced", () => {
-    assert.equal(resolveLibraryIsDeleted(true, "steam"), false);
-    assert.equal(resolveLibraryIsDeleted(false, "steam"), false);
-  });
-
-  it("undeletes when the game has an active Steam import", () => {
-    assert.equal(resolveLibraryIsDeleted(true, "hydra", true), false);
-    assert.equal(resolveLibraryIsDeleted(true, undefined, true), false);
-  });
-
-  it("keeps the local deleted flag without a Steam import", () => {
-    assert.equal(resolveLibraryIsDeleted(true, "hydra"), true);
-    assert.equal(resolveLibraryIsDeleted(false, "hydra"), false);
-    assert.equal(resolveLibraryIsDeleted(true, undefined), true);
-    assert.equal(resolveLibraryIsDeleted(true, null), true);
-    assert.equal(resolveLibraryIsDeleted(false, undefined), false);
+  it("keeps a local removal tombstone through every provider resync", () => {
+    assert.equal(resolveLibraryIsDeleted(true), true);
+    assert.equal(resolveLibraryIsDeleted(false), false);
   });
 });
 

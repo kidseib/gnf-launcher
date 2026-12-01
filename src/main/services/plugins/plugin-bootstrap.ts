@@ -1,0 +1,95 @@
+/**
+ * Source evaluated inside the plugin vm before the plugin entry point.
+ *
+ * The three host callbacks are captured by this closure and removed from the
+ * context global. Plugin code only ever sees context-native functions and
+ * primitives, so there is no host object to climb through to `Function`.
+ */
+const BOOTSTRAP = String.raw`
+((nativeInvoke, nativeRegister, nativeLog) => {
+  "use strict";
+  delete globalThis.__hydraInvoke;
+  delete globalThis.__hydraRegister;
+  delete globalThis.__hydraLog;
+  const stringify = (value) => {
+    try { return JSON.stringify(value === undefined ? null : value); }
+    catch { return null; }
+  };
+  const call = (method, params) =>
+    new Promise((resolve, reject) => {
+      nativeInvoke(
+        method,
+        stringify(params),
+        (json) => {
+          try { resolve(JSON.parse(json)); }
+          catch { reject(new Error("plugin/invalid-host-response")); }
+        },
+        (message) => reject(new Error(String(message)))
+      );
+    });
+  const log = (level) => (...values) => {
+    nativeLog(
+      level,
+      values.map((value) =>
+        typeof value === "string" ? value : (stringify(value) ?? String(value))
+      ).join(" ")
+    );
+  };
+  const hydra = Object.freeze({
+    id: __HYDRA_ID__,
+    version: __HYDRA_VERSION__,
+    registerProvider: (definition) => {
+      if (!definition || typeof definition.id !== "string" ||
+          typeof definition.enumerate !== "function") {
+        throw new Error("plugin/invalid-provider");
+      }
+      const error = nativeRegister(definition.id, definition.enumerate);
+      if (error) throw new Error(error);
+    },
+    log: log("info"),
+    warn: log("warn"),
+    error: log("error"),
+    http: Object.freeze({
+      fetch: (url, init) => call("http.fetch", { url, init }),
+    }),
+    credentials: Object.freeze({
+      get: (key) => call("credentials.get", { key }),
+      set: (key, value) => call("credentials.set", { key, value }),
+      delete: (key) => call("credentials.delete", { key }),
+    }),
+    settings: Object.freeze({
+      get: () => call("settings.get", {}),
+    }),
+    storage: Object.freeze({
+      get: (key) => call("storage.get", { key }),
+      set: (key, value) => call("storage.set", { key, value }),
+      delete: (key) => call("storage.delete", { key }),
+    }),
+    library: Object.freeze({
+      list: () => call("library.list", {}),
+    }),
+  });
+  Object.defineProperty(globalThis, "hydra", {
+    value: hydra,
+    writable: false,
+    configurable: false,
+    enumerable: true,
+  });
+  Object.defineProperty(globalThis, "console", {
+    value: Object.freeze({
+      log: hydra.log,
+      warn: hydra.warn,
+      error: hydra.error,
+    }),
+    writable: false,
+    configurable: false,
+    enumerable: true,
+  });
+})(__hydraInvoke, __hydraRegister, __hydraLog);
+`;
+
+export const createPluginBootstrap = (id: string, version: string) =>
+  BOOTSTRAP.replace("__HYDRA_ID__", JSON.stringify(id)).replace(
+    "__HYDRA_VERSION__",
+    JSON.stringify(version)
+  );

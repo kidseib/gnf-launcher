@@ -385,6 +385,27 @@ export interface CloudSaveOverview extends CloudSaveStateResult {
   warnings: UserLocationCoverage[];
 }
 
+export interface FreeSaveSyncBackup {
+  id: string;
+  createdAt: string;
+  label: string;
+  fileCount: number;
+  totalBytes: number;
+  hostname: string;
+  platform: string;
+}
+
+export interface FreeSaveSyncOverview {
+  folderPath: string | null;
+  folderConfigured: boolean;
+  folderAvailable: boolean;
+  enabled: boolean;
+  lastBackupAt: string | null;
+  backups: FreeSaveSyncBackup[];
+  gameRunning: boolean;
+  nativeCloudWarning: string | null;
+}
+
 export type CloudSaveAutomaticSyncMode = "disabled" | "legacy" | "v2";
 
 export interface CloudSaveAutomaticSyncModeChangedEvent {
