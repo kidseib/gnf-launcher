@@ -75,6 +75,43 @@ export interface InstalledPlugin {
   settings?: Record<string, PluginSettingValue>;
 }
 
+export interface PluginRepositoryIndexEntry {
+  id: string;
+  name: string;
+  version: string;
+  sdkVersion: number;
+  description?: string;
+  author?: string;
+  homepage?: string;
+  permissions: PluginPermission[];
+  minHydraVersion?: string;
+  maxHydraVersion?: string;
+  downloadUrl: string;
+  sha256: string;
+  changelog?: string;
+}
+
+export interface PluginRepositoryInstallOptions {
+  id: string;
+  version: string;
+  sdkVersion: number;
+  permissions: PluginPermission[];
+}
+
+export interface PluginRepositoryIndex {
+  schemaVersion: 1;
+  name: string;
+  plugins: PluginRepositoryIndexEntry[];
+}
+
+/** The last fetched state of one user-configured repository. */
+export interface PluginRepositorySource {
+  url: string;
+  index: PluginRepositoryIndex | null;
+  error: string | null;
+  fetchedAt: string | null;
+}
+
 export interface PluginRegistryState {
   version: 1;
   allowUnsigned: boolean;

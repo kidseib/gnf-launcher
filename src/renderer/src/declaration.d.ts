@@ -11,6 +11,7 @@ import type {
   ItchImportResult,
   InstalledPlugin,
   PluginProviderImportResult,
+  PluginRepositorySource,
   PluginSettingValue,
   Steam250Game,
   DownloadProgress,
@@ -481,6 +482,15 @@ declare global {
     hasStoredItchApiKey: () => Promise<boolean>;
     clearStoredItchApiKey: () => Promise<void>;
     getPlugins: () => Promise<InstalledPlugin[]>;
+    getPluginRepositories: () => Promise<PluginRepositorySource[]>;
+    addPluginRepository: (url: string) => Promise<PluginRepositorySource[]>;
+    removePluginRepository: (url: string) => Promise<PluginRepositorySource[]>;
+    refreshPluginRepositories: () => Promise<PluginRepositorySource[]>;
+    installPluginFromRepository: (
+      repositoryUrl: string,
+      pluginId: string,
+      approvedPermissions: string[]
+    ) => Promise<InstalledPlugin>;
     getPluginUnsignedSetting: () => Promise<boolean>;
     setPluginUnsignedSetting: (allowUnsigned: boolean) => Promise<void>;
     installPlugin: () => Promise<InstalledPlugin | null>;

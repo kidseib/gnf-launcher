@@ -9,6 +9,7 @@ import type {
   ItchImportProgress,
   InstalledPlugin,
   PluginProviderImportResult,
+  PluginRepositorySource,
   PluginSettingValue,
   DownloadProgress,
   UserPreferences,
@@ -1215,6 +1216,33 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("openItchGame", objectId),
   getPlugins: () =>
     ipcRenderer.invoke("getPlugins") as Promise<InstalledPlugin[]>,
+  getPluginRepositories: () =>
+    ipcRenderer.invoke("getPluginRepositories") as Promise<
+      PluginRepositorySource[]
+    >,
+  addPluginRepository: (url: string) =>
+    ipcRenderer.invoke("addPluginRepository", url) as Promise<
+      PluginRepositorySource[]
+    >,
+  removePluginRepository: (url: string) =>
+    ipcRenderer.invoke("removePluginRepository", url) as Promise<
+      PluginRepositorySource[]
+    >,
+  refreshPluginRepositories: () =>
+    ipcRenderer.invoke("refreshPluginRepositories") as Promise<
+      PluginRepositorySource[]
+    >,
+  installPluginFromRepository: (
+    repositoryUrl: string,
+    pluginId: string,
+    approvedPermissions: string[]
+  ) =>
+    ipcRenderer.invoke(
+      "installPluginFromRepository",
+      repositoryUrl,
+      pluginId,
+      approvedPermissions
+    ) as Promise<InstalledPlugin>,
   getPluginUnsignedSetting: () =>
     ipcRenderer.invoke("getPluginUnsignedSetting") as Promise<boolean>,
   setPluginUnsignedSetting: (allowUnsigned: boolean) =>

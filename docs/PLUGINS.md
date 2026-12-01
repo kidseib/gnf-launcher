@@ -2,7 +2,8 @@
 
 Hydra loads providers as installable packages. Installing, updating, disabling,
 rolling back and removing a plugin never requires rebuilding or restarting Hydra.
-The Plugins page is under **Settings → Plugins**.
+Plugins can be installed from a folder, a `.hydraplugin` archive, or a trusted
+remote repository. The Plugins page is under **Settings → Plugins**.
 
 The SDK version is **1**. A package declaring another SDK version is refused
 rather than guessed at.
@@ -172,13 +173,70 @@ in the user's trusted-key file, keyed by the same `keyId`:
 
 Private keys must never be committed or shipped in a package.
 
+## Trusted repositories
+
+A repository is an HTTPS JSON index. It lists packages so users can discover
+and install them without rebuilding Hydra. HTTP is accepted only for
+`localhost`, `127.0.0.1` and `::1` development servers; remote repositories and
+downloads must use HTTPS. URLs containing credentials are rejected.
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "Example plugin repository",
+  "plugins": [
+    {
+      "id": "org.hydra.example-catalogue",
+      "name": "Example catalogue",
+      "version": "1.0.0",
+      "sdkVersion": 1,
+      "description": "Optional summary",
+      "author": "Example",
+      "homepage": "https://example.org",
+      "permissions": ["library:import:custom", "ui:settings-panel"],
+      "minHydraVersion": "4.4.0",
+      "maxHydraVersion": "4.5.0",
+      "downloadUrl": "https://example.org/plugins/example-1.0.0.hydraplugin",
+      "sha256": "<64 lowercase hex characters>",
+      "changelog": "Initial release"
+    }
+  ]
+}
+```
+
+- One repository service fetches, validates, caches and installs for both the
+  catalogue and the install button.
+- Successful indexes are cached for two minutes. Refresh is explicit and
+  user-triggered; there is no startup poll loop.
+- A downloaded archive must match the entry's `sha256`, and the package inside
+  must carry a valid signature from a trusted key. Unsigned repository
+  packages are always refused, even when **Allow unsigned plugins** is on.
+- `id`, `version`, `sdkVersion` and `permissions` in the package must match the
+  index entry exactly. An install is refused if the current version is newer
+  (downgrades require rollback), or if the running Hydra version falls outside
+  `minHydraVersion`/`maxHydraVersion`.
+- Before an install starts, the Plugins page shows the full permission list.
+  Approval applies to that exact set. Nothing is downloaded or written until
+  the user approves.
+- A failure during index fetch, hash verification, signature verification,
+  manifest comparison or installation leaves no half-installed plugin.
+- Removing a repository removes its catalogue and index cache. Installed
+  plugins stay installed.
+
+See [`examples/plugins/repository`](../examples/plugins/repository) for a valid
+index template and publishing steps.
+
 ## Install, update and rollback
 
 - The previous version is staged as a rollback copy before replacement.
 - Installing an update stops the old plugin host after the package is committed;
   the next import starts the new code and re-reads the new manifest permissions.
 - `Roll back` restores that copy and re-enables the plugin.
-- `Remove` deletes plugin code and its rollback copy. It does not remove games
+- A failed replacement restores the previous package automatically, including
+  when writing the install registry fails after the new package was moved into
+  place.
+- `Remove` deletes plugin code, its rollback copy, and the plugin's own
+  `data/<id>.json` and `credentials/<id>.json`. It does not remove games
   already imported into the library.
 - Disabling a plugin stops its host process; enabling allows it to start on
   the next import.
@@ -195,21 +253,29 @@ which blocks `Function`/`eval` escapes.
 
 This is a strong cooperative boundary, **not an OS sandbox**. A hostile plugin
 can still consume CPU/memory in its utility process or exploit a bug in the
-context. Do not install untrusted code, and keep unsigned plugins off. There is
-no permission prompt after install: the manifest is the grant, and the Plugins
-page lists every requested permission.
+context. Do not install untrusted code, and keep unsigned plugins off. Folder
+and archive installs have no separate permission prompt: the manifest is the
+grant, and the Plugins page lists every requested permission. Repository
+installs additionally require explicit permission approval and a valid trusted
+signature.
 
-Not yet implemented: trusted remote repositories and in-app discovery,
-background/automatic provider sync, fully custom plugin-owned HTML panels,
-native modules, timers, and plugin-owned download/install actions. Declared
-settings use a schema-driven form, not arbitrary plugin HTML. The bundled itch
-provider is still native; the plugin API is ready for the migration but the
-native path remains the supported one in this release.
+Not yet implemented: background/automatic provider sync, fully custom
+plugin-owned HTML panels, native modules, timers, and plugin-owned
+download/install actions. Declared settings use a schema-driven form, not
+arbitrary plugin HTML. The bundled itch provider is still native; the plugin API
+is ready for the migration but the native path remains the supported one in
+this release.
 
 ## Diagnostics
 
-- The plugin card shows manifest/storage errors. A provider failure is shown
-  as an import error toast because the provider runs on demand.
+- The plugin card shows manifest/storage errors. A repository card shows its
+  last fetch error, URL and catalogue state. A provider failure is shown as an
+  import error toast because the provider runs on demand.
+- Repository errors are deliberately specific: `repository-integrity-mismatch`,
+  `repository-signature-required`, `repository-incompatible-hydra`,
+  `repository-permissions-not-approved`, `repository-manifest-mismatch`,
+  `repository-https-required`, `repository-unreachable` and
+  `repository-fetch-failed` identify the failed gate.
 - Host logs appear in the Hydra main-process log prefixed with `[plugin:<id>]`.
 - A provider that hangs is stopped after 60 seconds and reported as
   `plugin/enumerate-timeout`.

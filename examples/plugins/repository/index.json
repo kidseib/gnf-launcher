@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "name": "Example plugin repository",
+  "plugins": [
+    {
+      "id": "org.hydra.example-catalogue",
+      "name": "Example catalogue",
+      "version": "1.0.0",
+      "sdkVersion": 1,
+      "description": "Development example. Replace this entry with your signed package.",
+      "author": "Hydra contributors",
+      "homepage": "https://example.org",
+      "permissions": ["library:import:custom", "ui:settings-panel"],
+      "minHydraVersion": "4.4.0",
+      "maxHydraVersion": "4.5.0",
+      "downloadUrl": "https://example.org/plugins/org.hydra.example-catalogue-1.0.0.hydraplugin",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "changelog": "Initial release"
+    }
+  ]
+}

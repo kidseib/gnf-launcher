@@ -66,17 +66,17 @@ working backlog).
 
 ## 3. Milestones
 
-| ID  | Milestone                                                                              | Status            | Notes                                                                                                                        |
-| --- | -------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| M0  | Baseline, drift recovery, release plumbing                                             | **Code complete** | Upstream merged; identity/policy/profile/guards/CI/docs landed. Linux build/typecheck/test green; Windows runtime gate open. |
-| M1  | Provider contract, identity/merge, hardened IPC seams                                  | **In progress**   | `ProviderAdapter` v1 + registry + identity/merge/import progress/cancel landed; scheduler and plugin bridge still open.      |
-| M2  | Plugin host, SDK, security model, Plugins UI                                           | Not started       | Capability broker, Ed25519, vault, rollback, templates                                                                       |
-| M3  | itch → real adapter; Steam/Epic equivalence proof                                      | **In progress**   | `shop: "itch"`, migration, installed detection, direct launch, artwork, i18n landed and unit-verified; runtime smoke open.   |
-| M4  | GOG, Xbox/Game Pass, Amazon (installed-only)                                           | Not started       | A/B-class providers                                                                                                          |
-| M5  | Battle.net, EA, Ubisoft, Rockstar, Riot, Meta                                          | Not started       | Client-delegated, disclosure + kill switches                                                                                 |
-| M6  | Minecraft, Roblox, RecompLauncher, emulator unification                                | Not started       | Optional surfaces                                                                                                            |
-| M7  | Free save sync backends (folder, WebDAV, SMB, Syncthing index, Drive/OneDrive/Dropbox) | Not started       | Reuses `cloud-save/*` + Ludusavi + native guardrails                                                                         |
-| M8  | Platform polish, Big Picture, release verification                                     | Not started       | Windows + Linux artifacts, checksums, notes                                                                                  |
+| ID  | Milestone                                                                              | Status            | Notes                                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | Baseline, drift recovery, release plumbing                                             | **Code complete** | Upstream merged; identity/policy/profile/guards/CI/docs landed. Linux build/typecheck/test green; Windows runtime gate open.                                |
+| M1  | Provider contract, identity/merge, hardened IPC seams                                  | **In progress**   | `ProviderAdapter` v1 + registry + identity/merge/import progress/cancel landed; scheduler and plugin bridge still open.                                     |
+| M2  | Plugin host, SDK, security model, Plugins UI                                           | **In progress**   | Capability broker, Ed25519, vault, rollback, templates and trusted repository catalog/install landed; revocation and full Discover/Diagnostics tabs remain. |
+| M3  | itch → real adapter; Steam/Epic equivalence proof                                      | **In progress**   | `shop: "itch"`, migration, installed detection, direct launch, artwork, i18n landed and unit-verified; runtime smoke open.                                  |
+| M4  | GOG, Xbox/Game Pass, Amazon (installed-only)                                           | Not started       | A/B-class providers                                                                                                                                         |
+| M5  | Battle.net, EA, Ubisoft, Rockstar, Riot, Meta                                          | Not started       | Client-delegated, disclosure + kill switches                                                                                                                |
+| M6  | Minecraft, Roblox, RecompLauncher, emulator unification                                | Not started       | Optional surfaces                                                                                                                                           |
+| M7  | Free save sync backends (folder, WebDAV, SMB, Syncthing index, Drive/OneDrive/Dropbox) | Not started       | Reuses `cloud-save/*` + Ludusavi + native guardrails                                                                                                        |
+| M8  | Platform polish, Big Picture, release verification                                     | Not started       | Windows + Linux artifacts, checksums, notes                                                                                                                 |
 
 ---
 
@@ -244,6 +244,18 @@ Implemented in this checkpoint:
   JSON-only context bridge, install/update/enable/disable/rollback/remove UI,
   permissions display, schema-driven settings form and `hydra.settings.get()`,
   example package, signing tool and `docs/PLUGINS.md`.
+- Trusted remote repositories: strict HTTPS/loopback index validation, 2-minute
+  cache with explicit refresh, SHA-256 package pinning, mandatory trusted
+  signature, Hydra compatibility bounds, downgrade rejection, exact permission
+  approval before install, manifest/index consistency, automatic restoration of
+  the previous package on a failed update, and removal of plugin credentials and
+  settings on uninstall. The Plugins UI lists repository state, catalogue
+  permissions, versions, compatibility and last error. Publisher index template
+  and instructions live in `examples/plugins/repository`.
+- Repository installs are covered by a real local HTTP fixture with signed ZIP
+  packages: index fetch, permission gate, bad hash, incompatible version,
+  unsigned package, successful update + rollback, failed update restoration and
+  uninstall residue.
 - Automatic Butler detection/official install and OS-vault API-key retention for
   itch.io; no manual executable picker.
 - Free per-game Save Sync using Ludusavi, folder-backed personal storage,
@@ -251,8 +263,8 @@ Implemented in this checkpoint:
 
 Still not implemented (do not report as complete):
 
-- Trusted remote plugin repositories/discovery, fully custom plugin HTML
-  panels, background plugin sync, and plugin-owned install/launch actions.
+- Repository revocation/safe mode, fully custom plugin HTML panels,
+  background plugin sync, and plugin-owned install/launch actions.
 - Moving itch.io itself into a plugin; the native provider remains supported.
 - Direct Google Drive/OneDrive/Dropbox OAuth, WebDAV/SMB clients, LAN pairing and
   at-rest encryption for Save Sync.

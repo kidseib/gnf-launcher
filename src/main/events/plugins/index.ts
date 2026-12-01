@@ -74,6 +74,64 @@ const installPluginFromFolder = async (
   return plugin;
 };
 
+const getPluginRepositories = (event: Electron.IpcMainInvokeEvent) => {
+  assertPluginRequest(event);
+  return pluginService.listRepositories();
+};
+
+const addPluginRepository = (
+  event: Electron.IpcMainInvokeEvent,
+  url: string
+) => {
+  assertPluginRequest(event);
+  if (typeof url !== "string" || url.length === 0 || url.length > 2048) {
+    throw new Error("plugin/repository-invalid-url");
+  }
+  return pluginService.addRepository(url);
+};
+
+const removePluginRepository = (
+  event: Electron.IpcMainInvokeEvent,
+  url: string
+) => {
+  assertPluginRequest(event);
+  if (typeof url !== "string" || url.length === 0 || url.length > 2048) {
+    throw new Error("plugin/repository-invalid-url");
+  }
+  return pluginService.removeRepository(url);
+};
+
+const refreshPluginRepositories = (event: Electron.IpcMainInvokeEvent) => {
+  assertPluginRequest(event);
+  return pluginService.refreshRepositories();
+};
+
+const installPluginFromRepository = async (
+  event: Electron.IpcMainInvokeEvent,
+  repositoryUrl: string,
+  pluginId: string,
+  approvedPermissions: unknown
+): Promise<InstalledPlugin> => {
+  assertPluginRequest(event, pluginId);
+  if (typeof repositoryUrl !== "string" || repositoryUrl.length > 2048) {
+    throw new Error("plugin/repository-invalid-url");
+  }
+  if (
+    !Array.isArray(approvedPermissions) ||
+    approvedPermissions.length > 32 ||
+    approvedPermissions.some((permission) => typeof permission !== "string")
+  ) {
+    throw new Error("plugin/repository-permissions-not-approved");
+  }
+  const plugin = await pluginService.installFromRepository(
+    repositoryUrl,
+    pluginId,
+    approvedPermissions
+  );
+  event.sender.send("on-plugins-updated");
+  return plugin;
+};
+
 const setPluginEnabled = async (
   event: Electron.IpcMainInvokeEvent,
   pluginId: string,
@@ -133,6 +191,21 @@ const importPluginProvider = async (
 };
 
 registerEvent("getPlugins", listPlugins);
+registerEvent("getPluginRepositories", getPluginRepositories, {
+  jsonSafeResult: true,
+});
+registerEvent("addPluginRepository", addPluginRepository, {
+  jsonSafeResult: true,
+});
+registerEvent("removePluginRepository", removePluginRepository, {
+  jsonSafeResult: true,
+});
+registerEvent("refreshPluginRepositories", refreshPluginRepositories, {
+  jsonSafeResult: true,
+});
+registerEvent("installPluginFromRepository", installPluginFromRepository, {
+  jsonSafeResult: true,
+});
 registerEvent("getPluginUnsignedSetting", getPluginUnsignedSetting);
 registerEvent("setPluginUnsignedSetting", setPluginUnsignedSetting);
 registerEvent("installPlugin", installPlugin);

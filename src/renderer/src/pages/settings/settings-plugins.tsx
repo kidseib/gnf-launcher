@@ -11,6 +11,8 @@ import {
 import { useLibrary, useToast } from "@renderer/hooks";
 import type {
   InstalledPlugin,
+  PluginRepositoryIndexEntry,
+  PluginRepositorySource,
   PluginSettingDefinition,
   PluginSettingValue,
 } from "@types";
@@ -32,6 +34,30 @@ const describeError = (error: unknown) => {
   }
   if (message.includes("plugin/secure-storage-unavailable")) {
     return "The operating system credential store is unavailable, so this plugin cannot store credentials securely.";
+  }
+  if (message.includes("plugin/repository-integrity-mismatch")) {
+    return "The downloaded package does not match the repository hash. Nothing was installed.";
+  }
+  if (message.includes("plugin/repository-signature-required")) {
+    return "Repository packages must have a valid signature from a trusted key. Nothing was installed.";
+  }
+  if (message.includes("plugin/repository-incompatible-hydra")) {
+    return "This plugin does not support this Hydra version.";
+  }
+  if (message.includes("plugin/repository-permissions-not-approved")) {
+    return "Review and approve the permissions requested by this plugin.";
+  }
+  if (message.includes("plugin/repository-manifest-mismatch")) {
+    return "The package does not match the repository index. Nothing was installed.";
+  }
+  if (message.includes("plugin/repository-https-required")) {
+    return "Use an HTTPS repository URL. HTTP is only accepted for localhost development.";
+  }
+  if (
+    message.includes("plugin/repository-unreachable") ||
+    message.includes("plugin/repository-fetch-failed")
+  ) {
+    return "The repository could not be reached or did not return a valid index.";
   }
   return message.replace(/^Error invoking remote method '[^']+': Error: /, "");
 };
@@ -155,15 +181,30 @@ export function SettingsPlugins() {
   const [installing, setInstalling] = useState(false);
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [repositories, setRepositories] = useState<PluginRepositorySource[]>(
+    []
+  );
+  const [repositoryUrl, setRepositoryUrl] = useState("");
+  const [repositoryBusy, setRepositoryBusy] = useState(false);
+  const [pendingCatalogInstall, setPendingCatalogInstall] = useState<{
+    source: PluginRepositorySource;
+    entry: PluginRepositoryIndexEntry;
+  } | null>(null);
+  const [permissionsApproved, setPermissionsApproved] = useState(false);
+  const [catalogInstalling, setCatalogInstalling] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [installed, unsignedSetting] = await Promise.all([
-        window.electron.getPlugins(),
-        window.electron.getPluginUnsignedSetting(),
-      ]);
+      const [installed, unsignedSetting, repositorySources] = await Promise.all(
+        [
+          window.electron.getPlugins(),
+          window.electron.getPluginUnsignedSetting(),
+          window.electron.getPluginRepositories(),
+        ]
+      );
       setPlugins(installed);
       setAllowUnsigned(unsignedSetting);
+      setRepositories(repositorySources);
       setError(null);
     } catch (loadError) {
       setError(describeError(loadError));
@@ -196,6 +237,80 @@ export function SettingsPlugins() {
       showErrorToast(message);
     } finally {
       setInstalling(false);
+    }
+  };
+
+  const addRepository = async () => {
+    const url = repositoryUrl.trim();
+    if (!url) return;
+    setRepositoryBusy(true);
+    setError(null);
+    try {
+      setRepositories(await window.electron.addPluginRepository(url));
+      setRepositoryUrl("");
+    } catch (addError) {
+      setError(describeError(addError));
+    } finally {
+      setRepositoryBusy(false);
+    }
+  };
+
+  const refreshRepositories = async () => {
+    setRepositoryBusy(true);
+    setError(null);
+    try {
+      setRepositories(await window.electron.refreshPluginRepositories());
+    } catch (refreshError) {
+      setError(describeError(refreshError));
+    } finally {
+      setRepositoryBusy(false);
+    }
+  };
+
+  const removeRepository = async (url: string) => {
+    setRepositoryBusy(true);
+    setError(null);
+    try {
+      setRepositories(await window.electron.removePluginRepository(url));
+      setPendingCatalogInstall(null);
+    } catch (removeError) {
+      setError(describeError(removeError));
+    } finally {
+      setRepositoryBusy(false);
+    }
+  };
+
+  const beginCatalogInstall = (
+    source: PluginRepositorySource,
+    entry: PluginRepositoryIndexEntry
+  ) => {
+    setPendingCatalogInstall({ source, entry });
+    setPermissionsApproved(false);
+  };
+
+  const installFromRepository = async () => {
+    if (!pendingCatalogInstall || !permissionsApproved) return;
+    const { source, entry } = pendingCatalogInstall;
+    setCatalogInstalling(true);
+    setError(null);
+    try {
+      const installed = await window.electron.installPluginFromRepository(
+        source.url,
+        entry.id,
+        entry.permissions
+      );
+      showSuccessToast(
+        `${installed.manifest.name} ${installed.manifest.version} installed`
+      );
+      setPendingCatalogInstall(null);
+      setPermissionsApproved(false);
+      await load();
+    } catch (installError) {
+      const message = describeError(installError);
+      setError(message);
+      showErrorToast(message);
+    } finally {
+      setCatalogInstalling(false);
     }
   };
 
@@ -276,6 +391,10 @@ export function SettingsPlugins() {
     }
   };
 
+  const installedById = new Map(
+    plugins.map((plugin) => [plugin.manifest.id, plugin])
+  );
+
   return (
     <div className="settings-plugins">
       <section className="settings-plugins__intro">
@@ -307,6 +426,197 @@ export function SettingsPlugins() {
             Load folder
           </button>
         </div>
+      </section>
+
+      <section className="settings-plugins__repositories">
+        <header className="settings-plugins__repository-header">
+          <div>
+            <h4>Trusted repositories</h4>
+            <p>
+              HTTPS indexes maintained by plugin publishers. Refresh is
+              explicit; Hydra does not poll repositories in the background.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="settings-plugins__button settings-plugins__button--secondary"
+            disabled={repositoryBusy}
+            onClick={() => void refreshRepositories()}
+          >
+            <SyncIcon size={16} />
+            {repositoryBusy ? "Refreshing…" : "Refresh"}
+          </button>
+        </header>
+
+        <div className="settings-plugins__repository-add">
+          <input
+            type="url"
+            value={repositoryUrl}
+            placeholder="https://example.org/hydra-plugins/index.json"
+            aria-label="Plugin repository URL"
+            disabled={repositoryBusy}
+            onChange={(event) => setRepositoryUrl(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void addRepository();
+            }}
+          />
+          <button
+            type="button"
+            className="settings-plugins__button"
+            disabled={repositoryBusy || repositoryUrl.trim().length === 0}
+            onClick={() => void addRepository()}
+          >
+            Add repository
+          </button>
+        </div>
+
+        {repositories.length === 0 ? (
+          <p className="settings-plugins__repository-empty">
+            No repositories configured. Add a trusted HTTPS index to discover
+            signed plugins.
+          </p>
+        ) : (
+          <div className="settings-plugins__repository-list">
+            {repositories.map((source) => (
+              <div key={source.url} className="settings-plugins__repository">
+                <header className="settings-plugins__repository-title">
+                  <div>
+                    <strong>{source.index?.name ?? "Repository"}</strong>
+                    <small>{source.url}</small>
+                  </div>
+                  <button
+                    type="button"
+                    className="settings-plugins__icon-button"
+                    title="Remove repository"
+                    disabled={repositoryBusy}
+                    onClick={() => void removeRepository(source.url)}
+                  >
+                    <TrashIcon size={16} />
+                  </button>
+                </header>
+
+                {source.error && (
+                  <p className="settings-plugins__plugin-error">
+                    <AlertIcon size={14} />
+                    {describeError(source.error)}
+                  </p>
+                )}
+
+                {source.index && source.index.plugins.length === 0 && (
+                  <p className="settings-plugins__repository-empty">
+                    This repository lists no plugins.
+                  </p>
+                )}
+
+                {source.index?.plugins.map((entry) => {
+                  const installed = installedById.get(entry.id);
+                  const isPending =
+                    pendingCatalogInstall?.entry.id === entry.id &&
+                    pendingCatalogInstall.source.url === source.url;
+                  const versionLabel = installed
+                    ? installed.manifest.version === entry.version
+                      ? "Reinstall"
+                      : `Update from ${installed.manifest.version}`
+                    : "Install";
+                  return (
+                    <article
+                      key={`${source.url}:${entry.id}`}
+                      className="settings-plugins__catalog-entry"
+                    >
+                      <header className="settings-plugins__catalog-title">
+                        <div>
+                          <strong>{entry.name}</strong>
+                          <span>v{entry.version}</span>
+                          {installed && (
+                            <span className="settings-plugins__catalog-installed">
+                              installed {installed.manifest.version}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className="settings-plugins__button"
+                          disabled={catalogInstalling}
+                          onClick={() => beginCatalogInstall(source, entry)}
+                        >
+                          {versionLabel}
+                        </button>
+                      </header>
+
+                      {entry.description && <p>{entry.description}</p>}
+
+                      <div className="settings-plugins__permissions">
+                        {entry.permissions.length === 0 ? (
+                          <span>No permissions requested</span>
+                        ) : (
+                          entry.permissions.map((permission) => (
+                            <span key={permission}>
+                              {permissionLabel(permission)}
+                            </span>
+                          ))
+                        )}
+                      </div>
+
+                      <small className="settings-plugins__catalog-meta">
+                        {entry.minHydraVersion || entry.maxHydraVersion
+                          ? `Hydra ${entry.minHydraVersion ?? "*"} – ${entry.maxHydraVersion ?? "*"}`
+                          : "No Hydra version restriction"}
+                        {entry.changelog ? ` · ${entry.changelog}` : ""}
+                      </small>
+
+                      {isPending && (
+                        <div className="settings-plugins__approval">
+                          <strong>Approve permissions</strong>
+                          <p>
+                            {entry.name} will run in a separate plugin process
+                            with the permissions listed above. Nothing is
+                            written until you approve.
+                          </p>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={permissionsApproved}
+                              disabled={catalogInstalling}
+                              onChange={(event) =>
+                                setPermissionsApproved(event.target.checked)
+                              }
+                            />
+                            I have reviewed and approve these permissions.
+                          </label>
+                          <div className="settings-plugins__approval-actions">
+                            <button
+                              type="button"
+                              className="settings-plugins__button"
+                              disabled={
+                                !permissionsApproved || catalogInstalling
+                              }
+                              onClick={() => void installFromRepository()}
+                            >
+                              {catalogInstalling
+                                ? "Installing…"
+                                : `Approve and ${versionLabel.toLowerCase()}`}
+                            </button>
+                            <button
+                              type="button"
+                              className="settings-plugins__button settings-plugins__button--secondary"
+                              disabled={catalogInstalling}
+                              onClick={() => {
+                                setPendingCatalogInstall(null);
+                                setPermissionsApproved(false);
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <label className="settings-plugins__unsigned-toggle">

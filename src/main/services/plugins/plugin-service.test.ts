@@ -1,25 +1,101 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import ts from "typescript";
 
-import { computePluginDigest, PluginStore } from "./plugin-store.ts";
+import type { InstalledPlugin } from "../../../shared/plugins/types.js";
+import { PluginRepositoryService } from "./plugin-repository.ts";
+import {
+  readTrustedPluginKeys,
+  verifyPluginPackage,
+} from "./plugin-signature.ts";
+import {
+  computePluginDigest,
+  PluginStore,
+  writeRegistry,
+} from "./plugin-store.ts";
 
 const requireModule = createRequire(import.meta.url);
 
 interface PluginServiceLike {
-  installFromPath(packagePath: string): Promise<{ manifest: { id: string } }>;
+  installFromPath(
+    packagePath: string,
+    options?: {
+      expectedManifest?: {
+        id: string;
+        version: string;
+        sdkVersion: number;
+        permissions: string[];
+      };
+      requireVerified?: boolean;
+    }
+  ): Promise<InstalledPlugin>;
   setAllowUnsigned(value: boolean): Promise<void>;
+  setEnabled(pluginId: string, enabled: boolean): Promise<void>;
+  uninstall(pluginId: string): Promise<void>;
+  rollback(pluginId: string): Promise<InstalledPlugin>;
+  list(): Promise<InstalledPlugin[]>;
   hosts: Map<string, { stop: () => void }>;
 }
+
+const sevenZipBinary = path.join(
+  process.cwd(),
+  "binaries",
+  process.platform === "win32"
+    ? "7z.exe"
+    : process.platform === "darwin"
+      ? "7zz"
+      : "7zzs"
+);
+
+const sevenZipStub = {
+  listEntries: async (filePath: string) => {
+    const output = execFileSync(sevenZipBinary, ["l", "-slt", filePath], {
+      encoding: "utf8",
+    });
+    const entries: { path: string; size: number }[] = [];
+    let currentPath: string | null = null;
+    let currentSize = 0;
+    for (const line of output.split(/\r?\n/)) {
+      if (line.startsWith("Path = ")) {
+        currentPath = line.slice("Path = ".length);
+        currentSize = 0;
+      } else if (line.startsWith("Size = ")) {
+        currentSize = Number(line.slice("Size = ".length)) || 0;
+      } else if (line === "") {
+        if (currentPath && !currentPath.endsWith(".zip")) {
+          entries.push({ path: currentPath, size: currentSize });
+        }
+        currentPath = null;
+      }
+    }
+    return entries;
+  },
+  extractFile: async ({
+    filePath,
+    outputPath,
+  }: {
+    filePath: string;
+    outputPath: string;
+  }) => {
+    execFileSync(sevenZipBinary, ["x", "-y", `-o${outputPath}`, filePath], {
+      stdio: "ignore",
+    });
+  },
+};
 
 const loadPluginService = (): new (options: {
   baseDirectory: string;
   hostPath: string;
+  store?: PluginStore;
 }) => PluginServiceLike => {
   const filename = "src/main/services/plugins/plugin-service.ts";
   const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -32,7 +108,10 @@ const loadPluginService = (): new (options: {
   });
 
   const stubs: Record<string, unknown> = {
-    electron: { safeStorage: {} },
+    electron: {
+      safeStorage: {},
+      app: { getVersion: () => "4.4.2-mi.13" },
+    },
     "@main/level": { gamesSublevel: {} },
     "@main/services/logger": {
       logger: { info: () => {}, warn: () => {}, error: () => {} },
@@ -40,7 +119,7 @@ const loadPluginService = (): new (options: {
     "@main/services/system-path": {
       SystemPath: { getPath: () => os.tmpdir() },
     },
-    "@main/services/7zip": { SevenZip: {} },
+    "@main/services/7zip": { SevenZip: sevenZipStub },
     "@main/services/providers/provider-contract": {
       importProviderGames: async () => ({}),
     },
@@ -56,10 +135,15 @@ const loadPluginService = (): new (options: {
       },
     },
     "./plugin-signature.js": {
-      readTrustedPluginKeys: async () => new Map(),
-      verifyPluginPackage: async () => ({ trust: "unsigned" }),
+      readTrustedPluginKeys,
+      verifyPluginPackage,
     },
-    "./plugin-store.js": { PluginStore, computePluginDigest },
+    "./plugin-repository.js": { PluginRepositoryService },
+    "./plugin-store.js": {
+      PluginStore,
+      computePluginDigest,
+      writeRegistry,
+    },
   };
   const exports: Record<string, unknown> = {};
   new Function("exports", "require", "__dirname", outputText)(
@@ -70,6 +154,7 @@ const loadPluginService = (): new (options: {
   return exports.PluginService as new (options: {
     baseDirectory: string;
     hostPath: string;
+    store?: PluginStore;
   }) => PluginServiceLike;
 };
 
@@ -97,6 +182,326 @@ const createPackage = async (root: string, version: string) => {
   await fsp.writeFile(path.join(directory, "index.js"), "module.exports = {};");
   return directory;
 };
+
+const repositoryManifest = (version: string) => ({
+  schemaVersion: 1,
+  id: "org.example.provider",
+  name: "Example",
+  version,
+  sdkVersion: 1,
+  entry: "index.js",
+  permissions: ["library:import:custom"],
+  providers: [
+    {
+      id: "org.example.provider.catalog",
+      name: "Example",
+      shop: "custom",
+    },
+  ],
+});
+
+const createSignedArchive = async (
+  root: string,
+  version: string,
+  privateKey: ReturnType<typeof generateKeyPairSync>["privateKey"],
+  signed = true
+) => {
+  const directory = await fsp.mkdtemp(path.join(root, "repository-package-"));
+  await fsp.writeFile(
+    path.join(directory, "manifest.json"),
+    JSON.stringify(repositoryManifest(version))
+  );
+  await fsp.writeFile(
+    path.join(directory, "index.js"),
+    `module.exports = { version: ${JSON.stringify(version)} };`
+  );
+  if (signed) {
+    const digest = await computePluginDigest(directory);
+    await fsp.writeFile(
+      path.join(directory, "signature.json"),
+      JSON.stringify({
+        algorithm: "ed25519",
+        keyId: "repository-test",
+        signature: sign(null, Buffer.from(digest, "hex"), privateKey).toString(
+          "base64"
+        ),
+      })
+    );
+  }
+  const archive = path.join(
+    root,
+    `example-${signed ? "signed" : "unsigned"}-${version}.hydraplugin`
+  );
+  execFileSync(sevenZipBinary, ["a", "-tzip", "-mx=0", archive, "."], {
+    cwd: directory,
+    stdio: "ignore",
+  });
+  const bytes = await fsp.readFile(archive);
+  return {
+    archive,
+    bytes,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+};
+
+test("installs from a real HTTP repository with approval, update rollback and cleanup", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "hydra-plugin-repository-")
+  );
+  const storeDirectory = path.join(root, "plugins");
+  const packages = new Map<string, Buffer>();
+  let index: {
+    schemaVersion: number;
+    name: string;
+    plugins: Record<string, unknown>[];
+  } = { schemaVersion: 1, name: "Test Repository", plugins: [] };
+  const server = http.createServer((request, response) => {
+    const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+    if (pathname === "/index.json") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(index));
+      return;
+    }
+    const bytes = packages.get(pathname);
+    if (bytes) {
+      response.writeHead(200, {
+        "content-type": "application/octet-stream",
+      });
+      response.end(bytes);
+      return;
+    }
+    response.writeHead(404).end();
+  });
+
+  try {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    await fsp.mkdir(storeDirectory, { recursive: true });
+    await fsp.writeFile(
+      path.join(storeDirectory, "trusted-keys.json"),
+      JSON.stringify({
+        "repository-test": publicKey
+          .export({ type: "spki", format: "pem" })
+          .toString(),
+      })
+    );
+
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const repositoryUrl = `${origin}/index.json`;
+
+    let failNextRegistryWrite = false;
+    const store = new PluginStore(storeDirectory, async (base, registry) => {
+      if (failNextRegistryWrite) {
+        failNextRegistryWrite = false;
+        throw new Error("injected-registry-write-failure");
+      }
+      await writeRegistry(base, registry);
+    });
+
+    const PluginService = loadPluginService();
+    const service = new PluginService({
+      baseDirectory: storeDirectory,
+      hostPath: "unused",
+      store,
+    });
+    await service.setAllowUnsigned(true);
+
+    const repositories = new PluginRepositoryService({
+      baseDirectory: path.join(root, "repositories"),
+      currentVersion: "4.4.2-mi.13",
+      listInstalled: () => service.list(),
+      installPackage: (packagePath, options) =>
+        service.installFromPath(packagePath, options),
+    });
+
+    const pkg1 = await createSignedArchive(root, "1.0.0", privateKey);
+    packages.set("/example-signed-1.0.0.hydraplugin", pkg1.bytes);
+    const entry = (overrides: Record<string, unknown> = {}) => ({
+      id: "org.example.provider",
+      name: "Example",
+      version: "1.0.0",
+      sdkVersion: 1,
+      permissions: ["library:import:custom"],
+      minHydraVersion: "4.4.0",
+      maxHydraVersion: "4.5.0",
+      downloadUrl: `${origin}/example-signed-1.0.0.hydraplugin`,
+      sha256: pkg1.sha256,
+      changelog: "Initial release",
+      ...overrides,
+    });
+    index = {
+      schemaVersion: 1,
+      name: "Test Repository",
+      plugins: [entry()],
+    };
+
+    const sources = await repositories.addRepository(repositoryUrl);
+    assert.equal(sources.length, 1);
+    assert.equal(sources[0]?.index?.name, "Test Repository");
+    assert.equal(sources[0]?.index?.plugins[0]?.version, "1.0.0");
+
+    const reloadedRepositories = new PluginRepositoryService({
+      baseDirectory: path.join(root, "repositories"),
+      currentVersion: "4.4.2-mi.13",
+      listInstalled: () => service.list(),
+      installPackage: (packagePath, options) =>
+        service.installFromPath(packagePath, options),
+    });
+    assert.equal(
+      (await reloadedRepositories.listRepositories())[0]?.index?.name,
+      "Test Repository"
+    );
+
+    await assert.rejects(
+      repositories.install(repositoryUrl, "org.example.provider", []),
+      /plugin\/repository-permissions-not-approved/
+    );
+    assert.equal((await service.list()).length, 0);
+
+    index.plugins = [entry({ sha256: "0".repeat(64) })];
+    await assert.rejects(
+      repositories.install(repositoryUrl, "org.example.provider", [
+        "library:import:custom",
+      ]),
+      /plugin\/repository-integrity-mismatch/
+    );
+    assert.equal((await service.list()).length, 0);
+
+    index.plugins = [
+      entry({ minHydraVersion: "9.0.0", maxHydraVersion: "9.5.0" }),
+    ];
+    await assert.rejects(
+      repositories.install(repositoryUrl, "org.example.provider", [
+        "library:import:custom",
+      ]),
+      /plugin\/repository-incompatible-hydra/
+    );
+    assert.equal((await service.list()).length, 0);
+
+    const unsigned = await createSignedArchive(
+      root,
+      "1.0.0",
+      privateKey,
+      false
+    );
+    packages.set("/example-unsigned-1.0.0.hydraplugin", unsigned.bytes);
+    index.plugins = [
+      entry({
+        downloadUrl: `${origin}/example-unsigned-1.0.0.hydraplugin`,
+        sha256: unsigned.sha256,
+      }),
+    ];
+    await assert.rejects(
+      repositories.install(repositoryUrl, "org.example.provider", [
+        "library:import:custom",
+      ]),
+      /plugin\/repository-signature-required/
+    );
+    assert.equal((await service.list()).length, 0);
+
+    index.plugins = [entry()];
+    const installed = await repositories.install(
+      repositoryUrl,
+      "org.example.provider",
+      ["library:import:custom"]
+    );
+    assert.equal(installed.manifest.version, "1.0.0");
+    assert.equal(installed.trust, "verified");
+
+    const pkg2 = await createSignedArchive(root, "1.1.0", privateKey);
+    packages.set("/example-signed-1.1.0.hydraplugin", pkg2.bytes);
+    index.plugins = [
+      entry({
+        version: "1.1.0",
+        downloadUrl: `${origin}/example-signed-1.1.0.hydraplugin`,
+        sha256: pkg2.sha256,
+        changelog: "Second release",
+      }),
+    ];
+    const updated = await repositories.install(
+      repositoryUrl,
+      "org.example.provider",
+      ["library:import:custom"]
+    );
+    assert.equal(updated.manifest.version, "1.1.0");
+    assert.equal(updated.canRollback, true);
+
+    const rolledBack = await service.rollback("org.example.provider");
+    assert.equal(rolledBack.manifest.version, "1.0.0");
+
+    const pkg3 = await createSignedArchive(root, "1.2.0", privateKey);
+    packages.set("/example-signed-1.2.0.hydraplugin", pkg3.bytes);
+    index.plugins = [
+      entry({
+        version: "1.2.0",
+        downloadUrl: `${origin}/example-signed-1.2.0.hydraplugin`,
+        sha256: pkg3.sha256,
+      }),
+    ];
+    failNextRegistryWrite = true;
+    await assert.rejects(
+      repositories.install(repositoryUrl, "org.example.provider", [
+        "library:import:custom",
+      ]),
+      /injected-registry-write-failure/
+    );
+    const afterFailedUpdate = await service.list();
+    assert.equal(afterFailedUpdate.length, 1);
+    assert.equal(afterFailedUpdate[0]?.manifest.version, "1.0.0");
+    assert.equal(afterFailedUpdate[0]?.error, null);
+
+    await service.setEnabled("org.example.provider", false);
+    assert.equal((await service.list())[0]?.enabled, false);
+
+    const dataDirectory = path.join(storeDirectory, "data");
+    await fsp.mkdir(dataDirectory, { recursive: true });
+    await fsp.writeFile(
+      path.join(dataDirectory, "org.example.provider.json"),
+      JSON.stringify({ apiKey: "fixture" })
+    );
+    await fsp.mkdir(path.join(storeDirectory, "credentials"), {
+      recursive: true,
+    });
+    await fsp.writeFile(
+      path.join(storeDirectory, "credentials", "org.example.provider.json"),
+      JSON.stringify({ token: "fixture" })
+    );
+    await fsp.writeFile(
+      path.join(dataDirectory, "unrelated-game-data.json"),
+      JSON.stringify({ keep: true })
+    );
+
+    await service.uninstall("org.example.provider");
+    assert.equal((await service.list()).length, 0);
+    await assert.rejects(
+      fsp.access(path.join(dataDirectory, "org.example.provider.json")),
+      /ENOENT/
+    );
+    await assert.rejects(
+      fsp.access(
+        path.join(storeDirectory, "credentials", "org.example.provider.json")
+      ),
+      /ENOENT/
+    );
+    assert.equal(
+      JSON.parse(
+        await fsp.readFile(
+          path.join(dataDirectory, "unrelated-game-data.json"),
+          "utf8"
+        )
+      ).keep,
+      true
+    );
+
+    await repositories.removeRepository(repositoryUrl);
+    assert.equal((await repositories.listRepositories()).length, 0);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
 
 test("stops a running host when a plugin update replaces its package", async () => {
   const root = await fsp.mkdtemp(

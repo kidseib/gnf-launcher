@@ -78,7 +78,7 @@ const copyDirectory = async (source: string, destination: string) => {
   }
 };
 
-const writeRegistry = async (
+export const writeRegistry = async (
   baseDirectory: string,
   registry: PluginRegistryState
 ) => {
@@ -90,7 +90,10 @@ const writeRegistry = async (
 };
 
 export class PluginStore {
-  constructor(private readonly baseDirectory: string) {}
+  constructor(
+    private readonly baseDirectory: string,
+    private readonly registryWriter: typeof writeRegistry = writeRegistry
+  ) {}
 
   private get installedRoot() {
     return path.join(this.baseDirectory, INSTALLED_DIR);
@@ -186,25 +189,6 @@ export class PluginStore {
       throw new Error("plugin/package-changed-during-install");
     }
 
-    await fsp.mkdir(this.installedRoot, { recursive: true });
-    if (fs.existsSync(existingDirectory)) {
-      const rollback = path.join(this.rollbackRoot, manifest.id);
-      await fsp.rm(rollback, { recursive: true, force: true });
-      await fsp.mkdir(this.rollbackRoot, { recursive: true });
-      await fsp.rename(existingDirectory, rollback);
-    }
-
-    try {
-      await fsp.rename(staging, existingDirectory);
-    } catch (error) {
-      const rollback = path.join(this.rollbackRoot, manifest.id);
-      if (!fs.existsSync(existingDirectory) && fs.existsSync(rollback)) {
-        await fsp.rename(rollback, existingDirectory).catch(() => {});
-      }
-      await fsp.rm(staging, { recursive: true, force: true }).catch(() => {});
-      throw error;
-    }
-
     const now = (options.now ?? new Date()).toISOString();
     const installedAt = existing?.installedAt ?? now;
     const trust = options.trust ?? existing?.trust ?? "unsigned";
@@ -221,7 +205,33 @@ export class PluginStore {
         },
       },
     };
-    await writeRegistry(this.baseDirectory, nextRegistry);
+
+    const rollback = path.join(this.rollbackRoot, manifest.id);
+    let replacedExisting = false;
+    let installedNew = false;
+    try {
+      await fsp.mkdir(this.installedRoot, { recursive: true });
+      if (fs.existsSync(existingDirectory)) {
+        await fsp.rm(rollback, { recursive: true, force: true });
+        await fsp.mkdir(this.rollbackRoot, { recursive: true });
+        await fsp.rename(existingDirectory, rollback);
+        replacedExisting = true;
+      }
+      await fsp.rename(staging, existingDirectory);
+      installedNew = true;
+      await this.registryWriter(this.baseDirectory, nextRegistry);
+    } catch (error) {
+      if (installedNew) {
+        await fsp
+          .rm(existingDirectory, { recursive: true, force: true })
+          .catch(() => {});
+      }
+      if (replacedExisting && fs.existsSync(rollback)) {
+        await fsp.rename(rollback, existingDirectory).catch(() => {});
+      }
+      await fsp.rm(staging, { recursive: true, force: true }).catch(() => {});
+      throw error;
+    }
 
     return this.toInstalledPlugin(
       manifest,

@@ -153,6 +153,8 @@ export type {
   PluginPermission,
   PluginProviderImportResult,
   PluginRegistryState,
+  PluginRepositoryIndexEntry,
+  PluginRepositorySource,
   PluginSettingDefinition,
   PluginSettingValue,
 } from "../shared/plugins/types";

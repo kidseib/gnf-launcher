@@ -1,4 +1,4 @@
-import { safeStorage } from "electron";
+import { app, safeStorage } from "electron";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -23,10 +23,13 @@ import type {
   PluginPermission,
   PluginProviderGame,
   PluginProviderImportResult,
+  PluginRepositoryInstallOptions,
+  PluginRepositorySource,
   PluginSettingValue,
 } from "../../../shared/plugins/types.js";
 
 import { PluginHostClient } from "./plugin-host-client.js";
+import { PluginRepositoryService } from "./plugin-repository.js";
 import {
   readTrustedPluginKeys,
   verifyPluginPackage,
@@ -44,6 +47,9 @@ const PLUGIN_SETTINGS_STORAGE_KEY = "plugin-settings";
 interface PluginServiceOptions {
   baseDirectory?: string;
   hostPath?: string;
+  repositoryService?: PluginRepositoryService;
+  currentVersion?: string;
+  store?: PluginStore;
 }
 
 interface CapabilityRequest {
@@ -137,6 +143,7 @@ export class PluginService {
   private readonly store: PluginStore;
   private readonly hostPath: string;
   private readonly baseDirectory: string;
+  private readonly repositories: PluginRepositoryService;
   private hosts = new Map<string, PluginHostClient>();
   private initialized = false;
 
@@ -144,9 +151,18 @@ export class PluginService {
     this.baseDirectory =
       options.baseDirectory ??
       path.join(SystemPath.getPath("userData"), "plugins");
-    this.store = new PluginStore(this.baseDirectory);
+    this.store = options.store ?? new PluginStore(this.baseDirectory);
     // electron-vite emits both main entries side by side in out/main.
     this.hostPath = options.hostPath ?? path.join(__dirname, "plugin-host.js");
+    this.repositories =
+      options.repositoryService ??
+      new PluginRepositoryService({
+        baseDirectory: this.baseDirectory,
+        currentVersion: options.currentVersion ?? app.getVersion(),
+        listInstalled: () => this.list(),
+        installPackage: (packagePath, installOptions) =>
+          this.installFromPath(packagePath, installOptions),
+      });
   }
 
   async initialize() {
@@ -212,7 +228,13 @@ export class PluginService {
     await this.store.setAllowUnsigned(value);
   }
 
-  async installFromPath(packagePath: string): Promise<InstalledPlugin> {
+  async installFromPath(
+    packagePath: string,
+    options: {
+      expectedManifest?: PluginRepositoryInstallOptions;
+      requireVerified?: boolean;
+    } = {}
+  ): Promise<InstalledPlugin> {
     await this.initialize();
     const stats = await fsp.stat(packagePath);
     let temporaryDirectory: string | null = null;
@@ -241,7 +263,23 @@ export class PluginService {
         throw new Error("plugin/package-not-supported");
       }
 
-      await this.store.readManifest(sourceDirectory);
+      const manifest = await this.store.readManifest(sourceDirectory);
+      if (options.expectedManifest) {
+        const expected = options.expectedManifest;
+        const permissionsMatch =
+          expected.permissions.length === manifest.permissions.length &&
+          expected.permissions.every((permission) =>
+            manifest.permissions.includes(permission)
+          );
+        if (
+          manifest.id !== expected.id ||
+          manifest.version !== expected.version ||
+          manifest.sdkVersion !== expected.sdkVersion ||
+          !permissionsMatch
+        ) {
+          throw new Error("plugin/repository-manifest-mismatch");
+        }
+      }
       const digest = await computePluginDigest(sourceDirectory);
       const trustedKeys = await readTrustedPluginKeys(
         path.join(this.baseDirectory, "trusted-keys.json")
@@ -258,6 +296,9 @@ export class PluginService {
         throw new Error("plugin/signature-invalid");
       }
 
+      if (options.requireVerified && trust !== "verified") {
+        throw new Error("plugin/repository-signature-required");
+      }
       if (trust === "unsigned" && !(await this.isUnsignedAllowed())) {
         throw new Error("plugin/unsigned-not-allowed");
       }
@@ -294,6 +335,45 @@ export class PluginService {
   async uninstall(pluginId: string) {
     this.stopHost(pluginId);
     await this.store.uninstall(pluginId);
+    // Credentials and schema settings belong to the plugin, not to the game
+    // library. Remove them with the code so a reinstall starts clean.
+    await Promise.all([
+      fsp.rm(this.storagePath(pluginId), { force: true }),
+      fsp.rm(this.credentialsPath(pluginId), { force: true }),
+    ]);
+  }
+
+  async listRepositories(): Promise<PluginRepositorySource[]> {
+    await this.initialize();
+    return this.repositories.listRepositories();
+  }
+
+  async addRepository(url: string): Promise<PluginRepositorySource[]> {
+    await this.initialize();
+    return this.repositories.addRepository(url);
+  }
+
+  async removeRepository(url: string): Promise<PluginRepositorySource[]> {
+    await this.initialize();
+    return this.repositories.removeRepository(url);
+  }
+
+  async refreshRepositories(): Promise<PluginRepositorySource[]> {
+    await this.initialize();
+    return this.repositories.refreshRepositories();
+  }
+
+  async installFromRepository(
+    repositoryUrl: string,
+    pluginId: string,
+    approvedPermissions: readonly string[]
+  ): Promise<InstalledPlugin> {
+    await this.initialize();
+    return this.repositories.install(
+      repositoryUrl,
+      pluginId,
+      approvedPermissions
+    );
   }
 
   async setEnabled(pluginId: string, enabled: boolean) {
