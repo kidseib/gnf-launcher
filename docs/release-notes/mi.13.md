@@ -15,6 +15,8 @@ itch, LaunchBox and emulator games.
   `hydra:<shop>:<object id>` key, so duplicate titles and renames cannot share
   or lose a binding. Manual backups, automatic after-exit snapshots and
   restores all use the same resolved source.
+- The local collection toolbar remains available on an empty, signed-out
+  library, so a collection can be created before the first game is imported.
 - Existing `mi.12` fixes remain: signed-out collection creation, prepared
   first-run sync folders, emulator after-exit sync, plugin host restart after
   updates and real-artifact runtime smoke tests in CI.

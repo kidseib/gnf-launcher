@@ -1228,7 +1228,9 @@ export default function Library() {
     library.length > 0 ||
     hiddenGames.length > 0 ||
     selectedCollectionId === HIDDEN_COLLECTION_ID;
-  const showControls = hasGames || Boolean(userDetails);
+  // Collections and bulk actions are local-first. Keep the toolbar available
+  // on an empty, signed-out library so a collection can still be created.
+  const showControls = true;
   const hasNoFilteredGames = filteredLibrary.length === 0;
   const isHiddenCollectionSelected =
     selectedCollectionId === HIDDEN_COLLECTION_ID;
