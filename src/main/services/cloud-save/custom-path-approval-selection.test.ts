@@ -32,7 +32,11 @@ it("binds a remote file to an existing file with a different name", async () => 
       renamed,
       context
     );
-    assert.equal(selected.path, await fs.realpath(renamed));
+    // Stored custom paths use forward slashes on every platform.
+    assert.equal(
+      selected.path,
+      (await fs.realpath(renamed)).replaceAll("\\", "/")
+    );
 
     const folder = await resolveSelectedCustomPathApproval(
       rawPath,
@@ -41,7 +45,10 @@ it("binds a remote file to an existing file with a different name", async () => 
       root,
       context
     );
-    assert.equal(folder.path, path.join(await fs.realpath(root), "old.srm"));
+    assert.equal(
+      folder.path,
+      path.join(await fs.realpath(root), "old.srm").replaceAll("\\", "/")
+    );
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

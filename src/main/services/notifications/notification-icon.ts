@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { promises as fs } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 
@@ -56,7 +57,11 @@ export const transcodeNotificationIcon = async (
   const hash = crypto.createHash("sha256").update(imagePath).digest("hex");
   const outputPath = path.join(outputDirectory, `icon-${hash}.png`);
 
-  await sharp(imagePath)
+  // Decode from memory rather than handing libvips the source path. On Windows
+  // libvips can keep the input file handle open briefly after `toFile`, which
+  // makes the caller's temp-directory cleanup fail with EBUSY.
+  const source = await fs.readFile(imagePath);
+  await sharp(source)
     .resize(NOTIFICATION_ICON_SIZE, NOTIFICATION_ICON_SIZE, {
       fit: "inside",
       withoutEnlargement: true,

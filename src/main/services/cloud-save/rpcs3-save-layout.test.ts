@@ -109,11 +109,14 @@ describe("RPCS3 save layout", () => {
 
   it("resolves the default and custom VFS mounts", () => {
     const root = path.join(path.parse(process.cwd()).root, "rpcs3", "config");
+    // The fixture is YAML, so Windows backslashes must be escaped inside the
+    // double-quoted scalar or `D:\rpcs3` is parsed as an invalid escape.
+    const yamlPath = (value: string) => value.replaceAll("\\", "\\\\");
     assert.equal(resolveRpcs3VfsHdd0(root, null), path.join(root, "dev_hdd0"));
     assert.equal(
       resolveRpcs3VfsHdd0(
         root,
-        `"$(EmulatorDir)": "${path.join(path.parse(process.cwd()).root, "rpcs3", "portable")}/"\n"/dev_hdd0/": "$(EmulatorDir)hdd/"\n`
+        `"$(EmulatorDir)": "${yamlPath(path.join(path.parse(process.cwd()).root, "rpcs3", "portable"))}/"\n"/dev_hdd0/": "$(EmulatorDir)hdd/"\n`
       ),
       path.join(path.parse(process.cwd()).root, "rpcs3", "portable", "hdd")
     );

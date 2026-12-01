@@ -37,8 +37,8 @@ after(() => {
   fs.rmSync(workingDirectory, {
     recursive: true,
     force: true,
-    maxRetries: 10,
-    retryDelay: 100,
+    maxRetries: 60,
+    retryDelay: 250,
   });
 });
 

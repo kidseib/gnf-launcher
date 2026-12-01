@@ -64,18 +64,17 @@ jobs:
       - name: Typecheck
         run: yarn typecheck
 
-      # The unit suite is authored and gated on Linux, where it passes. On Windows
-      # a set of platform-specific suites (PE packaging, Linux system-directory
-      # fixtures, Big Picture renderer) fail; the run is recorded here but does not
-      # block packaging until those suites are made platform-aware. This is listed
-      # as a known limitation in the release notes.
-      - name: Unit tests (diagnostic until Windows platform gaps are fixed)
+      # The suite is portable across both targets: Windows-specific fixtures use
+      # canonical temp paths and platform-aware separators. Keep this strict so a
+      # Windows regression blocks packaging.
+      - name: Unit tests
         id: windows-tests
-        continue-on-error: true
         shell: pwsh
         run: |
-          yarn test --test-reporter=tap --test-reporter-destination=test-output.tap 2>&1 | Tee-Object -FilePath test-output.txt
-          exit $LASTEXITCODE
+          yarn test --test-reporter=tap --test-reporter-destination=test-output.tap > test-output.txt 2>&1
+          $status = $LASTEXITCODE
+          Get-Content test-output.txt
+          exit $status
 
       - name: Upload test diagnostics
         if: always()
