@@ -8,7 +8,7 @@ import {
 } from "./free-save-sync-layout.ts";
 
 test("keeps game folders inside the selected save-sync root", () => {
-  const root = path.join("/tmp", "Hydra Save Sync");
+  const root = path.resolve("/tmp", "Hydra Save Sync");
   for (const objectId of [
     "../../../etc",
     "..\\..\\Windows",
@@ -36,7 +36,7 @@ test("accepts a filesystem root as the selected folder", () => {
 });
 
 test("rejects object ids that would collapse the game root", () => {
-  const root = path.join("/tmp", "Hydra Save Sync");
+  const root = path.resolve("/tmp", "Hydra Save Sync");
   for (const objectId of ["", ".", ".."]) {
     assert.throws(
       () => getFreeSaveSyncGameRoot(root, "itch", objectId),
