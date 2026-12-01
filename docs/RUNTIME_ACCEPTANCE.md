@@ -1,9 +1,9 @@
 # Runtime acceptance — 4.4.2 fork preview
 
-Status: fixes implemented and locally verified at the build/type/service level.
-Packaged runtime and Windows test verification are performed by the release
-workflows and recorded on the release. Manual Windows confirmation is still
-required before this foundation is called stable.
+Status: fixes implemented and verified at the build/type/service level, by a
+strict Windows unit suite and by packaged runtime smoke checks on Windows. The
+Linux packaged smoke check is the remaining gate for the final preview. Manual
+Windows confirmation is still required before this foundation is called stable.
 
 ## Reported symptoms
 
@@ -68,23 +68,100 @@ No private credentials, tokens or unofficial endpoints are used.
    origin; the optional external bundle logs a warning instead of breaking the
    shell when it cannot load.
 
+## Windows suite repair
+
+The original Windows preview recorded 58 failing subtests out of 2,973. They
+were not one defect. They fell into three groups, and each was handled without
+weakening an assertion:
+
+1. **Real Windows path defects.** 8.3 short temporary paths (`RUNNER~1`) were
+   compared with their long forms, and archive entries used the wrong separator.
+   Native boundaries now canonicalize the install/profile root before a
+   containment check (`epic/windows-path.ts`, `managed-process-tracker.ts`),
+   and archive entry names are normalized (`archive-entry.ts`).
+2. **Invalid platform fixtures.** Tests assumed POSIX absolute paths, `/tmp`,
+   Wine/Proton or macOS-only behaviour on Windows. Fixtures now use canonical
+   `fs.realpath` temp roots, platform-aware path APIs and explicit skips only
+   where the feature itself is Linux/macOS-only.
+3. **Real Windows file-lifetime bug.** `sharp` could leave the notification
+   icon source handle open on Windows, so test cleanup failed with `EBUSY`.
+   `transcodeNotificationIcon` now decodes the source from memory, and cleanup
+   retries while the scanner releases the file.
+
+Final Windows result on commit `1afd13cc3` (run
+[46557298786](https://github.com/kidseib/hydra-more-integrations/actions/runs/46557298786)):
+
+```text
+# tests 2980
+# suites 457
+# pass 2961
+# fail 0
+# cancelled 0
+# skipped 19
+```
+
+The `Unit tests` step is now a hard gate: `continue-on-error` was removed, so a
+Windows regression blocks packaging. The failing-to-final progression was 58
+subtests → 3 → 0.
+
 ## Local evidence (this workspace)
 
 - `yarn validate:config`: OK, all defaults printed.
-- `yarn typecheck`: node + web exit 0.
+- `yarn typecheck`: node + web exit 0 (re-run after the final Windows/Home
+  changes).
 - `electron-vite build`: exit 0; decoded production main bundle contains all
   four verified origins.
 - `yarn check:services`: Hot Now, genres, tags, publishers, search, game assets
   and structured source-validation rejection all pass signed-out.
 - `hydra-api.test.ts`: 14/14.
 - `service-endpoints.test.ts` + `validate-build-config.test.mjs`: 8/8.
-- Full unit suite: recorded in the release job output.
+- Full Linux unit suite on the `.7` tree: 2,980 tests, 2,964 passed, 16 skipped,
+  0 failed.
+- Affected suites after the final Windows fixes: 17/17 passed (custom-path
+  approval selection, RPCS3 save layout, notification icons).
+
+## Packaged runtime evidence
+
+`scripts/smoke-packaged-runtime.mjs` launches the packaged executable with a
+fresh profile and drives it over CDP. It does not stop at window startup:
+
+- Home must render at least one Hot Now card with a loaded image.
+- The game-artwork IPC must return public icon and library-hero URLs.
+- Catalogue must render results, a numeric total and populated filter controls.
+- A catalogue result must open game details.
+- Settings and Big Picture must render.
+- An unreachable download-source URL must return the service-specific reason.
+- The local library must load signed out, with no uncaught renderer exception.
+
+Windows (`Hydra.exe`, run
+[46552879668](https://github.com/kidseib/hydra-more-integrations/actions/runs/46552879668)):
+
+```text
+ok   Home renders catalogue cards — 12 card(s)
+ok   Home is not showing the service error
+ok   Home artwork loads — 460px https://shared.steamstatic.com/.../header.jpg
+ok   Game artwork pipeline returns public images — icon + library hero
+ok   Catalogue renders results — 30 result(s)
+ok   Catalogue count is populated — 218,714 results
+ok   Catalogue filters are populated — {"sections":5,"items":61}
+ok   Game details render — Hydra
+ok   Settings renders — 952 chars
+ok   Big Picture renders
+ok   Download-source validation reports the service reason —
+     download-source/source-unreachable
+ok   Local library loads while signed out — 0 game(s)
+ok   No uncaught renderer exceptions
+All 13 runtime smoke checks passed.
+```
 
 ## Not yet verified locally
 
-- Packaged Electron UI: this VM lacks the GTK/NSS/GLib runtime and a display
-  server. `scripts/smoke-packaged-runtime.mjs` drives the built app over CDP on
-  the GitHub Linux runner (`xvfb-run`) and Windows runner.
+- Packaged Electron UI on this VM: it lacks the GTK/NSS/GLib runtime and a
+  display server. The smoke runner is executed on the GitHub Linux runner
+  (`xvfb-run`) and Windows runner instead.
+- A successful import of a lawful, reachable download-source JSON needs a real
+  source URL; the runner verifies the signed-out validation/error path and the
+  service contract, not a third-party source's contents.
 - Manual Windows run: required from the maintainer after downloading the new
   preview.
 
@@ -104,9 +181,12 @@ No private credentials, tokens or unofficial endpoints are used.
 
 ## Remaining blockers
 
-- Windows unit suite: exact failing cases are captured by the
-  `windows-test-diagnostics` workflow artifact and are being triaged; the gate
-  remains `continue-on-error` until the failures are fixed or proven invalid.
+- Linux packaged runtime smoke must pass on the final `.9` build before both
+  platform assets are called verified (the `.7` Linux run exposed a Home
+  timeout; `.9` adds Home metadata resilience and failure diagnostics).
 - A signed Windows installer is not available (no certificate).
 - Runtime smoke covers the signed-out discovery path, not vendor client
   integrations or real downloads.
+- A *successful* download-source import still needs a lawful public source URL;
+  the automatic check covers the service error path and the local import code,
+  not a third-party JSON payload.

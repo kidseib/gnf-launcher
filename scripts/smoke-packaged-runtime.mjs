@@ -294,17 +294,28 @@ const main = async () => {
       ""
     );
 
-    const homeArtwork = await cdp.evaluate(`(() => {
-      const image = document.querySelector('.home__cards img');
-      if (!image) return null;
-      return { src: image.currentSrc || image.src, width: image.naturalWidth };
-    })()`);
+    // Remote artwork is decoded asynchronously. Reading naturalWidth once can
+    // race the image load on a cold profile, so poll until the card image has
+    // actually decoded instead of treating 0 as a permanent failure.
+    const homeArtwork = await cdp
+      .waitFor(
+        `(() => {
+          const image = document.querySelector('.home__cards img');
+          if (!image) return null;
+          const src = image.currentSrc || image.src;
+          if (!src.startsWith('http') || image.naturalWidth === 0) return null;
+          return { src, width: image.naturalWidth };
+        })()`,
+        "Home artwork",
+        20_000
+      )
+      .catch(() => null);
     check(
       "Home artwork loads",
       Boolean(homeArtwork?.src?.startsWith("http")) && homeArtwork.width > 0,
       homeArtwork
         ? `${homeArtwork.width}px ${homeArtwork.src?.slice(0, 80)}`
-        : "no image"
+        : "no decoded image"
     );
 
     // Artwork pipeline used by the library must resolve public assets.
