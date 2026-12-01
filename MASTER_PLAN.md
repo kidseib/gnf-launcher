@@ -210,17 +210,17 @@ Run on Windows x64 and Linux x64 with Node 22 and Rust stable:
 
 ## 9. External blockers and honest limits
 
-| Item                                      | Blocker                                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Xbox/Game Pass library import             | Requires Microsoft app registration/approval                                                           |
-| GOG/Amazon/Battle.net library enumeration | No public API; client-delegated or unavailable                                                         |
-| Windows executable signing                | Needs a code-signing certificate (not present)                                                         |
-| macOS builds                              | Upstream ships unsigned only; out of scope                                                             |
-| Headset/VR verification                   | No VR hardware in CI                                                                                   |
-| Vendor API drift                          | C-class surfaces can break; kill switches + disclosure required                                        |
-| This workspace                            | Linux only, no display server, no vendor clients — Windows/Linux smoke tests must run on real machines |
-| Local packaging                           | No root: Electron's glib/GTK/NSS libraries and mingw-w64 cannot be installed here                      |
-| Pushing the checkpoint                    | No GitHub credentials in this workspace; commit stays local until auth is provided                     |
+| Item                                      | Blocker                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Xbox/Game Pass library import             | Requires Microsoft app registration/approval                                                                          |
+| GOG/Amazon/Battle.net library enumeration | No public API; client-delegated or unavailable                                                                        |
+| Windows executable signing                | Needs a code-signing certificate (not present)                                                                        |
+| macOS builds                              | Upstream ships unsigned only; out of scope                                                                            |
+| Headset/VR verification                   | No VR hardware in CI                                                                                                  |
+| Vendor API drift                          | C-class surfaces can break; kill switches + disclosure required                                                       |
+| This workspace                            | Linux only, no display server, no vendor clients — packaged runtime smoke runs in GitHub Actions on Windows and Linux |
+| Local packaging                           | No root locally: Electron's glib/GTK/NSS libraries and mingw-w64 are provided by the release runners                  |
+| Pushing the checkpoint                    | Resolved with a temporary repository deploy key; `mi-v4.4.2-mi.11` is pushed and published                            |
 
 ---
 

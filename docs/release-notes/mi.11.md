@@ -76,6 +76,19 @@ platform, and free save synchronization.
   a subscription lock. Existing legacy save archives remain available to
   signed-in users so purchased data is not lost.
 
+## Release verification
+
+- Windows build `46589236986` and Linux build `46589237195` completed at tag
+  `mi-v4.4.2-mi.11` (`3306e99ce`). Typecheck, unit tests, packaging and the
+  packaged runtime smoke test passed on both.
+- Published assets: NSIS installer, portable executable, AppImage and deb, with
+  `SHA256SUMS-windows.txt` and `SHA256SUMS-linux.txt`.
+- The downloaded assets were verified byte-for-byte against those checksum
+  files. The AppImage `AppRun` and the deb payload were also inspected.
+- The runtime smoke drives Home cards, Catalogue results and filters, game
+  details, Settings, Big Picture, artwork resolution, download-source errors and
+  the signed-out local library through the packaged application.
+
 ## Known limitations
 
 - Fully custom plugin HTML panels, trusted remote repositories, background
