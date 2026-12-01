@@ -15,7 +15,13 @@ jobs:
   build:
     name: Linux x64 AppImage + deb
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      MAIN_VITE_API_URL: ${{ vars.MAIN_VITE_API_URL || 'https://hydra-api-us-east-1.losbroxas.org' }}
+      MAIN_VITE_AUTH_URL: ${{ vars.MAIN_VITE_AUTH_URL || 'https://auth.hydra.losbroxas.org' }}
+      MAIN_VITE_CHECKOUT_URL: ${{ vars.MAIN_VITE_CHECKOUT_URL || 'https://checkout.hydralauncher.gg' }}
+      MAIN_VITE_EXTERNAL_RESOURCES_URL: ${{ vars.EXTERNAL_RESOURCES_URL || 'https://assets.hydralauncher.gg' }}
+      RENDERER_VITE_EXTERNAL_RESOURCES_URL: ${{ vars.EXTERNAL_RESOURCES_URL || 'https://assets.hydralauncher.gg' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,7 +41,7 @@ jobs:
           rustup target add x86_64-pc-windows-gnu
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config curl \
-            zip unzip tar autoconf automake libtool gcc-mingw-w64-x86-64 libfuse2 rpm
+            zip unzip tar autoconf automake libtool gcc-mingw-w64-x86-64 libfuse2 rpm xvfb
 
       - name: Activate yarn
         run: |
@@ -48,6 +54,12 @@ jobs:
       - name: Verify custom seams
         run: yarn check:seams
 
+      - name: Verify build configuration
+        run: yarn validate:config
+
+      - name: Verify public service endpoints
+        run: yarn check:services
+
       - name: Typecheck and unit tests
         run: |
           yarn typecheck
@@ -55,9 +67,9 @@ jobs:
 
       - name: Build AppImage and deb
         run: yarn build:linux --publish never
-        env:
-          MAIN_VITE_API_URL: ${{ vars.MAIN_VITE_API_URL }}
-          MAIN_VITE_AUTH_URL: ${{ vars.MAIN_VITE_AUTH_URL }}
+
+      - name: Packaged runtime smoke test
+        run: xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked/hydra
 
       - name: Prepare checksums
         run: |

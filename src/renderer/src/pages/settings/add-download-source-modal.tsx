@@ -21,6 +21,14 @@ interface FormValues {
   url: string;
 }
 
+const describeIpcError = (error: unknown): string => {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return message
+    .replace(/^Error invoking remote method '[^']+':\s*/i, "")
+    .replace(/^Error:\s*/i, "")
+    .trim();
+};
+
 export function AddDownloadSourceModal({
   visible,
   onClose,
@@ -57,10 +65,10 @@ export function AddDownloadSourceModal({
       onAddDownloadSource();
     } catch (error) {
       logger.error("Failed to add download source:", error);
-      const errorMessage =
-        error instanceof Error && error.message.includes("already exists")
-          ? t("download_source_already_exists")
-          : t("failed_add_download_source");
+      const detail = describeIpcError(error);
+      const errorMessage = detail.includes("already exists")
+        ? t("download_source_already_exists")
+        : detail || t("failed_add_download_source");
 
       setError("url", {
         type: "server",

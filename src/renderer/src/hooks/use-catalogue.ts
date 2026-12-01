@@ -61,19 +61,29 @@ export function useCatalogue() {
   >(catalogueCache.downloadSources);
 
   const getSteamFilters = useCallback(async () => {
-    const [tags, genres] = await Promise.all([
-      getLocalizedSteamMetadata<Record<string, number>>(
-        "/catalogue/steam/tags",
-        i18n.language
-      ),
-      getLocalizedSteamMetadata<string[]>(
-        "/catalogue/steam/genres",
-        i18n.language
-      ),
-    ]);
+    try {
+      const [tags, genres] = await Promise.all([
+        getLocalizedSteamMetadata<Record<string, number>>(
+          "/catalogue/steam/tags",
+          i18n.language
+        ),
+        getLocalizedSteamMetadata<string[]>(
+          "/catalogue/steam/genres",
+          i18n.language
+        ),
+      ]);
 
-    dispatch(setTags(tags));
-    dispatch(setGenres(genres));
+      dispatch(setTags(tags));
+      dispatch(setGenres(genres));
+    } catch (error) {
+      logger.error("Failed to load Steam filters", error);
+      // Render empty filter sections rather than leaving their skeletons
+      // spinning forever while the API is unreachable. The sections key off
+      // the current language, so an empty object is not enough.
+      const language = i18n.language.split("-")[0] || "en";
+      dispatch(setTags({ en: {}, [language]: {} }));
+      dispatch(setGenres({ en: [], [language]: [] }));
+    }
   }, [dispatch, i18n.language]);
 
   const getSteamPublishers = useCallback(() => {

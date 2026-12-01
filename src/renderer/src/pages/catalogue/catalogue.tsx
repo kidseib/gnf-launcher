@@ -27,6 +27,7 @@ import { Button } from "@renderer/components/button/button";
 import { SelectField } from "@renderer/components/select-field/select-field";
 import { setFilters, setMode, setPage } from "@renderer/features";
 import { useCatalogue } from "@renderer/hooks/use-catalogue";
+import { logger } from "@renderer/logger";
 import { useLaunchboxFilters } from "@renderer/hooks/use-launchbox-filters";
 import { debounce } from "lodash-es";
 import { useTranslation } from "react-i18next";
@@ -162,6 +163,8 @@ export default function Catalogue() {
   }, [filters, deferredTitleFilter]);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const [results, setResults] = useState<CatalogueSearchResult[]>([]);
   const [resultsMode, setResultsMode] = useState(mode);
@@ -247,20 +250,33 @@ export default function Catalogue() {
               }
             : baseRequest;
 
-        const response = await window.electron.hydraApi.post<{
-          edges: CatalogueSearchResult[];
-          count: number;
-        }>("/catalogue/search", {
-          data: requestData,
-          needsAuth: false,
-        });
+        try {
+          const response = await window.electron.hydraApi.post<{
+            edges: CatalogueSearchResult[];
+            count: number;
+          }>("/catalogue/search", {
+            data: requestData,
+            needsAuth: false,
+          });
 
-        if (requestId !== requestSequenceRef.current) return;
+          if (requestId !== requestSequenceRef.current) return;
 
-        setResults(response.edges);
-        setResultsMode(mode);
-        setItemsCount(response.count);
-        setIsLoading(false);
+          setResults(response.edges);
+          setResultsMode(mode);
+          setItemsCount(response.count);
+          setLoadError(null);
+        } catch (error) {
+          if (requestId !== requestSequenceRef.current) return;
+
+          logger.error("Failed to search the catalogue", error);
+          setLoadError(
+            error instanceof Error && error.message
+              ? error.message
+              : "The catalogue service is unavailable."
+          );
+        } finally {
+          if (requestId === requestSequenceRef.current) setIsLoading(false);
+        }
       },
       500
     )
@@ -282,6 +298,7 @@ export default function Catalogue() {
     if (!hasResultsRef.current) {
       setIsLoading(true);
     }
+    setLoadError(null);
 
     debouncedSearch(
       effectiveFilters,
@@ -295,7 +312,14 @@ export default function Catalogue() {
     return () => {
       debouncedSearch.cancel();
     };
-  }, [effectiveFilters, downloadSources, page, debouncedSearch, mode]);
+  }, [
+    effectiveFilters,
+    downloadSources,
+    page,
+    debouncedSearch,
+    mode,
+    retryNonce,
+  ]);
 
   const language = i18n.language.split("-")[0];
 
@@ -818,7 +842,24 @@ export default function Catalogue() {
             "catalogue__games-container--classics": mode === "classics",
           })}
         >
-          {showSkeleton ? (
+          {loadError ? (
+            <div className="catalogue__error" role="alert">
+              <div>
+                <h3>{t("search_failed")}</h3>
+                <p>{loadError}</p>
+              </div>
+              <Button
+                theme="outline"
+                onClick={() => {
+                  setLoadError(null);
+                  setIsLoading(true);
+                  setRetryNonce((value) => value + 1);
+                }}
+              >
+                {t("retry")}
+              </Button>
+            </div>
+          ) : showSkeleton ? (
             <SkeletonTheme baseColor="#1c1c1c" highlightColor="#444">
               {Array.from({ length: PAGE_SIZE }).map((_, i) => (
                 <Skeleton

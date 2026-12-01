@@ -21,7 +21,9 @@
     "start_typing": "Start typing to search...",
     "hot": "Hot now",
     "weekly": "📅 Top games of the week",
-    "achievements": "🏆 Games to beat"
+    "achievements": "🏆 Games to beat",
+    "catalogue_unavailable": "Catalogue is unavailable",
+    "retry": "Try again"
   },
   "sidebar": {
     "leaderboards": "Leaderboards",
@@ -263,7 +265,9 @@
     "mode_classics": "Classics",
     "platforms": "Platforms",
     "recompilations_filter": "Recomps",
-    "recompilation_badge": "Recomp"
+    "recompilation_badge": "Recomp",
+    "search_failed": "Could not load the catalogue",
+    "retry": "Try again"
   },
   "game_details": {
     "bios_not_configured_toast": "BIOS not found. Please add BIOS folder in Emulation settings.",

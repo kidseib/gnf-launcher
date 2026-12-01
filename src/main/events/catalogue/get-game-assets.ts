@@ -1,6 +1,6 @@
 import type { GameAssetsOptions, GameShop, ShopAssets } from "@types";
 import { registerEvent } from "../register-event";
-import { HydraApi } from "@main/services";
+import { HydraApi, logger } from "@main/services";
 import {
   gamesArtworkSelectionSublevel,
   gamesShopAssetsSublevel,
@@ -68,27 +68,40 @@ export const getGameAssets = async (
     {
       needsAuth: false,
     }
-  ).then(async (assets) => {
-    if (!assets) return null;
-    if (shop === "epic")
-      assets = await resolveEpicDefaultArtwork(
-        assets,
-        options?.forceFresh ? null : cachedAssets
-      );
+  )
+    .catch((error) => {
+      // Offline mode and a transient API outage must keep the last known
+      // artwork instead of blanking the library.
+      if (cachedAssets) {
+        logger.warn(
+          `Using cached artwork for ${gameKey} after an API failure`,
+          error
+        );
+        return cachedAssets;
+      }
+      throw error;
+    })
+    .then(async (assets) => {
+      if (!assets) return null;
+      if (shop === "epic")
+        assets = await resolveEpicDefaultArtwork(
+          assets,
+          options?.forceFresh ? null : cachedAssets
+        );
 
-    const shouldPreserveTitle =
-      !options?.forceFresh &&
-      cachedAssets?.title &&
-      cachedAssets.title !== assets.title;
+      const shouldPreserveTitle =
+        !options?.forceFresh &&
+        cachedAssets?.title &&
+        cachedAssets.title !== assets.title;
 
-    await gamesShopAssetsSublevel.put(gameKey, {
-      ...assets,
-      title: shouldPreserveTitle ? cachedAssets.title : assets.title,
-      updatedAt: Date.now(),
+      await gamesShopAssetsSublevel.put(gameKey, {
+        ...assets,
+        title: shouldPreserveTitle ? cachedAssets.title : assets.title,
+        updatedAt: Date.now(),
+      });
+
+      return applyArtworkSelection(artworkKey, assets);
     });
-
-    return applyArtworkSelection(artworkKey, assets);
-  });
 };
 
 const getGameAssetsEvent = async (

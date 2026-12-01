@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
 import { contentSecurityPolicy } from "./vite-content-security-policy";
 import { scopeBigPictureCss } from "./vite-scope-big-picture-css";
+import { DEFAULT_SERVICE_ENDPOINTS } from "../shared/service-endpoints";
 
 export default defineConfig(({ mode }) => ({
   root: resolve(__dirname),
@@ -27,8 +28,13 @@ export default defineConfig(({ mode }) => ({
     svgr(),
     react(),
     contentSecurityPolicy(
-      loadEnv(mode, resolve(__dirname, "../.."), "RENDERER_VITE_")
-        .RENDERER_VITE_EXTERNAL_RESOURCES_URL
+      process.env.RENDERER_VITE_EXTERNAL_RESOURCES_URL?.trim() ||
+        loadEnv(
+          mode,
+          resolve(__dirname, "../.."),
+          "RENDERER_VITE_"
+        ).RENDERER_VITE_EXTERNAL_RESOURCES_URL?.trim() ||
+        DEFAULT_SERVICE_ENDPOINTS.externalResources
     ),
   ],
 }));

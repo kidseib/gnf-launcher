@@ -8,6 +8,7 @@ import {
   markProfileAdopted,
   selectProfileRoot,
 } from "./profile-migration";
+import { SERVICE_CONFIG } from "./services/service-config";
 
 // electron-builder exposes the launcher path, even when running from its
 // temporary extraction directory. AppImage exposes its original path too.
@@ -98,8 +99,7 @@ export const defaultDownloadsPath = portableRoot
 
 if (portableRoot) ensureWritableDirectory(defaultDownloadsPath);
 
-export const isStaging =
-  import.meta.env.MAIN_VITE_API_URL?.includes("staging") ?? false;
+export const isStaging = SERVICE_CONFIG.apiUrl.includes("staging");
 
 export const windowsStartMenuPath = path.join(
   SystemPath.getPath("appData"),

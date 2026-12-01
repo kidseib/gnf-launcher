@@ -116,6 +116,28 @@
     }
   }
 
+  &__error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35);
+
+    h3 {
+      margin: 0 0 4px;
+    }
+
+    p {
+      margin: 0;
+      opacity: 0.8;
+      word-break: break-word;
+    }
+  }
+
   &__games-container {
     display: flex;
     flex-direction: column;

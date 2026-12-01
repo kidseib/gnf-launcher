@@ -20,6 +20,7 @@ import { ChatUnreadStore } from "./chat/chat-unread-store";
 import { clearChatSenderProfiles } from "./chat/chat-sender-profiles";
 import { closeChatNotifications } from "./notifications";
 import { trimTrailingSlashes } from "../../shared/trim-trailing-slashes.js";
+import { SERVICE_CONFIG } from "./service-config";
 import {
   sanitizeNetworkLogPayload,
   summarizeNetworkLogPayload,
@@ -84,7 +85,7 @@ export class HydraApi {
         ? claims.userId
         : null;
     this.authContexts.activate(
-      trimTrailingSlashes(import.meta.env.MAIN_VITE_API_URL),
+      trimTrailingSlashes(SERVICE_CONFIG.apiUrl),
       userId,
       generation
     );
@@ -136,6 +137,7 @@ export class HydraApi {
 
   private static readonly EXPIRATION_OFFSET_IN_MS = 1000 * 60 * 5; // 5 minutes
   private static readonly AUTH_REFRESH_TIMEOUT_MS = 20_000;
+  private static readonly DEFAULT_REQUEST_TIMEOUT_MS = 20_000;
   private static readonly ADD_LOG_INTERCEPTOR = true;
 
   private static secondsToMilliseconds(seconds: number) {
@@ -372,8 +374,23 @@ export class HydraApi {
   }
 
   static async setupApi() {
+    if (!SERVICE_CONFIG.apiUrl) {
+      throw new Error(
+        "MAIN_VITE_API_URL resolved to an empty value. Rebuild with a valid API URL."
+      );
+    }
+
+    logger.info("[config] Hydra service endpoints", {
+      apiUrl: SERVICE_CONFIG.apiUrl,
+      authUrl: SERVICE_CONFIG.authUrl,
+      checkoutUrl: SERVICE_CONFIG.checkoutUrl,
+      externalResourcesUrl: SERVICE_CONFIG.externalResourcesUrl,
+      nimbusApiUrl: SERVICE_CONFIG.nimbusApiUrl ?? "not configured",
+    });
+
     this.instance = axios.create({
-      baseURL: import.meta.env.MAIN_VITE_API_URL,
+      baseURL: SERVICE_CONFIG.apiUrl,
+      timeout: this.DEFAULT_REQUEST_TIMEOUT_MS,
       headers: { "User-Agent": `Hydra Launcher v${appVersion}` },
     });
 
@@ -697,7 +714,7 @@ export class HydraApi {
     return {
       ...this.getAxiosConfig(),
       signal: options?.signal,
-      timeout: options?.timeout,
+      timeout: options?.timeout ?? this.DEFAULT_REQUEST_TIMEOUT_MS,
       logResponseBody: options?.logResponseBody,
       ...(options?.validateStatus
         ? { validateStatus: options.validateStatus }

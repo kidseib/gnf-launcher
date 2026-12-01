@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { levelDBService } from "@renderer/services/leveldb.service";
+import { logger } from "@renderer/logger";
 import { orderBy } from "lodash-es";
 import { useNavigate } from "react-router-dom";
 
@@ -23,6 +24,8 @@ export default function Home() {
 
   const [animateFlame, setAnimateFlame] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [randomGame, setRandomGame] = useState<Steam250Game | null>(null);
 
   const [currentCatalogueCategory, setCurrentCatalogueCategory] = useState(
@@ -38,6 +41,7 @@ export default function Home() {
   });
 
   const getCatalogue = useCallback(async (category: CatalogueCategory) => {
+    setLoadError(null);
     try {
       setCurrentCatalogueCategory(category);
       setIsLoading(true);
@@ -68,6 +72,14 @@ export default function Home() {
           `/catalogue/${category}`
         ),
       }));
+    } catch (error) {
+      logger.error(`Failed to load the ${category} catalogue`, error);
+      setCatalogue((prev) => ({ ...prev, [category]: [] }));
+      setLoadError(
+        error instanceof Error && error.message
+          ? error.message
+          : "The catalogue service is unavailable."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -103,7 +115,7 @@ export default function Home() {
     getCatalogue(CatalogueCategory.Hot);
 
     getRandomGame();
-  }, [getCatalogue, getRandomGame]);
+  }, [getCatalogue, getRandomGame, retryNonce]);
 
   const categories = Object.values(CatalogueCategory);
 
@@ -192,17 +204,34 @@ export default function Home() {
         </h2>
 
         <section className="home__cards">
-          {isLoading
-            ? Array.from({ length: 12 }).map((_, index) => (
-                <Skeleton key={index} className="home__card-skeleton" />
-              ))
-            : catalogue[currentCatalogueCategory].map((result) => (
-                <GameCard
-                  key={result.objectId}
-                  game={result}
-                  onClick={() => navigate(buildGameDetailsPath(result))}
-                />
-              ))}
+          {loadError ? (
+            <div className="home__error" role="alert">
+              <div>
+                <h3>{t("catalogue_unavailable")}</h3>
+                <p>{loadError}</p>
+              </div>
+              <Button
+                theme="outline"
+                onClick={() => setRetryNonce((value) => value + 1)}
+              >
+                {t("retry")}
+              </Button>
+            </div>
+          ) : isLoading ? (
+            Array.from({ length: 12 }).map((_, index) => (
+              <Skeleton key={index} className="home__card-skeleton" />
+            ))
+          ) : catalogue[currentCatalogueCategory].length === 0 ? (
+            <p className="home__empty">{t("no_results")}</p>
+          ) : (
+            catalogue[currentCatalogueCategory].map((result) => (
+              <GameCard
+                key={result.objectId}
+                game={result}
+                onClick={() => navigate(buildGameDetailsPath(result))}
+              />
+            ))
+          )}
         </section>
       </section>
     </SkeletonTheme>

@@ -44,6 +44,7 @@ import path from "node:path";
 import UserAgent from "user-agents";
 import { HydraApi } from "./hydra-api";
 import { logger } from "./logger";
+import { SERVICE_CONFIG } from "./service-config";
 import {
   addSteamGridDbCacheControl,
   isSteamGridDbArtworkRequest,
@@ -1181,7 +1182,7 @@ export class WindowManager {
 
     if (!parentWindow || parentWindow.isDestroyed()) return;
 
-    const authUrl = `${import.meta.env.MAIN_VITE_AUTH_URL}${page}?${searchParams.toString()}`;
+    const authUrl = `${SERVICE_CONFIG.authUrl}${page}?${searchParams.toString()}`;
 
     if (process.platform === "linux") {
       this.openLinuxAuthWindow(parentWindow, authUrl);

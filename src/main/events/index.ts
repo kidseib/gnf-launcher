@@ -1,6 +1,7 @@
 import { appVersion, defaultDownloadsPath, isStaging } from "@main/constants";
 import { ipcMain } from "electron";
 import { ScreenshotService } from "@main/services/screenshot";
+import { SERVICE_CONFIG } from "@main/services/service-config";
 import {
   cleanupAchievementSouvenirSync,
   getAchievementSouvenirSyncDetails,
@@ -56,5 +57,5 @@ ipcMain.handle("cleanupAchievementSouvenirSync", () =>
   cleanupAchievementSouvenirSync()
 );
 ipcMain.handle("getCloudIframeUrl", () =>
-  new URL("/cloud", import.meta.env.MAIN_VITE_CHECKOUT_URL).toString()
+  new URL("/cloud", SERVICE_CONFIG.checkoutUrl).toString()
 );

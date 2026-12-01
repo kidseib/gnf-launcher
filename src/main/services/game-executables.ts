@@ -2,6 +2,7 @@ import axios from "axios";
 
 import type { KnownGameExecutable } from "@main/helpers/game-executable-ranking";
 import { logger } from "./logger";
+import { SERVICE_CONFIG } from "./service-config";
 import {
   GameExecutableCatalogStore,
   type GameExecutableCatalogResponse,
@@ -12,7 +13,7 @@ const catalogStore = new GameExecutableCatalogStore(process.platform);
 const loadGameExecutables = async () => {
   try {
     const response = await axios.get<GameExecutableCatalogResponse>(
-      `${import.meta.env.MAIN_VITE_API_URL}/catalogue/steam/executables`
+      `${SERVICE_CONFIG.apiUrl}/catalogue/steam/executables`
     );
     return response.data;
   } catch (error) {

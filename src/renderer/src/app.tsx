@@ -63,6 +63,7 @@ import {
   removeCustomCss,
 } from "./helpers";
 import { levelDBService } from "./services/leveldb.service";
+import { EXTERNAL_RESOURCES_URL } from "./helpers/external-resources";
 
 export interface AppProps {
   children: React.ReactNode;
@@ -367,7 +368,15 @@ export function App() {
     if (!document.getElementById("external-resources")) {
       const $script = document.createElement("script");
       $script.id = "external-resources";
-      $script.src = `${import.meta.env.RENDERER_VITE_EXTERNAL_RESOURCES_URL}/bundle.js?t=${Date.now()}`;
+      $script.src = `${EXTERNAL_RESOURCES_URL}/bundle.js?t=${Date.now()}`;
+      $script.onerror = () => {
+        // Optional support/feedback bundle: a blocked network must not look
+        // like a broken launcher.
+        console.warn(
+          "[external-resources] Failed to load the optional bundle from",
+          EXTERNAL_RESOURCES_URL
+        );
+      };
       document.head.appendChild($script);
     }
   }, [fetchUserDetails, updateUserDetails, dispatch, setupWorkWonders]);

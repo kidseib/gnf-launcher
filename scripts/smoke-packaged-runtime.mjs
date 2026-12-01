@@ -1,0 +1,389 @@
+#!/usr/bin/env node
+
+/**
+ * Packaged runtime smoke test.
+ *
+ * Unlike a "does the window open" check, this drives the built Electron app
+ * through the Chrome DevTools Protocol and asserts that signed-out discovery
+ * actually renders: Home cards, Catalogue results and filters, game details,
+ * artwork, settings, Big Picture and the download-source error path.
+ *
+ * Usage:
+ *   node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked/hydra
+ *   node scripts/smoke-packaged-runtime.mjs --app "dist/win-unpacked/...exe"
+ */
+import { spawn } from "node:child_process";
+import fs from "node:fs/promises";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import process from "node:process";
+import { setTimeout as delay } from "node:timers/promises";
+import WebSocket from "ws";
+
+const args = process.argv.slice(2);
+const appArgIndex = args.indexOf("--app");
+const explicitApp = appArgIndex >= 0 ? args[appArgIndex + 1] : undefined;
+const headed = args.includes("--headed");
+
+const findApp = async () => {
+  if (explicitApp) return path.resolve(explicitApp);
+
+  const candidates =
+    process.platform === "win32"
+      ? [
+          "dist/win-unpacked/Hydra.exe",
+          "dist/win-unpacked/Hydra More Integrations.exe",
+        ]
+      : process.platform === "darwin"
+        ? [
+            "dist/mac/Hydra More Integrations.app/Contents/MacOS/Hydra More Integrations",
+          ]
+        : [
+            "dist/linux-unpacked/hydra",
+            "dist/linux-unpacked/Hydra More Integrations",
+          ];
+
+  for (const candidate of candidates) {
+    try {
+      await fs.access(path.resolve(candidate));
+      return path.resolve(candidate);
+    } catch {
+      // try the next one
+    }
+  }
+
+  throw new Error(
+    `Could not find a packaged app. Looked for:\n${candidates.join("\n")}`
+  );
+};
+
+const getFreePort = () =>
+  new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+
+const waitForJson = async (url, timeoutMs) => {
+  const deadline = Date.now() + timeoutMs;
+  let lastError;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return await response.json();
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+    await delay(250);
+  }
+  throw new Error(`Timed out waiting for ${url}: ${lastError?.message}`);
+};
+
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.events = [];
+    ws.on("message", (raw) => {
+      const message = JSON.parse(raw.toString());
+      if (message.id) {
+        const pending = this.pending.get(message.id);
+        if (!pending) return;
+        this.pending.delete(message.id);
+        if (message.error) pending.reject(new Error(message.error.message));
+        else pending.resolve(message.result);
+        return;
+      }
+      this.events.push(message);
+    });
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        reject(new Error(`CDP timeout: ${method}`));
+      }, 30_000).unref();
+    });
+  }
+
+  async evaluate(expression) {
+    const result = await this.send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (result.exceptionDetails) {
+      throw new Error(
+        `Evaluation failed: ${
+          result.exceptionDetails.exception?.description ??
+          result.exceptionDetails.text
+        }`
+      );
+    }
+    return result.result?.value;
+  }
+
+  async waitFor(expression, description, timeoutMs = 45_000) {
+    const deadline = Date.now() + timeoutMs;
+    let last;
+    while (Date.now() < deadline) {
+      try {
+        last = await this.evaluate(expression);
+        if (last) return last;
+      } catch (error) {
+        last = error.message;
+      }
+      await delay(300);
+    }
+    throw new Error(`Timed out waiting for ${description} (last=${last})`);
+  }
+}
+
+const results = [];
+const check = (name, condition, detail) => {
+  results.push({ name, ok: Boolean(condition), detail });
+  console.log(
+    `${condition ? "ok  " : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`
+  );
+};
+
+const main = async () => {
+  const appPath = await findApp();
+  const port = await getFreePort();
+  const profileDir = await fs.mkdtemp(
+    path.join(os.tmpdir(), "hydra-runtime-smoke-")
+  );
+
+  console.log(`Launching ${appPath}`);
+  console.log(`Profile: ${profileDir}`);
+  console.log(`CDP port: ${port}`);
+
+  const child = spawn(
+    appPath,
+    [
+      `--remote-debugging-port=${port}`,
+      "--disable-gpu",
+      "--no-sandbox",
+      ...(headed ? [] : []),
+    ],
+    {
+      env: {
+        ...process.env,
+        MI_PROFILE_DIR: profileDir,
+        MI_PROFILE_MODE: "separate",
+        ELECTRON_ENABLE_LOGGING: "1",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    }
+  );
+
+  let output = "";
+  child.stdout.on("data", (chunk) => (output += chunk.toString()));
+  child.stderr.on("data", (chunk) => (output += chunk.toString()));
+
+  let ws;
+  try {
+    const targets = await waitForJson(
+      `http://127.0.0.1:${port}/json/list`,
+      90_000
+    );
+    const page = targets.find(
+      (target) => target.type === "page" && target.webSocketDebuggerUrl
+    );
+    if (!page) throw new Error("No page target found");
+
+    ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      ws.once("open", resolve);
+      ws.once("error", reject);
+    });
+    const cdp = new Cdp(ws);
+    await cdp.send("Runtime.enable");
+    await cdp.send("Page.enable");
+
+    await cdp.waitFor(
+      "document.readyState === 'complete' && Boolean(document.querySelector('.home__content, .catalogue, .library'))",
+      "application shell"
+    );
+
+    // Home: signed-out Hot Now must render cards from the API.
+    await cdp.evaluate("location.hash = '#/'");
+    const homeCards = await cdp.waitFor(
+      "document.querySelectorAll('.home__cards .game-card, .home__cards a[href*=\"#/game/\"]').length",
+      "Home catalogue cards"
+    );
+    check(
+      "Home renders catalogue cards",
+      homeCards >= 1,
+      `${homeCards} card(s)`
+    );
+    check(
+      "Home is not showing the service error",
+      !(await cdp.evaluate("Boolean(document.querySelector('.home__error'))")),
+      ""
+    );
+
+    const homeArtwork = await cdp.evaluate(`(() => {
+      const image = document.querySelector('.home__cards img');
+      if (!image) return null;
+      return { src: image.currentSrc || image.src, width: image.naturalWidth };
+    })()`);
+    check(
+      "Home artwork loads",
+      Boolean(homeArtwork?.src?.startsWith("http")) && homeArtwork.width > 0,
+      homeArtwork
+        ? `${homeArtwork.width}px ${homeArtwork.src?.slice(0, 80)}`
+        : "no image"
+    );
+
+    // Catalogue: results and filter metadata.
+    await cdp.evaluate("location.hash = '#/catalogue'");
+    const catalogueCards = await cdp.waitFor(
+      "document.querySelectorAll('.catalogue__games-container .game-item').length",
+      "Catalogue results"
+    );
+    check(
+      "Catalogue renders results",
+      catalogueCards >= 1,
+      `${catalogueCards} result(s)`
+    );
+
+    const resultCountText = await cdp.evaluate(
+      "document.querySelector('.catalogue__result-count')?.textContent ?? ''"
+    );
+    check(
+      "Catalogue count is populated",
+      /\d/.test(resultCountText) && !resultCountText.includes("0 results"),
+      resultCountText.trim()
+    );
+
+    const filters = await cdp.evaluate(`(() => {
+      const sections = [...document.querySelectorAll('.catalogue__filters-container section, .catalogue__filters-container .filter-section')];
+      return {
+        sections: sections.length,
+        items: document.querySelectorAll('.catalogue__filters-container input, .catalogue__filters-container button').length,
+      };
+    })()`);
+    check(
+      "Catalogue filters are populated",
+      filters.items >= 1,
+      JSON.stringify(filters)
+    );
+
+    // Game details from the first result.
+    await cdp.evaluate(
+      "document.querySelector('.catalogue__games-container .game-item__content-link')?.click()"
+    );
+    await cdp.waitFor(
+      "location.hash.startsWith('#/game/')",
+      "game details route"
+    );
+    const details = await cdp.waitFor(
+      `(() => {
+        const wrapper = document.querySelector('.game-details__wrapper');
+        return wrapper ? document.body.innerText.trim().slice(0, 160) : '';
+      })()`,
+      "game details content"
+    );
+    check("Game details render", Boolean(details), details);
+
+    // Settings route.
+    await cdp.evaluate("location.hash = '#/settings'");
+    const settingsText = await cdp.waitFor(
+      "document.body.innerText.length > 100 ? document.body.innerText : ''",
+      "settings route"
+    );
+    check(
+      "Settings renders",
+      settingsText.length > 100,
+      `${settingsText.length} chars`
+    );
+
+    // Big Picture route.
+    await cdp.evaluate("location.hash = '#/big-picture'");
+    const bigPicture = await cdp.waitFor(
+      "Boolean(document.querySelector('.big-picture__app'))",
+      "Big Picture route"
+    );
+    check("Big Picture renders", Boolean(bigPicture), "");
+
+    // Download-source validation must return a specific error, not a generic one.
+    const sourceError = await cdp.evaluate(`(async () => {
+      try {
+        await window.electron.addDownloadSource('https://example.com/not-a-source.json');
+        return 'unexpected-success';
+      } catch (error) {
+        return String(error?.message ?? error);
+      }
+    })()`);
+    check(
+      "Download-source validation reports the service reason",
+      typeof sourceError === "string" &&
+        sourceError !== "unexpected-success" &&
+        /download-source|source-unreachable|rejected|unreachable/i.test(
+          sourceError
+        ),
+      String(sourceError).slice(0, 200)
+    );
+
+    // Offline/local library path must remain available without an account.
+    const librarySize = await cdp.evaluate(
+      "window.electron.getLibrary().then((games) => Array.isArray(games) ? games.length : -1)"
+    );
+    check(
+      "Local library loads while signed out",
+      librarySize >= 0,
+      `${librarySize} game(s)`
+    );
+
+    const consoleErrors = cdp.events
+      .filter((event) => event.method === "Runtime.exceptionThrown")
+      .map(
+        (event) =>
+          event.params?.exceptionDetails?.exception?.description ??
+          event.params?.exceptionDetails?.text
+      )
+      .filter(Boolean);
+    check(
+      "No uncaught renderer exceptions",
+      consoleErrors.length === 0,
+      consoleErrors.slice(0, 3).join(" | ")
+    );
+  } finally {
+    try {
+      ws?.close();
+    } catch {
+      // ignore
+    }
+    child.kill();
+    await delay(500);
+    if (!child.killed) child.kill("SIGKILL");
+    await fs.rm(profileDir, { recursive: true, force: true }).catch(() => {});
+  }
+
+  const failed = results.filter((result) => !result.ok);
+  if (failed.length > 0) {
+    console.error(`\n${failed.length} runtime smoke check(s) failed.`);
+    console.error(output.split("\n").slice(-80).join("\n"));
+    process.exit(1);
+  }
+
+  console.log(`\nAll ${results.length} runtime smoke checks passed.`);
+};
+
+main().catch((error) => {
+  console.error("Runtime smoke test crashed:", error);
+  process.exit(1);
+});

@@ -11,6 +11,7 @@ import { resolve } from "path";
 import { transformWithEsbuild, type Plugin } from "vite";
 import svgr from "vite-plugin-svgr";
 import { contentSecurityPolicy } from "./src/big-picture/vite-content-security-policy";
+import { DEFAULT_SERVICE_ENDPOINTS } from "./src/shared/service-endpoints";
 import { scopeBigPictureCss } from "./src/big-picture/vite-scope-big-picture-css";
 
 const mangleIdentifiers = (): Plugin => ({
@@ -65,7 +66,11 @@ const obfuscate = (): Plugin => ({
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode);
-  const csp = contentSecurityPolicy(env.RENDERER_VITE_EXTERNAL_RESOURCES_URL);
+  const externalResourcesUrl =
+    process.env.RENDERER_VITE_EXTERNAL_RESOURCES_URL?.trim() ||
+    env.RENDERER_VITE_EXTERNAL_RESOURCES_URL?.trim() ||
+    DEFAULT_SERVICE_ENDPOINTS.externalResources;
+  const csp = contentSecurityPolicy(externalResourcesUrl);
 
   const isProduction = mode === "production";
   const minify = isProduction ? "esbuild" : false;
