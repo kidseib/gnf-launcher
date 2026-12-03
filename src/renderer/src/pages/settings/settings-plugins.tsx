@@ -91,13 +91,33 @@ const permissionLabel = (permission: string) => {
   if (permission === "credentials:own")
     return "Store its own encrypted credentials";
   if (permission === "ui:settings-panel") return "Add settings controls";
+  if (permission === "background:refresh")
+    return "Refresh its library in the background";
+  if (permission === "integration:itch")
+    return "Use Hydra's bundled itch.io/Butler connection";
   if (permission.startsWith("library:import:")) {
     return `Import ${permission.slice("library:import:".length)} games`;
+  }
+  if (permission.startsWith("provider:")) {
+    const [action, shop] = permission.split(":").slice(1);
+    const verb =
+      action === "launch"
+        ? "Launch"
+        : action === "install"
+          ? "Install or repair"
+          : "Uninstall";
+    return `${verb} ${shop} games`;
   }
   if (permission.startsWith("network:https:")) {
     return `Network: ${permission.slice("network:https:".length)}`;
   }
   return permission;
+};
+
+const formatRefresh = (value: string | null) => {
+  if (!value) return "not yet";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "not yet" : date.toLocaleString();
 };
 
 function PluginSettingsForm({
@@ -792,12 +812,14 @@ export function SettingsPlugins() {
                     <span
                       className={`settings-plugins__trust settings-plugins__trust--${plugin.trust}`}
                     >
-                      {plugin.trust === "verified" ? (
-                        <ShieldLockIcon size={12} />
-                      ) : (
+                      {plugin.trust === "unsigned" ? (
                         <AlertIcon size={12} />
+                      ) : (
+                        <ShieldLockIcon size={12} />
                       )}
-                      {plugin.trust}
+                      {plugin.trust === "bundled"
+                        ? "built in"
+                        : plugin.trust}
                     </span>
                   </div>
                   <div className="settings-plugins__card-controls">
@@ -885,10 +907,42 @@ export function SettingsPlugins() {
                             <strong>{provider.name}</strong>
                             <small>
                               {provider.shop} provider
+                              {provider.actions?.length
+                                ? ` · ${provider.actions.join(", ")} actions`
+                                : ""}
                               {plugin.activeProviders.includes(provider.id)
                                 ? " · running"
                                 : " · idle"}
                             </small>
+                            {(() => {
+                              const refresh = plugin.backgroundRefresh?.find(
+                                (entry) => entry.providerId === provider.id
+                              );
+                              if (!refresh) return null;
+                              return (
+                                <small>
+                                  Auto-refresh every {refresh.intervalMinutes}{" "}
+                                  minutes · last {formatRefresh(refresh.lastRefreshAt)}
+                                  {refresh.nextRefreshAt
+                                    ? ` · next ${formatRefresh(refresh.nextRefreshAt)}`
+                                    : ""}
+                                </small>
+                              );
+                            })()}
+                            {plugin.backgroundRefresh
+                              ?.filter(
+                                (entry) => entry.providerId === provider.id
+                              )
+                              .map((entry) =>
+                                entry.lastError ? (
+                                  <small
+                                    key={`${provider.id}-refresh-error`}
+                                    className="settings-plugins__plugin-error"
+                                  >
+                                    Refresh failed: {entry.lastError}
+                                  </small>
+                                ) : null
+                              )}
                           </div>
                           <button
                             type="button"

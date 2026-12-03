@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "org.hydra.itch",
+  "name": "itch.io library",
+  "version": "1.0.0",
+  "sdkVersion": 2,
+  "description": "Imports your owned itch.io games, detects Butler installs and keeps them refreshed. Uses Hydra's bundled Butler transport and your own itch.io API key.",
+  "author": "Hydra More Integrations",
+  "homepage": "https://github.com/kidseib/hydra-more-integrations",
+  "entry": "index.js",
+  "permissions": [
+    "library:import:itch",
+    "provider:launch:itch",
+    "provider:install:itch",
+    "provider:uninstall:itch",
+    "background:refresh",
+    "credentials:own",
+    "integration:itch"
+  ],
+  "providers": [
+    {
+      "id": "org.hydra.itch.provider",
+      "name": "itch.io",
+      "shop": "itch",
+      "actions": ["launch", "install", "uninstall"],
+      "refreshIntervalMinutes": 360
+    }
+  ]
+}

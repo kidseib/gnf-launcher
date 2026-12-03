@@ -106,6 +106,16 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       "Synchronization folder updated"
     );
 
+  const openFolder = async () => {
+    try {
+      await window.electron.openFreeSaveSyncFolder(game.shop, game.objectId);
+    } catch (actionError) {
+      const message = describeError(actionError);
+      setError(message);
+      showErrorToast(message);
+    }
+  };
+
   const chooseSuggestedFolder = (suggestionId: string) =>
     run(
       () =>
@@ -196,15 +206,28 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             save without a safety backup.
           </p>
         </div>
-        <button
-          type="button"
-          className="save-sync__button save-sync__button--secondary"
-          disabled={isBusy}
-          onClick={() => void chooseFolder()}
-        >
-          <FileDirectoryIcon size={16} />
-          {overview?.folderConfigured ? "Change folder" : "Choose folder"}
-        </button>
+        <div className="save-sync__hero-actions">
+          {overview?.folderConfigured && (
+            <button
+              type="button"
+              className="save-sync__button save-sync__button--secondary"
+              disabled={isBusy}
+              onClick={() => void openFolder()}
+            >
+              <FileDirectoryIcon size={16} />
+              Open folder
+            </button>
+          )}
+          <button
+            type="button"
+            className="save-sync__button save-sync__button--secondary"
+            disabled={isBusy}
+            onClick={() => void chooseFolder()}
+          >
+            <FileDirectoryIcon size={16} />
+            {overview?.folderConfigured ? "Change folder" : "Choose folder"}
+          </button>
+        </div>
       </section>
 
       <div className="save-sync__folder">
@@ -307,6 +330,31 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           </button>
         )}
       </div>
+
+      {overview?.folderConfigured && (
+        <details className="save-sync__guide">
+          <summary>Playing on a second PC?</summary>
+          <p>
+            Install Hydra on the other PC and choose this same cloud-synced
+            folder there. Both PCs can then back up and restore snapshots from
+            it — no Hydra account, pairing code or subscription is needed.
+          </p>
+          <p>
+            Keep the folder online in your sync client on both PCs. A snapshot
+            made on one PC appears as “Newer snapshot from another PC” on the
+            other. Hydra asks before restoring it and always keeps a safety
+            backup.
+          </p>
+          <button
+            type="button"
+            className="save-sync__button save-sync__button--secondary"
+            disabled={isBusy}
+            onClick={() => void openFolder()}
+          >
+            Open this sync folder
+          </button>
+        </details>
+      )}
 
       {overview?.nativeCloudWarning && (
         <p className="save-sync__warning">

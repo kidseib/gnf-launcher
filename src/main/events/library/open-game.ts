@@ -1,3 +1,4 @@
+import { pluginService } from "@main/services/plugins/plugin-service";
 import { registerEvent } from "../register-event";
 import { GameShop } from "@types";
 import { launchGame } from "@main/helpers";
@@ -6,6 +7,10 @@ import {
   parseEpicManagedObjectId,
 } from "../epic/managed-ipc-contract";
 import { assertTrustedEpicSender } from "../epic/assert-trusted-sender";
+import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
+import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
+
+const STORE_ACTIONS = ["launch", "install", "uninstall"] as const;
 
 const openGame = async (
   event: Electron.IpcMainInvokeEvent,
@@ -20,6 +25,28 @@ const openGame = async (
     if (shop !== "epic") throw new Error("epic-launch-invalid-store");
     objectId = parseEpicManagedObjectId(objectId);
   }
+  if (shop === "itch") {
+    const provider = await pluginService.findActiveProviderForShop(
+      "itch",
+      "launch",
+      ITCH_PLUGIN_ID
+    );
+    if (provider) {
+      try {
+        const result = await pluginService.runProviderAction(
+          provider.plugin.manifest.id,
+          provider.provider.id,
+          "launch",
+          objectId
+        );
+        if (result.kind === "launch" || result.kind === "external") return;
+      } catch {
+        // A broken or disabled provider must never make an installed game
+        // unlaunchable. Fall back to Hydra's native itch path.
+      }
+    }
+  }
+
   await launchGame({
     shop,
     objectId,
@@ -28,5 +55,44 @@ const openGame = async (
     ...parseEpicLaunchOptions(epicOptions),
   });
 };
+
+registerEvent(
+  "runStoreProviderAction",
+  async (
+    event: Electron.IpcMainInvokeEvent,
+    shop: unknown,
+    objectId: unknown,
+    action: unknown
+  ) => {
+    assertTrustedRendererSender(event, {
+      errorMessage: "provider-action-ipc-untrusted",
+    });
+    if (shop !== "itch") {
+      throw new Error("plugin/provider-action-shop-unsupported");
+    }
+    if (
+      typeof objectId !== "string" ||
+      objectId.length === 0 ||
+      objectId.length > 500 ||
+      !STORE_ACTIONS.includes(action as (typeof STORE_ACTIONS)[number])
+    ) {
+      throw new Error("plugin/provider-action-invalid-request");
+    }
+
+    const provider = await pluginService.findActiveProviderForShop(
+      "itch",
+      action as (typeof STORE_ACTIONS)[number],
+      ITCH_PLUGIN_ID
+    );
+    if (!provider) throw new Error("plugin/provider-action-unavailable");
+
+    return pluginService.runProviderAction(
+      provider.plugin.manifest.id,
+      provider.provider.id,
+      action as (typeof STORE_ACTIONS)[number],
+      objectId
+    );
+  }
+);
 
 registerEvent("openGame", openGame);

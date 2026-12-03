@@ -25,7 +25,9 @@ import {
 import { resolveItchExecutable } from "./itch-executable.js";
 import { createNodeItchDirectoryReader } from "./itch-executable-node.js";
 import { createItchProvider } from "./itch-provider.js";
+import { ensureButlerExecutable } from "./butler-manager.js";
 import { withButlerSession } from "./butler-session.js";
+import type { ItchCaveInfo, ItchOwnedGame } from "./butler-messages.js";
 
 const directoryReader = createNodeItchDirectoryReader();
 
@@ -126,6 +128,92 @@ export const importItchLibraryWithButler = async (options: {
     owned: games.length,
     installed: games.filter((game) => Boolean(game.installFolder)).length,
   };
+};
+
+export interface ItchLibrarySnapshot {
+  games: ItchOwnedGame[];
+  caves: ItchCaveInfo[];
+  updatedCaveIds: string[];
+  executables: Record<string, string | null>;
+  warnings: string[];
+}
+
+/**
+ * Raw library transport for the bundled provider plugin. The plugin owns the
+ * mapping and merge decisions; this function only talks to the privileged
+ * Butler dependency and resolves paths. It deliberately returns raw records so
+ * a plugin does not have to be given filesystem or process access.
+ */
+export const collectItchLibrarySnapshot = async (options: {
+  apiKey: string;
+  signal?: AbortSignal;
+}): Promise<ItchLibrarySnapshot> => {
+  const butlerExecutable = await ensureButlerExecutable();
+  return withButlerSession(
+    { butlerExecutable, signal: options.signal },
+    async (api) => {
+      const warnings: string[] = [];
+      const { profileId } = await api.loginWithApiKey(options.apiKey);
+      const games = new Map<number, ItchOwnedGame>();
+      const cursors = new Set<string>();
+      let cursor: string | null = null;
+
+      do {
+        const page = await api.fetchOwnedKeys({
+          profileId,
+          limit: 100,
+          cursor: cursor ?? undefined,
+          fresh: true,
+        });
+        for (const game of page.items) {
+          if (!games.has(game.id)) games.set(game.id, game);
+        }
+        cursor = page.nextCursor;
+        if (cursor) {
+          if (cursors.has(cursor)) throw new Error("itch-pagination-loop");
+          cursors.add(cursor);
+        }
+      } while (cursor);
+
+      let caves: ItchCaveInfo[] = [];
+      try {
+        caves = await api.fetchCaves();
+      } catch {
+        warnings.push("Could not read itch.io install state");
+      }
+
+      let updatedCaveIds: string[] = [];
+      if (caves.length > 0) {
+        try {
+          updatedCaveIds = await api.checkUpdates(
+            caves.map((cave) => cave.caveId)
+          );
+        } catch {
+          warnings.push("Could not check itch.io updates");
+        }
+      }
+
+      const executables: Record<string, string | null> = {};
+      for (const cave of caves) {
+        const game = games.get(cave.gameId);
+        if (!game || executables[String(cave.gameId)] !== undefined) continue;
+        executables[String(cave.gameId)] = await resolveItchExecutable({
+          installFolder: cave.installFolder,
+          gameTitle: game.title,
+          platform: process.platform,
+          reader: directoryReader,
+        }).catch(() => null);
+      }
+
+      return {
+        games: Array.from(games.values()),
+        caves,
+        updatedCaveIds,
+        executables,
+        warnings,
+      };
+    }
+  );
 };
 
 export const isItchObjectId = (value: string): boolean =>

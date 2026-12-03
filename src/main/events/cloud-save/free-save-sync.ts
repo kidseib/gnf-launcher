@@ -1,4 +1,4 @@
-import { dialog } from "electron";
+import { dialog, shell } from "electron";
 
 import { FreeSaveSync } from "@main/services/free-save-sync";
 import type { GameShop } from "@types";
@@ -97,6 +97,20 @@ const selectFreeSaveSyncSavePath = async (
   return FreeSaveSync.getOverview(shop, objectId);
 };
 
+const openFreeSaveSyncFolder = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  const overview = await FreeSaveSync.getOverview(shop, objectId);
+  if (!overview.folderConfigured || !overview.folderPath) {
+    throw new Error("save-sync/folder-not-configured");
+  }
+  const error = await shell.openPath(overview.folderPath);
+  if (error) throw new Error(`save-sync/open-folder-failed: ${error}`);
+};
+
 const clearFreeSaveSyncSavePath = async (
   event: Electron.IpcMainInvokeEvent,
   shop: GameShop,
@@ -170,6 +184,9 @@ registerEvent("selectFreeSaveSyncSavePath", selectFreeSaveSyncSavePath, {
   jsonSafeResult: true,
 });
 registerEvent("clearFreeSaveSyncSavePath", clearFreeSaveSyncSavePath, {
+  jsonSafeResult: true,
+});
+registerEvent("openFreeSaveSyncFolder", openFreeSaveSyncFolder, {
   jsonSafeResult: true,
 });
 registerEvent("createFreeSaveSyncBackup", createFreeSaveSyncBackup, {

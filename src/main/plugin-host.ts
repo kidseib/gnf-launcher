@@ -97,27 +97,50 @@ const nativeLog = (level: string, message: string) => {
   }
 };
 
+type ProviderActionCallback = (context: unknown) => Promise<unknown>;
 type ProviderDefinition = {
   id: string;
   enumerate: () => Promise<PluginProviderGame[]>;
+  refresh?: ProviderActionCallback;
+  launch?: ProviderActionCallback;
+  install?: ProviderActionCallback;
+  uninstall?: ProviderActionCallback;
 };
 const providers = new Map<string, ProviderDefinition>();
 
 const nativeRegister = (
   providerId: string,
-  enumerate: unknown
+  definition: unknown
 ): string | null => {
   try {
-    if (typeof providerId !== "string" || typeof enumerate !== "function") {
+    if (
+      typeof providerId !== "string" ||
+      typeof definition !== "object" ||
+      definition === null ||
+      Array.isArray(definition) ||
+      typeof (definition as ProviderDefinition).enumerate !== "function"
+    ) {
       return "plugin/invalid-provider";
     }
-    if (!manifest.providers?.some((provider) => provider.id === providerId)) {
-      return "plugin/provider-not-declared";
-    }
-    providers.set(providerId, {
+    const declared = manifest.providers?.find(
+      (provider) => provider.id === providerId
+    );
+    if (!declared) return "plugin/provider-not-declared";
+
+    const registered: ProviderDefinition = {
       id: providerId,
-      enumerate: enumerate as ProviderDefinition["enumerate"],
-    });
+      enumerate: (definition as ProviderDefinition)
+        .enumerate as ProviderDefinition["enumerate"],
+    };
+    for (const action of declared.actions ?? []) {
+      const callback = (definition as Record<string, unknown>)[action];
+      if (typeof callback !== "function") {
+        return `plugin/provider-action-missing:${action}`;
+      }
+      registered[action] = callback as ProviderActionCallback;
+    }
+
+    providers.set(providerId, registered);
     return null;
   } catch {
     return "plugin/invalid-provider";
@@ -146,6 +169,13 @@ parentPort.on("message", (event) => {
         error?: string;
       }
     | { type: "enumerate"; requestId: string; providerId: string }
+    | {
+        type: "provider-action";
+        requestId: string;
+        providerId: string;
+        action: string;
+        context: unknown;
+      }
     | { type: "shutdown" };
 
   if (message.type === "shutdown") {
@@ -173,6 +203,53 @@ parentPort.on("message", (event) => {
       return;
     }
     request.resolve(serialized);
+    return;
+  }
+
+  if (message.type === "provider-action") {
+    const provider = providers.get(message.providerId);
+    const declared = manifest.providers?.find(
+      (entry) => entry.id === message.providerId
+    );
+    const callback = provider?.[message.action as keyof ProviderDefinition];
+    if (
+      !provider ||
+      !declared?.actions?.includes(
+        message.action as (typeof declared.actions)[number]
+      ) ||
+      typeof callback !== "function" ||
+      message.action === "enumerate"
+    ) {
+      send({
+        type: "provider-action-result",
+        requestId: message.requestId,
+        ok: false,
+        error: "plugin/provider-action-not-registered",
+      });
+      return;
+    }
+
+    Promise.resolve()
+      .then(() => (callback as ProviderActionCallback)(message.context))
+      .then((result) => {
+        send({
+          type: "provider-action-result",
+          requestId: message.requestId,
+          ok: true,
+          result,
+        });
+      })
+      .catch((error: unknown) => {
+        send({
+          type: "provider-action-result",
+          requestId: message.requestId,
+          ok: false,
+          error: String(error instanceof Error ? error.message : error).slice(
+            0,
+            4_000
+          ),
+        });
+      });
     return;
   }
 

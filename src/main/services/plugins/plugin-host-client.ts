@@ -1,7 +1,13 @@
 import { utilityProcess, type UtilityProcess } from "electron";
 
 export interface PluginHostMessage {
-  type: "ready" | "log" | "invoke" | "enumerate-result" | "fatal";
+  type:
+    | "ready"
+    | "log"
+    | "invoke"
+    | "enumerate-result"
+    | "provider-action-result"
+    | "fatal";
   requestId?: string;
   method?: string;
   params?: unknown;
@@ -12,6 +18,8 @@ export interface PluginHostMessage {
   message?: string;
   providers?: string[];
   games?: unknown;
+  action?: string;
+  context?: unknown;
 }
 
 export interface PluginHostCallbacks {
@@ -20,7 +28,10 @@ export interface PluginHostCallbacks {
 }
 
 const START_TIMEOUT_MS = 10_000;
-const ENUMERATE_TIMEOUT_MS = 60_000;
+const ENUMERATE_TIMEOUT_MS = 180_000;
+// Install/uninstall helpers run in the provider host. They still have a hard
+// ceiling so a stuck provider cannot keep a hidden process forever.
+const ACTION_TIMEOUT_MS = 300_000;
 
 export class PluginHostClient {
   private child: UtilityProcess | null = null;
@@ -190,6 +201,20 @@ export class PluginHostClient {
           request.reject(new Error(message.error ?? "plugin/enumerate-failed"));
         return;
       }
+
+      case "provider-action-result": {
+        const request = message.requestId
+          ? this.pending.get(message.requestId)
+          : undefined;
+        if (!request || !message.requestId) return;
+        this.pending.delete(message.requestId);
+        if (message.ok) request.resolve(message.result);
+        else
+          request.reject(
+            new Error(message.error ?? "plugin/provider-action-failed")
+          );
+        return;
+      }
     }
   }
 
@@ -222,6 +247,42 @@ export class PluginHostClient {
         },
       });
       this.post({ type: "enumerate", requestId, providerId });
+    });
+  }
+
+  async invokeProviderAction(
+    providerId: string,
+    action: string,
+    context: unknown
+  ): Promise<unknown> {
+    if (this.fatalError) throw new Error(this.fatalError);
+    await this.start();
+
+    const requestId = `${this.getPluginId()}:action:${++this.requestSequence}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId);
+        this.stop();
+        reject(new Error("plugin/provider-action-timeout"));
+      }, ACTION_TIMEOUT_MS);
+
+      this.pending.set(requestId, {
+        resolve: (result) => {
+          clearTimeout(timer);
+          resolve(result);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
+      this.post({
+        type: "provider-action",
+        requestId,
+        providerId,
+        action,
+        context,
+      });
     });
   }
 

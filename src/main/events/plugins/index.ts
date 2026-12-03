@@ -1,7 +1,11 @@
 import { dialog } from "electron";
 
 import { pluginService } from "@main/services/plugins/plugin-service";
-import type { InstalledPlugin } from "../../../shared/plugins/types.js";
+import type {
+  InstalledPlugin,
+  PluginProviderAction,
+  PluginProviderActionResult,
+} from "../../../shared/plugins/types.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
 
@@ -239,7 +243,43 @@ const importPluginProvider = async (
   }
 };
 
+const runPluginProviderAction = async (
+  event: Electron.IpcMainInvokeEvent,
+  pluginId: string,
+  providerId: string,
+  action: string,
+  objectId: string
+): Promise<PluginProviderActionResult> => {
+  assertPluginRequest(event, pluginId);
+  if (
+    typeof providerId !== "string" ||
+    !/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(providerId)
+  ) {
+    throw new Error("plugin/provider-not-declared");
+  }
+  if (
+    action !== "launch" &&
+    action !== "install" &&
+    action !== "uninstall"
+  ) {
+    throw new Error("plugin/provider-action-not-declared");
+  }
+  if (typeof objectId !== "string" || objectId.length === 0 || objectId.length > 200) {
+    throw new Error("plugin/game-not-found");
+  }
+
+  return pluginService.runProviderAction(
+    pluginId,
+    providerId,
+    action as PluginProviderAction,
+    objectId
+  );
+};
+
 registerEvent("getPlugins", listPlugins);
+registerEvent("runPluginProviderAction", runPluginProviderAction, {
+  jsonSafeResult: true,
+});
 registerEvent("getTrustedPluginKeys", getTrustedPluginKeys, {
   jsonSafeResult: true,
 });

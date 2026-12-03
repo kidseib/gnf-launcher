@@ -151,6 +151,7 @@ export type {
   InstalledPlugin,
   PluginManifest,
   PluginPermission,
+  PluginProviderActionResult,
   PluginProviderImportResult,
   PluginRegistryState,
   PluginRepositoryIndexEntry,

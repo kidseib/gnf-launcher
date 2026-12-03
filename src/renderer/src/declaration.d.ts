@@ -13,6 +13,7 @@ import type {
   RecompLauncherLibraryStatus,
   InstalledPlugin,
   PluginProviderImportResult,
+  PluginProviderActionResult,
   PluginRepositorySource,
   PluginSettingValue,
   Steam250Game,
@@ -225,6 +226,7 @@ declare global {
       shop: GameShop,
       objectId: string
     ) => Promise<FreeSaveSyncOverview>;
+    openFreeSaveSyncFolder: (shop: GameShop, objectId: string) => Promise<void>;
     createFreeSaveSyncBackup: (
       shop: GameShop,
       objectId: string,
@@ -523,6 +525,17 @@ declare global {
       pluginId: string,
       providerId: string
     ) => Promise<PluginProviderImportResult>;
+    runPluginProviderAction: (
+      pluginId: string,
+      providerId: string,
+      action: "launch" | "install" | "uninstall",
+      objectId: string
+    ) => Promise<PluginProviderActionResult>;
+    runStoreProviderAction: (
+      shop: GameShop,
+      objectId: string,
+      action: "launch" | "install" | "uninstall"
+    ) => Promise<PluginProviderActionResult>;
     onPluginsUpdated: (cb: () => void) => () => void;
     cancelItchImport: () => Promise<boolean>;
     onItchImportProgress: (

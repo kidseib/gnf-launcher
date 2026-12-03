@@ -1,8 +1,10 @@
 import type { GameShop } from "../../types/game.types.js";
 import {
+  PLUGIN_PROVIDER_ACTIONS,
   PLUGIN_SDK_VERSION,
   type PluginManifest,
   type PluginPermission,
+  type PluginProviderAction,
   type PluginProviderManifest,
   type PluginSettingDefinition,
   type PluginSettingOption,
@@ -49,6 +51,16 @@ export const isPluginPermission = (
   if (typeof value !== "string") return false;
   if (value === "library:read" || value === "credentials:own") return true;
   if (value === "ui:settings-panel") return true;
+  if (value === "background:refresh") return true;
+  if (value === "integration:itch") return true;
+  if (value.startsWith("provider:")) {
+    const [action, shop, ...extra] = value.split(":").slice(1);
+    return (
+      extra.length === 0 &&
+      PLUGIN_PROVIDER_ACTIONS.includes(action as PluginProviderAction) &&
+      SHOPS.includes(shop as GameShop)
+    );
+  }
   if (value.startsWith("library:import:")) {
     return SHOPS.includes(value.slice("library:import:".length) as GameShop);
   }
@@ -178,10 +190,58 @@ const validateProvider = (
     // Reverse-DNS only; this also keeps ids usable as folder names.
     throw new Error("plugin/manifest-invalid:id");
   }
+
+  const allowedProviderKeys = [
+    "id",
+    "name",
+    "shop",
+    "actions",
+    "refreshIntervalMinutes",
+  ];
+  if (Object.keys(value).some((key) => !allowedProviderKeys.includes(key))) {
+    throw new Error("plugin/manifest-invalid:provider-field");
+  }
+
+  let actions: PluginProviderAction[] | undefined;
+  if (value.actions !== undefined) {
+    if (!Array.isArray(value.actions) || value.actions.length === 0) {
+      throw new Error("plugin/manifest-invalid:provider-actions");
+    }
+    const seen = new Set<string>();
+    actions = value.actions.map((action) => {
+      if (
+        typeof action !== "string" ||
+        !PLUGIN_PROVIDER_ACTIONS.includes(action as PluginProviderAction) ||
+        seen.has(action)
+      ) {
+        throw new Error("plugin/manifest-invalid:provider-actions");
+      }
+      seen.add(action);
+      return action as PluginProviderAction;
+    });
+  }
+
+  let refreshIntervalMinutes: number | undefined;
+  if (value.refreshIntervalMinutes !== undefined) {
+    if (
+      typeof value.refreshIntervalMinutes !== "number" ||
+      !Number.isSafeInteger(value.refreshIntervalMinutes) ||
+      value.refreshIntervalMinutes < 15 ||
+      value.refreshIntervalMinutes > 10_080
+    ) {
+      throw new Error("plugin/manifest-invalid:provider-refresh-interval");
+    }
+    refreshIntervalMinutes = value.refreshIntervalMinutes;
+  }
+
   return {
     id: value.id,
     name: value.name.trim(),
     shop: value.shop as GameShop,
+    ...(actions ? { actions } : {}),
+    ...(refreshIntervalMinutes
+      ? { refreshIntervalMinutes }
+      : {}),
   };
 };
 
@@ -228,7 +288,10 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
   ) {
     throw new Error("plugin/manifest-invalid:version");
   }
-  if (value.sdkVersion !== PLUGIN_SDK_VERSION) {
+  // SDK 1 packages remain installable. Provider actions and background
+  // refresh were added in SDK 2; the fields below are validated regardless of
+  // the declared version so a v1 manifest cannot smuggle them past a v2 host.
+  if (value.sdkVersion !== 1 && value.sdkVersion !== PLUGIN_SDK_VERSION) {
     throw new Error("plugin/manifest-incompatible-sdk");
   }
   if (
@@ -265,6 +328,21 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
   for (const provider of providers) {
     if (!permissions.includes(`library:import:${provider.shop}`)) {
       throw new Error("plugin/manifest-invalid:provider-permission");
+    }
+    for (const action of provider.actions ?? []) {
+      if (
+        !permissions.includes(
+          `provider:${action}:${provider.shop}` as PluginPermission
+        )
+      ) {
+        throw new Error("plugin/manifest-invalid:provider-action-permission");
+      }
+    }
+    if (
+      provider.refreshIntervalMinutes !== undefined &&
+      !permissions.includes("background:refresh")
+    ) {
+      throw new Error("plugin/manifest-invalid:provider-refresh-permission");
     }
   }
 

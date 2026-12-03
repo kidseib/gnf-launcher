@@ -1,9 +1,9 @@
-import { app, safeStorage } from "electron";
+import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 
-import { gamesSublevel } from "@main/level";
+import { gamesSublevel, levelKeys } from "@main/level";
 import type { Game } from "@types";
 import { logger } from "@main/services/logger";
 import { SystemPath } from "@main/services/system-path";
@@ -17,12 +17,20 @@ import {
   normalizePluginSettings,
   resolvePluginSettings,
 } from "../../../shared/plugins/settings.js";
+import {
+  comparePluginVersions,
+  parsePluginManifest,
+} from "../../../shared/plugins/manifest.js";
 import type {
   InstalledPlugin,
+  PluginBackgroundRefreshState,
   PluginManifest,
   PluginPermission,
+  PluginProviderAction,
+  PluginProviderActionResult,
   PluginProviderGame,
   PluginProviderImportResult,
+  PluginProviderManifest,
   PluginRepositoryInstallOptions,
   PluginRepositorySource,
   PluginSettingValue,
@@ -37,6 +45,11 @@ import {
   verifyPluginPackage,
 } from "./plugin-signature.js";
 import { PluginStore, computePluginDigest } from "./plugin-store.js";
+import {
+  normalizeProviderActionResult,
+  resolveProviderLaunchExecutable,
+  validateProviderExternalUrl,
+} from "./provider-actions.js";
 
 const MAX_ARCHIVE_FILES = 2_000;
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
@@ -45,6 +58,10 @@ const MAX_HTTP_REQUEST_BYTES = 1024 * 1024;
 const MAX_STORAGE_VALUE_BYTES = 64 * 1024;
 const CREDENTIAL_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,120}$/;
 const PLUGIN_SETTINGS_STORAGE_KEY = "plugin-settings";
+const PLUGIN_REFRESH_STORAGE_KEY = "provider-refresh-state";
+const BUNDLED_SEEDS_FILE = "bundled-plugins.json";
+const REFRESH_SWEEP_INTERVAL_MS = 60_000;
+const REFRESH_START_DELAY_MS = 20_000;
 
 interface PluginServiceOptions {
   baseDirectory?: string;
@@ -59,6 +76,7 @@ interface CapabilityRequest {
   init?: unknown;
   key?: unknown;
   value?: unknown;
+  apiKey?: unknown;
 }
 
 const isSafeHttpUrl = (raw: unknown): URL => {
@@ -149,6 +167,8 @@ export class PluginService {
   private hosts = new Map<string, PluginHostClient>();
   private hostFailureCounts = new Map<string, number>();
   private initialized = false;
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private refreshSweepRunning = false;
 
   constructor(options: PluginServiceOptions = {}) {
     this.baseDirectory =
@@ -197,6 +217,8 @@ export class PluginService {
     ]);
 
     for (const plugin of plugins) {
+      // A package shipped with Hydra is trusted by the app distribution and has
+      // no external publisher key to reconcile.
       if (plugin.trust !== "verified") continue;
       const keyId = await this.publisherKeyIdFor(plugin);
       if (!keyId) {
@@ -232,9 +254,321 @@ export class PluginService {
           ...plugin,
           activeProviders: host?.activeProviders ?? [],
           settings: await this.readPluginSettings(plugin.manifest),
+          backgroundRefresh: await this.readBackgroundRefreshState(plugin),
         };
       })
     );
+  }
+
+  /**
+   * Seeds packages shipped with Hydra once. A package the user removed stays
+   * removed, and a rollback pins its version so the next startup does not undo
+   * it. Bundled packages are trusted by the app distribution, not by a remote
+   * repository signature.
+   */
+  async seedBundledPlugins(sourceRoot: string): Promise<void> {
+    await this.initialize();
+    let entries: fs.Dirent[];
+    try {
+      entries = await fsp.readdir(sourceRoot, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    const seeds = await this.readBundledSeeds();
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const directory = path.join(sourceRoot, entry.name);
+      try {
+        const manifest = parsePluginManifest(
+          JSON.parse(
+            await fsp.readFile(path.join(directory, "manifest.json"), "utf8")
+          )
+        );
+        const seed = seeds[manifest.id];
+        if (seed?.removed || seed?.pinned) continue;
+
+        const existing = await this.store.get(manifest.id);
+        if (existing) {
+          if (existing.trust !== "bundled") continue;
+          if (
+            comparePluginVersions(
+              manifest.version,
+              existing.manifest.version
+            ) <= 0
+          ) {
+            continue;
+          }
+        }
+
+        const installed = await this.store.installFromDirectory(directory, {
+          trust: "bundled",
+          publisherKeyId: null,
+        });
+        seeds[manifest.id] = {
+          version: installed.manifest.version,
+          removed: false,
+          pinned: false,
+        };
+        await this.writeBundledSeeds(seeds);
+        this.stopHost(manifest.id);
+        logger.info(
+          `[plugins] installed bundled ${"package"} ${manifest.id} ${manifest.version}`
+        );
+      } catch (error) {
+        logger.warn(
+          `[plugins] could not seed bundled plugin from ${directory}`,
+          error
+        );
+      }
+    }
+  }
+
+  private get bundledSeedsPath() {
+    return path.join(this.baseDirectory, BUNDLED_SEEDS_FILE);
+  }
+
+  private async readBundledSeeds(): Promise<
+    Record<string, { version: string; removed: boolean; pinned: boolean }>
+  > {
+    try {
+      const parsed = JSON.parse(
+        await fsp.readFile(this.bundledSeedsPath, "utf8")
+      ) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return {};
+      }
+      const seeds = (parsed as { seeds?: unknown }).seeds;
+      if (!seeds || typeof seeds !== "object" || Array.isArray(seeds)) {
+        return {};
+      }
+      return Object.fromEntries(
+        Object.entries(seeds as Record<string, unknown>).flatMap(
+          ([id, value]) => {
+            if (!value || typeof value !== "object" || Array.isArray(value)) {
+              return [];
+            }
+            const record = value as {
+              version?: unknown;
+              removed?: unknown;
+              pinned?: unknown;
+            };
+            return typeof record.version === "string"
+              ? [
+                  [
+                    id,
+                    {
+                      version: record.version,
+                      removed: record.removed === true,
+                      pinned: record.pinned === true,
+                    },
+                  ] as const,
+                ]
+              : [];
+          }
+        )
+      );
+    } catch {
+      return {};
+    }
+  }
+
+  private async writeBundledSeeds(
+    seeds: Record<
+      string,
+      { version: string; removed: boolean; pinned: boolean }
+    >
+  ): Promise<void> {
+    await fsp.mkdir(this.baseDirectory, { recursive: true });
+    const temporary = `${this.bundledSeedsPath}.tmp`;
+    await fsp.writeFile(
+      temporary,
+      `${JSON.stringify({ version: 1, seeds }, null, 2)}\n`
+    );
+    await fsp.rename(temporary, this.bundledSeedsPath);
+  }
+
+  private async markBundledRemoved(pluginId: string) {
+    const seeds = await this.readBundledSeeds();
+    if (!seeds[pluginId]) return;
+    seeds[pluginId] = { ...seeds[pluginId]!, removed: true };
+    await this.writeBundledSeeds(seeds);
+  }
+
+  private async pinBundledVersion(pluginId: string, version: string) {
+    const seeds = await this.readBundledSeeds();
+    if (!seeds[pluginId]) return;
+    seeds[pluginId] = { version, removed: false, pinned: true };
+    await this.writeBundledSeeds(seeds);
+  }
+
+  async getCredential(pluginId: string, key: string): Promise<string | null> {
+    const plugin = await this.store.get(pluginId);
+    if (!plugin) throw new Error("plugin/not-installed");
+    this.assertCredentialAccess(plugin.manifest);
+    return this.readCredential(plugin.manifest, key);
+  }
+
+  async setCredential(
+    pluginId: string,
+    key: string,
+    value: string
+  ): Promise<void> {
+    const plugin = await this.store.get(pluginId);
+    if (!plugin) throw new Error("plugin/not-installed");
+    await this.writeCredential(plugin.manifest, key, value);
+  }
+
+  async deleteCredential(pluginId: string, key: string): Promise<void> {
+    const plugin = await this.store.get(pluginId);
+    if (!plugin) throw new Error("plugin/not-installed");
+    await this.removeCredential(plugin.manifest, key);
+  }
+
+  private async readRefreshState(
+    pluginId: string
+  ): Promise<
+    Record<string, { lastRefreshAt: string | null; lastError: string | null }>
+  > {
+    const data = await this.readStorageFile(pluginId);
+    const raw = data[PLUGIN_REFRESH_STORAGE_KEY];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(
+      Object.entries(raw as Record<string, unknown>).flatMap(
+        ([providerId, value]) => {
+          if (!value || typeof value !== "object" || Array.isArray(value)) {
+            return [];
+          }
+          const record = value as {
+            lastRefreshAt?: unknown;
+            lastError?: unknown;
+          };
+          return [
+            [
+              providerId,
+              {
+                lastRefreshAt:
+                  typeof record.lastRefreshAt === "string"
+                    ? record.lastRefreshAt
+                    : null,
+                lastError:
+                  typeof record.lastError === "string"
+                    ? record.lastError
+                    : null,
+              },
+            ],
+          ];
+        }
+      )
+    );
+  }
+
+  private async writeRefreshState(
+    pluginId: string,
+    providerId: string,
+    state: { lastRefreshAt: string; lastError: string | null }
+  ): Promise<void> {
+    const data = await this.readStorageFile(pluginId);
+    const current =
+      data[PLUGIN_REFRESH_STORAGE_KEY] &&
+      typeof data[PLUGIN_REFRESH_STORAGE_KEY] === "object" &&
+      !Array.isArray(data[PLUGIN_REFRESH_STORAGE_KEY])
+        ? (data[PLUGIN_REFRESH_STORAGE_KEY] as Record<string, unknown>)
+        : {};
+    data[PLUGIN_REFRESH_STORAGE_KEY] = {
+      ...current,
+      [providerId]: state,
+    };
+    await this.writeStorageFile(pluginId, data);
+  }
+
+  private async readBackgroundRefreshState(
+    plugin: InstalledPlugin
+  ): Promise<PluginBackgroundRefreshState[]> {
+    const providers = (plugin.manifest.providers ?? []).filter(
+      (provider) => provider.refreshIntervalMinutes !== undefined
+    );
+    if (providers.length === 0) return [];
+
+    const state = await this.readRefreshState(plugin.manifest.id);
+    const now = Date.now();
+    return providers.map((provider) => {
+      const intervalMinutes = provider.refreshIntervalMinutes!;
+      const lastRefreshAt = state[provider.id]?.lastRefreshAt ?? null;
+      const lastTimestamp = lastRefreshAt ? Date.parse(lastRefreshAt) : NaN;
+      const nextTimestamp = Number.isFinite(lastTimestamp)
+        ? lastTimestamp + intervalMinutes * 60_000
+        : now + intervalMinutes * 60_000;
+      return {
+        providerId: provider.id,
+        intervalMinutes,
+        lastRefreshAt,
+        nextRefreshAt: new Date(nextTimestamp).toISOString(),
+        lastError: state[provider.id]?.lastError ?? null,
+      };
+    });
+  }
+
+  startBackgroundRefresh(): void {
+    if (this.refreshTimer) return;
+    this.refreshTimer = setTimeout(() => {
+      void this.refreshSweep();
+      this.refreshTimer = setInterval(
+        () => void this.refreshSweep(),
+        REFRESH_SWEEP_INTERVAL_MS
+      );
+    }, REFRESH_START_DELAY_MS);
+    // Background work must not keep Hydra alive on its own.
+    this.refreshTimer.unref?.();
+  }
+
+  stopBackgroundRefresh(): void {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.refreshTimer = null;
+  }
+
+  private async refreshSweep(): Promise<void> {
+    if (this.refreshSweepRunning) return;
+    this.refreshSweepRunning = true;
+    try {
+      const plugins = await this.list();
+      for (const plugin of plugins) {
+        if (!plugin.enabled) continue;
+        for (const provider of plugin.manifest.providers ?? []) {
+          if (provider.refreshIntervalMinutes === undefined) continue;
+          if (!this.hasPermission(plugin.manifest, "background:refresh")) {
+            continue;
+          }
+          const states = await this.readBackgroundRefreshState(plugin);
+          const state = states.find(
+            (entry) => entry.providerId === provider.id
+          );
+          if (!state?.nextRefreshAt) continue;
+          if (Date.parse(state.nextRefreshAt) > Date.now()) continue;
+
+          try {
+            await this.importProvider(plugin.manifest.id, provider.id);
+            await this.writeRefreshState(plugin.manifest.id, provider.id, {
+              lastRefreshAt: new Date().toISOString(),
+              lastError: null,
+            });
+          } catch (error) {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            await this.writeRefreshState(plugin.manifest.id, provider.id, {
+              lastRefreshAt: state.lastRefreshAt ?? new Date().toISOString(),
+              lastError: message.slice(0, 500),
+            }).catch(() => {});
+            logger.warn(
+              `[plugins] background refresh failed for ${plugin.manifest.id}/${provider.id}`,
+              error
+            );
+          }
+        }
+      }
+    } finally {
+      this.refreshSweepRunning = false;
+    }
   }
 
   async setSettings(
@@ -468,6 +802,7 @@ export class PluginService {
   async uninstall(pluginId: string) {
     this.stopHost(pluginId);
     await this.store.uninstall(pluginId);
+    await this.markBundledRemoved(pluginId).catch(() => {});
     // Credentials and schema settings belong to the plugin, not to the game
     // library. Remove them with the code so a reinstall starts clean.
     await Promise.all([
@@ -534,12 +869,22 @@ export class PluginService {
 
   async rollback(pluginId: string): Promise<InstalledPlugin> {
     this.stopHost(pluginId);
-    return this.store.rollback(pluginId);
+    const plugin = await this.store.rollback(pluginId);
+    // A deliberate rollback must not be undone by the bundled seed on the
+    // next launch. Pin the version the user chose.
+    await this.pinBundledVersion(
+      plugin.manifest.id,
+      plugin.manifest.version
+    ).catch(() => {});
+    return plugin;
   }
 
   async importProvider(
     pluginId: string,
-    providerId: string
+    providerId: string,
+    options: {
+      credential?: { key: string; value: string; persist?: boolean };
+    } = {}
   ): Promise<PluginProviderImportResult> {
     await this.initialize();
     const plugin = await this.store.get(pluginId);
@@ -570,14 +915,30 @@ export class PluginService {
       throw new Error("plugin/permission-denied");
     }
 
+    if (options.credential) {
+      await this.writeCredential(
+        plugin.manifest,
+        options.credential.key,
+        options.credential.value
+      );
+    }
+
     const host = this.getHost(plugin);
     let rawGames: unknown;
     try {
-      rawGames = await host.enumerate(providerId);
-      this.hostFailureCounts.delete(pluginId);
-    } catch (error) {
-      await this.recordHostFailure(pluginId, error);
-      throw error;
+      try {
+        rawGames = await host.enumerate(providerId);
+      } catch (error) {
+        await this.recordHostFailure(pluginId, error);
+        throw error;
+      }
+    } finally {
+      if (options.credential && options.credential.persist !== true) {
+        await this.removeCredential(
+          plugin.manifest,
+          options.credential.key
+        ).catch(() => {});
+      }
     }
     const games = validateProviderGames(rawGames, provider.shop);
     const existing = (await gamesSublevel.iterator().all()) as Array<
@@ -597,10 +958,173 @@ export class PluginService {
       },
     });
 
+    if (provider.refreshIntervalMinutes !== undefined) {
+      await this.writeRefreshState(pluginId, provider.id, {
+        lastRefreshAt: new Date().toISOString(),
+        lastError: null,
+      }).catch(() => {});
+    }
+
     return {
       pluginId,
       ...result,
+      installed: games.filter((game) => Boolean(game.installFolder)).length,
     };
+  }
+
+  private providerHasAction(
+    provider: PluginProviderManifest,
+    action: PluginProviderAction
+  ): boolean {
+    return provider.actions?.includes(action) === true;
+  }
+
+  /**
+   * Finds an active provider for a shop. The bundled provider is preferred,
+   * but a user-installed provider of the same shop can be used when the
+   * bundled one is disabled.
+   */
+  async findActiveProviderForShop(
+    shop: PluginProviderManifest["shop"],
+    action?: PluginProviderAction,
+    preferredPluginId?: string
+  ): Promise<{
+    plugin: InstalledPlugin;
+    provider: PluginProviderManifest;
+  } | null> {
+    await this.initialize();
+    const plugins = await this.list();
+    let fallback: {
+      plugin: InstalledPlugin;
+      provider: PluginProviderManifest;
+    } | null = null;
+
+    for (const plugin of plugins) {
+      if (!plugin.enabled) continue;
+      const provider = (plugin.manifest.providers ?? []).find((entry) => {
+        if (entry.shop !== shop) return false;
+        return action ? this.providerHasAction(entry, action) : true;
+      });
+      if (!provider) continue;
+
+      const match = { plugin, provider };
+      if (preferredPluginId && plugin.manifest.id === preferredPluginId) {
+        return match;
+      }
+      fallback ??= match;
+    }
+    return fallback;
+  }
+
+  /**
+   * Runs one provider-owned action. Results are deliberately declarative:
+   * a provider can ask Hydra to launch an owned executable, open a store URL,
+   * or acknowledge an uninstall. It cannot ask for an arbitrary process spawn,
+   * arbitrary shell command, or arbitrary file operation.
+   */
+  async runProviderAction(
+    pluginId: string,
+    providerId: string,
+    action: PluginProviderAction,
+    objectId: string
+  ): Promise<PluginProviderActionResult> {
+    await this.initialize();
+    const plugin = await this.store.get(pluginId);
+    if (!plugin) throw new Error("plugin/not-installed");
+    if (!plugin.enabled) throw new Error("plugin/disabled");
+    if (plugin.trust === "verified") {
+      const keyId = await this.publisherKeyIdFor(plugin);
+      const trustedKeys = await readTrustedPluginKeys(this.trustedKeysPath);
+      if (!keyId || !trustedKeys[keyId]) {
+        throw new Error(
+          keyId
+            ? "plugin/publisher-key-revoked"
+            : "plugin/publisher-key-missing"
+        );
+      }
+    }
+
+    const provider = plugin.manifest.providers?.find(
+      (entry) => entry.id === providerId
+    );
+    if (!provider) throw new Error("plugin/provider-not-declared");
+    if (!this.providerHasAction(provider, action)) {
+      throw new Error("plugin/provider-action-not-declared");
+    }
+    if (
+      !this.hasPermission(
+        plugin.manifest,
+        `provider:${action}:${provider.shop}` as PluginPermission
+      )
+    ) {
+      throw new Error("plugin/permission-denied");
+    }
+
+    const game = await gamesSublevel.get(
+      levelKeys.game(provider.shop, objectId)
+    );
+    if (!game || game.isDeleted) throw new Error("plugin/game-not-found");
+
+    const host = this.getHost(plugin);
+    let rawResult: unknown;
+    try {
+      rawResult = await host.invokeProviderAction(providerId, action, {
+        objectId: game.objectId,
+        title: game.title,
+        executablePath: game.executablePath ?? null,
+        installFolder: game.installFolderPath ?? null,
+        installRecordId: game.itchCaveId ?? null,
+      });
+      this.hostFailureCounts.delete(pluginId);
+    } catch (error) {
+      await this.recordHostFailure(pluginId, error);
+      throw error;
+    }
+
+    const result = normalizeProviderActionResult(rawResult, provider.shop);
+
+    switch (result.kind) {
+      case "launch": {
+        const executablePath = resolveProviderLaunchExecutable(
+          {
+            executablePath: game.executablePath,
+            installFolder: game.installFolderPath,
+            storedExecutablePath: game.executablePath,
+          },
+          result.executablePath ?? undefined
+        );
+        const { launchGame } = await import("@main/helpers");
+        await launchGame({
+          shop: provider.shop,
+          objectId: game.objectId,
+          executablePath,
+          launchOptions: game.launchOptions,
+        });
+        return result;
+      }
+      case "external": {
+        const url = validateProviderExternalUrl(result.url, provider.shop);
+        await shell.openExternal(url.toString());
+        return result;
+      }
+      case "uninstalled": {
+        const next = { ...game };
+        delete next.executablePath;
+        delete next.executablePathUpdatedAt;
+        delete next.installFolderPath;
+        delete next.installedSizeInBytes;
+        delete next.itchCaveId;
+        delete next.itchUpdateAvailable;
+        await gamesSublevel.put(
+          levelKeys.game(provider.shop, game.objectId),
+          next
+        );
+        return result;
+      }
+      case "message":
+      case "none":
+        return result;
+    }
   }
 
   /**
@@ -655,6 +1179,7 @@ export class PluginService {
   }
 
   async shutdown() {
+    this.stopBackgroundRefresh();
     for (const host of this.hosts.values()) host.stop();
     this.hosts.clear();
   }
@@ -691,9 +1216,11 @@ export class PluginService {
       case "credentials.set":
         return this.writeCredential(manifest, params.key, params.value);
       case "credentials.delete":
-        return this.deleteCredential(manifest, params.key);
+        return this.removeCredential(manifest, params.key);
       case "library.list":
         return this.listLibraryForPlugin(manifest);
+      case "integration.itch.library":
+        return this.readItchLibraryForPlugin(manifest, params);
       default:
         throw new Error("plugin/capability-not-allowed");
     }
@@ -920,7 +1447,7 @@ export class PluginService {
     await this.writeCredentialStore(manifest.id, store);
   }
 
-  private async deleteCredential(
+  private async removeCredential(
     manifest: PluginManifest,
     rawKey: unknown
   ): Promise<void> {
@@ -929,6 +1456,31 @@ export class PluginService {
     const store = await this.readCredentialStore(manifest.id);
     delete store[key];
     await this.writeCredentialStore(manifest.id, store);
+  }
+
+  private assertItchIntegration(manifest: PluginManifest) {
+    if (!this.hasPermission(manifest, "integration:itch")) {
+      throw new Error("plugin/permission-denied");
+    }
+  }
+
+  private async readItchLibraryForPlugin(
+    manifest: PluginManifest,
+    params: CapabilityRequest
+  ) {
+    this.assertItchIntegration(manifest);
+    if (
+      typeof params.apiKey !== "string" ||
+      params.apiKey.trim().length === 0 ||
+      params.apiKey.length > 1_024
+    ) {
+      throw new Error("plugin/itch-api-key-invalid");
+    }
+
+    const { collectItchLibrarySnapshot } = await import("@main/services/itch");
+    return collectItchLibrarySnapshot({
+      apiKey: params.apiKey.trim(),
+    });
   }
 
   private async listLibraryForPlugin(manifest: PluginManifest) {
