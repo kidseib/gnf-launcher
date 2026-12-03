@@ -104,3 +104,15 @@ test("persists one machine id across reads", async () => {
     await fsp.rm(directory, { recursive: true, force: true });
   }
 });
+
+test("repairs a corrupt machine id instead of failing permanently", async () => {
+  const directory = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-machine-"));
+  try {
+    await fsp.writeFile(path.join(directory, "save-sync-machine-id"), "bad");
+    const repaired = await getFreeSaveSyncMachineId(directory);
+    assert.match(repaired, /^[0-9a-f-]{36}$/);
+    assert.equal(await getFreeSaveSyncMachineId(directory), repaired);
+  } finally {
+    await fsp.rm(directory, { recursive: true, force: true });
+  }
+});

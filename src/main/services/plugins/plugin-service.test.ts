@@ -649,6 +649,35 @@ test("migrates a verified mi.14 install to its publisher key", async () => {
       store,
     });
     assert.equal((await restarted.list())[0]?.enabled, false);
+
+    // A verified package whose signature and binding are both gone cannot be
+    // trusted by default; it must be disabled, not left enabled.
+    await fsp.writeFile(
+      path.join(storeDirectory, "trusted-keys.json"),
+      JSON.stringify({ "legacy-publisher": publicPem })
+    );
+    await restarted.setEnabled("org.example.provider", true);
+    await fsp.rm(
+      path.join(
+        storeDirectory,
+        "installed",
+        "org.example.provider",
+        "signature.json"
+      )
+    );
+    const withoutBinding = JSON.parse(await fsp.readFile(registryFile, "utf8"));
+    delete withoutBinding.plugins["org.example.provider"].publisherKeyId;
+    await fsp.writeFile(registryFile, JSON.stringify(withoutBinding));
+    const unbound = new PluginService({
+      baseDirectory: storeDirectory,
+      hostPath: "unused",
+      store,
+    });
+    assert.equal((await unbound.list())[0]?.enabled, false);
+    await assert.rejects(
+      unbound.setEnabled("org.example.provider", true),
+      /plugin\/publisher-key-missing/
+    );
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

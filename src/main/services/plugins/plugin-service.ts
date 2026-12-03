@@ -199,7 +199,16 @@ export class PluginService {
     for (const plugin of plugins) {
       if (plugin.trust !== "verified") continue;
       const keyId = await this.publisherKeyIdFor(plugin);
-      if (!keyId) continue;
+      if (!keyId) {
+        if (plugin.enabled) {
+          await this.store.setEnabled(plugin.manifest.id, false);
+          this.stopHost(plugin.manifest.id);
+          logger.warn(
+            `[plugins] disabled ${plugin.manifest.id}: publisher binding is missing`
+          );
+        }
+        continue;
+      }
       if (!plugin.publisherKeyId) {
         await this.store.setPublisherKeyId(plugin.manifest.id, keyId);
       }

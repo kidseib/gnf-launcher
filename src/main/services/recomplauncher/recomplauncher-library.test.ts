@@ -77,6 +77,64 @@ test("reads installed RecompLauncher games from an XDG data directory", async ()
   }
 });
 
+test("reads the official Flatpak data directory", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "hydra-recomp-launcher-flatpak-")
+  );
+  try {
+    const libraryDirectory = path.join(
+      root,
+      ".var",
+      "app",
+      "com.recomplauncher.RecompLauncher",
+      "data",
+      "com.recomplauncher.app"
+    );
+    await fsp.mkdir(libraryDirectory, { recursive: true });
+    await fsp.writeFile(
+      path.join(libraryDirectory, "library.json"),
+      JSON.stringify({ installed: {} })
+    );
+
+    const { path: libraryPath } = await readRecompLauncherLibrary({
+      platform: "linux",
+      homeDir: root,
+      env: {},
+    });
+    assert.equal(libraryPath, path.join(libraryDirectory, "library.json"));
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("prefers RECOMPLAUNCHER_LIBRARY_PATH for portable installs", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "hydra-recomp-launcher-portable-")
+  );
+  try {
+    const customData = path.join(root, "custom-data");
+    await fsp.mkdir(path.join(customData, "com.recomplauncher.app"), {
+      recursive: true,
+    });
+    await fsp.writeFile(
+      path.join(customData, "com.recomplauncher.app", "library.json"),
+      JSON.stringify({ installed: {} })
+    );
+
+    const { path: libraryPath } = await readRecompLauncherLibrary({
+      platform: "linux",
+      homeDir: root,
+      env: { RECOMPLAUNCHER_LIBRARY_PATH: customData },
+    });
+    assert.equal(
+      libraryPath,
+      path.join(customData, "com.recomplauncher.app", "library.json")
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("does not import an executable outside the game folder", async () => {
   const root = await fsp.mkdtemp(
     path.join(os.tmpdir(), "hydra-recomp-launcher-")

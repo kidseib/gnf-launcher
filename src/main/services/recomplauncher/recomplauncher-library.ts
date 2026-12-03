@@ -9,6 +9,7 @@ import type {
 import type { ProviderGame } from "../providers/provider-contract.js";
 
 const APP_ID = "com.recomplauncher.app";
+const FLATPAK_APP_ID = "com.recomplauncher.RecompLauncher";
 
 interface RecompLauncherInstalledGame {
   id: string;
@@ -37,7 +38,9 @@ const existingDirectory = async (candidate: string) => {
 
 /**
  * RecompLauncher keeps library.json in its Tauri application-data folder. The
- * extra Linux candidate covers the Flatpak sandbox and XDG overrides.
+ * Flatpak app id differs from that Tauri identifier, and its sandbox maps XDG
+ * data to `~/.var/app/<flatpak-id>/data`. `RECOMPLAUNCHER_LIBRARY_PATH` covers
+ * portable builds and custom data folders.
  */
 export const getRecompLauncherLibraryCandidates = (
   options: RecompLauncherDiscoveryOptions = {}
@@ -55,13 +58,24 @@ export const getRecompLauncherLibraryCandidates = (
   } else {
     roots.push(
       env.XDG_DATA_HOME || path.join(homeDir, ".local", "share"),
-      path.join(homeDir, ".var", "app", APP_ID, "data")
+      path.join(homeDir, ".var", "app", FLATPAK_APP_ID, "data")
     );
   }
 
-  return [
-    ...new Set(roots.map((root) => path.join(root, APP_ID, "library.json"))),
-  ];
+  const candidates = roots.map((root) =>
+    path.join(root, APP_ID, "library.json")
+  );
+  const override = env.RECOMPLAUNCHER_LIBRARY_PATH?.trim();
+  if (override) {
+    candidates.unshift(
+      override.toLowerCase().endsWith(".json")
+        ? override
+        : path.join(override, APP_ID, "library.json"),
+      path.join(override, "library.json")
+    );
+  }
+
+  return [...new Set(candidates)];
 };
 
 const parseLibrary = (raw: unknown): RecompLauncherLibrary | null => {

@@ -70,13 +70,18 @@ export function SettingsRecompLauncher() {
       }
       statusTone={status?.found ? "success" : "neutral"}
       actions={
-        <Button
-          type="button"
-          onClick={() => void importGames()}
-          disabled={busy || !status?.found}
-        >
-          {busy ? "Importing…" : "Import installed games"}
-        </Button>
+        <>
+          <Button type="button" onClick={() => void refresh()} disabled={busy}>
+            Refresh
+          </Button>
+          <Button
+            type="button"
+            onClick={() => void importGames()}
+            disabled={busy || !status?.found}
+          >
+            {busy ? "Importing…" : "Import installed games"}
+          </Button>
+        </>
       }
     >
       <p>
@@ -84,6 +89,12 @@ export function SettingsRecompLauncher() {
         library. Hydra launches their existing executables directly, so
         favourites, collections, artwork and playtime stay with the game.
       </p>
+      {!status?.found && (
+        <small>
+          Portable build or custom data folder? Set RECOMPLAUNCHER_LIBRARY_PATH
+          to its data folder, then refresh.
+        </small>
+      )}
       {status?.found && status.path && (
         <small title={status.path}>Library found at {status.path}</small>
       )}

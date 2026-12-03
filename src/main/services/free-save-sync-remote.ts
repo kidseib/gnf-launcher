@@ -37,8 +37,15 @@ export const getFreeSaveSyncMachineId = (
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const existing = (await fsp.readFile(filePath, "utf8")).trim();
-      if (!MACHINE_ID_PATTERN.test(existing)) throw error;
-      return existing;
+      if (MACHINE_ID_PATTERN.test(existing)) return existing;
+
+      // A crash-truncated file must not disable Save Sync permanently. Replace
+      // it atomically, then return what another writer may have installed.
+      const temporary = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
+      await fsp.writeFile(temporary, machineId, { mode: 0o600 });
+      await fsp.rename(temporary, filePath);
+      const repaired = (await fsp.readFile(filePath, "utf8")).trim();
+      return MACHINE_ID_PATTERN.test(repaired) ? repaired : machineId;
     }
   })();
 
