@@ -108,6 +108,29 @@
     }
   }
 
+  &__remote-newer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid rgba(120, 190, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(120, 190, 255, 0.08);
+
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    small {
+      color: var(--text-secondary-color, #a0a0a0);
+      line-height: 1.5;
+    }
+  }
+
   &__warning,
   &__error {
     display: flex;

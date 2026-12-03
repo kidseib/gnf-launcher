@@ -12,11 +12,18 @@ export interface PluginSignatureFile {
 
 export type TrustedPluginKeys = Record<string, string>;
 
-/** Normalizes and validates a publisher public key before it is trusted. */
+/**
+ * Normalizes and validates a publisher public key before it is trusted.
+ * Private keys are rejected explicitly: `createPublicKey` happily derives a
+ * public key from one, which must never end up in trusted-keys.json.
+ */
 export const validateTrustedPluginKey = (publicKey: string): string => {
   const normalized = publicKey.trim();
   if (normalized.length === 0 || normalized.length > 4096) {
     throw new Error("plugin/trusted-key-invalid");
+  }
+  if (/PRIVATE KEY/i.test(normalized)) {
+    throw new Error("plugin/trusted-key-is-private");
   }
   let key: ReturnType<typeof createPublicKey>;
   try {
@@ -27,7 +34,26 @@ export const validateTrustedPluginKey = (publicKey: string): string => {
   if (key.asymmetricKeyType !== "ed25519") {
     throw new Error("plugin/trusted-key-not-ed25519");
   }
-  return normalized;
+  // Store one canonical SPKI form regardless of PEM headers or whitespace.
+  return key.export({ type: "spki", format: "pem" }).toString().trim();
+};
+
+/** Reads just the key id from a verified package for registry migration. */
+export const readPluginSignatureKeyId = async (
+  packageDirectory: string
+): Promise<string | null> => {
+  try {
+    const parsed = JSON.parse(
+      await fs.readFile(path.join(packageDirectory, "signature.json"), "utf8")
+    ) as Partial<PluginSignatureFile>;
+    return parsed.algorithm === "ed25519" &&
+      typeof parsed.keyId === "string" &&
+      parsed.keyId.length > 0
+      ? parsed.keyId
+      : null;
+  } catch {
+    return null;
+  }
 };
 
 export const readTrustedPluginKeys = async (

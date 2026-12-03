@@ -297,6 +297,21 @@ export class PluginStore {
     );
   }
 
+  /** Records the publisher key discovered during a registry migration. */
+  async setPublisherKeyId(id: string, publisherKeyId: string): Promise<void> {
+    const registry = await this.readRegistry();
+    const existing = registry.plugins[id];
+    if (!existing) throw new Error("plugin/not-installed");
+    if (existing.publisherKeyId === publisherKeyId) return;
+    await this.registryWriter(this.baseDirectory, {
+      ...registry,
+      plugins: {
+        ...registry.plugins,
+        [id]: { ...existing, publisherKeyId },
+      },
+    });
+  }
+
   async setEnabled(id: string, enabled: boolean): Promise<void> {
     const registry = await this.readRegistry();
     const existing = registry.plugins[id];

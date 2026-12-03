@@ -349,9 +349,12 @@ const main = async () => {
     const resultCountText = await cdp.evaluate(
       "document.querySelector('.catalogue__result-count')?.textContent ?? ''"
     );
+    const resultCount = Number(
+      resultCountText.match(/[\d.,]+/)?.[0]?.replace(/[.,]/g, "") ?? ""
+    );
     check(
       "Catalogue count is populated",
-      /\d/.test(resultCountText) && !resultCountText.includes("0 results"),
+      Number.isFinite(resultCount) && resultCount > 0,
       resultCountText.trim()
     );
 

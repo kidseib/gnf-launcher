@@ -9,6 +9,7 @@ import { Ludusavi } from "@main/services/ludusavi";
 import { Wine } from "@main/services/wine";
 import { isGameRunning } from "@main/services/game-running-state";
 import { updateGameRecord } from "@main/services/game-record-updater";
+import { SystemPath } from "@main/services/system-path";
 import {
   getFreeSaveSyncFolderPath,
   getFreeSaveSyncGameRoot,
@@ -23,6 +24,10 @@ import {
   discoverFreeSaveSyncFolders,
   findFolderSuggestionProvider,
 } from "./free-save-sync-folders";
+import {
+  findNewerRemoteBackup,
+  getFreeSaveSyncMachineId,
+} from "./free-save-sync-remote";
 import type {
   FreeSaveSyncBackup,
   FreeSaveSyncOverview,
@@ -44,6 +49,12 @@ const getPreferences = () =>
   db.get<string, UserPreferences | null>(levelKeys.userPreferences, {
     valueEncoding: "json",
   });
+
+const getSaveSyncMachineId = async (): Promise<string | null> => {
+  const userData = SystemPath.getPath("userData");
+  if (!userData) return null;
+  return getFreeSaveSyncMachineId(userData).catch(() => null);
+};
 
 const getConfiguredFolder = async (): Promise<string | null> => {
   const preferences = await getPreferences();
@@ -107,6 +118,7 @@ const toSummary = (metadata: BackupMetadata): FreeSaveSyncBackup => ({
   totalBytes: metadata.totalBytes,
   hostname: metadata.hostname,
   platform: metadata.platform,
+  machineId: metadata.machineId ?? null,
 });
 
 const listBackups = async (
@@ -177,6 +189,7 @@ const createBackup = async (
       throw new Error("save-sync/no-saves");
     }
 
+    const machineId = await getSaveSyncMachineId();
     const metadata: BackupMetadata = {
       version: 1,
       id,
@@ -186,6 +199,7 @@ const createBackup = async (
       totalBytes: result.overall.processedBytes,
       hostname: os.hostname(),
       platform: process.platform,
+      machineId,
       shop,
       objectId,
       title: game.title,
@@ -273,6 +287,16 @@ const getOverview = async (
     homeDir: os.homedir(),
     env: process.env,
   });
+  const localLastBackupAt = game?.freeSaveSyncLastAt
+    ? new Date(game.freeSaveSyncLastAt).getTime()
+    : null;
+  const machineId = await getSaveSyncMachineId();
+  const newerBackup = findNewerRemoteBackup(
+    backups,
+    localLastBackupAt,
+    os.hostname(),
+    machineId
+  );
 
   return {
     folderPath: folder,
@@ -289,6 +313,7 @@ const getOverview = async (
     lastBackupAt: game?.freeSaveSyncLastAt
       ? new Date(game.freeSaveSyncLastAt).toISOString()
       : (backups[0]?.createdAt ?? null),
+    newerBackup,
     backups,
     gameRunning: isGameRunning(objectId, shop),
     nativeCloudWarning:

@@ -37,6 +37,8 @@ import type {
   EmulatorSystem,
   EmulatorBinary,
   EmulatorInstallProgress,
+  RecompLauncherImportResult,
+  RecompLauncherLibraryStatus,
   RecompilationInstallProgress,
   RecompilationPrepareProgress,
   Ps4PkgAccept,
@@ -1211,6 +1213,14 @@ contextBridge.exposeInMainWorld("electron", {
   ) => ipcRenderer.invoke("addGameToLibrary", shop, objectId, title, platform),
   importItchLibrary: (apiKey: string, remember = false) =>
     ipcRenderer.invoke("importItchLibrary", apiKey, remember),
+  getRecompLauncherLibraryStatus: () =>
+    ipcRenderer.invoke(
+      "getRecompLauncherLibraryStatus"
+    ) as Promise<RecompLauncherLibraryStatus>,
+  importRecompLauncherLibrary: () =>
+    ipcRenderer.invoke(
+      "importRecompLauncherLibrary"
+    ) as Promise<RecompLauncherImportResult>,
   hasStoredItchApiKey: () =>
     ipcRenderer.invoke("hasStoredItchApiKey") as Promise<boolean>,
   clearStoredItchApiKey: () =>

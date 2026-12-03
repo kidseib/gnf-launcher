@@ -202,6 +202,22 @@ export interface RecompilationPrepareProgress extends RecompilationPrepareStep {
   phase: "running" | "done" | "error";
 }
 
+export interface RecompLauncherLibraryStatus {
+  found: boolean;
+  path: string | null;
+  gameCount: number;
+  skippedCount?: number;
+}
+
+export interface RecompLauncherImportResult {
+  path: string | null;
+  total: number;
+  added: number;
+  updated: number;
+  duplicates: number;
+  skipped: number;
+}
+
 export interface RecompilationActionResult {
   ok: boolean;
   reason?: string;

@@ -35,6 +35,9 @@ const describeError = (error: unknown) => {
   if (message.includes("plugin/secure-storage-unavailable")) {
     return "The operating system credential store is unavailable, so this plugin cannot store credentials securely.";
   }
+  if (message.includes("plugin/trusted-key-is-private")) {
+    return "That is a private key. Paste only the PEM public key; never share the private key.";
+  }
   if (message.includes("plugin/trusted-key-not-ed25519")) {
     return "Only Ed25519 public keys can be trusted for plugin packages.";
   }
@@ -43,6 +46,12 @@ const describeError = (error: unknown) => {
     message.includes("plugin/trusted-key-id-invalid")
   ) {
     return "Enter a key ID and a PEM-encoded Ed25519 public key.";
+  }
+  if (message.includes("plugin/publisher-key-revoked")) {
+    return "This plugin's publisher key is no longer trusted. Add the key again or remove the plugin.";
+  }
+  if (message.includes("plugin/publisher-key-missing")) {
+    return "This plugin has no publisher binding. Reinstall it from a signed package before enabling it.";
   }
   if (message.includes("plugin/publisher-mismatch")) {
     return "This plugin was signed by a different publisher key. Remove the installed plugin before installing this package.";

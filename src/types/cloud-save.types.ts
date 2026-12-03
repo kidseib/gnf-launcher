@@ -393,6 +393,8 @@ export interface FreeSaveSyncBackup {
   totalBytes: number;
   hostname: string;
   platform: string;
+  /** Stable per-install id; older snapshots do not have one. */
+  machineId?: string | null;
 }
 
 export type FreeSaveSyncFolderProvider =
@@ -423,6 +425,8 @@ export interface FreeSaveSyncOverview {
   /** Explicit save file or folder bound by the user, if any. */
   customSavePath: string | null;
   lastBackupAt: string | null;
+  /** Newest snapshot from another machine that is newer than local progress. */
+  newerBackup: FreeSaveSyncBackup | null;
   backups: FreeSaveSyncBackup[];
   gameRunning: boolean;
   nativeCloudWarning: string | null;

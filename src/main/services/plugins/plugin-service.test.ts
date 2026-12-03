@@ -14,6 +14,7 @@ import ts from "typescript";
 import type { InstalledPlugin } from "../../../shared/plugins/types.js";
 import { PluginRepositoryService } from "./plugin-repository.ts";
 import {
+  readPluginSignatureKeyId,
   readTrustedPluginKeys,
   validateTrustedPluginKey,
   verifyPluginPackage,
@@ -139,6 +140,7 @@ const loadPluginService = (): new (options: {
       },
     },
     "./plugin-signature.js": {
+      readPluginSignatureKeyId,
       readTrustedPluginKeys,
       validateTrustedPluginKey,
       verifyPluginPackage,
@@ -528,6 +530,10 @@ test("installs from a real HTTP repository with approval, update rollback and cl
     const revoked = (await service.list())[0];
     assert.equal(revoked?.enabled, false);
     assert.equal(revoked?.publisherKeyId, "repository-test");
+    await assert.rejects(
+      service.setEnabled("org.example.provider", true),
+      /plugin\/publisher-key-revoked/
+    );
 
     const dataDirectory = path.join(storeDirectory, "data");
     await fsp.mkdir(dataDirectory, { recursive: true });
@@ -573,6 +579,77 @@ test("installs from a real HTTP repository with approval, update rollback and cl
     assert.equal((await repositories.listRepositories()).length, 0);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("migrates a verified mi.14 install to its publisher key", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "hydra-plugin-publisher-migration-")
+  );
+  try {
+    const storeDirectory = path.join(root, "store");
+    const store = new PluginStore(storeDirectory);
+    const directory = await createPackage(root, "1.0.0");
+    const { publicKey } = generateKeyPairSync("ed25519");
+    const publicPem = publicKey
+      .export({ type: "spki", format: "pem" })
+      .toString();
+    await fsp.writeFile(
+      path.join(directory, "signature.json"),
+      JSON.stringify({
+        algorithm: "ed25519",
+        keyId: "legacy-publisher",
+        signature: "AA==",
+      })
+    );
+    await store.installFromDirectory(directory, { trust: "verified" });
+
+    const registryFile = path.join(storeDirectory, "registry.json");
+    const registry = JSON.parse(await fsp.readFile(registryFile, "utf8"));
+    delete registry.plugins["org.example.provider"].publisherKeyId;
+    await fsp.writeFile(registryFile, JSON.stringify(registry));
+    await fsp.writeFile(
+      path.join(storeDirectory, "trusted-keys.json"),
+      JSON.stringify({ "legacy-publisher": publicPem })
+    );
+
+    const PluginService = loadPluginService();
+    const service = new PluginService({
+      baseDirectory: storeDirectory,
+      hostPath: "unused",
+      store,
+    });
+
+    const migrated = (await service.list())[0];
+    assert.equal(migrated?.publisherKeyId, "legacy-publisher");
+    assert.equal(migrated?.enabled, true);
+
+    await service.removeTrustedPluginKey("legacy-publisher");
+    assert.equal((await service.list())[0]?.enabled, false);
+    await assert.rejects(
+      service.setEnabled("org.example.provider", true),
+      /plugin\/publisher-key-revoked/
+    );
+
+    // The documented headless path is editing trusted-keys.json directly.
+    // The next startup must reconcile that too, not only Settings removals.
+    await fsp.writeFile(
+      path.join(storeDirectory, "trusted-keys.json"),
+      JSON.stringify({ "legacy-publisher": publicPem })
+    );
+    await service.setEnabled("org.example.provider", true);
+    await fsp.writeFile(
+      path.join(storeDirectory, "trusted-keys.json"),
+      JSON.stringify({})
+    );
+    const restarted = new PluginService({
+      baseDirectory: storeDirectory,
+      hostPath: "unused",
+      store,
+    });
+    assert.equal((await restarted.list())[0]?.enabled, false);
+  } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }
 });

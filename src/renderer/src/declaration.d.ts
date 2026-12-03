@@ -9,6 +9,8 @@ import type {
   GameShop,
   ItchImportProgress,
   ItchImportResult,
+  RecompLauncherImportResult,
+  RecompLauncherLibraryStatus,
   InstalledPlugin,
   PluginProviderImportResult,
   PluginRepositorySource,
@@ -484,6 +486,8 @@ declare global {
       apiKey: string,
       remember?: boolean
     ) => Promise<ItchImportResult | null>;
+    getRecompLauncherLibraryStatus: () => Promise<RecompLauncherLibraryStatus>;
+    importRecompLauncherLibrary: () => Promise<RecompLauncherImportResult>;
     hasStoredItchApiKey: () => Promise<boolean>;
     clearStoredItchApiKey: () => Promise<void>;
     getPlugins: () => Promise<InstalledPlugin[]>;

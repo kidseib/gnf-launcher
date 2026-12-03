@@ -361,6 +361,28 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         </p>
       )}
 
+      {overview?.newerBackup && (
+        <div className="save-sync__remote-newer">
+          <CloudIcon size={16} />
+          <div>
+            <strong>Newer snapshot from another PC</strong>
+            <small>
+              {overview.newerBackup.hostname} saved on{" "}
+              {new Date(overview.newerBackup.createdAt).toLocaleString()}.
+              Review it in Snapshots, then restore when you are ready.
+            </small>
+          </div>
+          <button
+            type="button"
+            className="save-sync__button save-sync__button--secondary"
+            disabled={isBusy || overview.gameRunning}
+            onClick={() => setPendingRestore(overview.newerBackup!.id)}
+          >
+            Review restore
+          </button>
+        </div>
+      )}
+
       <section className="save-sync__snapshots">
         <header>
           <h4>

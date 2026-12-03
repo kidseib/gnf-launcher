@@ -31,6 +31,7 @@ import type {
 import { PluginHostClient } from "./plugin-host-client.js";
 import { PluginRepositoryService } from "./plugin-repository.js";
 import {
+  readPluginSignatureKeyId,
   readTrustedPluginKeys,
   validateTrustedPluginKey,
   verifyPluginPackage,
@@ -171,6 +172,45 @@ export class PluginService {
     if (this.initialized) return;
     this.initialized = true;
     await this.store.cleanupStaging();
+    await this.reconcilePublisherBindings();
+  }
+
+  private async publisherKeyIdFor(
+    plugin: InstalledPlugin
+  ): Promise<string | null> {
+    return (
+      plugin.publisherKeyId ??
+      (await readPluginSignatureKeyId(plugin.directory))
+    );
+  }
+
+  /**
+   * One reconciliation path owns publisher trust for every verified install.
+   * It recovers `publisherKeyId` for packages installed before mi.15 and
+   * disables any package whose key is missing from trusted-keys.json, even
+   * when the file was edited by hand outside Settings.
+   */
+  private async reconcilePublisherBindings() {
+    const [plugins, trustedKeys] = await Promise.all([
+      this.store.list(),
+      readTrustedPluginKeys(this.trustedKeysPath),
+    ]);
+
+    for (const plugin of plugins) {
+      if (plugin.trust !== "verified") continue;
+      const keyId = await this.publisherKeyIdFor(plugin);
+      if (!keyId) continue;
+      if (!plugin.publisherKeyId) {
+        await this.store.setPublisherKeyId(plugin.manifest.id, keyId);
+      }
+      if (plugin.enabled && !trustedKeys[keyId]) {
+        await this.store.setEnabled(plugin.manifest.id, false);
+        this.stopHost(plugin.manifest.id);
+        logger.warn(
+          `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} is not trusted`
+        );
+      }
+    }
   }
 
   async list(): Promise<InstalledPlugin[]> {
@@ -254,6 +294,7 @@ export class PluginService {
   }
 
   async removeTrustedPluginKey(keyId: string): Promise<string[]> {
+    await this.initialize();
     const keys = await readTrustedPluginKeys(this.trustedKeysPath);
     if (keys[keyId]) {
       delete keys[keyId];
@@ -462,7 +503,23 @@ export class PluginService {
   }
 
   async setEnabled(pluginId: string, enabled: boolean) {
-    if (!enabled) this.stopHost(pluginId);
+    await this.initialize();
+    if (enabled) {
+      const plugin = await this.store.get(pluginId);
+      if (!plugin) throw new Error("plugin/not-installed");
+      if (plugin.trust === "verified") {
+        const keyId =
+          plugin.publisherKeyId ??
+          (await readPluginSignatureKeyId(plugin.directory));
+        if (!keyId) throw new Error("plugin/publisher-key-missing");
+        const trustedKeys = await readTrustedPluginKeys(this.trustedKeysPath);
+        if (!trustedKeys[keyId]) {
+          throw new Error("plugin/publisher-key-revoked");
+        }
+      }
+    } else {
+      this.stopHost(pluginId);
+    }
     await this.store.setEnabled(pluginId, enabled);
   }
 
@@ -479,6 +536,19 @@ export class PluginService {
     const plugin = await this.store.get(pluginId);
     if (!plugin) throw new Error("plugin/not-installed");
     if (!plugin.enabled) throw new Error("plugin/disabled");
+    if (plugin.trust === "verified") {
+      const keyId = await this.publisherKeyIdFor(plugin);
+      const trustedKeys = await readTrustedPluginKeys(this.trustedKeysPath);
+      if (!keyId || !trustedKeys[keyId]) {
+        await this.store.setEnabled(pluginId, false);
+        this.stopHost(pluginId);
+        throw new Error(
+          keyId
+            ? "plugin/publisher-key-revoked"
+            : "plugin/publisher-key-missing"
+        );
+      }
+    }
     const provider = plugin.manifest.providers?.find(
       (entry) => entry.id === providerId
     );

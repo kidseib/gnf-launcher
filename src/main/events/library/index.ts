@@ -1,5 +1,6 @@
 import "./add-custom-game-to-library";
 import "./itch-library";
+import "./recomplauncher-library";
 import "./add-game-to-favorites";
 import "./add-game-to-library";
 import "./assign-game-to-collection";

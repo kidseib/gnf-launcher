@@ -173,9 +173,15 @@ headless setups:
 - A signature from an unknown key is treated as unsigned.
 - A malformed or tampered signature is an error and the package is not
   installed.
+- Private keys are rejected (`trusted-key-is-private`) and accepted public
+  keys are stored in canonical SPKI PEM form.
 - Removing a trusted key revokes it for installed packages. Verified plugins
   signed by that key are disabled (files, settings and saves are retained) so
-  they cannot keep running with revoked authority.
+  they cannot keep running with revoked authority. Enabling one again reports
+  `publisher-key-revoked` until the key is trusted again.
+- Verified plugins installed before publisher binding existed are migrated at
+  startup by reading their package signature. A missing binding blocks
+  re-enabling until the plugin is reinstalled.
 - Unsigned packages can only be installed while **Allow unsigned plugins** is
   enabled. Keep that off except for development or packages you fully trust.
 
@@ -294,8 +300,9 @@ native path remains the supported one in this release.
   `repository-approval-stale`, `repository-https-required`,
   `repository-unreachable` and `repository-fetch-failed` identify the failed
   gate. Trusted-key import reports `trusted-key-id-invalid`,
-  `trusted-key-invalid` or `trusted-key-not-ed25519`. Publisher changes report
-  `publisher-mismatch`.
+  `trusted-key-invalid`, `trusted-key-is-private` or
+  `trusted-key-not-ed25519`. Publisher changes report `publisher-mismatch`;
+  enabling a revoked package reports `publisher-key-revoked`.
 - Host logs appear in the Hydra main-process log prefixed with `[plugin:<id>]`.
 - A provider that hangs is stopped after 60 seconds and reported as
   `plugin/enumerate-timeout`.
