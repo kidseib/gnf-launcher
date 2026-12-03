@@ -1,11 +1,11 @@
 /*
- * A minimal provider. Settings -> Plugins -> Load folder and point at this
- * directory while "Allow unsigned plugins" is on, then use Import on the card.
- * The catalogue is seeded on first run and can be replaced through the
- * plugin's own storage (for example from a signed production build).
+ * A minimal provider. Install the signed package from GNF Extensions
+ * (Settings -> Plugins), or point "Load folder" at this directory while
+ * "Allow unsigned plugins" is on during development. The catalogue is seeded
+ * on first run and can be replaced through the plugin's own storage.
  */
 hydra.registerProvider({
-  id: "org.hydra.example-catalogue.provider",
+  id: "gg.gamesnotfound.example-catalogue.provider",
   async enumerate() {
     const settings = await hydra.settings.get();
     const includeDemo = settings.includeDemo !== false;

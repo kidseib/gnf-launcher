@@ -5,7 +5,12 @@ import { app } from "electron";
 import { publishNotificationUpdateReadyToInstall } from "@main/services/notifications";
 import { db, levelKeys } from "@main/level";
 import { isPortableBuild } from "@main/constants";
-import { decideUpdate } from "@main/update-policy";
+import {
+  decideUpdate,
+  getUpdateChannel,
+  shouldAllowDowngrade,
+  shouldAllowPrerelease,
+} from "@main/update-policy";
 
 const { autoUpdater } = updater;
 const sendEventsForDebug = false;
@@ -58,12 +63,23 @@ export class UpdateManager {
     }
 
     const isAutoInstallAvailable = await this.isAutoInstallEnabled();
+    const currentVersion = app.getVersion();
+
+    // The first GNF beta is an intentional epoch jump from the legacy
+    // `4.4.2-mi.N` line. electron-updater would hide it as a downgrade, so
+    // allow it to surface once; `decideUpdate` remains the gate and refuses
+    // anything that is not a newer product version. Milestone: GNF 1.0.0-beta.1.
+    autoUpdater.allowDowngrade = shouldAllowDowngrade(currentVersion);
+    autoUpdater.allowPrerelease = shouldAllowPrerelease(currentVersion);
+    // `getLatestVersion` reads `updater.channel`, not the feed options, when it
+    // chooses which channel file and release tag to load.
+    autoUpdater.channel = getUpdateChannel(currentVersion);
 
     autoUpdater
       .removeAllListeners()
       .on("update-available", (info: UpdateInfo) => {
         const decision = decideUpdate({
-          currentVersion: app.getVersion(),
+          currentVersion,
           candidateVersion: info.version,
           isPortable: isPortableBuild,
           platform: process.platform,

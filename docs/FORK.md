@@ -1,4 +1,4 @@
-# Fork notes — Hydra More Integrations
+# Fork notes — GNF Launcher
 
 This is a fork of [hydralauncher/hydra](https://github.com/hydralauncher/hydra) (MIT).
 It must never be mistaken for an official Hydra build, and an official build must
@@ -6,13 +6,14 @@ never replace it.
 
 ## Identity
 
-| Field          | Value                                                  | Why                                                                                        |
-| -------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| appId          | `gg.hydra.moreintegrations`                            | Independent install/uninstall identity; no NSIS or registry collision with official Hydra. |
-| productName    | `Hydra More Integrations`                              | Distinct shortcuts, uninstall entry and window identity.                                   |
-| Update feed    | `kidseib/hydra-more-integrations`, channel `mi-stable` | Official Hydra releases are never offered as updates.                                      |
-| Version scheme | `<upstream>-mi.<n>` e.g. `4.4.2-mi.1`                  | Ordered: fork builds sort after their upstream base.                                       |
-| Protocol       | `hydralauncher://` (unchanged)                         | Deep links, shortcuts and existing user links keep working.                                |
+| Field          | Value                                                         | Why                                                                                        |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| appId          | `gg.hydra.moreintegrations`                                   | Stable install/uninstall identity inherited from the pre-GNF fork; keeps installer updates in place. |
+| productName    | `GNF Launcher`                                                | Distinct shortcuts, uninstall entry, window and taskbar identity.                          |
+| Update feed    | `kidseib/hydra-more-integrations`, channel `beta`             | Standard electron-updater prerelease channel; stable builds move to `latest`. Official Hydra releases are never offered as updates. |
+| Version scheme | GNF semantic versions, starting at `1.0.0-beta.1`             | Independent product line; Hydra upstream is tracked separately.                            |
+| Legacy versions| `<upstream>-mi.<n>` e.g. `4.4.2-mi.19`                        | Still understood, ordered below every GNF version for the one-time upgrade.                 |
+| Protocol       | `hydralauncher://` (unchanged)                                | Deep links, shortcuts and existing user links keep working.                                |
 
 `src/main/branding.ts` is the single source of truth. `src/main/update-policy.ts`
 refuses any candidate version that does not match the fork scheme, so even a
@@ -22,19 +23,22 @@ misconfigured feed cannot install an upstream binary.
 
 `src/main/profile-migration.ts` resolves the profile in this order:
 
-1. `MI_PROFILE_DIR` (absolute path) — explicit override.
-2. Portable root (`Hydra-Portable-Data` beside the executable / AppImage).
+1. `GNF_PROFILE_DIR` (or the legacy `MI_PROFILE_DIR`) — explicit override.
+2. Portable root (`GNF-Portable-Data`, or an existing `Hydra-Portable-Data`,
+   beside the executable / AppImage).
 3. `MAIN_VITE_USER_DATA_PATH` — development only.
-4. Existing fork profile at `%APPDATA%/HydraMoreIntegrations`.
-5. An existing profile created by another Hydra build — **adopted in place**.
-6. Fresh profile at `%APPDATA%/HydraMoreIntegrations`.
+4. Existing GNF profile at `%APPDATA%/GNFLauncher`.
+5. An existing pre-GNF fork profile at `%APPDATA%/HydraMoreIntegrations`, or a
+   profile created by another Hydra build — **adopted in place**.
+6. Fresh profile at `%APPDATA%/GNFLauncher`.
 
 Adoption is zero-copy on purpose: copying a LevelDB that another instance may
 still have open can tear the database. Ownership is recorded in
 `.hydra-mi-profile.json` (no user data, no secrets). The original directory is
 never deleted or modified.
 
-`MI_PROFILE_MODE=separate` starts a clean profile and ignores existing ones.
+`GNF_PROFILE_MODE=separate` (or the legacy `MI_PROFILE_MODE=separate`) starts a
+clean profile and ignores existing ones.
 
 If the chosen directory is not writable (mounted AppImage, `Program Files`,
 read-only USB), the launcher falls back to the per-user directory and logs the
@@ -42,7 +46,8 @@ reason instead of crashing before a window exists.
 
 ## Portable builds
 
-- Data lives in `Hydra-Portable-Data` beside the executable (or AppImage).
+- Data lives in `GNF-Portable-Data` beside the executable (or AppImage). An
+  existing `Hydra-Portable-Data` is adopted in place.
 - Updates are **not** self-installed: replace the file. The updater is disabled
   for portable/AppImage builds (`isPortableBuild`).
 - A portable profile inside a cloud-sync folder (OneDrive/Dropbox/Drive) is a

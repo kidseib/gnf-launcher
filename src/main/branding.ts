@@ -1,29 +1,104 @@
 /**
- * Fork identity for Hydra More Integrations.
+ * Product identity for GNF Launcher (GamesNotFound).
+ *
+ * This is the single source of truth for the brand, the install identity, the
+ * profile folder, the update feed and the bundled extensions repository.
  *
  * Rules that must not change without a decision record:
  *  - Never reuse the upstream appId or the upstream update feed. An official
- *    Hydra release must never be installable over this fork (and the reverse),
- *    because that would silently delete every custom feature and could corrupt
- *    the shared profile.
- *  - Versions are ordered: `<upstream>-mi.<n>` (for example `4.4.2-mi.1`), so
- *    an upstream upgrade stays legible and our builds sort after their base.
+ *    Hydra release must never be installable over GNF (and the reverse),
+ *    because that would silently delete custom functionality and could
+ *    corrupt the shared profile.
+ *  - `appId` stays `gg.hydra.moreintegrations` on purpose. It is the Windows
+ *    install/uninstall identity inherited from the pre-GNF fork; keeping it
+ *    makes the installer upgrade the existing directory in place instead of
+ *    creating a second install. The user-visible identity is the product name
+ *    and branding below.
+ *  - The profile folder is renamed, but every previous folder name remains in
+ *    `legacyUserDataFolderNames` so existing libraries are adopted in place,
+ *    never copied or dropped.
+ *  - Hydra upstream is tracked separately; `version.upstreamBase` is the base
+ *    this line was cut from, not the GNF product version.
  */
+
+export const GNF_COLORS = {
+  electricPurple: "#7B2CFF",
+  sapphireBlue: "#0B6BFF",
+  neonPink: "#FF2D9B",
+  midnight: "#0B0D2A",
+  iceWhite: "#E9F2FF",
+} as const;
+
+export const GNF_NAME = "GNF Launcher";
+export const GNF_TAGLINE = "Your games. Finally found.";
 
 export const BRAND = {
   appId: "gg.hydra.moreintegrations",
-  productName: "Hydra More Integrations",
+  productName: GNF_NAME,
+  shortName: "GNF",
+  company: "GamesNotFound",
+  tagline: GNF_TAGLINE,
+  colors: GNF_COLORS,
   /** Upstream identity, kept only to detect/avoid collisions. */
   legacyAppId: "gg.hydralauncher.hydra",
-  /** Dedicated profile folder used when a separate profile is requested. */
-  userDataFolderName: "HydraMoreIntegrations",
-  /** Folders official Hydra may have used for its profile. */
-  legacyUserDataFolderNames: ["hydralauncher", "Hydra"],
+  /** Profile folder used for a fresh GNF installation. */
+  userDataFolderName: "GNFLauncher",
+  /**
+   * Folders an existing installation may already own. `HydraMoreIntegrations`
+   * is the previous fork line; the other two are official Hydra profiles. They
+   * are adopted in place (zero-copy) so libraries, downloads and playtime
+   * survive the rename.
+   */
+  legacyUserDataFolderNames: [
+    "HydraMoreIntegrations",
+    "hydralauncher",
+    "Hydra",
+  ],
+  /** Portable data folder for new portable builds. */
+  portableDataFolderName: "GNF-Portable-Data",
+  /** Portable folders already used by earlier builds; adopted in place. */
+  legacyPortableDataFolderNames: ["Hydra-Portable-Data"],
+  version: {
+    /** Product line; Hydra upstream is tracked separately. */
+    line: "GNF",
+    /** First branded beta; keep package.json in sync. */
+    target: "1.0.0-beta.1",
+    /** Hydra base this fork was cut from (not the GNF version). */
+    upstreamBase: "4.4.2",
+  },
+  extensions: {
+    name: "GNF Extensions",
+    /**
+     * Preconfigured signed plugin repository. Free static hosting on GitHub;
+     * the index and the package are immutable per version.
+     */
+    repositoryUrl:
+      "https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index.json",
+    /** Publisher key trusted by the app distribution for GNF Extensions. */
+    publisherKeyId: "gg.gamesnotfound.extensions",
+    publisherKeyUrl:
+      "https://raw.githubusercontent.com/kidseib/gnf-extensions/main/keys/gg.gamesnotfound.extensions.pem",
+    /**
+     * Ed25519 public key, embedded so a fresh profile trusts GNF Extensions
+     * without a first-use download. This is public material; the private key
+     * is kept out of the repository and never ships in a package.
+     */
+    publisherPublicKeyPem: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
+-----END PUBLIC KEY-----
+`,
+  },
+  links: {
+    repository: "https://github.com/kidseib/hydra-more-integrations",
+    issues: "https://github.com/kidseib/hydra-more-integrations/issues",
+    upstream: "https://github.com/hydralauncher/hydra",
+  },
   update: {
     provider: "github" as const,
     owner: "kidseib",
     repo: "hydra-more-integrations",
-    channel: "mi-stable",
+    /** Standard electron-updater prerelease channel for the beta line. */
+    channel: "beta",
   },
 } as const;
 

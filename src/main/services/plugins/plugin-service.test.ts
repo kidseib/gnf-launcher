@@ -58,6 +58,8 @@ interface PluginServiceLike {
   rollback(pluginId: string): Promise<InstalledPlugin>;
   seedBundledPlugins(sourceRoot: string): Promise<void>;
   list(): Promise<InstalledPlugin[]>;
+  listRepositories(): Promise<{ url: string }[]>;
+  removeRepository(url: string): Promise<{ url: string }[]>;
   hosts: Map<string, { stop: () => void }>;
 }
 
@@ -107,11 +109,17 @@ const sevenZipStub = {
   },
 };
 
-const loadPluginService = (): new (options: {
+interface PluginServiceOptionsLike {
   baseDirectory: string;
   hostPath: string;
   store?: PluginStore;
-}) => PluginServiceLike => {
+  defaultRepositoryUrl?: string;
+  defaultPublisher?: { keyId: string; publicKeyPem: string };
+}
+
+const loadPluginService = (): new (
+  options: PluginServiceOptionsLike
+) => PluginServiceLike => {
   const filename = "src/main/services/plugins/plugin-service.ts";
   const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: {
@@ -129,6 +137,15 @@ const loadPluginService = (): new (options: {
       app: { getVersion: () => "4.4.2-mi.13" },
     },
     "@main/level": { gamesSublevel: {} },
+    "@main/branding": {
+      BRAND: {
+        extensions: {
+          repositoryUrl: "",
+          publisherKeyId: "",
+          publisherPublicKeyPem: "",
+        },
+      },
+    },
     "@main/services/logger": {
       logger: { info: () => {}, warn: () => {}, error: () => {} },
     },
@@ -181,11 +198,9 @@ const loadPluginService = (): new (options: {
     (name: string) => stubs[name] ?? requireModule(name),
     path.join(process.cwd(), "src/main/services/plugins")
   );
-  return exports.PluginService as new (options: {
-    baseDirectory: string;
-    hostPath: string;
-    store?: PluginStore;
-  }) => PluginServiceLike;
+  return exports.PluginService as new (
+    options: PluginServiceOptionsLike
+  ) => PluginServiceLike;
 };
 
 const createPackage = async (root: string, version: string) => {
@@ -702,6 +717,86 @@ test("migrates a verified mi.14 install to its publisher key", async () => {
       /plugin\/publisher-key-missing/
     );
   } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("seeds the default publisher key once and respects removal", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "gnf-publisher-seed-")
+  );
+  try {
+    const { publicKey } = generateKeyPairSync("ed25519");
+    const options = {
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+      defaultPublisher: {
+        keyId: "gg.gamesnotfound.test",
+        publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString(),
+      },
+    };
+    const service = new (loadPluginService())(options);
+    assert.deepEqual(await service.listTrustedPluginKeys(), [
+      "gg.gamesnotfound.test",
+    ]);
+
+    await service.removeTrustedPluginKey("gg.gamesnotfound.test");
+    assert.deepEqual(await service.listTrustedPluginKeys(), []);
+
+    // A deliberate revocation survives the next launch.
+    const restarted = new (loadPluginService())(options);
+    assert.deepEqual(await restarted.listTrustedPluginKeys(), []);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("seeds the default repository once and respects removal", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "gnf-repository-seed-")
+  );
+  const server = http.createServer((request, response) => {
+    if (request.url === "/index.json") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({ schemaVersion: 1, name: "Seeded", plugins: [] })
+      );
+      return;
+    }
+    response.writeHead(404).end();
+  });
+
+  try {
+    const storeDirectory = path.join(root, "store");
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve)
+    );
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const defaultRepositoryUrl = `${origin}/index.json`;
+    const createRepository = () =>
+      new PluginRepositoryService({
+        baseDirectory: storeDirectory,
+        currentVersion: "1.0.0-beta.1",
+        listInstalled: async () => [],
+        installPackage: async () => {
+          throw new Error("not-used");
+        },
+        defaultRepositoryUrl,
+      });
+
+    const repositories = createRepository();
+    const seeded = await repositories.listRepositories();
+    assert.equal(seeded.length, 1);
+    assert.equal(seeded[0]?.url, defaultRepositoryUrl);
+
+    await repositories.removeRepository(defaultRepositoryUrl);
+    assert.equal((await repositories.listRepositories()).length, 0);
+
+    // Restarting must not silently add the removed repository again.
+    const restarted = createRepository();
+    assert.equal((await restarted.listRepositories()).length, 0);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     await fsp.rm(root, { recursive: true, force: true });
   }
 });

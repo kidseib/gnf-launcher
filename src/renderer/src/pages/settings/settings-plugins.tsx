@@ -21,7 +21,7 @@ import "./settings-plugins.scss";
 const describeError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes("plugins-ipc-untrusted")) {
-    return "Hydra could not verify this window. Close and reopen Hydra, then try again. Nothing was installed or changed.";
+    return "GNF could not verify this window. Close and reopen GNF Launcher, then try again. Nothing was installed or changed.";
   }
   if (message.includes("plugin/unsigned-not-allowed")) {
     return "This package is unsigned. Enable unsigned plugins below only if you trust its source.";
@@ -30,7 +30,7 @@ const describeError = (error: unknown) => {
     return "The package signature is invalid. It was not installed.";
   }
   if (message.includes("plugin/manifest-incompatible-sdk")) {
-    return "This plugin needs a newer Hydra plugin SDK.";
+    return "This plugin needs a newer GNF plugin SDK.";
   }
   if (message.includes("plugin/downgrade-not-allowed")) {
     return "A newer version is already installed. Use rollback instead.";
@@ -69,7 +69,7 @@ const describeError = (error: unknown) => {
     return "Repository packages must have a valid signature from a trusted key. Nothing was installed.";
   }
   if (message.includes("plugin/repository-incompatible-hydra")) {
-    return "This plugin does not support this Hydra version.";
+    return "This plugin does not support this GNF version.";
   }
   if (message.includes("plugin/repository-permissions-not-approved")) {
     return "Review and approve the permissions requested by this plugin.";
@@ -97,7 +97,7 @@ const permissionLabel = (permission: string) => {
   if (permission === "background:refresh")
     return "Refresh its library in the background";
   if (permission === "integration:itch")
-    return "Use Hydra's bundled itch.io/Butler connection";
+    return "Use GNF's bundled itch.io/Butler connection";
   if (permission.startsWith("library:import:")) {
     return `Import ${permission.slice("library:import:".length)} games`;
   }
@@ -489,9 +489,9 @@ export function SettingsPlugins() {
         <div>
           <h3>Plugins</h3>
           <p>
-            Plugins run in a separate Hydra process and receive only the
+            Plugins run in a separate GNF process and receive only the
             permissions shown here. Install, update and remove them without
-            rebuilding Hydra.
+            rebuilding GNF.
           </p>
         </div>
         <div className="settings-plugins__install-actions">
@@ -522,7 +522,7 @@ export function SettingsPlugins() {
             <h4>Trusted repositories</h4>
             <p>
               HTTPS indexes maintained by plugin publishers. Refresh is
-              explicit; Hydra does not poll repositories in the background.
+              explicit; GNF does not poll repositories in the background.
             </p>
           </div>
           <button
@@ -703,8 +703,8 @@ export function SettingsPlugins() {
 
                       <small className="settings-plugins__catalog-meta">
                         {entry.minHydraVersion || entry.maxHydraVersion
-                          ? `Hydra ${entry.minHydraVersion ?? "*"} – ${entry.maxHydraVersion ?? "*"}`
-                          : "No Hydra version restriction"}
+                          ? `GNF ${entry.minHydraVersion ?? "*"} – ${entry.maxHydraVersion ?? "*"}`
+                          : "No GNF version restriction"}
                         {entry.changelog ? ` · ${entry.changelog}` : ""}
                       </small>
 
@@ -792,8 +792,8 @@ export function SettingsPlugins() {
           <PlugIcon size={24} />
           <strong>No plugins installed</strong>
           <p>
-            Install a signed <code>.hydraplugin</code> package to add a provider
-            without replacing Hydra. The package format and SDK are documented
+            Install a signed <code>.gnfplugin</code> package to add a provider
+            without replacing GNF. The package format and SDK are documented
             in <code>docs/PLUGINS.md</code>.
           </p>
         </div>

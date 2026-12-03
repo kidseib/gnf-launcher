@@ -13,14 +13,17 @@ const [packagePath, keyId = "local-development"] = process.argv.slice(2);
 
 if (!packagePath) {
   console.error(
-    "Usage: HYDRA_PLUGIN_PRIVATE_KEY=/path/key.pem node scripts/sign-plugin.mjs <plugin-directory> [keyId]"
+    "Usage: GNF_PLUGIN_PRIVATE_KEY=/path/key.pem node scripts/sign-plugin.mjs <plugin-directory> [keyId]"
   );
   process.exit(2);
 }
 
-const privateKeyPath = process.env.HYDRA_PLUGIN_PRIVATE_KEY;
+const privateKeyPath =
+  process.env.GNF_PLUGIN_PRIVATE_KEY ?? process.env.HYDRA_PLUGIN_PRIVATE_KEY;
 if (!privateKeyPath) {
-  console.error("Set HYDRA_PLUGIN_PRIVATE_KEY to an Ed25519 private key PEM.");
+  console.error(
+    "Set GNF_PLUGIN_PRIVATE_KEY (or HYDRA_PLUGIN_PRIVATE_KEY) to an Ed25519 private key PEM."
+  );
   process.exit(2);
 }
 

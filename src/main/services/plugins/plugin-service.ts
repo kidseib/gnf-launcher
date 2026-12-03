@@ -4,6 +4,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 
 import { gamesSublevel, levelKeys } from "@main/level";
+import { BRAND } from "@main/branding";
 import type { Game } from "@types";
 import { logger } from "@main/services/logger";
 import { SystemPath } from "@main/services/system-path";
@@ -60,6 +61,7 @@ const CREDENTIAL_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,120}$/;
 const PLUGIN_SETTINGS_STORAGE_KEY = "plugin-settings";
 const PLUGIN_REFRESH_STORAGE_KEY = "provider-refresh-state";
 const BUNDLED_SEEDS_FILE = "bundled-plugins.json";
+const PUBLISHER_SEEDS_FILE = "seeded-publisher-keys.json";
 const REFRESH_SWEEP_INTERVAL_MS = 60_000;
 const REFRESH_START_DELAY_MS = 20_000;
 
@@ -69,6 +71,10 @@ interface PluginServiceOptions {
   repositoryService?: PluginRepositoryService;
   currentVersion?: string;
   store?: PluginStore;
+  /** Repository shipped with the product; seeded into a profile once. */
+  defaultRepositoryUrl?: string;
+  /** Publisher key shipped with the product; seeded into a profile once. */
+  defaultPublisher?: { keyId: string; publicKeyPem: string };
 }
 
 interface CapabilityRequest {
@@ -170,6 +176,7 @@ export class PluginService {
   private readonly hostPath: string;
   private readonly baseDirectory: string;
   private readonly repositories: PluginRepositoryService;
+  private readonly defaultPublisher: PluginServiceOptions["defaultPublisher"];
   private hosts = new Map<string, PluginHostClient>();
   private hostFailureCounts = new Map<string, number>();
   private initialized = false;
@@ -183,6 +190,7 @@ export class PluginService {
     this.store = options.store ?? new PluginStore(this.baseDirectory);
     // electron-vite emits both main entries side by side in out/main.
     this.hostPath = options.hostPath ?? path.join(__dirname, "plugin-host.js");
+    this.defaultPublisher = options.defaultPublisher;
     this.repositories =
       options.repositoryService ??
       new PluginRepositoryService({
@@ -191,6 +199,7 @@ export class PluginService {
         listInstalled: () => this.list(),
         installPackage: (packagePath, installOptions) =>
           this.installFromPath(packagePath, installOptions),
+        defaultRepositoryUrl: options.defaultRepositoryUrl,
       });
   }
 
@@ -198,7 +207,71 @@ export class PluginService {
     if (this.initialized) return;
     this.initialized = true;
     await this.store.cleanupStaging();
+    await this.seedDefaultPublisher();
     await this.reconcilePublisherBindings();
+  }
+
+  private get publisherSeedsPath() {
+    return path.join(this.baseDirectory, PUBLISHER_SEEDS_FILE);
+  }
+
+  private async readSeededPublisherKeys(): Promise<string[]> {
+    try {
+      const value = JSON.parse(
+        await fsp.readFile(this.publisherSeedsPath, "utf8")
+      );
+      if (
+        typeof value === "object" &&
+        value !== null &&
+        Array.isArray((value as { keyIds?: unknown }).keyIds)
+      ) {
+        return (value as { keyIds: unknown[] }).keyIds.filter(
+          (keyId): keyId is string => typeof keyId === "string"
+        );
+      }
+    } catch {
+      // Missing marker: seed once below.
+    }
+    return [];
+  }
+
+  private async writeSeededPublisherKeys(keyIds: string[]): Promise<void> {
+    await fsp.mkdir(this.baseDirectory, { recursive: true });
+    const target = this.publisherSeedsPath;
+    const temporary = `${target}.${Date.now()}.tmp`;
+    await fsp.writeFile(
+      temporary,
+      `${JSON.stringify({ version: 1, keyIds: [...new Set(keyIds)] }, null, 2)}\n`
+    );
+    await fsp.rename(temporary, target);
+  }
+
+  /**
+   * Trusts the product publisher key once. The marker keeps a deliberate
+   * removal effective: revoking the key must not be undone by a restart.
+   */
+  private async seedDefaultPublisher() {
+    const publisher = this.defaultPublisher;
+    if (!publisher) return;
+    const seeded = await this.readSeededPublisherKeys();
+    if (seeded.includes(publisher.keyId)) return;
+
+    try {
+      const keys = await readTrustedPluginKeys(this.trustedKeysPath);
+      if (!keys[publisher.keyId]) {
+        keys[publisher.keyId] = validateTrustedPluginKey(
+          publisher.publicKeyPem
+        );
+        await this.writeTrustedPluginKeys(keys);
+        logger.info(`[plugins] trusted ${publisher.keyId} (GNF Extensions)`);
+      }
+      await this.writeSeededPublisherKeys([...seeded, publisher.keyId]);
+    } catch (error) {
+      logger.warn(
+        `[plugins] could not seed publisher ${publisher.keyId}`,
+        error
+      );
+    }
   }
 
   private async publisherKeyIdFor(
@@ -620,6 +693,7 @@ export class PluginService {
   }
 
   async listTrustedPluginKeys(): Promise<string[]> {
+    await this.initialize();
     const keys = await readTrustedPluginKeys(this.trustedKeysPath);
     return Object.keys(keys).sort();
   }
@@ -1511,4 +1585,10 @@ export class PluginService {
   }
 }
 
-export const pluginService = new PluginService();
+export const pluginService = new PluginService({
+  defaultRepositoryUrl: BRAND.extensions.repositoryUrl,
+  defaultPublisher: {
+    keyId: BRAND.extensions.publisherKeyId,
+    publicKeyPem: BRAND.extensions.publisherPublicKeyPem,
+  },
+});

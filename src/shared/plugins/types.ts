@@ -1,7 +1,9 @@
 import type { GameShop } from "../../types/game.types.js";
 
 export const PLUGIN_SDK_VERSION = 2;
-export const PLUGIN_PACKAGE_EXTENSION = "hydraplugin";
+/** GNF package extension; legacy `.hydraplugin` archives stay installable. */
+export const PLUGIN_PACKAGE_EXTENSION = "gnfplugin";
+export const PLUGIN_LEGACY_PACKAGE_EXTENSIONS = ["hydraplugin"] as const;
 
 /** Provider actions a package may register. Enumerate is always required. */
 export const PLUGIN_PROVIDER_ACTIONS = [

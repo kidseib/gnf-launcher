@@ -41,7 +41,7 @@ jobs:
         run: yarn build:win:portable
 
       - name: Packaged runtime smoke test
-        run: node scripts/smoke-packaged-runtime.mjs --app dist/win-unpacked/Hydra.exe
+        run: node scripts/smoke-packaged-runtime.mjs --app "dist/win-unpacked/GNF Launcher.exe"
 
       - name: Prepare download
         shell: pwsh

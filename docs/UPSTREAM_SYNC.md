@@ -36,6 +36,8 @@
    `package.json` or `electron-builder.yml`.
 6. Run in order: `yarn check:seams`, `yarn typecheck`, `yarn test`,
    `yarn format-check`, then a packaged smoke test on Windows and Linux.
-7. Bump `package.json` to `<upstream>-mi.<n>` when producing a release.
+7. Bump `package.json` on the GNF semantic line (`1.0.0-beta.1`, `1.0.0`,
+   `1.1.0`, …). Hydra's upstream version is tracked separately in
+   `branding.ts` and must never be reused as the product version.
 8. Update this log with the range, conflicts and verification results, then
    merge the pull request. Never force-push `main`.

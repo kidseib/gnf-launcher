@@ -16,10 +16,28 @@ const portableExecutable = app.isPackaged
   ? process.env.PORTABLE_EXECUTABLE_FILE || process.env.APPIMAGE
   : undefined;
 
-const portableRootCandidate =
-  portableExecutable && path.isAbsolute(portableExecutable)
-    ? path.join(path.dirname(portableExecutable), "Hydra-Portable-Data")
-    : undefined;
+/**
+ * Portable data lives beside the launcher. A `GNF-Portable-Data` folder wins;
+ * existing `Hydra-Portable-Data` folders are adopted in place so a portable
+ * user keeps the profile, downloads and settings after the rename instead of
+ * starting empty beside their old data.
+ */
+const resolvePortableRoot = (
+  executablePath: string | undefined
+): string | undefined => {
+  if (!executablePath || !path.isAbsolute(executablePath)) return undefined;
+  const directory = path.dirname(executablePath);
+  const candidates = [
+    BRAND.portableDataFolderName,
+    ...BRAND.legacyPortableDataFolderNames,
+  ].map((folderName) => path.join(directory, folderName));
+  return (
+    candidates.find((candidate) => fs.existsSync(candidate)) ??
+    path.join(directory, BRAND.portableDataFolderName)
+  );
+};
+
+const portableRootCandidate = resolvePortableRoot(portableExecutable);
 
 /** True for builds whose files cannot be replaced while running. */
 export const isPortableBuild = Boolean(portableRootCandidate);
@@ -42,8 +60,13 @@ const profileSelection = selectProfileRoot({
   explicitUserDataPath: developmentUserDataPath,
   brandFolderName: BRAND.userDataFolderName,
   legacyFolderNames: BRAND.legacyUserDataFolderNames,
-  profileDirOverride: process.env.MI_PROFILE_DIR,
-  separateProfileMode: process.env.MI_PROFILE_MODE === "separate",
+  // New names win; the MI_* names stay supported so existing shortcuts,
+  // portable launchers and documented setups keep working after the rename.
+  profileDirOverride:
+    process.env.GNF_PROFILE_DIR ?? process.env.MI_PROFILE_DIR,
+  separateProfileMode:
+    (process.env.GNF_PROFILE_MODE ?? process.env.MI_PROFILE_MODE) ===
+    "separate",
 });
 
 const resolveUsableProfilePath = (): string | undefined => {

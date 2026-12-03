@@ -10,7 +10,17 @@ const seams = [
   {
     file: "src/main/branding.ts",
     marker: "gg.hydra.moreintegrations",
-    description: "independent appId and update feed",
+    description: "independent install identity and update feed",
+  },
+  {
+    file: "src/main/branding.ts",
+    marker: "Your games. Finally found.",
+    description: "GNF product tagline",
+  },
+  {
+    file: "src/main/branding.ts",
+    marker: "gnf-beta",
+    description: "GNF update channel",
   },
   {
     file: "src/main/constants.ts",
@@ -101,9 +111,16 @@ for (const seam of seams) {
 }
 
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
-if (!/^\d+\.\d+\.\d+-mi\.\d+$/.test(packageJson.version ?? "")) {
+// The legacy fork used `<upstream>-mi.<n>`; GNF uses an independent semantic
+// version. Both stay valid so an in-flight release branch does not break the
+// seam gate, while anything else (including a bare upstream version) fails.
+if (
+  !/^(?:\d+\.\d+\.\d+-mi\.\d+|[0-3]\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.test(
+    packageJson.version ?? ""
+  )
+) {
   failures.push(
-    `package.json: version "${packageJson.version}" does not follow <upstream>-mi.<n>`
+    `package.json: version "${packageJson.version}" does not follow the GNF semantic or legacy -mi scheme`
   );
 }
 

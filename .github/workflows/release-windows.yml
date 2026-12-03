@@ -114,7 +114,7 @@ jobs:
       - name: Prepare checksums
         shell: pwsh
         run: |
-          $artifacts = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -eq 'mi-stable.yml' })
+          $artifacts = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -eq 'beta.yml' })
           if ($artifacts.Count -eq 0) { throw "No distributables were produced" }
           $lines = foreach ($file in $artifacts) {
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
@@ -125,11 +125,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: hydra-more-integrations-windows-x64
+          name: gnf-launcher-windows-x64
           path: |
             dist/*.exe
             dist/*.blockmap
-            dist/mi-stable.yml
+            dist/beta.yml
             dist/SHA256SUMS-windows.txt
           if-no-files-found: error
           compression-level: 0
@@ -144,7 +144,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: hydra-more-integrations-windows-x64
+          name: gnf-launcher-windows-x64
 
       - name: Verify checksums before publishing
         run: sha256sum -c SHA256SUMS-windows.txt
@@ -160,7 +160,7 @@ jobs:
               --title "Hydra More Integrations $RELEASE_TAG" \
               --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
           files=()
-          for f in ./*.exe ./*.blockmap ./mi-stable.yml SHA256SUMS-windows.txt; do
+          for f in ./*.exe ./*.blockmap ./beta.yml SHA256SUMS-windows.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber

@@ -1,12 +1,13 @@
 {
-  "name": "hydralauncher",
-  "version": "4.4.2-mi.19",
-  "description": "Hydra",
+  "name": "gnf-launcher",
+  "productName": "GNF Launcher",
+  "version": "1.0.0-beta.1",
+  "description": "GNF Launcher — Your games. Finally found.",
   "main": "./out/main/index.js",
   "author": "Los Broxas",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hydralauncher/hydra.git"
+    "url": "https://github.com/kidseib/hydra-more-integrations.git"
   },
   "type": "module",
   "engines": {
@@ -29,13 +30,14 @@
     "prepare:legendary": "node ./scripts/prepare-legendary.cjs",
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
-    "build": "npm run validate:config && npm run typecheck && electron-vite build",
-    "postinstall": "npm run build:native && electron-builder install-app-deps && node ./scripts/postinstall.cjs && npm run prepare:legendary",
-    "build:unpack": "npm run validate:config && npm run build:native && npm run build && electron-builder --dir",
-    "build:win": "npm run validate:config && npm run build:native && electron-vite build && electron-builder --win",
-    "build:win:portable": "yarn validate:config && yarn build:native && yarn build && electron-builder --win portable --publish never",
-    "build:mac": "npm run validate:config && npm run build:native && electron-vite build && electron-builder --mac",
-    "build:linux": "npm run validate:config && npm run build:native && electron-vite build && electron-builder --linux",
+    "build": "npm run brand:render && npm run validate:config && npm run typecheck && electron-vite build",
+    "postinstall": "npm run build:native && electron-builder install-app-deps && node ./scripts/postinstall.cjs && npm run prepare:legendary && npm run brand:render",
+    "brand:render": "node scripts/render-brand-assets.mjs",
+    "build:unpack": "npm run brand:render && npm run validate:config && npm run build:native && npm run build && electron-builder --dir",
+    "build:win": "npm run brand:render && npm run validate:config && npm run build:native && electron-vite build && electron-builder --win",
+    "build:win:portable": "yarn brand:render && yarn validate:config && yarn build:native && yarn build && electron-builder --win portable --publish never",
+    "build:mac": "npm run brand:render && npm run validate:config && npm run build:native && electron-vite build && electron-builder --mac",
+    "build:linux": "npm run brand:render && npm run validate:config && npm run build:native && electron-vite build && electron-builder --linux",
     "dev:big-picture": "vite dev src/big-picture",
     "prepare": "husky"
   },

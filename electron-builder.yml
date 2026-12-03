@@ -1,5 +1,5 @@
 appId: gg.hydra.moreintegrations
-productName: Hydra More Integrations
+productName: GNF Launcher
 beforePack: scripts/legendary-before-pack.cjs
 afterPack: scripts/legendary-after-pack.cjs
 afterSign: scripts/legendary-after-pack.cjs
@@ -44,7 +44,7 @@ asarUnpack:
   - node_modules/sharp/**
   - node_modules/@img/sharp-libvips-*/**
 win:
-  executableName: Hydra
+  executableName: GNF Launcher
   extraResources:
     - from: legendary/win32/${arch}
       to: legendary
@@ -68,7 +68,7 @@ win:
     - nsis
     - portable
 nsis:
-  artifactName: hydra-more-integrations-${version}-setup.${ext}
+  artifactName: gnf-launcher-${version}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
@@ -76,7 +76,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   include: installer.nsh
 portable:
-  artifactName: hydra-more-integrations-${version}-portable.${ext}
+  artifactName: gnf-launcher-${version}-portable.${ext}
   unpackDirName: false
 mac:
   sign: scripts/legendary-mac-sign.cjs
@@ -99,7 +99,7 @@ mac:
     - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
-  artifactName: hydra-more-integrations-${version}.${ext}
+  artifactName: gnf-launcher-${version}.${ext}
 linux:
   extraResources:
     - from: binaries/epic-prerequisite-runner/x64
@@ -133,12 +133,12 @@ linux:
     - snap
     - deb
     - rpm
-  maintainer: electronjs.org
+  maintainer: kidseib <kidseib@users.noreply.github.com>
   category: Game
   mimeTypes:
     - x-scheme-handler/hydralauncher
 appImage:
-  artifactName: hydra-more-integrations-${version}.${ext}
+  artifactName: gnf-launcher-${version}.${ext}
 deb:
   fpm:
     - --deb-compression-level=9
@@ -149,6 +149,6 @@ publish:
   provider: github
   owner: kidseib
   repo: hydra-more-integrations
-  channel: mi-stable
+  channel: beta
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/

@@ -1,10 +1,12 @@
 import { dialog } from "electron";
 
 import { pluginService } from "@main/services/plugins/plugin-service";
-import type {
-  InstalledPlugin,
-  PluginProviderAction,
-  PluginProviderActionResult,
+import {
+  PLUGIN_LEGACY_PACKAGE_EXTENSIONS,
+  PLUGIN_PACKAGE_EXTENSION,
+  type InstalledPlugin,
+  type PluginProviderAction,
+  type PluginProviderActionResult,
 } from "../../../shared/plugins/types.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
@@ -50,9 +52,16 @@ const installPlugin = async (
 ): Promise<InstalledPlugin | null> => {
   assertPluginRequest(event);
   const result = await dialog.showOpenDialog({
-    title: "Install Hydra plugin",
+    title: "Install GNF plugin",
     filters: [
-      { name: "Hydra plugin package", extensions: ["hydraplugin", "zip"] },
+      {
+        name: "GNF plugin package",
+        extensions: [
+          PLUGIN_PACKAGE_EXTENSION,
+          ...PLUGIN_LEGACY_PACKAGE_EXTENSIONS,
+          "zip",
+        ],
+      },
     ],
     properties: ["openFile"],
   });
@@ -68,7 +77,7 @@ const installPluginFromFolder = async (
 ): Promise<InstalledPlugin | null> => {
   assertPluginRequest(event);
   const result = await dialog.showOpenDialog({
-    title: "Install Hydra plugin from folder",
+    title: "Install GNF plugin from folder",
     properties: ["openDirectory"],
   });
   if (result.canceled || result.filePaths.length === 0) return null;

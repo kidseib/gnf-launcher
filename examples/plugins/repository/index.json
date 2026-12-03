@@ -1,19 +1,18 @@
 {
   "schemaVersion": 1,
-  "name": "Example plugin repository",
+  "name": "Example GNF plugin repository",
   "plugins": [
     {
-      "id": "org.hydra.example-catalogue",
+      "id": "gg.gamesnotfound.example-catalogue",
       "name": "Example catalogue",
       "version": "1.0.0",
-      "sdkVersion": 1,
+      "sdkVersion": 2,
       "description": "Development example. Replace this entry with your signed package.",
-      "author": "Hydra contributors",
-      "homepage": "https://example.org",
+      "author": "GNF contributors",
+      "homepage": "https://github.com/kidseib/gnf-extensions",
       "permissions": ["library:import:custom", "ui:settings-panel"],
-      "minHydraVersion": "4.4.0",
-      "maxHydraVersion": "4.5.0",
-      "downloadUrl": "https://example.org/plugins/org.hydra.example-catalogue-1.0.0.hydraplugin",
+      "minHydraVersion": "1.0.0-beta.1",
+      "downloadUrl": "https://example.org/plugins/gnf-example-catalogue-1.0.0.gnfplugin",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "changelog": "Initial release"
     }

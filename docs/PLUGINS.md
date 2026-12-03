@@ -1,9 +1,12 @@
-# Hydra plugins
+# GNF plugins
 
-Hydra loads providers as installable packages. Installing, updating, disabling,
-rolling back and removing a plugin never requires rebuilding or restarting Hydra.
-Plugins can be installed from a folder, a `.hydraplugin` archive, or a trusted
-remote repository. The Plugins page is under **Settings → Plugins**.
+GNF loads providers as installable packages. Installing, updating, disabling,
+rolling back and removing a plugin never requires rebuilding or restarting GNF.
+The package format is shared with the Hydra fork line; `.hydraplugin` archives
+remain installable beside the GNF `.gnfplugin` extension.
+Plugins can be installed from a folder, a `.gnfplugin` archive (or legacy
+`.hydraplugin`), or a trusted remote repository. The Plugins page is under
+**Settings → Plugins**.
 
 The current SDK version is **2**; packages declaring SDK **1** remain installable.
 A package declaring any other version is refused rather than guessed at.
@@ -13,7 +16,8 @@ absent from SDK 1 packages, so existing providers keep their current behaviour.
 
 ## Package layout
 
-A package is a directory or a `.hydraplugin` ZIP archive:
+A package is a directory or a `.gnfplugin` ZIP archive (`.hydraplugin` is still
+accepted):
 
 ```text
 example-provider/
@@ -203,7 +207,7 @@ export HYDRA_PLUGIN_PRIVATE_KEY=/secure/path/plugin-private-key.pem
 node scripts/sign-plugin.mjs path/to/plugin org.example.key
 ```
 
-The tool writes `signature.json` and prints the public key. In Hydra, open
+The tool writes `signature.json` and prints the public key. In GNF, open
 **Settings → Plugins → Trusted publisher keys**, enter the same `keyId` and
 paste the PEM public key. The manual file below is an equivalent fallback for
 headless setups:
@@ -269,7 +273,7 @@ downloads must use HTTPS. URLs containing credentials are rejected.
       "permissions": ["library:import:custom", "ui:settings-panel"],
       "minHydraVersion": "4.4.0",
       "maxHydraVersion": "4.5.0",
-      "downloadUrl": "https://example.org/plugins/example-1.0.0.hydraplugin",
+      "downloadUrl": "https://example.org/plugins/example-1.0.0.gnfplugin",
       "sha256": "<64 lowercase hex characters>",
       "changelog": "Initial release"
     }
@@ -299,6 +303,24 @@ downloads must use HTTPS. URLs containing credentials are rejected.
   manifest comparison or installation leaves no half-installed plugin.
 - Removing a repository removes its catalogue and index cache. Installed
   plugins stay installed.
+
+GNF ships with a preconfigured, signed repository. It is added to a profile
+once, on first start, and its publisher key is trusted once:
+
+```text
+https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index.json
+publisher key: gg.gamesnotfound.extensions
+```
+
+Removing the repository or the publisher key is remembered: a restart or an
+update does not silently add them back. The published
+[`gg.gamesnotfound.example-catalogue`](https://github.com/kidseib/gnf-extensions)
+package is a complete signed example that installs, updates, disables and
+removes without rebuilding GNF.
+
+Compatibility bounds in the index are GNF versions. Because the product line
+restarted at `1.0.0-beta.1`, an entry must not copy Hydra `4.x` bounds; set
+`minHydraVersion` to `1.0.0-beta.1` or later, or omit the bounds.
 
 See [`examples/plugins/repository`](../examples/plugins/repository) for a valid
 index template and publishing steps.
@@ -381,10 +403,9 @@ that check is due.
 See [`examples/plugins/catalogue-provider`](../examples/plugins/catalogue-provider)
 for a complete unsigned development package.
 
-The bundled itch provider is also packaged on its own in the turn's recovery
-folder (`itch-provider-1.0.0.hydraplugin`). It is deliberately **unsigned**:
-this workspace has no publisher private key, so it can only be installed with
-unsigned plugins enabled and is not evidence for the signed-plugin gate. Building
-the trusted signed package and the preconfigured signed catalogue still needs
-repository publication access. Tests in `plugin-service.test.ts` cover unsigned
-archive install, signed repository install, update rollback and package cleanup.
+The bundled itch provider is seeded with **bundled** trust by the app
+distribution; it is not evidence for the external signed-plugin gate. Tests in
+`plugin-service.test.ts` cover unsigned archive install, signed repository
+install, update rollback, publisher seeding and repository seeding. The live
+GNF Extensions package is additionally verified against its published SHA-256
+and Ed25519 signature before release.

@@ -30,6 +30,8 @@ const headed = args.includes("--headed");
 const findExecutableInDirectory = async (directory) => {
   const preferred = [
     "hydra-more-integrations",
+    "gnf-launcher.exe",
+    "GNF Launcher.exe",
     "hydra-more-integrations.exe",
     "hydra",
     "Hydra More Integrations.exe",
@@ -87,16 +89,19 @@ const findApp = async () => {
   const candidates =
     process.platform === "win32"
       ? [
+          "dist/win-unpacked/GNF Launcher.exe",
           "dist/win-unpacked/Hydra.exe",
           "dist/win-unpacked/Hydra More Integrations.exe",
         ]
       : process.platform === "darwin"
         ? [
+            "dist/mac/GNF Launcher.app/Contents/MacOS/GNF Launcher",
             "dist/mac/Hydra More Integrations.app/Contents/MacOS/Hydra More Integrations",
           ]
         : [
             "dist/linux-unpacked/hydra",
             "dist/linux-unpacked/hydra-more-integrations",
+            "dist/linux-unpacked/GNF Launcher",
             "dist/linux-unpacked/Hydra More Integrations",
           ];
 

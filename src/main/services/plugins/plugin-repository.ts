@@ -18,6 +18,7 @@ import type {
 } from "../../../shared/plugins/types.js";
 
 const CONFIG_FILE = "repositories.json";
+const DEFAULT_SEEDS_FILE = "seeded-repositories.json";
 const MAX_REPOSITORIES = 20;
 const MAX_INDEX_BYTES = 2 * 1024 * 1024;
 const MAX_PACKAGE_BYTES = 64 * 1024 * 1024;
@@ -42,6 +43,11 @@ export interface PluginRepositoryServiceOptions {
   ) => Promise<InstalledPlugin>;
   fetchImpl?: typeof fetch;
   now?: () => Date;
+  /**
+   * Repository shipped with the product. It is added to a profile once; a
+   * later deliberate removal is recorded and never undone by a restart.
+   */
+  defaultRepositoryUrl?: string;
 }
 
 const parseConfig = (value: unknown): RepositoryConfig => {
@@ -67,6 +73,7 @@ export class PluginRepositoryService {
   private readonly installPackage: PluginRepositoryServiceOptions["installPackage"];
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => Date;
+  private readonly defaultRepositoryUrl: string | null;
   private readonly cache = new Map<
     string,
     { index: PluginRepositoryIndex; fetchedAt: Date }
@@ -79,10 +86,66 @@ export class PluginRepositoryService {
     this.installPackage = options.installPackage;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.now = options.now ?? (() => new Date());
+    this.defaultRepositoryUrl = options.defaultRepositoryUrl
+      ? parseTrustedRepositoryUrl(options.defaultRepositoryUrl).toString()
+      : null;
   }
 
   private get configPath() {
     return path.join(this.baseDirectory, CONFIG_FILE);
+  }
+
+  private get defaultSeedsPath() {
+    return path.join(this.baseDirectory, DEFAULT_SEEDS_FILE);
+  }
+
+  private async readDefaultSeeds(): Promise<string[]> {
+    try {
+      const value = JSON.parse(await fsp.readFile(this.defaultSeedsPath, "utf8"));
+      if (
+        typeof value === "object" &&
+        value !== null &&
+        Array.isArray((value as { urls?: unknown }).urls)
+      ) {
+        return (value as { urls: unknown[] }).urls.filter(
+          (url): url is string => typeof url === "string"
+        );
+      }
+    } catch {
+      // A missing or unreadable marker is treated as "not seeded yet".
+    }
+    return [];
+  }
+
+  private async writeDefaultSeeds(urls: string[]): Promise<void> {
+    await fsp.mkdir(this.baseDirectory, { recursive: true });
+    const target = this.defaultSeedsPath;
+    const temporary = `${target}.${randomUUID()}.tmp`;
+    await fsp.writeFile(
+      temporary,
+      `${JSON.stringify({ version: 1, urls: [...new Set(urls)] }, null, 2)}\n`
+    );
+    await fsp.rename(temporary, target);
+  }
+
+  /**
+   * Adds the product repository to a profile exactly once. The marker is
+   * written even when the repository is already configured, so a profile that
+   * removed it on purpose keeps that choice across updates.
+   */
+  private async ensureDefaultRepository(): Promise<void> {
+    if (!this.defaultRepositoryUrl) return;
+    const applied = await this.readDefaultSeeds();
+    if (applied.includes(this.defaultRepositoryUrl)) return;
+
+    const config = await this.readConfig();
+    if (!config.urls.includes(this.defaultRepositoryUrl)) {
+      await this.writeConfig({
+        version: 1,
+        urls: [...config.urls, this.defaultRepositoryUrl],
+      });
+    }
+    await this.writeDefaultSeeds([...applied, this.defaultRepositoryUrl]);
   }
 
   private async readConfig(): Promise<RepositoryConfig> {
@@ -114,11 +177,13 @@ export class PluginRepositoryService {
   }
 
   async listRepositories(): Promise<PluginRepositorySource[]> {
+    await this.ensureDefaultRepository();
     const config = await this.readConfig();
     return Promise.all(config.urls.map((url) => this.getRepository(url)));
   }
 
   async addRepository(rawUrl: string): Promise<PluginRepositorySource[]> {
+    await this.ensureDefaultRepository();
     const url = parseTrustedRepositoryUrl(rawUrl).toString();
     const config = await this.readConfig();
     if (!config.urls.includes(url) && config.urls.length >= MAX_REPOSITORIES) {
@@ -132,6 +197,7 @@ export class PluginRepositoryService {
   }
 
   async removeRepository(rawUrl: string): Promise<PluginRepositorySource[]> {
+    await this.ensureDefaultRepository();
     const url = parseTrustedRepositoryUrl(rawUrl).toString();
     const config = await this.readConfig();
     await this.writeConfig({
@@ -302,7 +368,7 @@ export class PluginRepositoryService {
 
     const temporary = path.join(
       os.tmpdir(),
-      `hydra-plugin-${randomUUID()}.hydraplugin`
+      `gnf-plugin-${randomUUID()}.gnfplugin`
     );
     await fsp.writeFile(temporary, packageBytes, { mode: 0o600 });
     return temporary;

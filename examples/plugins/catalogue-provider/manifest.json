@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "id": "org.hydra.example-catalogue",
+  "id": "gg.gamesnotfound.example-catalogue",
   "name": "Example catalogue",
   "version": "1.0.0",
-  "sdkVersion": 1,
-  "description": "Development example: imports the sample games stored by this plugin.",
-  "author": "Hydra contributors",
+  "sdkVersion": 2,
+  "description": "Signed example provider from GNF Extensions. Imports the sample game it stores locally.",
+  "author": "GNF contributors",
   "entry": "index.js",
   "permissions": ["library:import:custom", "ui:settings-panel"],
   "providers": [
     {
-      "id": "org.hydra.example-catalogue.provider",
+      "id": "gg.gamesnotfound.example-catalogue.provider",
       "name": "Example catalogue",
       "shop": "custom"
     }
