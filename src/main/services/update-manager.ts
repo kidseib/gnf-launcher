@@ -18,11 +18,35 @@ const sendEventsForDebug = false;
 export class UpdateManager {
   private static hasNotified = false;
   private static newVersion = "";
+  private static approvedVersion: string | null = null;
+  private static downloadedVersion: string | null = null;
   private static lastDecisionReason: string | null = null;
 
   /** Exposed for diagnostics pages and support bundles. */
   public static getLastDecisionReason() {
     return this.lastDecisionReason;
+  }
+
+  /**
+   * Downloads the candidate only after `decideUpdate` approved it. This keeps
+   * electron-updater from fetching a foreign or downgrade candidate merely
+   * because it was seen in the release feed.
+   */
+  public static async downloadAvailableUpdate(): Promise<boolean> {
+    if (!this.approvedVersion) {
+      throw new Error("update/no-approved-version");
+    }
+    if (this.downloadedVersion === this.approvedVersion) return true;
+    await autoUpdater.downloadUpdate();
+    return true;
+  }
+
+  /** The restart action must never install an unapproved cached download. */
+  public static canInstallDownloadedUpdate(): boolean {
+    return (
+      this.downloadedVersion !== null &&
+      this.downloadedVersion === this.approvedVersion
+    );
   }
 
   private static mockValuesForDebug() {
@@ -64,6 +88,10 @@ export class UpdateManager {
 
     const isAutoInstallAvailable = await this.isAutoInstallEnabled();
     const currentVersion = app.getVersion();
+    this.approvedVersion = null;
+    this.downloadedVersion = null;
+    this.hasNotified = false;
+    this.newVersion = "";
 
     // The first GNF beta is an intentional epoch jump from the legacy
     // `4.4.2-mi.N` line. electron-updater would hide it as a downgrade, so
@@ -95,10 +123,27 @@ export class UpdateManager {
           return;
         }
 
-        this.sendEvent({ type: "update-available", info });
+        // From this point every download and install must refer to this exact
+        // version. `autoDownload` is always off, so a candidate is fetched only
+        // here (auto-install) or through the explicit user action below.
+        this.approvedVersion = info.version;
         this.newVersion = info.version;
+        this.sendEvent({ type: "update-available", info });
+
+        if (decision.action === "auto-install") {
+          autoUpdater.downloadUpdate().catch((error) => {
+            logger.error("Failed to download approved update", error);
+          });
+        }
       })
-      .on("update-downloaded", () => {
+      .on("update-downloaded", (info: UpdateInfo) => {
+        if (info.version !== this.approvedVersion) {
+          logger.warn(
+            `Ignoring downloaded update ${info.version}: it was not approved (approved: ${this.approvedVersion ?? "none"})`
+          );
+          return;
+        }
+        this.downloadedVersion = info.version;
         this.sendEvent({ type: "update-downloaded" });
 
         if (!this.hasNotified) {
@@ -108,7 +153,8 @@ export class UpdateManager {
       });
 
     if (app.isPackaged) {
-      autoUpdater.autoDownload = isAutoInstallAvailable;
+      // Never let electron-updater download or stage an unreviewed candidate.
+      autoUpdater.autoDownload = false;
       autoUpdater.checkForUpdates().then((result) => {
         logger.log(`Check for updates result: ${result}`);
       });

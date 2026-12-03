@@ -1,12 +1,16 @@
 name: Release (Windows)
 
 # Signed-out build of the installer and portable executable with checksums.
-# Publishing only happens for `mi-v*` tags and only after the build succeeds.
+# Publishing only happens for GNF semantic tags (`v1.0.0-beta.1`) after the
+# build succeeds. Build one with `git tag v1.0.0-beta.1 && git push --tags`.
 
 on:
   push:
     tags:
-      - "mi-v*"
+      - "v0.*"
+      - "v1.*"
+      - "v2.*"
+      - "v3.*"
   workflow_dispatch:
 
 permissions:
@@ -105,7 +109,7 @@ jobs:
         run: |
           $installer = Get-ChildItem dist -Filter '*-setup.exe' | Select-Object -First 1
           if (-not $installer) { throw "No installer was produced" }
-          $target = Join-Path $env:RUNNER_TEMP 'HydraInstalled'
+          $target = Join-Path $env:RUNNER_TEMP 'GNFInstalled'
           if (Test-Path $target) { Remove-Item -Recurse -Force $target }
           Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$target" -Wait
           if (-not (Test-Path $target)) { throw "Silent installation produced no directory" }
@@ -136,7 +140,7 @@ jobs:
 
   release:
     name: Publish release assets
-    if: startsWith(github.ref, 'refs/tags/mi-v')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -155,10 +159,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          prerelease=()
+          case "$RELEASE_TAG" in *-*) prerelease=(--prerelease) ;; esac
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
-            gh release create "$RELEASE_TAG" --verify-tag --prerelease \
-              --title "Hydra More Integrations $RELEASE_TAG" \
-              --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
+            gh release create "$RELEASE_TAG" --verify-tag "${prerelease[@]}" \
+              --title "GNF Launcher $RELEASE_TAG" \
+              --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
           files=()
           for f in ./*.exe ./*.blockmap ./beta.yml SHA256SUMS-windows.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi

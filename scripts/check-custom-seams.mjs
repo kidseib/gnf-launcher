@@ -19,8 +19,13 @@ const seams = [
   },
   {
     file: "src/main/branding.ts",
-    marker: "gnf-beta",
-    description: "GNF update channel",
+    marker: 'channel: "beta"',
+    description: "GNF beta update channel",
+  },
+  {
+    file: "src/main/update-policy.ts",
+    marker: "getUpdateChannel",
+    description: "GNF channel selection for stable and beta",
   },
   {
     file: "src/main/constants.ts",

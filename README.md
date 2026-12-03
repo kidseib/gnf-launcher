@@ -9,8 +9,8 @@
 GNF Launcher (GamesNotFound) is an independent, upstream-compatible gaming
 launcher built on [Hydra](https://github.com/hydralauncher/hydra). It keeps
 Hydra's library, catalogue, downloads, torrents, achievements, accounts, themes
-and official Hydra Cloud, and adds a plugin-first layer for integrations and
-personal save sync.
+and official Hydra Cloud, and adds a plugin-first layer for integrations.
+Plugin-based personal save sync is planned rather than shipped in this beta.
 
 [![Build](https://github.com/kidseib/hydra-more-integrations/actions/workflows/build.yml/badge.svg)](https://github.com/kidseib/hydra-more-integrations/actions)
 [![Fork CI](https://github.com/kidseib/hydra-more-integrations/actions/workflows/fork-ci.yml/badge.svg)](https://github.com/kidseib/hydra-more-integrations/actions)
@@ -89,7 +89,7 @@ and the working example lives in
 - In-game achievement notifications with a custom unlock sound
 - Official Hydra Cloud saves, achievements, souvenirs and profile features
 - Friends, chat, screenshots and leaderboards
-- Free personal save sync through the plugin layer (in development)
+- Save Sync with a folder you control (plugin-based personal sync is planned, not part of this beta)
 
 ### Everything else
 
@@ -100,13 +100,13 @@ and the working example lives in
 
 ## Brand
 
-| Token            | Value     |
-| ---------------- | --------- |
-| Electric purple  | `#7B2CFF` |
-| Sapphire blue    | `#0B6BFF` |
-| Neon pink        | `#FF2D9B` |
-| Midnight         | `#0B0D2A` |
-| Ice white        | `#E9F2FF` |
+| Token           | Value     |
+| --------------- | --------- |
+| Electric purple | `#7B2CFF` |
+| Sapphire blue   | `#0B6BFF` |
+| Neon pink       | `#FF2D9B` |
+| Midnight        | `#0B0D2A` |
+| Ice white       | `#E9F2FF` |
 
 The primary lockup, wordmark, app icon, installer sidebar and social banner are
 in [`brand/`](./brand) as original SVGs. `npm run brand:render` turns the icon
@@ -126,6 +126,8 @@ successor; it allows the one-time epoch jump but still refuses foreign builds
   second install.
 - A fresh GNF profile lives in `GNFLauncher`. Existing `HydraMoreIntegrations`,
   `hydralauncher` and `Hydra` profiles are adopted in place on first start.
+  Close official Hydra before opening GNF: the adopted profile is a single-writer
+  LevelDB database and two launchers must not use it at the same time.
 - Portable builds keep `Hydra-Portable-Data` if it exists and use
   `GNF-Portable-Data` for new installs.
 - `GNF_PROFILE_DIR` / `GNF_PROFILE_MODE=separate` replace `MI_PROFILE_DIR` /

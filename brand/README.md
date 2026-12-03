@@ -8,27 +8,27 @@ source of truth. `npm run brand:render` generates the packaged icons from them;
 
 ## Palette
 
-| Name            | Hex       | Use                                    |
-| --------------- | --------- | -------------------------------------- |
-| Electric purple | `#7B2CFF` | primary glow, gradients, focus         |
+| Name            | Hex       | Use                                     |
+| --------------- | --------- | --------------------------------------- |
+| Electric purple | `#7B2CFF` | primary glow, gradients, focus          |
 | Sapphire blue   | `#0B6BFF` | secondary gradient, links, cool accents |
-| Neon pink       | `#FF2D9B` | emphasis, "Found", glitches            |
-| Midnight        | `#0B0D2A` | background base                        |
-| Ice white       | `#E9F2FF` | primary text, letter cores             |
+| Neon pink       | `#FF2D9B` | emphasis, "Found", glitches             |
+| Midnight        | `#0B0D2A` | background base                         |
+| Ice white       | `#E9F2FF` | primary text, letter cores              |
 
 Keep body text ice white on midnight for readability. Neon pink is an accent,
 not a text color for long copy.
 
 ## Files
 
-| File                        | Purpose                                       |
-| --------------------------- | --------------------------------------------- |
-| `gnf-icon.svg`              | app icon (squircle, GNF + play button)        |
-| `gnf-logo.svg`              | primary horizontal lockup + tagline           |
-| `gnf-wordmark.svg`          | GamesNotFound wordmark + tagline              |
-| `gnf-banner.svg`            | 1280×640 README/social banner                 |
-| `gnf-sidebar.svg`           | 164×314 NSIS installer sidebar                |
-| `exports/*.png`             | local previews (`npm run brand:render`)       |
+| File               | Purpose                                             |
+| ------------------ | --------------------------------------------------- |
+| `gnf-icon.svg`     | app icon (squircle, GNF + play button)              |
+| `gnf-logo.svg`     | primary horizontal lockup + tagline                 |
+| `gnf-wordmark.svg` | GamesNotFound wordmark + tagline                    |
+| `gnf-banner.svg`   | 1280×640 README/social banner                       |
+| `gnf-sidebar.svg`  | 164×314 NSIS installer sidebar                      |
+| `exports/*.png`    | optional local previews; not tracked or regenerated |
 
 The packaged app consumes generated `build/icon.png`, `build/icon.ico`,
 `build/icon.icns`, `build/icons/*.png`, `build/installerSidebar.bmp`,
@@ -53,9 +53,10 @@ The SVGs are the hand-maintained source. Edit them directly, then:
 npm run brand:render
 ```
 
-`brand:render` writes the PNG/ICO/ICNS/BMP outputs into `exports/`, `build/` and
-`resources/` from the committed vectors. It does not touch the network and does
-not need a font: every wordmark and tagline letter is already outlined.
+`brand:render` writes the PNG/ICO/ICNS/BMP outputs into `build/` and `resources/`
+from the committed vectors. It does not touch the network, does not write the
+optional `exports/` previews, and does not need a font: every wordmark and
+tagline letter is already outlined.
 
 The wordmark and tagline outlines were originally created with
 [Russo One](https://fonts.google.com/specimen/Russo+One) (SIL Open Font

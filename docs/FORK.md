@@ -6,14 +6,14 @@ never replace it.
 
 ## Identity
 
-| Field          | Value                                                         | Why                                                                                        |
-| -------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| appId          | `gg.hydra.moreintegrations`                                   | Stable install/uninstall identity inherited from the pre-GNF fork; keeps installer updates in place. |
-| productName    | `GNF Launcher`                                                | Distinct shortcuts, uninstall entry, window and taskbar identity.                          |
-| Update feed    | `kidseib/hydra-more-integrations`, channel `beta`             | Standard electron-updater prerelease channel; stable builds move to `latest`. Official Hydra releases are never offered as updates. |
-| Version scheme | GNF semantic versions, starting at `1.0.0-beta.1`             | Independent product line; Hydra upstream is tracked separately.                            |
-| Legacy versions| `<upstream>-mi.<n>` e.g. `4.4.2-mi.19`                        | Still understood, ordered below every GNF version for the one-time upgrade.                 |
-| Protocol       | `hydralauncher://` (unchanged)                                | Deep links, shortcuts and existing user links keep working.                                |
+| Field           | Value                                             | Why                                                                                                                                 |
+| --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| appId           | `gg.hydra.moreintegrations`                       | Stable install/uninstall identity inherited from the pre-GNF fork; keeps installer updates in place.                                |
+| productName     | `GNF Launcher`                                    | Distinct shortcuts, uninstall entry, window and taskbar identity.                                                                   |
+| Update feed     | `kidseib/hydra-more-integrations`, channel `beta` | Standard electron-updater prerelease channel; stable builds move to `latest`. Official Hydra releases are never offered as updates. |
+| Version scheme  | GNF semantic versions, starting at `1.0.0-beta.1` | Independent product line; Hydra upstream is tracked separately.                                                                     |
+| Legacy versions | `<upstream>-mi.<n>` e.g. `4.4.2-mi.19`            | Still understood, ordered below every GNF version for the one-time upgrade.                                                         |
+| Protocol        | `hydralauncher://` (unchanged)                    | Deep links, shortcuts and existing user links keep working.                                                                         |
 
 `src/main/branding.ts` is the single source of truth. `src/main/update-policy.ts`
 refuses any candidate version that does not match the fork scheme, so even a
@@ -43,6 +43,23 @@ clean profile and ignores existing ones.
 If the chosen directory is not writable (mounted AppImage, `Program Files`,
 read-only USB), the launcher falls back to the per-user directory and logs the
 reason instead of crashing before a window exists.
+
+## Release channels and tags
+
+The beta line publishes with electron-builder channel `beta` and the GitHub tag
+`v1.0.0-beta.1` (a plain SemVer tag, so electron-updater resolves the prerelease
+channel). `scripts/check-release-channel.mjs` fails packaging if the version and
+`electron-builder.yml` disagree.
+
+When releasing the first stable GNF version:
+
+1. Change `publish.channel` to `latest` in `electron-builder.yml`.
+2. Tag it `v1.0.0` (no prerelease suffix).
+3. Keep the updater policy as-is: a stable GNF installation uses `latest`, a
+   beta installation keeps `beta` and falls back to `latest.yml`.
+
+Never tag a GNF release with the legacy `mi-v*` prefix; the release workflows no
+longer build those.
 
 ## Portable builds
 

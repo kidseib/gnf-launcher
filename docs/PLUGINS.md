@@ -271,8 +271,7 @@ downloads must use HTTPS. URLs containing credentials are rejected.
       "author": "Example",
       "homepage": "https://example.org",
       "permissions": ["library:import:custom", "ui:settings-panel"],
-      "minHydraVersion": "4.4.0",
-      "maxHydraVersion": "4.5.0",
+      "minHydraVersion": "1.0.0-beta.1",
       "downloadUrl": "https://example.org/plugins/example-1.0.0.gnfplugin",
       "sha256": "<64 lowercase hex characters>",
       "changelog": "Initial release"

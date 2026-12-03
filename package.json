@@ -22,7 +22,7 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
-    "validate:config": "node scripts/validate-build-config.mjs",
+    "validate:config": "node scripts/validate-build-config.mjs && node scripts/check-release-channel.mjs",
     "check:services": "node scripts/check-service-api.mjs",
     "check:ota-bridge": "node scripts/check-ota-bridge.mjs",
     "check:seams": "node scripts/check-custom-seams.mjs",

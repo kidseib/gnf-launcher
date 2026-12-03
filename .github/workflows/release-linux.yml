@@ -1,11 +1,15 @@
 name: Release (Linux)
 
-# AppImage, deb and rpm with checksums. Publishing only happens for `mi-v*` tags.
+# AppImage, deb and rpm with checksums. Publishing only happens for GNF
+# semantic tags (`v1.0.0-beta.1`).
 
 on:
   push:
     tags:
-      - "mi-v*"
+      - "v0.*"
+      - "v1.*"
+      - "v2.*"
+      - "v3.*"
   workflow_dispatch:
 
 permissions:
@@ -128,7 +132,7 @@ jobs:
 
   release:
     name: Publish release assets
-    if: startsWith(github.ref, 'refs/tags/mi-v')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -147,10 +151,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          prerelease=()
+          case "$RELEASE_TAG" in *-*) prerelease=(--prerelease) ;; esac
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
-            gh release create "$RELEASE_TAG" --verify-tag --prerelease \
-              --title "Hydra More Integrations $RELEASE_TAG" \
-              --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
+            gh release create "$RELEASE_TAG" --verify-tag "${prerelease[@]}" \
+              --title "GNF Launcher $RELEASE_TAG" \
+              --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
           files=()
           for f in ./*.AppImage ./*.deb ./*.rpm ./*.blockmap ./beta-linux.yml SHA256SUMS-linux.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
