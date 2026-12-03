@@ -172,6 +172,7 @@ export const createItchProvider = (
         installFolder: cave?.installFolder ?? null,
         installedSizeInBytes: cave?.installedSizeInBytes ?? null,
         installRecordId: cave?.caveId ?? null,
+        installed: Boolean(cave),
         updateAvailable: cave ? updatedCaveIds.has(cave.caveId) : false,
       });
 

@@ -362,7 +362,7 @@ export function HeroPanelActions() {
         const result = await window.electron.runStoreProviderAction(
           "itch",
           game.objectId,
-          "launch"
+          game.executablePath ? "launch" : "install"
         );
         if (result.kind === "launch" || result.kind === "external") return;
         if (result.kind === "message") showErrorToast(result.message);

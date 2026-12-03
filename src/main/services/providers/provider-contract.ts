@@ -70,6 +70,8 @@ export interface ProviderGame {
   installedSizeInBytes?: number | null;
   /** Provider-owned install record id (itch caves), when applicable. */
   installRecordId?: string | null;
+  /** Explicit install fact, when the provider can report it. */
+  installed?: boolean;
   /** True when the provider reports an available update for an install. */
   updateAvailable?: boolean;
   /** Wall-clock time of the last provider-side change, when known. */
@@ -248,7 +250,14 @@ export const mergeProviderGame = (
   const title = incoming.title.trim();
   const itch = incoming.shop === "itch";
   const itchInstalled = itch && Boolean(incoming.installRecordId);
-  const itchUninstalled = itch && !incoming.installRecordId;
+  // A cave owned by the provider is authoritative. A manually chosen
+  // executable on an uninstalled game has no cave and must be preserved;
+  // only a previously provider-owned cave is cleared when the provider no
+  // longer reports it.
+  const itchUninstalled =
+    itch &&
+    (incoming.installed === false ||
+      (!incoming.installRecordId && Boolean(existing.itchCaveId)));
 
   // For itch, the cave is the authoritative install fact. An owned game with
   // no cave was uninstalled in the itch app: keeping its old executable and
@@ -258,12 +267,16 @@ export const mergeProviderGame = (
   const executablePath = itch
     ? itchInstalled
       ? (incoming.executablePath ?? null)
-      : null
+      : itchUninstalled
+        ? null
+        : existing.executablePath
     : (incoming.executablePath ?? existing.executablePath);
   const installFolderPath = itch
     ? itchInstalled
       ? (incoming.installFolder ?? null)
-      : null
+      : itchUninstalled
+        ? null
+        : existing.installFolderPath
     : (incoming.installFolder ?? existing.installFolderPath);
 
   return {
@@ -274,15 +287,19 @@ export const mergeProviderGame = (
     iconUrl: incoming.iconUrl ?? existing.iconUrl,
     executablePath,
     installFolderPath,
-    installedSizeInBytes:
-      incoming.installedSizeInBytes ??
-      (itchUninstalled ? null : existing.installedSizeInBytes),
+    installedSizeInBytes: itchUninstalled
+      ? null
+      : (incoming.installedSizeInBytes ?? existing.installedSizeInBytes),
     ...(itch
       ? {
-          itchCaveId: incoming.installRecordId ?? null,
+          itchCaveId: itchUninstalled
+            ? null
+            : (incoming.installRecordId ?? existing.itchCaveId ?? null),
           itchUpdateAvailable: itchInstalled
             ? (incoming.updateAvailable ?? false)
-            : false,
+            : itchUninstalled
+              ? false
+              : existing.itchUpdateAvailable,
         }
       : {}),
   };

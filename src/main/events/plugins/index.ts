@@ -257,14 +257,14 @@ const runPluginProviderAction = async (
   ) {
     throw new Error("plugin/provider-not-declared");
   }
-  if (
-    action !== "launch" &&
-    action !== "install" &&
-    action !== "uninstall"
-  ) {
+  if (action !== "launch" && action !== "install" && action !== "uninstall") {
     throw new Error("plugin/provider-action-not-declared");
   }
-  if (typeof objectId !== "string" || objectId.length === 0 || objectId.length > 200) {
+  if (
+    typeof objectId !== "string" ||
+    objectId.length === 0 ||
+    objectId.length > 200
+  ) {
     throw new Error("plugin/game-not-found");
   }
 

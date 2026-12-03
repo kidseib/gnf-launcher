@@ -57,17 +57,20 @@ registerEvent(
           const result = await pluginService.importProvider(
             plugin.plugin.manifest.id,
             plugin.provider.id,
-            credentialValue
-              ? {
-                  credential: {
-                    key: ITCH_CREDENTIAL_KEY,
-                    value: credentialValue,
-                    // A saved key should remain available for background
-                    // refresh; a one-shot pasted key is removed afterwards.
-                    persist: remember === true || Boolean(storedKey),
-                  },
-                }
-              : undefined
+            {
+              ...(credentialValue
+                ? {
+                    credential: {
+                      key: ITCH_CREDENTIAL_KEY,
+                      value: credentialValue,
+                      // A saved key should remain available for background
+                      // refresh; a one-shot pasted key is removed afterwards.
+                      persist: remember === true || Boolean(storedKey),
+                    },
+                  }
+                : {}),
+              signal: controller.signal,
+            }
           );
 
           if (remember === true && typedKey) {
@@ -84,6 +87,10 @@ registerEvent(
             usedStoredKey: !typedKey,
           };
         } catch (error) {
+          if (controller.signal.aborted) {
+            logger.info("[itch] plugin import cancelled by the user");
+            return null;
+          }
           // The native path remains the rollback for a disabled, incompatible
           // or broken provider plugin. The library merge is identical.
           logger.warn(

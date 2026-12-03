@@ -183,6 +183,50 @@ test("a resync without a cave clears the stale itch install", () => {
   assert.equal(merged.favorite, true);
 });
 
+test("a manual executable on an uninstalled itch game survives resync", () => {
+  const existing = makeGame({
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+    executablePath: "/custom/overland/Overland.exe",
+    installFolderPath: "/custom/overland",
+    installedSizeInBytes: 4096,
+    itchCaveId: null,
+    playTimeInMilliseconds: 5_000,
+  });
+  const merged = mergeProviderGame(existing, {
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+    installed: true,
+  });
+
+  assert.equal(merged.executablePath, "/custom/overland/Overland.exe");
+  assert.equal(merged.installFolderPath, "/custom/overland");
+  assert.equal(merged.installedSizeInBytes, 4096);
+  assert.equal(merged.playTimeInMilliseconds, 5_000);
+});
+
+test("an explicit provider uninstall clears only provider-owned fields", () => {
+  const existing = makeGame({
+    shop: "itch",
+    objectId: "123",
+    executablePath: "/games/overland/Overland.exe",
+    installFolderPath: "/games/overland",
+    itchCaveId: "cave-1",
+  });
+  const merged = mergeProviderGame(existing, {
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+    installed: false,
+  });
+
+  assert.equal(merged.executablePath, null);
+  assert.equal(merged.installFolderPath, null);
+  assert.equal(merged.itchCaveId, null);
+});
+
 test("an installed cave without a resolved executable is not launchable", () => {
   const existing = makeGame({
     shop: "itch",

@@ -239,9 +239,7 @@ const validateProvider = (
     name: value.name.trim(),
     shop: value.shop as GameShop,
     ...(actions ? { actions } : {}),
-    ...(refreshIntervalMinutes
-      ? { refreshIntervalMinutes }
-      : {}),
+    ...(refreshIntervalMinutes ? { refreshIntervalMinutes } : {}),
   };
 };
 

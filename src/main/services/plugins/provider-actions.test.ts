@@ -27,18 +27,25 @@ test("accepts the closed launch and external result surface", () => {
     ),
     { kind: "external", url: "https://itch.io/game" }
   );
-  assert.deepEqual(normalizeProviderActionResult({ kind: "uninstalled" }, "itch"), {
-    kind: "uninstalled",
-  });
   assert.deepEqual(
-    normalizeProviderActionResult({ kind: "message", message: "Open itch" }, "itch"),
+    normalizeProviderActionResult({ kind: "uninstalled" }, "itch"),
+    {
+      kind: "uninstalled",
+    }
+  );
+  assert.deepEqual(
+    normalizeProviderActionResult(
+      { kind: "message", message: "Open itch" },
+      "itch"
+    ),
     { kind: "message", message: "Open itch" }
   );
 });
 
 test("rejects unknown results and unsafe URLs", () => {
   assert.throws(
-    () => normalizeProviderActionResult({ kind: "spawn", command: "sh" }, "itch"),
+    () =>
+      normalizeProviderActionResult({ kind: "spawn", command: "sh" }, "itch"),
     /provider-action-invalid:kind/
   );
   assert.throws(

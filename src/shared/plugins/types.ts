@@ -165,6 +165,8 @@ export interface PluginProviderGame {
   installFolder?: string | null;
   installedSizeInBytes?: number | null;
   installRecordId?: string | null;
+  /** Explicit install fact; without it a cave still decides install state. */
+  installed?: boolean;
   updateAvailable?: boolean;
 }
 

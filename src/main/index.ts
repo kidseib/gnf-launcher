@@ -222,10 +222,11 @@ const initializeApp = async () => {
     : path.join(app.getAppPath(), "resources", "plugins");
   // Imported after app ready: PluginService resolves the userData path when it
   // is constructed, and the provider host must never start before LevelDB.
-  const [{ migrateItchProviderToPlugin }, { pluginService }] = await Promise.all([
-    import("./services/itch/itch-plugin-migration"),
-    import("./services/plugins/plugin-service"),
-  ]);
+  const [{ migrateItchProviderToPlugin }, { pluginService }] =
+    await Promise.all([
+      import("./services/itch/itch-plugin-migration"),
+      import("./services/plugins/plugin-service"),
+    ]);
   await migrateItchProviderToPlugin(bundledPluginRoot).catch((error) => {
     logger.warn("[plugins] itch provider migration unavailable", error);
   });
