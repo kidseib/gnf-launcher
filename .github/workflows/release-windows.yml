@@ -204,7 +204,16 @@ jobs:
               --title "GNF Launcher $RELEASE_TAG" \
               --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
           files=()
-          for f in ./*.exe ./*.blockmap ./${{ steps.meta.outputs.windows_yml }} ./mi.yml ./mi-stable.yml SHA256SUMS-windows.txt; do
-            if [ -e "$f" ]; then files+=("$f"); fi
-          done
+          add_file() {
+            if [ ! -e "$1" ]; then return 0; fi
+            for existing in "${files[@]}"; do
+              if [ "$existing" = "$1" ]; then return 0; fi
+            done
+            files+=("$1")
+          }
+          for f in ./*.exe ./*.blockmap; do add_file "$f"; done
+          add_file "./${{ steps.meta.outputs.windows_yml }}"
+          add_file ./mi.yml
+          add_file ./mi-stable.yml
+          add_file SHA256SUMS-windows.txt
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
