@@ -1525,6 +1525,7 @@ declare global {
     checkForUpdates: () => Promise<boolean>;
     getUpdateState: () => Promise<{
       approvedVersion: string | null;
+      isDownloading: boolean;
       downloadedVersion: string | null;
       canInstall: boolean;
     }>;
