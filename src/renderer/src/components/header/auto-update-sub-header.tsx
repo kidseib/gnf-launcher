@@ -4,14 +4,10 @@ import { SyncIcon } from "@primer/octicons-react";
 import "./auto-update-header.scss";
 import type { AppUpdaterEvent } from "@types";
 
-export const releasesPageUrl =
-  "https://github.com/kidseib/hydra-more-integrations/releases";
-
 export function AutoUpdateSubHeader() {
   const [isReadyToInstall, setIsReadyToInstall] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [newVersion, setNewVersion] = useState<string | null>(null);
-  const [isAutoInstallAvailable, setIsAutoInstallAvailable] = useState(false);
 
   const { t } = useTranslation("header");
 
@@ -25,6 +21,22 @@ export function AutoUpdateSubHeader() {
   };
 
   useEffect(() => {
+    let active = true;
+
+    const restoreState = (state: {
+      approvedVersion: string | null;
+      canInstall: boolean;
+    }) => {
+      if (!active) return;
+      if (state.approvedVersion) setNewVersion(state.approvedVersion);
+      if (state.canInstall) setIsReadyToInstall(true);
+    };
+
+    window.electron
+      .getUpdateState()
+      .then(restoreState)
+      .catch(() => undefined);
+
     const unsubscribe = window.electron.onAutoUpdaterEvent(
       (event: AppUpdaterEvent) => {
         if (event.type == "update-available") {
@@ -33,15 +45,18 @@ export function AutoUpdateSubHeader() {
 
         if (event.type == "update-downloaded") {
           setIsReadyToInstall(true);
+          window.electron
+            .getUpdateState()
+            .then(restoreState)
+            .catch(() => undefined);
         }
       }
     );
 
-    window.electron.checkForUpdates().then((isAutoInstallAvailable) => {
-      setIsAutoInstallAvailable(isAutoInstallAvailable);
-    });
+    window.electron.checkForUpdates().catch(() => undefined);
 
     return () => {
+      active = false;
       unsubscribe();
     };
   }, []);
@@ -66,24 +81,20 @@ export function AutoUpdateSubHeader() {
     );
   }
 
-  if (!isAutoInstallAvailable) {
-    return (
-      <header className="auto-update-sub-header">
-        <button
-          type="button"
-          className="auto-update-sub-header__new-version-button"
-          onClick={handleClickDownloadUpdate}
-          disabled={isDownloading}
-        >
-          <SyncIcon
-            className="auto-update-sub-header__new-version-icon"
-            size={12}
-          />
-          {t("version_available_download", { version: newVersion })}
-        </button>
-      </header>
-    );
-  }
-
-  return null;
+  return (
+    <header className="auto-update-sub-header">
+      <button
+        type="button"
+        className="auto-update-sub-header__new-version-button"
+        onClick={handleClickDownloadUpdate}
+        disabled={isDownloading}
+      >
+        <SyncIcon
+          className="auto-update-sub-header__new-version-icon"
+          size={12}
+        />
+        {t("version_available_download", { version: newVersion })}
+      </button>
+    </header>
+  );
 }

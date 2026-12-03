@@ -58,8 +58,22 @@ When releasing the first stable GNF version:
 3. Keep the updater policy as-is: a stable GNF installation uses `latest`, a
    beta installation keeps `beta` and falls back to `latest.yml`.
 
-Never tag a GNF release with the legacy `mi-v*` prefix; the release workflows no
-longer build those.
+The workflows derive the YAML names from the package version, so a stable build
+uploads `latest.yml`/`latest-linux.yml` instead of the beta files.
+
+### Legacy bridge
+
+Installations still on `4.4.2-mi.*` look for `mi-stable.yml` and only accept
+`mi-v*` tags. Before publishing the first GNF beta, publish a bridge from a
+branch based on the GNF code with:
+
+1. `package.json` version `4.4.2-mi.20`.
+2. `publish.channel: mi-stable` in `electron-builder.yml`.
+3. Tag `mi-v4.4.2-mi.20`.
+
+The bridge contains the GNF update policy, so its next check switches to the
+`beta` channel and offers `v1.0.0-beta.1`. Always publish the bridge before
+advertising the GNF beta to existing users.
 
 ## Portable builds
 

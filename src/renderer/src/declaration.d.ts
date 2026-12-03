@@ -1523,6 +1523,11 @@ declare global {
       cb: (event: AppUpdaterEvent) => void
     ) => () => Electron.IpcRenderer;
     checkForUpdates: () => Promise<boolean>;
+    getUpdateState: () => Promise<{
+      approvedVersion: string | null;
+      downloadedVersion: string | null;
+      canInstall: boolean;
+    }>;
     downloadUpdate: () => Promise<boolean>;
     restartAndInstallUpdate: () => Promise<void>;
 

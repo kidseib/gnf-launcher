@@ -20,6 +20,7 @@ export class UpdateManager {
   private static newVersion = "";
   private static approvedVersion: string | null = null;
   private static downloadedVersion: string | null = null;
+  private static isDownloading = false;
   private static lastDecisionReason: string | null = null;
 
   /** Exposed for diagnostics pages and support bundles. */
@@ -37,8 +38,22 @@ export class UpdateManager {
       throw new Error("update/no-approved-version");
     }
     if (this.downloadedVersion === this.approvedVersion) return true;
-    await autoUpdater.downloadUpdate();
-    return true;
+    this.isDownloading = true;
+    try {
+      await autoUpdater.downloadUpdate();
+      return true;
+    } finally {
+      this.isDownloading = false;
+    }
+  }
+
+  /** Lets a remounted header restore the install/download buttons. */
+  public static getUpdateState() {
+    return {
+      approvedVersion: this.approvedVersion,
+      downloadedVersion: this.downloadedVersion,
+      canInstall: this.canInstallDownloadedUpdate(),
+    };
   }
 
   /** The restart action must never install an unapproved cached download. */
@@ -88,10 +103,6 @@ export class UpdateManager {
 
     const isAutoInstallAvailable = await this.isAutoInstallEnabled();
     const currentVersion = app.getVersion();
-    this.approvedVersion = null;
-    this.downloadedVersion = null;
-    this.hasNotified = false;
-    this.newVersion = "";
 
     // The first GNF beta is an intentional epoch jump from the legacy
     // `4.4.2-mi.N` line. electron-updater would hide it as a downgrade, so
@@ -130,10 +141,20 @@ export class UpdateManager {
         this.newVersion = info.version;
         this.sendEvent({ type: "update-available", info });
 
-        if (decision.action === "auto-install") {
-          autoUpdater.downloadUpdate().catch((error) => {
-            logger.error("Failed to download approved update", error);
-          });
+        if (
+          decision.action === "auto-install" &&
+          !this.isDownloading &&
+          this.downloadedVersion !== info.version
+        ) {
+          this.isDownloading = true;
+          autoUpdater
+            .downloadUpdate()
+            .catch((error) => {
+              logger.error("Failed to download approved update", error);
+            })
+            .finally(() => {
+              this.isDownloading = false;
+            });
         }
       })
       .on("update-downloaded", (info: UpdateInfo) => {
@@ -143,6 +164,7 @@ export class UpdateManager {
           );
           return;
         }
+        this.isDownloading = false;
         this.downloadedVersion = info.version;
         this.sendEvent({ type: "update-downloaded" });
 

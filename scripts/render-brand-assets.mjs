@@ -95,6 +95,7 @@ const run = async () => {
   write("build/icon.png", await png(icon, 512, 512));
   write("resources/icon.png", await png(icon, 512, 512));
   write("resources/tray-icon.png", await png(icon, 64, 64));
+  write("resources/tray-icon-dark.png", await png(icon, 256, 256));
 
   for (const size of [16, 24, 32, 48, 64, 128, 256, 512]) {
     write(`build/icons/${size}x${size}.png`, await png(icon, size, size));

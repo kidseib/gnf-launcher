@@ -2171,6 +2171,7 @@ contextBridge.exposeInMainWorld("electron", {
   resetCommonRedistPreflight: () =>
     ipcRenderer.invoke("resetCommonRedistPreflight"),
   checkForUpdates: () => ipcRenderer.invoke("checkForUpdates"),
+  getUpdateState: () => ipcRenderer.invoke("getUpdateState"),
   downloadUpdate: () => ipcRenderer.invoke("downloadUpdate"),
   restartAndInstallUpdate: () => ipcRenderer.invoke("restartAndInstallUpdate"),
 

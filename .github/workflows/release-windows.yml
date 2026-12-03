@@ -11,6 +11,7 @@ on:
       - "v1.*"
       - "v2.*"
       - "v3.*"
+      - "mi-v*"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +37,15 @@ jobs:
         with:
           node-version: 22.21.0
           cache: yarn
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        run: |
+          node scripts/release-metadata.mjs --github-output
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            node scripts/release-metadata.mjs --validate-tag "$GITHUB_REF_NAME"
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -118,7 +128,8 @@ jobs:
       - name: Prepare checksums
         shell: pwsh
         run: |
-          $artifacts = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -eq 'beta.yml' })
+          $yml = "${{ steps.meta.outputs.windows_yml }}"
+          $artifacts = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -eq $yml })
           if ($artifacts.Count -eq 0) { throw "No distributables were produced" }
           $lines = foreach ($file in $artifacts) {
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
@@ -133,19 +144,30 @@ jobs:
           path: |
             dist/*.exe
             dist/*.blockmap
-            dist/beta.yml
+            dist/${{ steps.meta.outputs.windows_yml }}
             dist/SHA256SUMS-windows.txt
           if-no-files-found: error
           compression-level: 0
 
   release:
     name: Publish release assets
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/mi-v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve release metadata
+        id: meta
+        shell: bash
+        run: |
+          node scripts/release-metadata.mjs --github-output
+          node scripts/release-metadata.mjs --validate-tag "$GITHUB_REF_NAME"
+
       - uses: actions/download-artifact@v4
         with:
           name: gnf-launcher-windows-x64
@@ -160,13 +182,15 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           prerelease=()
-          case "$RELEASE_TAG" in *-*) prerelease=(--prerelease) ;; esac
+          if [[ "${{ steps.meta.outputs.prerelease }}" == "true" ]]; then
+            prerelease=(--prerelease)
+          fi
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --verify-tag "${prerelease[@]}" \
               --title "GNF Launcher $RELEASE_TAG" \
               --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
           files=()
-          for f in ./*.exe ./*.blockmap ./beta.yml SHA256SUMS-windows.txt; do
+          for f in ./*.exe ./*.blockmap ./${{ steps.meta.outputs.windows_yml }} SHA256SUMS-windows.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
