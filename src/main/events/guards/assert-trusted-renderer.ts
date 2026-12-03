@@ -40,6 +40,13 @@ export const isTrustedRendererSender = (
         (candidate) => candidate?.webContents.id === event.sender.id
       )
     : WindowManager.mainWindow;
+  const rendererUrls = buildTrustedRendererUrls();
+  // The main window's own committed URL is authoritative. WindowManager
+  // blocks cross-origin top-level navigation, so a hostile page cannot
+  // replace it between load and this check. This also covers file-path
+  // casing/encoding differences between loadFile and pathToFileURL.
+  const loadedUrl = window?.webContents.getURL();
+  if (loadedUrl) rendererUrls.push(loadedUrl);
 
   return isTrustedEpicSender(
     {
@@ -49,7 +56,7 @@ export const isTrustedRendererSender = (
       url: event.senderFrame?.url ?? "",
     },
     window && !window.isDestroyed() ? window.webContents.id : null,
-    buildTrustedRendererUrls()
+    rendererUrls
   );
 };
 

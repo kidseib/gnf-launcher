@@ -80,12 +80,5 @@
     async install(context) {
       return { kind: "external", url: installUrl(context.objectId) };
     },
-
-    async uninstall() {
-      // Butler's uninstall needs the itch app's live cave database. Opening the
-      // library is the only safe action from a short-lived provider session;
-      // never delete an arbitrary folder from a plugin.
-      return { kind: "external", url: "itch://library" };
-    },
   });
 })();

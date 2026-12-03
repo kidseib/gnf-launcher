@@ -37,6 +37,34 @@ export function SettingsRecompLauncher() {
     void refresh();
   }, []);
 
+  const chooseFolder = async () => {
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      setStatus(await window.electron.selectRecompLauncherLibraryPath());
+      setMessage("Saved this RecompLauncher data folder.");
+    } catch (chooseError) {
+      setError(describeError(chooseError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clearFolder = async () => {
+    setBusy(true);
+    setMessage("");
+    setError("");
+    try {
+      setStatus(await window.electron.clearRecompLauncherLibraryPath());
+      setMessage("Using automatic RecompLauncher detection again.");
+    } catch (clearError) {
+      setError(describeError(clearError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const importGames = async () => {
     setBusy(true);
     setMessage("");
@@ -76,6 +104,22 @@ export function SettingsRecompLauncher() {
           </Button>
           <Button
             type="button"
+            onClick={() => void chooseFolder()}
+            disabled={busy}
+          >
+            Choose data folder
+          </Button>
+          {status?.selectedPath && (
+            <Button
+              type="button"
+              onClick={() => void clearFolder()}
+              disabled={busy}
+            >
+              Use automatic detection
+            </Button>
+          )}
+          <Button
+            type="button"
             onClick={() => void importGames()}
             disabled={busy || !status?.found}
           >
@@ -91,8 +135,14 @@ export function SettingsRecompLauncher() {
       </p>
       {!status?.found && (
         <small>
-          Portable build or custom data folder? Set RECOMPLAUNCHER_LIBRARY_PATH
-          to its data folder, then refresh.
+          Portable build or custom data folder? Choose the folder that contains
+          library.json, or set RECOMPLAUNCHER_LIBRARY_PATH, then refresh.
+        </small>
+      )}
+      {status?.selectedPath && (
+        <small>
+          Custom data folder selected. Detection is checked again on every
+          refresh, so a moved folder is reported instead of trusted forever.
         </small>
       )}
       {status?.found && status.path && (

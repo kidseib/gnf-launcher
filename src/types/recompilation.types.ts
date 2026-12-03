@@ -207,6 +207,8 @@ export interface RecompLauncherLibraryStatus {
   path: string | null;
   gameCount: number;
   skippedCount?: number;
+  /** A player-selected data folder; null means automatic detection. */
+  selectedPath?: string | null;
 }
 
 export interface RecompLauncherImportResult {

@@ -1,4 +1,5 @@
 import { is } from "@electron-toolkit/utils";
+import { shouldPreventRendererNavigation } from "@main/events/guards/renderer-navigation";
 import { isStaging } from "@main/constants";
 import { db, gamesSublevel, levelKeys } from "@main/level";
 import icon from "@resources/icon.png?asset";
@@ -533,6 +534,34 @@ export class WindowManager {
       shell.openExternal(handler.url);
       return { action: "deny" };
     });
+
+    // Keep the main window on the renderer URL that was actually loaded. The
+    // renderer-trust guard can then treat that committed URL as authoritative
+    // without letting a redirect or a location change move the same window to
+    // a hostile origin. Hash routing does not trigger these events.
+    let initialLoadPending = true;
+    const finishInitialLoad = () => {
+      initialLoadPending = false;
+    };
+    mainWindow.webContents.once("did-finish-load", finishInitialLoad);
+    mainWindow.webContents.once("did-fail-load", finishInitialLoad);
+
+    const preventForeignNavigation = (
+      navigationEvent: Electron.Event,
+      url: string
+    ) => {
+      if (
+        shouldPreventRendererNavigation(
+          mainWindow.webContents.getURL(),
+          url,
+          initialLoadPending
+        )
+      ) {
+        navigationEvent.preventDefault();
+      }
+    };
+    mainWindow.webContents.on("will-navigate", preventForeignNavigation);
+    mainWindow.webContents.on("will-redirect", preventForeignNavigation);
   }
 
   public static isBigPictureSender(sender: Electron.WebContents) {
