@@ -10,7 +10,7 @@ on:
       - "v1.*"
       - "v2.*"
       - "v3.*"
-      - "v4.*-mi-stable.*"
+      - "v4.*-mi.*"
   workflow_dispatch:
 
 permissions:
@@ -124,6 +124,8 @@ jobs:
           cd dist
           files=$(ls ./*.AppImage ./*.deb ./*.rpm 2>/dev/null || true)
           if [ -z "$files" ]; then echo "No Linux distributables were produced"; exit 1; fi
+          if [ -f mi-linux.yml ]; then cp mi-linux.yml mi-stable-linux.yml; files="$files ./mi-stable-linux.yml"; fi
+          if [ -f mi.yml ]; then cp mi.yml mi-stable.yml; files="$files ./mi-stable.yml"; fi
           sha256sum $files > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
 
@@ -136,6 +138,9 @@ jobs:
             dist/*.rpm
             dist/*.blockmap
             dist/${{ steps.meta.outputs.linux_yml }}
+            dist/mi-linux.yml
+            dist/mi-stable-linux.yml
+            dist/mi-stable.yml
             dist/SHA256SUMS-linux.txt
           if-no-files-found: error
           compression-level: 0
@@ -181,7 +186,7 @@ jobs:
               --title "GNF Launcher $RELEASE_TAG" \
               --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
           files=()
-          for f in ./*.AppImage ./*.deb ./*.rpm ./*.blockmap ./${{ steps.meta.outputs.linux_yml }} SHA256SUMS-linux.txt; do
+          for f in ./*.AppImage ./*.deb ./*.rpm ./*.blockmap ./${{ steps.meta.outputs.linux_yml }} ./mi-linux.yml ./mi-stable-linux.yml ./mi-stable.yml SHA256SUMS-linux.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber

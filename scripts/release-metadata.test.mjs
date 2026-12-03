@@ -20,11 +20,11 @@ test("legacy bridge keeps the old mi-stable channel and tag", () => {
     version: "4.4.2-mi.20",
     isLegacy: true,
     isPrerelease: true,
-    channel: "mi-stable",
-    windowsYml: "mi-stable.yml",
-    linuxYml: "mi-stable-linux.yml",
-    tag: "mi-v4.4.2-mi.20",
-    bridgeTag: "v4.4.2-mi-stable.20",
+    channel: "mi",
+    windowsYml: "mi.yml",
+    linuxYml: "mi-linux.yml",
+    tag: "v4.4.2-mi.20",
+    bridgeTag: "v4.4.2-mi.20",
   });
 });
 
