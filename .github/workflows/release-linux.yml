@@ -153,6 +153,9 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/mi-v')
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: gnf-release-${{ github.repository }}-${{ github.ref_name }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
