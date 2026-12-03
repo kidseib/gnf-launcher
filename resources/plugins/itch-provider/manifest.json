@@ -12,7 +12,6 @@
     "library:import:itch",
     "provider:launch:itch",
     "provider:install:itch",
-    "provider:uninstall:itch",
     "background:refresh",
     "credentials:own",
     "integration:itch"
@@ -22,7 +21,7 @@
       "id": "org.hydra.itch.provider",
       "name": "itch.io",
       "shop": "itch",
-      "actions": ["launch", "install", "uninstall"],
+      "actions": ["launch", "install"],
       "refreshIntervalMinutes": 360
     }
   ]

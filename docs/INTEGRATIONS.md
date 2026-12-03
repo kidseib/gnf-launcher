@@ -17,9 +17,14 @@ reuses the existing encrypted `itch-api-key` credential.
   the plugin. The old encrypted key is migrated once and never read again.
 - **Launch**: installed games are validated against the install folder; an
   uninstalled game opens the itch app's install flow.
-- **Install / uninstall**: the itch app remains the owner of downloading and
-  removing files. The plugin action returns the store URL that starts that
-  flow; Hydra does not delete or download game files itself.
+- **Install**: the itch app remains the owner of downloading and placing
+  files. The plugin action returns the store URL that starts that flow; Hydra
+  does not download game files itself.
+- **Uninstall**: not advertised yet. Butler's uninstall needs the installed
+  itch app's live cave database, while Hydra's provider session deliberately
+  uses a temporary database so it cannot alter that state. The manifest asks
+  only for the actions it can actually perform; removing the game stays in
+  the itch app until a safe provider-owned transaction exists.
 - **Preserved data**: the provider importer merges by the stable object id, so
   artwork, favourites, hidden games, collections and playtime survive import,
   plugin removal and a native fallback.
@@ -44,6 +49,13 @@ already have a launchable executable, preserves Windows, Linux, Flatpak and
 portable paths, and never fabricates a catalogue entry. If RecompLauncher
 publishes an integration API, it can be implemented as a Hydra provider plugin
 without changing the existing importer.
+
+A portable or custom RecompLauncher data folder can now be selected in
+Settings → Integrations. The choice is persisted, checked on every refresh and
+can be cleared back to automatic detection. `RECOMPLAUNCHER_LIBRARY_PATH` still
+wins for environment-managed portable installs. A selected folder that later
+stops containing `library.json` is reported as not detected rather than trusted
+forever; the UI offers the folder picker again.
 
 ## Other stores
 

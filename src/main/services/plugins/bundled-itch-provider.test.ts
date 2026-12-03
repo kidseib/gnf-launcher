@@ -14,7 +14,6 @@ type Provider = {
   enumerate: () => Promise<unknown>;
   launch: (context: Record<string, unknown>) => Promise<unknown>;
   install: (context: Record<string, unknown>) => Promise<unknown>;
-  uninstall: () => Promise<unknown>;
 };
 
 const loadProvider = () => {
@@ -72,11 +71,8 @@ test("bundled itch manifest declares the reviewable capabilities", () => {
   );
   assert.equal(manifest.id, "org.hydra.itch");
   assert.equal(manifest.sdkVersion, 2);
-  assert.deepEqual(manifest.providers?.[0]?.actions, [
-    "launch",
-    "install",
-    "uninstall",
-  ]);
+  assert.deepEqual(manifest.providers?.[0]?.actions, ["launch", "install"]);
+  assert.equal(manifest.permissions.includes("provider:uninstall:itch"), false);
   assert.equal(manifest.providers?.[0]?.refreshIntervalMinutes, 360);
   assert.ok(manifest.permissions.includes("integration:itch"));
   assert.ok(manifest.permissions.includes("background:refresh"));
@@ -143,9 +139,5 @@ test("bundled provider launches only installed games and delegates installs", as
   assert.deepEqual(plain(await provider.install({ objectId: "12" })), {
     kind: "external",
     url: "itch://install?game_id=12&launch",
-  });
-  assert.deepEqual(plain(await provider.uninstall()), {
-    kind: "external",
-    url: "itch://library",
   });
 });

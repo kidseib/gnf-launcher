@@ -350,7 +350,9 @@ release. It reuses the same encrypted `itch-api-key` credential, keeps the
 library, artwork, favourites, hidden games, collections and playtime in Hydra,
 and falls back to the previous native path if the bundled package cannot start.
 Its `launch` action validates installed games and opens the itch install flow for
-a game that is not installed. Removing the bundled package, or rolling it back,
+a game that is not installed. It does not advertise uninstall: butler's uninstall
+needs the installed app's live cave database, which the short-lived provider
+session deliberately does not touch. Removing the bundled package, or rolling it back,
 does not delete the user's library. Background refresh is opt-in: the bundled
 manifest asks for a six-hour interval and the provider host is started only when
 that check is due.
@@ -378,3 +380,11 @@ that check is due.
 
 See [`examples/plugins/catalogue-provider`](../examples/plugins/catalogue-provider)
 for a complete unsigned development package.
+
+The bundled itch provider is also packaged on its own in the turn's recovery
+folder (`itch-provider-1.0.0.hydraplugin`). It is deliberately **unsigned**:
+this workspace has no publisher private key, so it can only be installed with
+unsigned plugins enabled and is not evidence for the signed-plugin gate. Building
+the trusted signed package and the preconfigured signed catalogue still needs
+repository publication access. Tests in `plugin-service.test.ts` cover unsigned
+archive install, signed repository install, update rollback and package cleanup.

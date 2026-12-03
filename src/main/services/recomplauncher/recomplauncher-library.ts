@@ -26,6 +26,8 @@ export interface RecompLauncherDiscoveryOptions {
   platform?: NodeJS.Platform;
   homeDir?: string;
   env?: NodeJS.ProcessEnv;
+  /** A data folder, or a library.json selected by the player. */
+  libraryPath?: string | null;
 }
 
 const existingDirectory = async (candidate: string) => {
@@ -65,13 +67,16 @@ export const getRecompLauncherLibraryCandidates = (
   const candidates = roots.map((root) =>
     path.join(root, APP_ID, "library.json")
   );
-  const override = env.RECOMPLAUNCHER_LIBRARY_PATH?.trim();
-  if (override) {
+  const overrides = [
+    options.libraryPath?.trim(),
+    env.RECOMPLAUNCHER_LIBRARY_PATH?.trim(),
+  ].filter((value): value is string => Boolean(value));
+  for (const override of overrides) {
     candidates.unshift(
       override.toLowerCase().endsWith(".json")
         ? override
-        : path.join(override, APP_ID, "library.json"),
-      path.join(override, "library.json")
+        : path.join(override, "library.json"),
+      path.join(override, APP_ID, "library.json")
     );
   }
 
@@ -194,13 +199,21 @@ export const getRecompLauncherLibraryStatus = async (
 ): Promise<RecompLauncherLibraryStatus> => {
   const { library, path: libraryPath } =
     await readRecompLauncherLibrary(options);
-  if (!library) return { found: false, path: null, gameCount: 0 };
+  if (!library) {
+    return {
+      found: false,
+      path: null,
+      gameCount: 0,
+      selectedPath: options.libraryPath ?? null,
+    };
+  }
   const { games, skipped } = await toRecompLauncherProviderGames(library);
   return {
     found: true,
     path: libraryPath,
     gameCount: games.length,
     skippedCount: skipped,
+    selectedPath: options.libraryPath ?? null,
   };
 };
 
