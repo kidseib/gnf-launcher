@@ -17,8 +17,11 @@ const API_URL = (
 ).replace(/\/+$/, "");
 
 const timeoutMs = Number(process.env.SMOKE_TIMEOUT_MS ?? 25_000);
+const retries = Number(process.env.SMOKE_RETRIES ?? 4);
+const retryDelayMs = Number(process.env.SMOKE_RETRY_DELAY_MS ?? 45_000);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const request = async (path, init = {}) => {
+const requestOnce = async (path, init = {}) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -42,6 +45,32 @@ const request = async (path, init = {}) => {
   } finally {
     clearTimeout(timer);
   }
+};
+
+// The public service occasionally returns retryable 5xx responses (for example
+// a 504 while its catalogue cache is rebuilding). A transient outage must not
+// block packaging forever, but the check still fails if the service stays down.
+const request = async (path, init = {}) => {
+  let result;
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    try {
+      result = await requestOnce(path, init);
+    } catch (error) {
+      result = { status: 0, body: { message: String(error) } };
+    }
+    const retryable =
+      result.status === 0 || result.status === 429 || result.status >= 500;
+    if (!retryable || attempt === retries) return result;
+    const retryAfter = Number(result.body?.retry_after);
+    const delay = Number.isFinite(retryAfter)
+      ? Math.min(Math.max(retryAfter * 1000, retryDelayMs), 120_000)
+      : retryDelayMs;
+    console.error(
+      `retry ${attempt}/${retries} for ${path} after status ${result.status} in ${delay}ms`
+    );
+    await sleep(delay);
+  }
+  return result;
 };
 
 const failures = [];
