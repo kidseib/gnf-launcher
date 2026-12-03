@@ -132,18 +132,19 @@ jobs:
         shell: pwsh
         run: |
           $yml = "${{ steps.meta.outputs.windows_yml }}"
-          $artifacts = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.(exe|blockmap)$' -or $_.Name -eq $yml })
+          if (Test-Path dist/mi.yml) {
+            Copy-Item dist/mi.yml dist/mi-stable.yml -Force
+          }
+          $artifacts = @(Get-ChildItem dist -File | Where-Object {
+            $_.Name -match '\.(exe|blockmap)$' -or
+            $_.Name -match '^(beta|mi|latest)(-stable)?(-linux)?\.yml$'
+          })
           if ($artifacts.Count -eq 0) { throw "No distributables were produced" }
           $lines = foreach ($file in $artifacts) {
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
             "$hash  $($file.Name)"
           }
           $lines | Set-Content -Encoding ascii dist/SHA256SUMS-windows.txt
-          if (Test-Path dist/mi.yml) {
-            Copy-Item dist/mi.yml dist/mi-stable.yml -Force
-            $hash = (Get-FileHash -Algorithm SHA256 dist/mi-stable.yml).Hash.ToLowerInvariant()
-            Add-Content -Encoding ascii dist/SHA256SUMS-windows.txt "$hash  mi-stable.yml"
-          }
           Get-Content dist/SHA256SUMS-windows.txt
 
       - uses: actions/upload-artifact@v4

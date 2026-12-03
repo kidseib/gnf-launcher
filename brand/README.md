@@ -24,6 +24,7 @@ not a text color for long copy.
 | File               | Purpose                                             |
 | ------------------ | --------------------------------------------------- |
 | `gnf-icon.svg`     | app icon (squircle, GNF + play button)              |
+| `gnf-mark.svg`     | compact "G" mark for 14–28 px badges                |
 | `gnf-logo.svg`     | primary horizontal lockup + tagline                 |
 | `gnf-wordmark.svg` | GamesNotFound wordmark + tagline                    |
 | `gnf-banner.svg`   | 1280×640 README/social banner                       |
@@ -40,6 +41,8 @@ tracked, so the repository never carries large binary duplicates.
 
 - Keep clear space around the lockup of at least the height of the "G".
 - Use the icon on midnight or transparent dark surfaces. Do not recolor it.
+- Use `gnf-mark.svg` for compact slots; the horizontal wordmark is unreadable
+  below 32 px.
 - Do not stretch, outline or add drop shadows to the wordmark.
 - The tagline is set in title case: **Your games. Finally found.**
 - The short name is **GNF**; the product name is **GNF Launcher**; the company
