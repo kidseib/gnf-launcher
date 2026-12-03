@@ -12,7 +12,7 @@ import {
   TrophyIcon,
   UnlockIcon,
 } from "@primer/octicons-react";
-import HydraIcon from "@renderer/assets/icons/hydra.svg?react";
+import HydraIcon from "@renderer/assets/icons/gnf.svg?react";
 import { GlobeHemisphereWestIcon } from "@phosphor-icons/react";
 import { useAppSelector } from "@renderer/hooks";
 import { TextField } from "@renderer/components";

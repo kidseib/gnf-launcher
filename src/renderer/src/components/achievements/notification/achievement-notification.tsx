@@ -3,7 +3,7 @@ import {
   AchievementNotificationInfo,
 } from "@types";
 import cn from "classnames";
-import HydraIcon from "@renderer/assets/icons/hydra.svg?react";
+import HydraIcon from "@renderer/assets/icons/gnf.svg?react";
 import {
   AlertIcon,
   DeviceCameraIcon,
