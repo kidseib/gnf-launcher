@@ -15,11 +15,9 @@ const LEGACY_PATTERN = /^\d+\.\d+\.\d+-mi\.\d+$/;
 export const getReleaseMetadata = (version) => {
   const isLegacy = LEGACY_PATTERN.test(version);
   const isPrerelease = version.includes("-");
-  const channel = isLegacy ? "mi-stable" : isPrerelease ? "beta" : "latest";
+  const channel = isLegacy ? "mi" : isPrerelease ? "beta" : "latest";
 
-  const tag = `${isLegacy ? "mi-" : ""}v${version}`;
-  const revision = isLegacy ? version.match(/-mi\.(\d+)$/)?.[1] : undefined;
-
+  const tag = `v${version}`;
   return {
     version,
     isLegacy,
@@ -27,13 +25,11 @@ export const getReleaseMetadata = (version) => {
     channel,
     windowsYml: `${channel}.yml`,
     linuxYml: `${channel}-linux.yml`,
-    // Plain SemVer tags let GitHubProvider discover prereleases. The bridge
-    // tag carries the `mi-stable` prerelease component so an mi.19 client picks
-    // it and then fetches `mi-stable.yml` from the same release.
+    // The tag must be valid SemVer so GitHubProvider can discover it. An
+    // mi.19 client derives `mi` from its own version, selects that prerelease
+    // and requests `mi.yml` from the same release.
     tag,
-    bridgeTag: isLegacy
-      ? `v${version.split("-")[0]}-mi-stable.${revision}`
-      : tag,
+    bridgeTag: tag,
   };
 };
 

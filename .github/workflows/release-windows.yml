@@ -11,7 +11,7 @@ on:
       - "v1.*"
       - "v2.*"
       - "v3.*"
-      - "v4.*-mi-stable.*"
+      - "v4.*-mi.*"
   workflow_dispatch:
 
 permissions:
@@ -135,7 +135,11 @@ jobs:
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
             "$hash  $($file.Name)"
           }
-          $lines | Set-Content -Encoding ascii dist/SHA256SUMS-windows.txt
+          if (Test-Path dist/mi.yml) {
+            Copy-Item dist/mi.yml dist/mi-stable.yml -Force
+            $hash = (Get-FileHash -Algorithm SHA256 dist/mi-stable.yml).Hash.ToLowerInvariant()
+            Add-Content -Encoding ascii dist/SHA256SUMS-windows.txt "$hash  mi-stable.yml"
+          }
           Get-Content dist/SHA256SUMS-windows.txt
 
       - uses: actions/upload-artifact@v4
@@ -145,6 +149,8 @@ jobs:
             dist/*.exe
             dist/*.blockmap
             dist/${{ steps.meta.outputs.windows_yml }}
+            dist/mi.yml
+            dist/mi-stable.yml
             dist/SHA256SUMS-windows.txt
           if-no-files-found: error
           compression-level: 0
@@ -190,7 +196,7 @@ jobs:
               --title "GNF Launcher $RELEASE_TAG" \
               --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
           files=()
-          for f in ./*.exe ./*.blockmap ./${{ steps.meta.outputs.windows_yml }} SHA256SUMS-windows.txt; do
+          for f in ./*.exe ./*.blockmap ./${{ steps.meta.outputs.windows_yml }} ./mi.yml ./mi-stable.yml SHA256SUMS-windows.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
