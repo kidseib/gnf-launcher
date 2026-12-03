@@ -1,6 +1,6 @@
 name: Release (Linux)
 
-# AppImage and deb with checksums. Publishing only happens for `mi-v*` tags.
+# AppImage, deb and rpm with checksums. Publishing only happens for `mi-v*` tags.
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Linux x64 AppImage + deb
+    name: Linux x64 AppImage + deb + rpm
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
@@ -41,7 +41,7 @@ jobs:
           rustup target add x86_64-pc-windows-gnu
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config curl \
-            zip unzip tar autoconf automake libtool gcc-mingw-w64-x86-64 libfuse2 rpm xvfb
+            zip unzip tar autoconf automake libtool gcc-mingw-w64-x86-64 libfuse2 rpm cpio xvfb
 
       - name: Activate yarn
         run: |
@@ -65,14 +65,14 @@ jobs:
           yarn typecheck
           yarn test
 
-      - name: Build AppImage and deb
+      - name: Build AppImage, deb and rpm
         run: yarn build:linux --publish never
 
       - name: Unpacked runtime smoke test
         run: xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked
 
-      # AppImage and deb are separate delivery formats. Drive the payload of
-      # each one so packaging, not only electron-builder's staging directory,
+      # AppImage, deb and rpm are separate delivery formats. Drive the payload
+      # of each one so packaging, not only electron-builder's staging directory,
       # is covered by the runtime check.
       - name: AppImage runtime smoke test
         run: |
@@ -93,10 +93,22 @@ jobs:
           if [ -z "$app_dir" ]; then echo 'No application directory in deb'; exit 1; fi
           xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app "$app_dir"
 
+      - name: rpm runtime smoke test
+        run: |
+          rpm=$(find dist -maxdepth 1 -name '*.rpm' -print -quit)
+          if [ -z "$rpm" ]; then echo 'No rpm was produced'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/rpm"
+          cd "$RUNNER_TEMP/rpm"
+          rpm2cpio "$GITHUB_WORKSPACE/$rpm" | cpio -idm --quiet
+          app_dir=$(find opt -mindepth 1 -maxdepth 1 -type d -print -quit)
+          if [ -z "$app_dir" ]; then echo 'No application directory in rpm'; exit 1; fi
+          cd "$GITHUB_WORKSPACE"
+          xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app "$RUNNER_TEMP/rpm/$app_dir"
+
       - name: Prepare checksums
         run: |
           cd dist
-          files=$(ls ./*.AppImage ./*.deb 2>/dev/null || true)
+          files=$(ls ./*.AppImage ./*.deb ./*.rpm 2>/dev/null || true)
           if [ -z "$files" ]; then echo "No Linux distributables were produced"; exit 1; fi
           sha256sum $files > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
@@ -107,6 +119,7 @@ jobs:
           path: |
             dist/*.AppImage
             dist/*.deb
+            dist/*.rpm
             dist/*.blockmap
             dist/mi-stable-linux.yml
             dist/SHA256SUMS-linux.txt
@@ -139,7 +152,7 @@ jobs:
               --title "Hydra More Integrations $RELEASE_TAG" \
               --notes "Preview build of the Hydra More Integrations fork. Packaging is verified by this workflow; runtime behaviour is not."
           files=()
-          for f in ./*.AppImage ./*.deb ./*.blockmap ./mi-stable-linux.yml SHA256SUMS-linux.txt; do
+          for f in ./*.AppImage ./*.deb ./*.rpm ./*.blockmap ./mi-stable-linux.yml SHA256SUMS-linux.txt; do
             if [ -e "$f" ]; then files+=("$f"); fi
           done
           gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
