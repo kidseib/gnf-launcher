@@ -14,6 +14,10 @@ artifact and publishes it with the other Linux assets.
 
 ## Verification
 
-This is a workflow-only change; the `mi.17` local validation is inherited.
-The tag build verifies RPM creation, its runtime smoke test and its checksum
-before publication. Windows builds remain unsigned.
+This is a workflow-only change; the `mi.17` source validation is inherited.
+Windows `47012653430` and Linux `47012653649` passed typecheck, the full unit
+suite, installer/portable/AppImage/deb/rpm builds, every packaged runtime
+smoke check (including RPM) and checksum verification before publication.
+The published portable/setup EXE, blockmap, AppImage, deb, RPM, update YAMLs
+and SHA256SUMS all exist, and each asset `digest` matches its generated
+SHA-256 line. Windows builds remain unsigned.
