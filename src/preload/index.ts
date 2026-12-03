@@ -1228,6 +1228,14 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke(
       "importRecompLauncherLibrary"
     ) as Promise<RecompLauncherImportResult>,
+  selectRecompLauncherLibraryPath: () =>
+    ipcRenderer.invoke(
+      "selectRecompLauncherLibraryPath"
+    ) as Promise<RecompLauncherLibraryStatus>,
+  clearRecompLauncherLibraryPath: () =>
+    ipcRenderer.invoke(
+      "clearRecompLauncherLibraryPath"
+    ) as Promise<RecompLauncherLibraryStatus>,
   hasStoredItchApiKey: () =>
     ipcRenderer.invoke("hasStoredItchApiKey") as Promise<boolean>,
   clearStoredItchApiKey: () =>

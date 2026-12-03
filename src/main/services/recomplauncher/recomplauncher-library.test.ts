@@ -71,6 +71,7 @@ test("reads installed RecompLauncher games from an XDG data directory", async ()
       path: libraryPath,
       gameCount: 1,
       skippedCount: 1,
+      selectedPath: null,
     });
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
@@ -130,6 +131,44 @@ test("prefers RECOMPLAUNCHER_LIBRARY_PATH for portable installs", async () => {
       libraryPath,
       path.join(customData, "com.recomplauncher.app", "library.json")
     );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("uses an explicitly selected RecompLauncher data folder", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "hydra-recomp-launcher-selected-")
+  );
+  try {
+    const selected = path.join(root, "portable-data");
+    const gameDirectory = path.join(selected, "games", "zelda");
+    await fsp.mkdir(gameDirectory, { recursive: true });
+    await fsp.writeFile(path.join(gameDirectory, "zelda64recomp"), "bin");
+    await fsp.writeFile(
+      path.join(selected, "library.json"),
+      JSON.stringify({
+        installed: {
+          zelda: {
+            id: "zelda",
+            name: "Zelda",
+            path: gameDirectory,
+            exe: "zelda64recomp",
+          },
+        },
+      })
+    );
+
+    const status = await getRecompLauncherLibraryStatus({
+      platform: "linux",
+      homeDir: root,
+      env: {},
+      libraryPath: selected,
+    });
+    assert.equal(status.found, true);
+    assert.equal(status.path, path.join(selected, "library.json"));
+    assert.equal(status.selectedPath, selected);
+    assert.equal(status.gameCount, 1);
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

@@ -209,6 +209,8 @@ export interface UserPreferences {
   downloadsPath?: string | null;
   /** Root folder (Drive/OneDrive/Dropbox/NAS/SMB/WebDAV mount) for free saves. */
   saveSyncFolderPath?: string | null;
+  /** Explicit RecompLauncher data folder or library.json for portable builds. */
+  recompLauncherLibraryPath?: string | null;
   defaultWinePrefixPath?: string | null;
   downloadDirectories?: DownloadDirectoryPreference[];
   optionalDownloadsPaths?: string[];

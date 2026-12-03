@@ -490,6 +490,8 @@ declare global {
     ) => Promise<ItchImportResult | null>;
     getRecompLauncherLibraryStatus: () => Promise<RecompLauncherLibraryStatus>;
     importRecompLauncherLibrary: () => Promise<RecompLauncherImportResult>;
+    selectRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
+    clearRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
     hasStoredItchApiKey: () => Promise<boolean>;
     clearStoredItchApiKey: () => Promise<void>;
     getPlugins: () => Promise<InstalledPlugin[]>;

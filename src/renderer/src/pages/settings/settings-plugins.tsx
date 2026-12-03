@@ -20,6 +20,9 @@ import "./settings-plugins.scss";
 
 const describeError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
+  if (message.includes("plugins-ipc-untrusted")) {
+    return "Hydra could not verify this window. Close and reopen Hydra, then try again. Nothing was installed or changed.";
+  }
   if (message.includes("plugin/unsigned-not-allowed")) {
     return "This package is unsigned. Enable unsigned plugins below only if you trust its source.";
   }
@@ -611,7 +614,7 @@ export function SettingsPlugins() {
           </div>
         </details>
 
-        {repositories.length === 0 ? (
+        {error ? null : repositories.length === 0 ? (
           <p className="settings-plugins__repository-empty">
             No repositories configured. Add a trusted HTTPS index to discover
             signed plugins.
@@ -784,7 +787,7 @@ export function SettingsPlugins() {
 
       {isLoading ? (
         <p className="settings-plugins__empty">Loading plugins…</p>
-      ) : plugins.length === 0 ? (
+      ) : error ? null : plugins.length === 0 ? (
         <div className="settings-plugins__empty">
           <PlugIcon size={24} />
           <strong>No plugins installed</strong>
