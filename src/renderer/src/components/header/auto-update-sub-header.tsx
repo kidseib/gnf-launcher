@@ -17,7 +17,10 @@ export function AutoUpdateSubHeader() {
 
   const handleClickDownloadUpdate = () => {
     setIsDownloading(true);
-    window.electron.downloadUpdate().catch(() => setIsDownloading(false));
+    window.electron
+      .downloadUpdate()
+      .catch(() => undefined)
+      .finally(() => setIsDownloading(false));
   };
 
   useEffect(() => {
@@ -25,10 +28,12 @@ export function AutoUpdateSubHeader() {
 
     const restoreState = (state: {
       approvedVersion: string | null;
+      isDownloading: boolean;
       canInstall: boolean;
     }) => {
       if (!active) return;
       if (state.approvedVersion) setNewVersion(state.approvedVersion);
+      setIsDownloading(state.isDownloading);
       if (state.canInstall) setIsReadyToInstall(true);
     };
 
@@ -45,6 +50,7 @@ export function AutoUpdateSubHeader() {
 
         if (event.type == "update-downloaded") {
           setIsReadyToInstall(true);
+          setIsDownloading(false);
           window.electron
             .getUpdateState()
             .then(restoreState)

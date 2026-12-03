@@ -137,7 +137,7 @@ jobs:
           }
           $artifacts = @(Get-ChildItem dist -File | Where-Object {
             $_.Name -match '\.(exe|blockmap)$' -or
-            $_.Name -match '^(beta|mi|latest)(-stable)?(-linux)?\.yml$'
+            $_.Name -in @($yml, 'mi.yml', 'mi-stable.yml')
           })
           if ($artifacts.Count -eq 0) { throw "No distributables were produced" }
           $lines = foreach ($file in $artifacts) {

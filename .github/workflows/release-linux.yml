@@ -127,7 +127,10 @@ jobs:
           cd dist
           if [ -f mi-linux.yml ]; then cp mi-linux.yml mi-stable-linux.yml; fi
           if [ -f mi.yml ]; then cp mi.yml mi-stable.yml; fi
-          files=$(ls ./*.AppImage ./*.deb ./*.rpm ./*.yml 2>/dev/null || true)
+          files=$(ls ./*.AppImage ./*.deb ./*.rpm ./*.blockmap 2>/dev/null || true)
+          for yml in "${{ steps.meta.outputs.linux_yml }}" mi-linux.yml mi-stable-linux.yml mi-stable.yml; do
+            if [ -f "$yml" ]; then files="$files $yml"; fi
+          done
           if [ -z "$files" ]; then echo "No Linux distributables were produced"; exit 1; fi
           sha256sum $files > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt

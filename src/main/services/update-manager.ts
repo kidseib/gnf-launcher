@@ -70,6 +70,7 @@ export class UpdateManager {
     return {
       approvedVersion: this.approvedVersion,
       downloadedVersion: this.downloadedVersion,
+      isDownloading: this.isDownloading,
       canInstall: this.canInstallDownloadedUpdate(),
     };
   }
