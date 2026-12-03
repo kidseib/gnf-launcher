@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 708 160" role="img" aria-label="GNF">
+  <path d="M0,0 H210 V40 H44 V120 H210 V160 H0 Z M120,72 H250 V108 H120 Z M210,108 H250 V160 H210 Z" fill="currentColor"/>
+  <path d="M262,0 H314 L420,108 V0 H472 V160 H420 L314,52 V160 H262 Z" fill="currentColor"/>
+  <path d="M498,0 H708 V40 H550 V72 H688 V112 H550 V160 H498 Z" fill="currentColor"/>
+</svg>

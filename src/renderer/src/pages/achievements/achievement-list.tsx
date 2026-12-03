@@ -15,7 +15,7 @@ import {
   TrophyIcon,
   UnlockIcon,
 } from "@primer/octicons-react";
-import HydraIcon from "@renderer/assets/icons/hydra.svg?react";
+import HydraIcon from "@renderer/assets/icons/gnf.svg?react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import cn from "classnames";
 import { FullscreenMediaModal, TextField } from "@renderer/components";
