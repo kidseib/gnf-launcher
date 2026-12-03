@@ -404,6 +404,11 @@
       background: rgba(255, 196, 0, 0.12);
       color: #e9c463;
     }
+
+    &--bundled {
+      background: rgba(110, 168, 254, 0.14);
+      color: #9dc4ff;
+    }
   }
 
   &__card-controls {

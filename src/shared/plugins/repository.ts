@@ -137,7 +137,7 @@ const parseEntry = (value: unknown): PluginRepositoryIndexEntry => {
   ) {
     throw new Error("plugin/repository-invalid:version");
   }
-  if (value.sdkVersion !== PLUGIN_SDK_VERSION) {
+  if (value.sdkVersion !== 1 && value.sdkVersion !== PLUGIN_SDK_VERSION) {
     throw new Error("plugin/repository-incompatible-sdk");
   }
   const sha256 =
@@ -177,7 +177,7 @@ const parseEntry = (value: unknown): PluginRepositoryIndexEntry => {
     id: value.id,
     name,
     version: value.version,
-    sdkVersion: PLUGIN_SDK_VERSION,
+    sdkVersion: value.sdkVersion,
     permissions: parsePermissions(value.permissions),
     downloadUrl: parsePluginRepositoryDownloadUrl(value.downloadUrl),
     sha256,

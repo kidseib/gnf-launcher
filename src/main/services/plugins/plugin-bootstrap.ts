@@ -43,7 +43,7 @@ const BOOTSTRAP = String.raw`
           typeof definition.enumerate !== "function") {
         throw new Error("plugin/invalid-provider");
       }
-      const error = nativeRegister(definition.id, definition.enumerate);
+      const error = nativeRegister(definition.id, definition);
       if (error) throw new Error(error);
     },
     log: log("info"),
@@ -67,6 +67,11 @@ const BOOTSTRAP = String.raw`
     }),
     library: Object.freeze({
       list: () => call("library.list", {}),
+    }),
+    integrations: Object.freeze({
+      itch: Object.freeze({
+        library: (params) => call("integration.itch.library", params || {}),
+      }),
     }),
   });
   Object.defineProperty(globalThis, "hydra", {

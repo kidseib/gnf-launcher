@@ -215,6 +215,22 @@ const initializeApp = async () => {
   // own failures, so it can never block startup.
   await migrateItchLibraryOnStartup();
 
+  // The bundled provider is seeded once; the native provider remains the
+  // rollback path and the import fallback if the plugin cannot run.
+  const bundledPluginRoot = app.isPackaged
+    ? path.join(process.resourcesPath, "plugins")
+    : path.join(app.getAppPath(), "resources", "plugins");
+  // Imported after app ready: PluginService resolves the userData path when it
+  // is constructed, and the provider host must never start before LevelDB.
+  const [{ migrateItchProviderToPlugin }, { pluginService }] = await Promise.all([
+    import("./services/itch/itch-plugin-migration"),
+    import("./services/plugins/plugin-service"),
+  ]);
+  await migrateItchProviderToPlugin(bundledPluginRoot).catch((error) => {
+    logger.warn("[plugins] itch provider migration unavailable", error);
+  });
+  pluginService.startBackgroundRefresh();
+
   // Suspend can outlive the 60s stall watchdog; reconnect right away instead
   powerMonitor.on("suspend", suspendEpicPlaytime);
   powerMonitor.on("resume", () => {
@@ -492,6 +508,9 @@ app.on("before-quit", async (e) => {
     const results = await Promise.allSettled([
       Lock.releaseLock(),
       TorrentService.shutdown(),
+      import("./services/plugins/plugin-service").then(({ pluginService }) =>
+        pluginService.shutdown()
+      ),
       clearGamesPlaytime(),
       saveRecompilationPlaytimeOnQuit(),
       emulators.stopAllEmulatorSouvenirCaptureSessions(),

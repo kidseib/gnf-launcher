@@ -11,8 +11,17 @@ import path from "node:path";
 import test from "node:test";
 import ts from "typescript";
 
+import {
+  comparePluginVersions,
+  parsePluginManifest,
+} from "../../../shared/plugins/manifest.ts";
 import type { InstalledPlugin } from "../../../shared/plugins/types.js";
 import { PluginRepositoryService } from "./plugin-repository.ts";
+import {
+  normalizeProviderActionResult,
+  resolveProviderLaunchExecutable,
+  validateProviderExternalUrl,
+} from "./provider-actions.ts";
 import {
   readPluginSignatureKeyId,
   readTrustedPluginKeys,
@@ -47,6 +56,7 @@ interface PluginServiceLike {
   removeTrustedPluginKey(keyId: string): Promise<string[]>;
   uninstall(pluginId: string): Promise<void>;
   rollback(pluginId: string): Promise<InstalledPlugin>;
+  seedBundledPlugins(sourceRoot: string): Promise<void>;
   list(): Promise<InstalledPlugin[]>;
   hosts: Map<string, { stop: () => void }>;
 }
@@ -115,6 +125,7 @@ const loadPluginService = (): new (options: {
   const stubs: Record<string, unknown> = {
     electron: {
       safeStorage: {},
+      shell: { openExternal: async () => undefined },
       app: { getVersion: () => "4.4.2-mi.13" },
     },
     "@main/level": { gamesSublevel: {} },
@@ -131,6 +142,18 @@ const loadPluginService = (): new (options: {
     "../../../shared/plugins/settings.js": {
       normalizePluginSettings: (definitions: unknown) => definitions,
       resolvePluginSettings: () => ({}),
+    },
+    "../../../shared/plugins/manifest.js": {
+      comparePluginVersions,
+      parsePluginManifest,
+    },
+    "./provider-actions.js": {
+      normalizeProviderActionResult,
+      resolveProviderLaunchExecutable,
+      validateProviderExternalUrl,
+    },
+    "@main/helpers": {
+      launchGame: async () => undefined,
     },
     "./plugin-host-client.js": {
       PluginHostClient: class {
@@ -678,6 +701,63 @@ test("migrates a verified mi.14 install to its publisher key", async () => {
       unbound.setEnabled("org.example.provider", true),
       /plugin\/publisher-key-missing/
     );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("seeds a bundled package once and respects an explicit removal", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-bundled-seed-"));
+  try {
+    const sourceRoot = path.join(root, "bundled");
+    await fsp.mkdir(sourceRoot, { recursive: true });
+    await createPackage(sourceRoot, "1.0.0");
+    const service = new (loadPluginService())({
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    });
+
+    await service.seedBundledPlugins(sourceRoot);
+    let plugins = await service.list();
+    assert.equal(plugins.length, 1);
+    assert.equal(plugins[0]?.trust, "bundled");
+    assert.equal(plugins[0]?.enabled, true);
+
+    await service.uninstall("org.example.provider");
+    await service.seedBundledPlugins(sourceRoot);
+    plugins = await service.list();
+    assert.equal(plugins.length, 0);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("updates a bundled package but does not undo a deliberate rollback", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-bundled-update-"));
+  try {
+    const sourceRoot = path.join(root, "bundled");
+    await fsp.mkdir(sourceRoot, { recursive: true });
+    const packageDirectory = await createPackage(sourceRoot, "1.0.0");
+    const service = new (loadPluginService())({
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    });
+
+    await service.seedBundledPlugins(sourceRoot);
+    const manifest = JSON.parse(
+      await fsp.readFile(path.join(packageDirectory, "manifest.json"), "utf8")
+    );
+    await fsp.writeFile(
+      path.join(packageDirectory, "manifest.json"),
+      JSON.stringify({ ...manifest, version: "1.1.0" })
+    );
+    await service.seedBundledPlugins(sourceRoot);
+    assert.equal((await service.list())[0]?.manifest.version, "1.1.0");
+
+    await service.rollback("org.example.provider");
+    assert.equal((await service.list())[0]?.manifest.version, "1.0.0");
+    await service.seedBundledPlugins(sourceRoot);
+    assert.equal((await service.list())[0]?.manifest.version, "1.0.0");
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

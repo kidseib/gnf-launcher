@@ -1,0 +1,72 @@
+# Store integrations
+
+This page records what Hydra can verify from each store or launcher, and what
+stays native because no supported interface exists. A missing interface is
+documented here instead of being replaced by a mock provider.
+
+## itch.io
+
+The bundled `org.hydra.itch` plugin (source in
+`resources/plugins/itch-provider`) owns the provider mapping and actions.
+Hydra seeds it once, keeps the native itch path as a rollback/fallback, and
+reuses the existing encrypted `itch-api-key` credential.
+
+- **Library import**: the provider host exposes the host's itch library
+  snapshot through `integration:itch`; the plugin maps it to Hydra records.
+- **Credentials**: stored in the operating-system credential store, scoped to
+  the plugin. The old encrypted key is migrated once and never read again.
+- **Launch**: installed games are validated against the install folder; an
+  uninstalled game opens the itch app's install flow.
+- **Install / uninstall**: the itch app remains the owner of downloading and
+  removing files. The plugin action returns the store URL that starts that
+  flow; Hydra does not delete or download game files itself.
+- **Preserved data**: the provider importer merges by the stable object id, so
+  artwork, favourites, hidden games, collections and playtime survive import,
+  plugin removal and a native fallback.
+
+## RecompLauncher
+
+Investigated in this release:
+
+- Its installed library is a readable `library.json` under the Tauri data
+  directory, Flatpak data directory or `RECOMPLAUNCHER_LIBRARY_PATH`. Hydra's
+  importer supports all three.
+- Catalog lookup, release selection, download, verification and unpack live in
+  RecompLauncher's internal Tauri modules. RecompLauncher does not publish an
+  external catalog/install/update API that another launcher can call.
+- RecompLauncher plugins are its own `.rlplugin` packages. They are not Hydra
+  plugins and do not provide a cross-launcher catalog or install contract.
+
+There is therefore no supported way to make Hydra own RecompLauncher's catalog,
+download or update transaction without reimplementing an undocumented private
+protocol. The shipped importer stays read-only: it imports installed games that
+already have a launchable executable, preserves Windows, Linux, Flatpak and
+portable paths, and never fabricates a catalogue entry. If RecompLauncher
+publishes an integration API, it can be implemented as a Hydra provider plugin
+without changing the existing importer.
+
+## Other stores
+
+GOG, Amazon, EA, Ubisoft, Battle.net and Xbox/Game Pass are not implemented
+in this release. A store is only added when it has a documented interface that
+Hydra may use within its licence. Until then, no placeholder provider is
+registered.
+
+## Free Save Sync
+
+Free Save Sync never requires a subscription or a Hydra-hosted account. It uses
+a folder that the player already syncs (Google Drive, OneDrive, Dropbox, iCloud
+Drive, Syncthing, a mounted share or a removable drive), detects likely
+folders, and stores ordinary Ludusavi backups there.
+
+- A second PC selects the same folder. It can review and restore a newer
+  snapshot from another machine; restoring always keeps a safety backup.
+- Automatic snapshots run after a game exits when enabled for that game.
+- Backups and restores are blocked while the game is running.
+- No cloud-provider sign-in is required and no save is uploaded to a Hydra
+  server.
+
+Direct Google Drive/OneDrive/Dropbox OAuth or provider APIs would remove the
+desktop sync client requirement, but each needs a registered application and
+user-owned credentials. Those credentials are optional future work and are not
+required for folder-backed sync to work.

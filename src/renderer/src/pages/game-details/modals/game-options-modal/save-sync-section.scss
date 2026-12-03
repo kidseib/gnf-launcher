@@ -27,6 +27,37 @@
     }
   }
 
+  &__hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  &__guide {
+    padding: 12px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+
+    summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 8px 0 0;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-secondary-color, #a0a0a0);
+    }
+
+    .save-sync__button {
+      margin-top: 10px;
+    }
+  }
+
   &__button {
     display: inline-flex;
     align-items: center;

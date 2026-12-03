@@ -357,6 +357,29 @@ export function HeroPanelActions() {
       return;
     }
 
+    if (game.shop === "itch") {
+      try {
+        const result = await window.electron.runStoreProviderAction(
+          "itch",
+          game.objectId,
+          "launch"
+        );
+        if (result.kind === "launch" || result.kind === "external") return;
+        if (result.kind === "message") showErrorToast(result.message);
+      } catch (error) {
+        // A disabled or otherwise unavailable provider must not strand a
+        // user who only wants to open the itch app's install flow.
+        await window.electron.openItchGame(game.objectId).catch(() => {
+          showErrorToast(
+            error instanceof Error
+              ? error.message
+              : "Install the itch.io desktop app to open this game."
+          );
+        });
+      }
+      return;
+    }
+
     const gameExecutablePath = await selectGameExecutable();
     if (gameExecutablePath)
       window.electron.openGame(
@@ -685,16 +708,26 @@ export function HeroPanelActions() {
       );
     }
 
-    if (game?.executablePath || isPlayableClassics) {
+    const itchInstalled = game?.shop === "itch" && Boolean(game.executablePath);
+    const itchNotInstalled = game?.shop === "itch" && !game.executablePath;
+
+    if (game?.executablePath || isPlayableClassics || itchNotInstalled) {
       return (
         <Button
           onClick={openGame}
           theme="outline"
           disabled={deleting || isGameRunning || isPs4PkgJobRunning}
           className="hero-panel-actions__action"
+          title={
+            itchInstalled
+              ? t("play")
+              : itchNotInstalled
+                ? t("install")
+                : undefined
+          }
         >
           <PlayIcon />
-          {t("play")}
+          {itchNotInstalled ? t("install") : t("play")}
         </Button>
       );
     }

@@ -1,7 +1,16 @@
 import type { GameShop } from "../../types/game.types.js";
 
-export const PLUGIN_SDK_VERSION = 1;
+export const PLUGIN_SDK_VERSION = 2;
 export const PLUGIN_PACKAGE_EXTENSION = "hydraplugin";
+
+/** Provider actions a package may register. Enumerate is always required. */
+export const PLUGIN_PROVIDER_ACTIONS = [
+  "launch",
+  "install",
+  "uninstall",
+] as const;
+
+export type PluginProviderAction = (typeof PLUGIN_PROVIDER_ACTIONS)[number];
 
 /**
  * Every permission is a closed, human-readable capability. A plugin can never
@@ -13,13 +22,20 @@ export type PluginPermission =
   | `library:import:${GameShop}`
   | `network:https:${string}`
   | "credentials:own"
-  | "ui:settings-panel";
+  | "ui:settings-panel"
+  | `provider:${PluginProviderAction}:${GameShop}`
+  | "background:refresh"
+  | "integration:itch";
 
 export interface PluginProviderManifest {
   /** Stable provider id used by the plugin host. */
   id: string;
   name: string;
   shop: GameShop;
+  /** Optional provider-owned actions, each also requiring its permission. */
+  actions?: PluginProviderAction[];
+  /** Opt-in background resync cadence for providers with `refresh`. */
+  refreshIntervalMinutes?: number;
 }
 
 export type PluginSettingValue = string | boolean;
@@ -56,7 +72,7 @@ export interface PluginManifest {
   settings?: PluginSettingDefinition[];
 }
 
-export type PluginTrust = "unsigned" | "verified";
+export type PluginTrust = "unsigned" | "verified" | "bundled";
 
 export interface InstalledPlugin {
   manifest: PluginManifest;
@@ -75,6 +91,16 @@ export interface InstalledPlugin {
   activeProviders: string[];
   /** Declared setting values, including defaults, for the settings form. */
   settings?: Record<string, PluginSettingValue>;
+  /** Background refresh state for a provider that opted in. */
+  backgroundRefresh?: PluginBackgroundRefreshState[];
+}
+
+export interface PluginBackgroundRefreshState {
+  providerId: string;
+  intervalMinutes: number;
+  lastRefreshAt: string | null;
+  nextRefreshAt: string | null;
+  lastError: string | null;
 }
 
 export interface PluginRepositoryIndexEntry {
@@ -150,4 +176,14 @@ export interface PluginProviderImportResult {
   updated: number;
   duplicates: number;
   skipped: number;
+  /** Providers that expose install folders can report installed games. */
+  installed: number;
 }
+
+/** The closed result surface a provider action may return to the host. */
+export type PluginProviderActionResult =
+  | { kind: "launch"; executablePath?: string | null }
+  | { kind: "external"; url: string }
+  | { kind: "uninstalled" }
+  | { kind: "message"; message: string }
+  | { kind: "none" };

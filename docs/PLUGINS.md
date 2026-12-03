@@ -5,8 +5,11 @@ rolling back and removing a plugin never requires rebuilding or restarting Hydra
 Plugins can be installed from a folder, a `.hydraplugin` archive, or a trusted
 remote repository. The Plugins page is under **Settings → Plugins**.
 
-The SDK version is **1**. A package declaring another SDK version is refused
-rather than guessed at.
+The current SDK version is **2**; packages declaring SDK **1** remain installable.
+A package declaring any other version is refused rather than guessed at.
+SDK 2 adds provider-owned actions, an opt-in background refresh interval and
+provider results that open a URL or point at a local executable. Those fields are
+absent from SDK 1 packages, so existing providers keep their current behaviour.
 
 ## Package layout
 
@@ -32,17 +35,25 @@ install a signed package.
   "id": "org.example.itch-provider",
   "name": "Example itch provider",
   "version": "1.0.0",
-  "sdkVersion": 1,
-  "description": "Imports a catalogue.",
+  "sdkVersion": 2,
+  "description": "Imports a catalogue and owns install actions.",
   "author": "Example",
   "homepage": "https://example.org",
   "entry": "index.js",
-  "permissions": ["library:import:custom", "ui:settings-panel"],
+  "permissions": [
+    "library:import:custom",
+    "provider:launch:custom",
+    "provider:install:custom",
+    "provider:uninstall:custom",
+    "ui:settings-panel"
+  ],
   "providers": [
     {
       "id": "org.example.catalogue",
       "name": "Example catalogue",
-      "shop": "custom"
+      "shop": "custom",
+      "actions": ["launch", "install", "uninstall"],
+      "refreshIntervalMinutes": 360
     }
   ],
   "settings": [
@@ -72,6 +83,13 @@ install a signed package.
 - `entry` must be a relative `.js`/`.cjs` path inside the package.
 - Every declared provider must also have the matching
   `library:import:<shop>` permission.
+- Each action in `providers[].actions` requires
+  `provider:<action>:<shop>`, and the action names are limited to `launch`,
+  `install` and `uninstall`. SDK 1 providers cannot declare actions.
+- `refreshIntervalMinutes` is optional, between 15 minutes and 7 days, and
+  requires `background:refresh`. It is not a poll loop: Hydra checks on its own
+  timer, starts the provider host only when the interval is due, and closes it
+  when the check finishes. Without it, a provider runs only on demand.
 - `settings` declares at most 24 non-secret controls (`text`, `boolean` or
   `select`) and requires `ui:settings-panel`. Settings are rendered as a form
   in Settings → Plugins and are available to the plugin through
@@ -117,6 +135,46 @@ resurrected, and returning a game absent from the result does not delete it.
 Twenty thousand games and 60 seconds per enumerate are the limits; a timeout
 stops the whole plugin process.
 
+### Provider actions
+
+SDK 2 providers can own the actions that used to live in native code. Hydra
+validates every action result and never lets a plugin return an arbitrary process,
+filesystem object or host handle:
+
+```js
+hydra.registerProvider({
+  id: "org.example.itch",
+  async launch(context) {
+    // context: { objectId, executablePath, installFolder, ... }
+    return { kind: "launch", executablePath: context.executablePath };
+  },
+  async install(context) {
+    return {
+      kind: "external",
+      url: "itch://install?game_id=" + context.objectId,
+    };
+  },
+  async uninstall() {
+    return { kind: "none" };
+  },
+});
+```
+
+A result is one of:
+
+- `{ kind: "launch", executablePath, arguments?, env? }` where the executable
+  stays inside the game's `installFolder` and is validated again by the host.
+- `{ kind: "external", url }` opening an `https:` page or a protocol the API
+  documents for that store. Other protocols and credential-bearing URLs are
+  refused.
+- `{ kind: "uninstalled" }`, `{ kind: "message", message }` or
+  `{ kind: "none" }` for a no-op.
+
+`hydra.integrations.itch.library()` is available to a provider that declares
+`integration:itch`; it returns the host's itch library snapshot for a plugin that
+maps itch games without filesystem access. It is the bridge used by the bundled
+itch provider and a later migration of other native imports.
+
 ### Capabilities
 
 | Call                                    | Permission                       | Notes                                                              |
@@ -127,6 +185,7 @@ stops the whole plugin process.
 | `hydra.storage.get/set/delete(key)`     | none                             | 64 KiB values, scoped to this plugin.                              |
 | `hydra.settings.get()`                  | none                             | Resolved values for the manifest's declared settings.              |
 | `hydra.registerProvider(...)`           | matching `library:import:<shop>` | Registers a provider declared in the manifest.                     |
+| `hydra.integrations.itch.library()`     | `integration:itch`               | Returns the host's itch library snapshot for provider mapping.     |
 | `ui:settings-panel`                     | none                             | Enables the schema-driven settings form in Settings → Plugins.     |
 
 Network permissions name one host, for example
@@ -280,14 +339,21 @@ grant, and the Plugins page lists every requested permission. Repository
 installs additionally require explicit permission approval and a valid trusted
 signature.
 
-Not yet implemented: background/automatic provider sync, fully custom
-plugin-owned HTML panels, native modules, timers, and plugin-owned
-download/install actions. Declared settings use a schema-driven form, not
+Not yet implemented: fully custom plugin-owned HTML panels, native modules and
+arbitrary plugin timers. Declared settings use a schema-driven form, not
 arbitrary plugin HTML. Signed repository indexes are not implemented; indexes
 are trusted by their HTTPS origin and explicit addition. There is no online
-revocation list: revocation is local by removing the key. The bundled itch
-provider is still native; the plugin API is ready for the migration but the
-native path remains the supported one in this release.
+revocation list: revocation is local by removing the key.
+
+The bundled itch provider is installed and seeded on the first start after this
+release. It reuses the same encrypted `itch-api-key` credential, keeps the
+library, artwork, favourites, hidden games, collections and playtime in Hydra,
+and falls back to the previous native path if the bundled package cannot start.
+Its `launch` action validates installed games and opens the itch install flow for
+a game that is not installed. Removing the bundled package, or rolling it back,
+does not delete the user's library. Background refresh is opt-in: the bundled
+manifest asks for a six-hour interval and the provider host is started only when
+that check is due.
 
 ## Diagnostics
 

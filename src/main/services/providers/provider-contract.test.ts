@@ -78,6 +78,7 @@ test("an import merges with an existing game instead of duplicating it", () => {
       itchGame({
         title: "Overland",
         executablePath: "/games/overland/Overland.exe",
+        installRecordId: "cave-1",
       }),
     ]
   );
@@ -152,6 +153,55 @@ test("a removed game is not resurrected by resync", () => {
   assert.equal(plan.stats.updated, 0);
   assert.equal(plan.stats.skipped, 1);
   assert.equal(plan.actions.length, 0);
+});
+
+test("a resync without a cave clears the stale itch install", () => {
+  const existing = makeGame({
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+    executablePath: "/games/overland/Overland.exe",
+    installFolderPath: "/games/overland",
+    installedSizeInBytes: 2048,
+    itchCaveId: "cave-123",
+    itchUpdateAvailable: true,
+    playTimeInMilliseconds: 5_000,
+    favorite: true,
+  });
+  const merged = mergeProviderGame(existing, {
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+  });
+
+  assert.equal(merged.executablePath, null);
+  assert.equal(merged.installFolderPath, null);
+  assert.equal(merged.installedSizeInBytes, null);
+  assert.equal(merged.itchCaveId, null);
+  assert.equal(merged.itchUpdateAvailable, false);
+  assert.equal(merged.playTimeInMilliseconds, 5_000);
+  assert.equal(merged.favorite, true);
+});
+
+test("an installed cave without a resolved executable is not launchable", () => {
+  const existing = makeGame({
+    shop: "itch",
+    objectId: "123",
+    executablePath: "/games/overland/Overland.exe",
+    installFolderPath: "/games/overland",
+    itchCaveId: "cave-old",
+  });
+  const merged = mergeProviderGame(existing, {
+    shop: "itch",
+    objectId: "123",
+    title: "Overland",
+    installRecordId: "cave-new",
+    installFolder: "/games/elsewhere",
+  });
+
+  assert.equal(merged.executablePath, null);
+  assert.equal(merged.installFolderPath, "/games/elsewhere");
+  assert.equal(merged.itchCaveId, "cave-new");
 });
 
 test("merging provider data preserves a removed marker until the user adds it", () => {

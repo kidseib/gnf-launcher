@@ -246,6 +246,25 @@ export const mergeProviderGame = (
 ): Game => {
   const objectId = normalizeProviderObjectId(incoming.shop, incoming.objectId);
   const title = incoming.title.trim();
+  const itch = incoming.shop === "itch";
+  const itchInstalled = itch && Boolean(incoming.installRecordId);
+  const itchUninstalled = itch && !incoming.installRecordId;
+
+  // For itch, the cave is the authoritative install fact. An owned game with
+  // no cave was uninstalled in the itch app: keeping its old executable and
+  // folder would leave a Play button that launches missing files. An installed
+  // cave whose resolver found no executable is installed but not launchable,
+  // so stale executable fields are cleared there too.
+  const executablePath = itch
+    ? itchInstalled
+      ? (incoming.executablePath ?? null)
+      : null
+    : (incoming.executablePath ?? existing.executablePath);
+  const installFolderPath = itch
+    ? itchInstalled
+      ? (incoming.installFolder ?? null)
+      : null
+    : (incoming.installFolder ?? existing.installFolderPath);
 
   return {
     ...existing,
@@ -253,23 +272,19 @@ export const mergeProviderGame = (
     objectId,
     title: title.length > 0 ? title : existing.title,
     iconUrl: incoming.iconUrl ?? existing.iconUrl,
-    ...(incoming.executablePath
-      ? { executablePath: incoming.executablePath }
+    executablePath,
+    installFolderPath,
+    installedSizeInBytes:
+      incoming.installedSizeInBytes ??
+      (itchUninstalled ? null : existing.installedSizeInBytes),
+    ...(itch
+      ? {
+          itchCaveId: incoming.installRecordId ?? null,
+          itchUpdateAvailable: itchInstalled
+            ? (incoming.updateAvailable ?? false)
+            : false,
+        }
       : {}),
-    ...(incoming.installFolder
-      ? { installFolderPath: incoming.installFolder }
-      : {}),
-    ...(incoming.installedSizeInBytes != null
-      ? { installedSizeInBytes: incoming.installedSizeInBytes }
-      : {}),
-    ...(incoming.shop === "itch" && incoming.installRecordId
-      ? { itchCaveId: incoming.installRecordId }
-      : {}),
-    ...(incoming.shop === "itch" && incoming.updateAvailable !== undefined
-      ? { itchUpdateAvailable: incoming.updateAvailable }
-      : incoming.shop === "itch" && incoming.installRecordId
-        ? { itchUpdateAvailable: false }
-        : {}),
   };
 };
 

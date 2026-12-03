@@ -43,7 +43,11 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
   const isClassics = game.shop === "launchbox";
   const hasClassicsDiscs = (game.discs?.length ?? 0) > 0;
   const canPlay =
-    Boolean(game.executablePath) || (isClassics && hasClassicsDiscs);
+    Boolean(game.executablePath) ||
+    (isClassics && hasClassicsDiscs) ||
+    // The itch provider owns the install flow for a game that is not yet
+    // installed. Without a provider, opening it delegates to the itch app.
+    game.shop === "itch";
   const isDeleting = isGameDeleting(game.objectId);
   const isDownloadDeleting = isGameDeleting(downloadGame.objectId);
   const isGameDownloading = isLibraryGameDownloading(downloadGame);
@@ -111,6 +115,26 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
           detail: { objectId: game.objectId },
         })
       );
+      return;
+    }
+
+    if (game.shop === "itch" && !game.executablePath) {
+      try {
+        const result = await window.electron.runStoreProviderAction(
+          "itch",
+          game.objectId,
+          "launch"
+        );
+        if (result.kind === "message") showErrorToast(result.message);
+      } catch (error) {
+        await window.electron.openItchGame(game.objectId).catch(() => {
+          showErrorToast(
+            error instanceof Error
+              ? error.message
+              : "Install the itch.io desktop app to open this game."
+          );
+        });
+      }
       return;
     }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, TextField } from "@renderer/components";
 import { useLibrary } from "@renderer/hooks";
+import { ITCH_PLUGIN_ID } from "@shared";
 import type { ItchImportProgress } from "@types";
 
 const describeProgress = (progress: ItchImportProgress): string => {
@@ -35,12 +36,23 @@ export function SettingsItch() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<ItchImportProgress | null>(null);
+  const [pluginActive, setPluginActive] = useState(false);
 
   useEffect(() => {
     void window.electron
       .hasStoredItchApiKey()
       .then(setHasStoredKey)
       .catch(() => setHasStoredKey(false));
+    void window.electron
+      .getPlugins()
+      .then((plugins) =>
+        setPluginActive(
+          plugins.some(
+            (plugin) => plugin.manifest.id === ITCH_PLUGIN_ID && plugin.enabled
+          )
+        )
+      )
+      .catch(() => setPluginActive(false));
   }, []);
 
   useEffect(() => {
@@ -100,6 +112,14 @@ export function SettingsItch() {
         is used only for the import you start here. You do not need to create an
         itch.io app password or install anything by hand.
       </p>
+      {pluginActive && (
+        <p role="status">
+          <strong>Built-in itch provider active.</strong> Imports run through
+          the plugin at <strong>Settings → Plugins</strong>, where you can
+          disable it or roll back to Hydra&apos;s native provider. Your library,
+          favourites, collections, artwork, hidden games and playtime are kept.
+        </p>
+      )}
       <Button
         type="button"
         onClick={() =>

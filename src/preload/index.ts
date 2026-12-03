@@ -8,6 +8,7 @@ import type {
   GameShop,
   ItchImportProgress,
   InstalledPlugin,
+  PluginProviderActionResult,
   PluginProviderImportResult,
   PluginRepositorySource,
   PluginSettingValue,
@@ -250,6 +251,12 @@ contextBridge.exposeInMainWorld("electron", {
       shop,
       objectId
     ) as Promise<FreeSaveSyncOverview>,
+  openFreeSaveSyncFolder: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "openFreeSaveSyncFolder",
+      shop,
+      objectId
+    ) as Promise<void>,
   createFreeSaveSyncBackup: (
     shop: GameShop,
     objectId: string,
@@ -1308,6 +1315,30 @@ contextBridge.exposeInMainWorld("electron", {
       pluginId,
       providerId
     ) as Promise<PluginProviderImportResult>,
+  runPluginProviderAction: (
+    pluginId: string,
+    providerId: string,
+    action: "launch" | "install" | "uninstall",
+    objectId: string
+  ) =>
+    ipcRenderer.invoke(
+      "runPluginProviderAction",
+      pluginId,
+      providerId,
+      action,
+      objectId
+    ) as Promise<PluginProviderActionResult>,
+  runStoreProviderAction: (
+    shop: GameShop,
+    objectId: string,
+    action: "launch" | "install" | "uninstall"
+  ) =>
+    ipcRenderer.invoke(
+      "runStoreProviderAction",
+      shop,
+      objectId,
+      action
+    ) as Promise<PluginProviderActionResult>,
   onPluginsUpdated: (cb: () => void) => {
     const listener = () => cb();
     ipcRenderer.on("on-plugins-updated", listener);
