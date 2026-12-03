@@ -125,10 +125,10 @@ jobs:
       - name: Prepare checksums
         run: |
           cd dist
-          files=$(ls ./*.AppImage ./*.deb ./*.rpm 2>/dev/null || true)
+          if [ -f mi-linux.yml ]; then cp mi-linux.yml mi-stable-linux.yml; fi
+          if [ -f mi.yml ]; then cp mi.yml mi-stable.yml; fi
+          files=$(ls ./*.AppImage ./*.deb ./*.rpm ./*.yml 2>/dev/null || true)
           if [ -z "$files" ]; then echo "No Linux distributables were produced"; exit 1; fi
-          if [ -f mi-linux.yml ]; then cp mi-linux.yml mi-stable-linux.yml; files="$files ./mi-stable-linux.yml"; fi
-          if [ -f mi.yml ]; then cp mi.yml mi-stable.yml; files="$files ./mi-stable.yml"; fi
           sha256sum $files > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
 

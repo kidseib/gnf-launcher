@@ -138,6 +138,7 @@ jobs:
             $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
             "$hash  $($file.Name)"
           }
+          $lines | Set-Content -Encoding ascii dist/SHA256SUMS-windows.txt
           if (Test-Path dist/mi.yml) {
             Copy-Item dist/mi.yml dist/mi-stable.yml -Force
             $hash = (Get-FileHash -Algorithm SHA256 dist/mi-stable.yml).Hash.ToLowerInvariant()
