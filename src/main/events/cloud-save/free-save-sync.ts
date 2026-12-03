@@ -59,6 +59,20 @@ const selectFreeSaveSyncFolder = async (
   return FreeSaveSync.getOverview(shop, objectId);
 };
 
+const selectFreeSaveSyncSuggestedFolder = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string,
+  suggestionId: string
+) => {
+  assertGameIdentity(event, shop, objectId);
+  if (typeof suggestionId !== "string" || suggestionId.length > 200) {
+    throw new Error("save-sync/invalid-folder-suggestion");
+  }
+  await FreeSaveSync.selectSuggestedFolder(suggestionId);
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
 const selectFreeSaveSyncSavePath = async (
   event: Electron.IpcMainInvokeEvent,
   shop: GameShop,
@@ -147,6 +161,11 @@ registerEvent("getFreeSaveSyncOverview", getFreeSaveSyncOverview, {
 registerEvent("selectFreeSaveSyncFolder", selectFreeSaveSyncFolder, {
   jsonSafeResult: true,
 });
+registerEvent(
+  "selectFreeSaveSyncSuggestedFolder",
+  selectFreeSaveSyncSuggestedFolder,
+  { jsonSafeResult: true }
+);
 registerEvent("selectFreeSaveSyncSavePath", selectFreeSaveSyncSavePath, {
   jsonSafeResult: true,
 });

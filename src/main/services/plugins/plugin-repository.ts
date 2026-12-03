@@ -192,7 +192,8 @@ export class PluginRepositoryService {
   async install(
     rawUrl: string,
     pluginId: string,
-    approvedPermissions: readonly string[]
+    approvedPermissions: readonly string[],
+    approvedEntry: { version: string; sha256: string }
   ): Promise<InstalledPlugin> {
     const repositoryUrl = parseTrustedRepositoryUrl(rawUrl);
     const source = await this.getRepository(rawUrl, { force: true });
@@ -204,6 +205,15 @@ export class PluginRepositoryService {
     );
     if (!entry) throw new Error("plugin/repository-plugin-not-found");
     assertPluginCompatible(entry, this.currentVersion);
+    // The user approved a concrete catalogue entry. If the repository changed
+    // version or bytes between the catalogue render and this install, refuse
+    // rather than silently installing something the user did not review.
+    if (
+      entry.version !== approvedEntry.version ||
+      entry.sha256 !== approvedEntry.sha256
+    ) {
+      throw new Error("plugin/repository-approval-stale");
+    }
     // A remote HTTPS index must not be able to make Hydra probe a loopback or
     // plaintext service. HTTPS indexes may only link HTTPS packages.
     if (

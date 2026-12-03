@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { PluginStore } from "./plugin-store.ts";
+import { PluginStore, writeRegistry } from "./plugin-store.ts";
 
 const manifest = (version = "1.0.0", id = "org.example.provider") => ({
   schemaVersion: 1,
@@ -81,6 +81,46 @@ test("keeps the previous version for rollback", async () => {
       (await store.get("org.example.provider"))?.manifest.version,
       "1.0.0"
     );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("restores the current version when a rollback cannot write its registry", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "hydra-plugin-rollback-write-")
+  );
+  try {
+    let failWrite = false;
+    const store = new PluginStore(
+      path.join(root, "store"),
+      async (baseDirectory, registry) => {
+        if (failWrite) throw new Error("injected-rollback-registry-failure");
+        await writeRegistry(baseDirectory, registry);
+      }
+    );
+    await store.installFromDirectory(
+      await createPackage(root, { version: "1.0.0" })
+    );
+    await store.installFromDirectory(
+      await createPackage(root, { version: "2.0.0" })
+    );
+
+    failWrite = true;
+    await assert.rejects(
+      store.rollback("org.example.provider"),
+      /injected-rollback-registry-failure/
+    );
+    const current = await store.get("org.example.provider");
+    assert.equal(current?.manifest.version, "2.0.0");
+    // The failed attempt must not consume the rollback copy: the registry was
+    // not written, so a later retry can still restore the previous version.
+    assert.equal(current?.canRollback, true);
+    assert.equal(current?.error, null);
+
+    failWrite = false;
+    const rolledBack = await store.rollback("org.example.provider");
+    assert.equal(rolledBack.manifest.version, "1.0.0");
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

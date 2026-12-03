@@ -21,6 +21,14 @@ interface SaveSyncSectionProps {
   };
 }
 
+const FOLDER_PROVIDER_LABEL: Record<string, string> = {
+  "google-drive": "Google Drive",
+  onedrive: "OneDrive",
+  dropbox: "Dropbox",
+  icloud: "iCloud Drive",
+  syncthing: "Syncthing",
+};
+
 const describeError = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   if (message.includes("save-sync/folder-not-configured")) {
@@ -95,6 +103,17 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
   const chooseFolder = () =>
     run(
       () => window.electron.selectFreeSaveSyncFolder(game.shop, game.objectId),
+      "Synchronization folder updated"
+    );
+
+  const chooseSuggestedFolder = (suggestionId: string) =>
+    run(
+      () =>
+        window.electron.selectFreeSaveSyncSuggestedFolder(
+          game.shop,
+          game.objectId,
+          suggestionId
+        ),
       "Synchronization folder updated"
     );
 
@@ -193,7 +212,8 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         <div>
           <strong>
             {overview?.folderConfigured
-              ? "Synchronization folder"
+              ? (FOLDER_PROVIDER_LABEL[overview.folderProvider ?? ""] ??
+                "Synchronization folder")
               : "No folder selected"}
           </strong>
           <small>
@@ -229,6 +249,34 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           </small>
         </div>
       </div>
+
+      {!isLoading &&
+        overview &&
+        overview.folderSuggestions.length > 0 &&
+        (!overview.folderConfigured || !overview.folderProvider) && (
+          <div className="save-sync__suggestions">
+            <strong>Detected on this PC</strong>
+            <small>
+              These folders are already synced by your cloud client. Choosing
+              one is free and needs no Hydra account or subscription.
+            </small>
+            <div className="save-sync__path-actions">
+              {overview.folderSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  className="save-sync__button save-sync__button--secondary"
+                  disabled={isBusy}
+                  title={suggestion.path}
+                  onClick={() => void chooseSuggestedFolder(suggestion.id)}
+                >
+                  <CloudIcon size={16} />
+                  Use {suggestion.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
       <div className="save-sync__path-actions">
         <button

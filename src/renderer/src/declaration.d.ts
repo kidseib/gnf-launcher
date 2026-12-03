@@ -209,6 +209,11 @@ declare global {
       shop: GameShop,
       objectId: string
     ) => Promise<FreeSaveSyncOverview>;
+    selectFreeSaveSyncSuggestedFolder: (
+      shop: GameShop,
+      objectId: string,
+      suggestionId: string
+    ) => Promise<FreeSaveSyncOverview>;
     selectFreeSaveSyncSavePath: (
       shop: GameShop,
       objectId: string,
@@ -482,6 +487,12 @@ declare global {
     hasStoredItchApiKey: () => Promise<boolean>;
     clearStoredItchApiKey: () => Promise<void>;
     getPlugins: () => Promise<InstalledPlugin[]>;
+    getTrustedPluginKeys: () => Promise<string[]>;
+    addTrustedPluginKey: (
+      keyId: string,
+      publicKey: string
+    ) => Promise<string[]>;
+    removeTrustedPluginKey: (keyId: string) => Promise<string[]>;
     getPluginRepositories: () => Promise<PluginRepositorySource[]>;
     addPluginRepository: (url: string) => Promise<PluginRepositorySource[]>;
     removePluginRepository: (url: string) => Promise<PluginRepositorySource[]>;
@@ -489,7 +500,9 @@ declare global {
     installPluginFromRepository: (
       repositoryUrl: string,
       pluginId: string,
-      approvedPermissions: string[]
+      approvedPermissions: string[],
+      approvedVersion: string,
+      approvedSha256: string
     ) => Promise<InstalledPlugin>;
     getPluginUnsignedSetting: () => Promise<boolean>;
     setPluginUnsignedSetting: (allowUnsigned: boolean) => Promise<void>;

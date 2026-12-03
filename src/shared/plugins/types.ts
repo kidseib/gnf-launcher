@@ -67,6 +67,8 @@ export interface InstalledPlugin {
   updatedAt: string;
   directory: string;
   error: string | null;
+  /** Trusted publisher key that signed this package, when verified. */
+  publisherKeyId?: string | null;
   /** True when the previous installed version is still available. */
   canRollback: boolean;
   /** Providers registered by the running host, when it is active. */
@@ -123,6 +125,7 @@ export interface PluginRegistryState {
       digest: string;
       installedAt: string;
       updatedAt: string;
+      publisherKeyId?: string | null;
     }
   >;
 }

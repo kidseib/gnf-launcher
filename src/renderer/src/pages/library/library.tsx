@@ -761,6 +761,8 @@ export default function Library() {
     categoryShowsSources(effectiveCategory) && hasImportedGames;
   const showPlatformFilter =
     categoryShowsPlatforms(effectiveCategory) && hasPlatforms;
+  const isHiddenCollectionSelected =
+    selectedCollectionId === HIDDEN_COLLECTION_ID;
 
   const filteredLibrary = useMemo(() => {
     let filtered =
@@ -780,14 +782,19 @@ export default function Library() {
       }
     }
 
-    filtered = filterLibraryGames(filtered, {
-      category: effectiveCategory,
-      sources: effectiveSources,
-      platforms: hasPlatforms ? selectedPlatforms : [],
-    });
+    // Hidden games are a management view, not a storefront shelf. Global
+    // category/source/platform/installed filters must never make a concealed
+    // imported game impossible to find and restore.
+    if (!isHiddenCollectionSelected) {
+      filtered = filterLibraryGames(filtered, {
+        category: effectiveCategory,
+        sources: effectiveSources,
+        platforms: hasPlatforms ? selectedPlatforms : [],
+      });
 
-    if (showInstalledOnly) {
-      filtered = filtered.filter(isGameInstalled);
+      if (showInstalledOnly) {
+        filtered = filtered.filter(isGameInstalled);
+      }
     }
 
     const queryLower = removeDiacritics(deferredSearchQuery).toLowerCase();
@@ -820,6 +827,7 @@ export default function Library() {
     hasPlatforms,
     selectedPlatforms,
     showInstalledOnly,
+    isHiddenCollectionSelected,
   ]);
 
   const bulkMembers = useMemo(() => {
@@ -1232,8 +1240,6 @@ export default function Library() {
   // on an empty, signed-out library so a collection can still be created.
   const showControls = true;
   const hasNoFilteredGames = filteredLibrary.length === 0;
-  const isHiddenCollectionSelected =
-    selectedCollectionId === HIDDEN_COLLECTION_ID;
   const isFavoritesCollectionSelected =
     selectedCollectionId === FAVORITES_COLLECTION_ID;
   const shouldShowFavoritesEmptyState =

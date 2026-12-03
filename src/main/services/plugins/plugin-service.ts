@@ -32,6 +32,7 @@ import { PluginHostClient } from "./plugin-host-client.js";
 import { PluginRepositoryService } from "./plugin-repository.js";
 import {
   readTrustedPluginKeys,
+  validateTrustedPluginKey,
   verifyPluginPackage,
 } from "./plugin-signature.js";
 import { PluginStore, computePluginDigest } from "./plugin-store.js";
@@ -145,6 +146,7 @@ export class PluginService {
   private readonly baseDirectory: string;
   private readonly repositories: PluginRepositoryService;
   private hosts = new Map<string, PluginHostClient>();
+  private hostFailureCounts = new Map<string, number>();
   private initialized = false;
 
   constructor(options: PluginServiceOptions = {}) {
@@ -224,6 +226,73 @@ export class PluginService {
     return (await this.store.readRegistry()).allowUnsigned;
   }
 
+  private get trustedKeysPath() {
+    return path.join(this.baseDirectory, "trusted-keys.json");
+  }
+
+  async listTrustedPluginKeys(): Promise<string[]> {
+    const keys = await readTrustedPluginKeys(this.trustedKeysPath);
+    return Object.keys(keys).sort();
+  }
+
+  async addTrustedPluginKey(
+    keyId: string,
+    publicKey: string
+  ): Promise<string[]> {
+    if (
+      typeof keyId !== "string" ||
+      !CREDENTIAL_KEY_PATTERN.test(keyId) ||
+      keyId.length > 120
+    ) {
+      throw new Error("plugin/trusted-key-id-invalid");
+    }
+    const normalized = validateTrustedPluginKey(publicKey);
+    const keys = await readTrustedPluginKeys(this.trustedKeysPath);
+    keys[keyId] = normalized;
+    await this.writeTrustedPluginKeys(keys);
+    return Object.keys(keys).sort();
+  }
+
+  async removeTrustedPluginKey(keyId: string): Promise<string[]> {
+    const keys = await readTrustedPluginKeys(this.trustedKeysPath);
+    if (keys[keyId]) {
+      delete keys[keyId];
+      await this.writeTrustedPluginKeys(keys);
+    }
+
+    // Removing a publisher key revokes it for installed packages too. They stay
+    // on disk so the user can re-trust the key or explicitly uninstall them,
+    // but they must not keep running with revoked authority.
+    const installed = await this.store.list();
+    for (const plugin of installed) {
+      if (
+        plugin.trust === "verified" &&
+        plugin.publisherKeyId === keyId &&
+        plugin.enabled
+      ) {
+        await this.store.setEnabled(plugin.manifest.id, false);
+        this.stopHost(plugin.manifest.id);
+        logger.warn(
+          `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} was removed`
+        );
+      }
+    }
+
+    return Object.keys(keys).sort();
+  }
+
+  private async writeTrustedPluginKeys(
+    keys: Record<string, string>
+  ): Promise<void> {
+    await fsp.mkdir(this.baseDirectory, { recursive: true });
+    const target = this.trustedKeysPath;
+    const temporary = `${target}.${Date.now()}.tmp`;
+    await fsp.writeFile(temporary, `${JSON.stringify(keys, null, 2)}\n`, {
+      mode: 0o600,
+    });
+    await fsp.rename(temporary, target);
+  }
+
   async setAllowUnsigned(value: boolean) {
     await this.store.setAllowUnsigned(value);
   }
@@ -285,8 +354,9 @@ export class PluginService {
         path.join(this.baseDirectory, "trusted-keys.json")
       );
       let trust: InstalledPlugin["trust"] = "unsigned";
+      let publisherKeyId: string | null = null;
       try {
-        ({ trust } = await verifyPluginPackage(
+        ({ trust, keyId: publisherKeyId } = await verifyPluginPackage(
           sourceDirectory,
           digest,
           trustedKeys
@@ -302,9 +372,22 @@ export class PluginService {
       if (trust === "unsigned" && !(await this.isUnsignedAllowed())) {
         throw new Error("plugin/unsigned-not-allowed");
       }
+      if (trust !== "verified") publisherKeyId = null;
+
+      // A verified publisher owns its plugin id. A different key must not be
+      // able to take over an existing install through an update or a repository
+      // change; removing and reinstalling is the explicit escape hatch.
+      const existing = await this.store.get(manifest.id);
+      if (
+        existing?.publisherKeyId &&
+        existing.publisherKeyId !== publisherKeyId
+      ) {
+        throw new Error("plugin/publisher-mismatch");
+      }
 
       const installed = await this.store.installFromDirectory(sourceDirectory, {
         trust,
+        publisherKeyId,
       });
       // The package files were replaced. Never let the next import reuse a
       // host that still has the old code and manifest permissions in memory.
@@ -366,13 +449,15 @@ export class PluginService {
   async installFromRepository(
     repositoryUrl: string,
     pluginId: string,
-    approvedPermissions: readonly string[]
+    approvedPermissions: readonly string[],
+    approvedEntry: { version: string; sha256: string }
   ): Promise<InstalledPlugin> {
     await this.initialize();
     return this.repositories.install(
       repositoryUrl,
       pluginId,
-      approvedPermissions
+      approvedPermissions,
+      approvedEntry
     );
   }
 
@@ -407,7 +492,14 @@ export class PluginService {
     }
 
     const host = this.getHost(plugin);
-    const rawGames = await host.enumerate(providerId);
+    let rawGames: unknown;
+    try {
+      rawGames = await host.enumerate(providerId);
+      this.hostFailureCounts.delete(pluginId);
+    } catch (error) {
+      await this.recordHostFailure(pluginId, error);
+      throw error;
+    }
     const games = validateProviderGames(rawGames, provider.shop);
     const existing = (await gamesSublevel.iterator().all()) as Array<
       [string, Game]
@@ -430,6 +522,32 @@ export class PluginService {
       pluginId,
       ...result,
     };
+  }
+
+  /**
+   * A plugin that repeatedly crashes, hangs or fails to start is moved to
+   * safe mode by disabling it instead of letting every import spawn a broken
+   * process again. Data stays intact; the user can re-enable after an update.
+   */
+  private async recordHostFailure(pluginId: string, error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (
+      !/plugin\/(host-exited|host-start-timeout|host-fatal|enumerate-timeout)/.test(
+        message
+      )
+    ) {
+      return;
+    }
+    const failures = (this.hostFailureCounts.get(pluginId) ?? 0) + 1;
+    this.hostFailureCounts.set(pluginId, failures);
+    if (failures < 3) return;
+
+    this.hostFailureCounts.delete(pluginId);
+    this.stopHost(pluginId);
+    await this.store.setEnabled(pluginId, false).catch(() => {});
+    logger.warn(
+      `[plugins] ${pluginId} was disabled after ${failures} consecutive host failures (${message})`
+    );
   }
 
   private getHost(plugin: InstalledPlugin): PluginHostClient {

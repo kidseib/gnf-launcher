@@ -89,6 +89,25 @@
     margin-top: -8px;
   }
 
+  &__suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid rgba(120, 190, 255, 0.3);
+    border-radius: 8px;
+    background: rgba(120, 190, 255, 0.06);
+
+    small {
+      color: var(--text-secondary-color, #a0a0a0);
+      line-height: 1.5;
+    }
+
+    .save-sync__path-actions {
+      margin-top: 6px;
+    }
+  }
+
   &__warning,
   &__error {
     display: flex;

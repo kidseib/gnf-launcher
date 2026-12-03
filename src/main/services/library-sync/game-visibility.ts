@@ -1,12 +1,30 @@
 import type { Game, GameShop } from "@types";
+import {
+  getLocalVisibilityField,
+  isLocalOnlyLibraryShop,
+} from "../../../shared/library-visibility.js";
+
+export { isLocalOnlyLibraryShop };
 
 /**
- * Local providers are owned by this installation, not by a Hydra account.
- * Their library preferences must work signed out and must never be sent to the
- * profile API (which does not know these games and would reject the request).
+ * Applies a menu action to a local record. For local-only providers the
+ * profile-facing "hide" action means hiding the game in this library, because
+ * these games have no profile entry to hide.
  */
-export const isLocalOnlyLibraryShop = (shop: GameShop): boolean =>
-  shop === "itch" || shop === "custom" || shop === "launchbox";
+export const resolveLocalVisibilityChange = (
+  game: Pick<Game, "isHiddenFromOthers" | "isConcealed">,
+  shop: GameShop,
+  field: "isHiddenFromOthers" | "isConcealed",
+  value: boolean
+): { isHiddenFromOthers: boolean; isConcealed: boolean } => {
+  const localField = getLocalVisibilityField(shop, field);
+  const next = {
+    isHiddenFromOthers: Boolean(game.isHiddenFromOthers),
+    isConcealed: Boolean(game.isConcealed),
+  };
+  next[localField] = value;
+  return next;
+};
 
 /** Official stores mirror visibility/favourites/pins through the account. */
 export const shouldSyncLibraryPreferenceToAccount = (

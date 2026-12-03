@@ -35,6 +35,21 @@ const describeError = (error: unknown) => {
   if (message.includes("plugin/secure-storage-unavailable")) {
     return "The operating system credential store is unavailable, so this plugin cannot store credentials securely.";
   }
+  if (message.includes("plugin/trusted-key-not-ed25519")) {
+    return "Only Ed25519 public keys can be trusted for plugin packages.";
+  }
+  if (
+    message.includes("plugin/trusted-key-invalid") ||
+    message.includes("plugin/trusted-key-id-invalid")
+  ) {
+    return "Enter a key ID and a PEM-encoded Ed25519 public key.";
+  }
+  if (message.includes("plugin/publisher-mismatch")) {
+    return "This plugin was signed by a different publisher key. Remove the installed plugin before installing this package.";
+  }
+  if (message.includes("plugin/repository-approval-stale")) {
+    return "This repository changed the plugin after you reviewed it. Nothing was installed; review the new version and try again.";
+  }
   if (message.includes("plugin/repository-integrity-mismatch")) {
     return "The downloaded package does not match the repository hash. Nothing was installed.";
   }
@@ -192,19 +207,24 @@ export function SettingsPlugins() {
   } | null>(null);
   const [permissionsApproved, setPermissionsApproved] = useState(false);
   const [catalogInstalling, setCatalogInstalling] = useState(false);
+  const [trustedKeys, setTrustedKeys] = useState<string[]>([]);
+  const [trustedKeyId, setTrustedKeyId] = useState("");
+  const [trustedPublicKey, setTrustedPublicKey] = useState("");
+  const [trustedKeyBusy, setTrustedKeyBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [installed, unsignedSetting, repositorySources] = await Promise.all(
-        [
+      const [installed, unsignedSetting, repositorySources, publisherKeys] =
+        await Promise.all([
           window.electron.getPlugins(),
           window.electron.getPluginUnsignedSetting(),
           window.electron.getPluginRepositories(),
-        ]
-      );
+          window.electron.getTrustedPluginKeys(),
+        ]);
       setPlugins(installed);
       setAllowUnsigned(unsignedSetting);
       setRepositories(repositorySources);
+      setTrustedKeys(publisherKeys);
       setError(null);
     } catch (loadError) {
       setError(describeError(loadError));
@@ -255,6 +275,40 @@ export function SettingsPlugins() {
     }
   };
 
+  const addTrustedKey = async () => {
+    setTrustedKeyBusy(true);
+    setError(null);
+    try {
+      setTrustedKeys(
+        await window.electron.addTrustedPluginKey(
+          trustedKeyId.trim(),
+          trustedPublicKey
+        )
+      );
+      setTrustedKeyId("");
+      setTrustedPublicKey("");
+    } catch (keyError) {
+      setError(describeError(keyError));
+    } finally {
+      setTrustedKeyBusy(false);
+    }
+  };
+
+  const removeTrustedKey = async (keyId: string) => {
+    setTrustedKeyBusy(true);
+    setError(null);
+    try {
+      setTrustedKeys(await window.electron.removeTrustedPluginKey(keyId));
+      // Revoking a key disables every installed package it signed. Refresh the
+      // cards so the change is visible immediately.
+      await load();
+    } catch (keyError) {
+      setError(describeError(keyError));
+    } finally {
+      setTrustedKeyBusy(false);
+    }
+  };
+
   const refreshRepositories = async () => {
     setRepositoryBusy(true);
     setError(null);
@@ -297,7 +351,9 @@ export function SettingsPlugins() {
       const installed = await window.electron.installPluginFromRepository(
         source.url,
         entry.id,
-        entry.permissions
+        entry.permissions,
+        entry.version,
+        entry.sha256
       );
       showSuccessToast(
         `${installed.manifest.name} ${installed.manifest.version} installed`
@@ -469,6 +525,62 @@ export function SettingsPlugins() {
             Add repository
           </button>
         </div>
+
+        <details className="settings-plugins__trusted-keys">
+          <summary>Trusted publisher keys ({trustedKeys.length})</summary>
+          <p>
+            Repository packages must be signed by a key you trust. Add the
+            public key a publisher gives you; private keys never belong here.
+          </p>
+          {trustedKeys.length > 0 && (
+            <ul>
+              {trustedKeys.map((keyId) => (
+                <li key={keyId}>
+                  <code>{keyId}</code>
+                  <button
+                    type="button"
+                    className="settings-plugins__icon-button"
+                    title="Remove trusted key"
+                    disabled={trustedKeyBusy}
+                    onClick={() => void removeTrustedKey(keyId)}
+                  >
+                    <TrashIcon size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="settings-plugins__trusted-key-form">
+            <input
+              type="text"
+              value={trustedKeyId}
+              placeholder="org.example.key"
+              aria-label="Publisher key ID"
+              disabled={trustedKeyBusy}
+              onChange={(event) => setTrustedKeyId(event.target.value)}
+            />
+            <textarea
+              value={trustedPublicKey}
+              rows={4}
+              placeholder="-----BEGIN PUBLIC KEY-----\n..."
+              aria-label="Publisher Ed25519 public key"
+              disabled={trustedKeyBusy}
+              onChange={(event) => setTrustedPublicKey(event.target.value)}
+            />
+            <button
+              type="button"
+              className="settings-plugins__button settings-plugins__button--secondary"
+              disabled={
+                trustedKeyBusy ||
+                trustedKeyId.trim().length === 0 ||
+                trustedPublicKey.trim().length === 0
+              }
+              onClick={() => void addTrustedKey()}
+            >
+              Add trusted key
+            </button>
+          </div>
+        </details>
 
         {repositories.length === 0 ? (
           <p className="settings-plugins__repository-empty">

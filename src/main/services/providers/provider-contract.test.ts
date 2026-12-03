@@ -66,6 +66,9 @@ test("an import merges with an existing game instead of duplicating it", () => {
     title: "Old title",
     playTimeInMilliseconds: 5_000,
     favorite: true,
+    isHiddenFromOthers: true,
+    isConcealed: true,
+    collectionIds: ["collection-a"],
   });
 
   const plan = planProviderImport(
@@ -93,6 +96,9 @@ test("an import merges with an existing game instead of duplicating it", () => {
   assert.equal(merged.executablePath, "/games/overland/Overland.exe");
   assert.equal(merged.playTimeInMilliseconds, 5_000);
   assert.equal(merged.favorite, true);
+  assert.equal(merged.isHiddenFromOthers, true);
+  assert.equal(merged.isConcealed, true);
+  assert.deepEqual(merged.collectionIds, ["collection-a"]);
   assert.equal(merged.shop, "itch");
   assert.equal(merged.objectId, "123");
 });

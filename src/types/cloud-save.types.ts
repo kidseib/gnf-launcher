@@ -395,10 +395,28 @@ export interface FreeSaveSyncBackup {
   platform: string;
 }
 
+export type FreeSaveSyncFolderProvider =
+  | "google-drive"
+  | "onedrive"
+  | "dropbox"
+  | "icloud"
+  | "syncthing";
+
+export interface FreeSaveSyncFolderSuggestion {
+  id: string;
+  provider: FreeSaveSyncFolderProvider;
+  label: string;
+  path: string;
+}
+
 export interface FreeSaveSyncOverview {
   folderPath: string | null;
   folderConfigured: boolean;
   folderAvailable: boolean;
+  /** Locally synchronized cloud folders that can be selected in one click. */
+  folderSuggestions: FreeSaveSyncFolderSuggestion[];
+  /** Detected provider of the selected folder, when it is a known sync folder. */
+  folderProvider: FreeSaveSyncFolderProvider | null;
   enabled: boolean;
   /** Human/name key used by Ludusavi for automatic manifest lookup. */
   ludusaviName: string;

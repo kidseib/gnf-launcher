@@ -214,6 +214,8 @@ async function fixture(
     getRemoveFilesTarget,
     isSameRemoveFilesTarget,
     isValidSteamAppId,
+    isLocalOnlyLibraryShop: (shop: string) =>
+      shop === "itch" || shop === "custom" || shop === "launchbox",
   };
   const presentation = loadModule(
     "src/renderer/src/hooks/use-library-game-presentation.ts",

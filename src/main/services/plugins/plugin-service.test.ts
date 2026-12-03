@@ -15,6 +15,7 @@ import type { InstalledPlugin } from "../../../shared/plugins/types.js";
 import { PluginRepositoryService } from "./plugin-repository.ts";
 import {
   readTrustedPluginKeys,
+  validateTrustedPluginKey,
   verifyPluginPackage,
 } from "./plugin-signature.ts";
 import {
@@ -40,6 +41,9 @@ interface PluginServiceLike {
   ): Promise<InstalledPlugin>;
   setAllowUnsigned(value: boolean): Promise<void>;
   setEnabled(pluginId: string, enabled: boolean): Promise<void>;
+  listTrustedPluginKeys(): Promise<string[]>;
+  addTrustedPluginKey(keyId: string, publicKey: string): Promise<string[]>;
+  removeTrustedPluginKey(keyId: string): Promise<string[]>;
   uninstall(pluginId: string): Promise<void>;
   rollback(pluginId: string): Promise<InstalledPlugin>;
   list(): Promise<InstalledPlugin[]>;
@@ -136,6 +140,7 @@ const loadPluginService = (): new (options: {
     },
     "./plugin-signature.js": {
       readTrustedPluginKeys,
+      validateTrustedPluginKey,
       verifyPluginPackage,
     },
     "./plugin-repository.js": { PluginRepositoryService },
@@ -204,7 +209,8 @@ const createSignedArchive = async (
   root: string,
   version: string,
   privateKey: ReturnType<typeof generateKeyPairSync>["privateKey"],
-  signed = true
+  signed = true,
+  keyId = "repository-test"
 ) => {
   const directory = await fsp.mkdtemp(path.join(root, "repository-package-"));
   await fsp.writeFile(
@@ -221,7 +227,7 @@ const createSignedArchive = async (
       path.join(directory, "signature.json"),
       JSON.stringify({
         algorithm: "ed25519",
-        keyId: "repository-test",
+        keyId,
         signature: sign(null, Buffer.from(digest, "hex"), privateKey).toString(
           "base64"
         ),
@@ -276,14 +282,6 @@ test("installs from a real HTTP repository with approval, update rollback and cl
   try {
     const { publicKey, privateKey } = generateKeyPairSync("ed25519");
     await fsp.mkdir(storeDirectory, { recursive: true });
-    await fsp.writeFile(
-      path.join(storeDirectory, "trusted-keys.json"),
-      JSON.stringify({
-        "repository-test": publicKey
-          .export({ type: "spki", format: "pem" })
-          .toString(),
-      })
-    );
 
     await new Promise<void>((resolve) =>
       server.listen(0, "127.0.0.1", resolve)
@@ -307,6 +305,25 @@ test("installs from a real HTTP repository with approval, update rollback and cl
       store,
     });
     await service.setAllowUnsigned(true);
+    await service.addTrustedPluginKey(
+      "repository-test",
+      publicKey.export({ type: "spki", format: "pem" }).toString()
+    );
+    assert.deepEqual(await service.listTrustedPluginKeys(), [
+      "repository-test",
+    ]);
+    await assert.rejects(
+      service.addTrustedPluginKey(
+        "not-ed25519",
+        generateKeyPairSync("rsa", { modulusLength: 2048 })
+          .publicKey.export({
+            type: "spki",
+            format: "pem",
+          })
+          .toString()
+      ),
+      /plugin\/trusted-key-not-ed25519/
+    );
 
     const repositories = new PluginRepositoryService({
       baseDirectory: path.join(root, "repositories"),
@@ -355,16 +372,22 @@ test("installs from a real HTTP repository with approval, update rollback and cl
     );
 
     await assert.rejects(
-      repositories.install(repositoryUrl, "org.example.provider", []),
+      repositories.install(repositoryUrl, "org.example.provider", [], {
+        version: "1.0.0",
+        sha256: pkg1.sha256,
+      }),
       /plugin\/repository-permissions-not-approved/
     );
     assert.equal((await service.list()).length, 0);
 
     index.plugins = [entry({ sha256: "0".repeat(64) })];
     await assert.rejects(
-      repositories.install(repositoryUrl, "org.example.provider", [
-        "library:import:custom",
-      ]),
+      repositories.install(
+        repositoryUrl,
+        "org.example.provider",
+        ["library:import:custom"],
+        { version: "1.0.0", sha256: "0".repeat(64) }
+      ),
       /plugin\/repository-integrity-mismatch/
     );
     assert.equal((await service.list()).length, 0);
@@ -373,9 +396,12 @@ test("installs from a real HTTP repository with approval, update rollback and cl
       entry({ minHydraVersion: "9.0.0", maxHydraVersion: "9.5.0" }),
     ];
     await assert.rejects(
-      repositories.install(repositoryUrl, "org.example.provider", [
-        "library:import:custom",
-      ]),
+      repositories.install(
+        repositoryUrl,
+        "org.example.provider",
+        ["library:import:custom"],
+        { version: "1.0.0", sha256: pkg1.sha256 }
+      ),
       /plugin\/repository-incompatible-hydra/
     );
     assert.equal((await service.list()).length, 0);
@@ -394,9 +420,12 @@ test("installs from a real HTTP repository with approval, update rollback and cl
       }),
     ];
     await assert.rejects(
-      repositories.install(repositoryUrl, "org.example.provider", [
-        "library:import:custom",
-      ]),
+      repositories.install(
+        repositoryUrl,
+        "org.example.provider",
+        ["library:import:custom"],
+        { version: "1.0.0", sha256: unsigned.sha256 }
+      ),
       /plugin\/repository-signature-required/
     );
     assert.equal((await service.list()).length, 0);
@@ -405,10 +434,12 @@ test("installs from a real HTTP repository with approval, update rollback and cl
     const installed = await repositories.install(
       repositoryUrl,
       "org.example.provider",
-      ["library:import:custom"]
+      ["library:import:custom"],
+      { version: "1.0.0", sha256: pkg1.sha256 }
     );
     assert.equal(installed.manifest.version, "1.0.0");
     assert.equal(installed.trust, "verified");
+    assert.equal(installed.publisherKeyId, "repository-test");
 
     const pkg2 = await createSignedArchive(root, "1.1.0", privateKey);
     packages.set("/example-signed-1.1.0.hydraplugin", pkg2.bytes);
@@ -420,10 +451,22 @@ test("installs from a real HTTP repository with approval, update rollback and cl
         changelog: "Second release",
       }),
     ];
+    await assert.rejects(
+      repositories.install(
+        repositoryUrl,
+        "org.example.provider",
+        ["library:import:custom"],
+        { version: "1.0.0", sha256: pkg1.sha256 }
+      ),
+      /plugin\/repository-approval-stale/
+    );
+    assert.equal((await service.list())[0]?.manifest.version, "1.0.0");
+
     const updated = await repositories.install(
       repositoryUrl,
       "org.example.provider",
-      ["library:import:custom"]
+      ["library:import:custom"],
+      { version: "1.1.0", sha256: pkg2.sha256 }
     );
     assert.equal(updated.manifest.version, "1.1.0");
     assert.equal(updated.canRollback, true);
@@ -442,9 +485,12 @@ test("installs from a real HTTP repository with approval, update rollback and cl
     ];
     failNextRegistryWrite = true;
     await assert.rejects(
-      repositories.install(repositoryUrl, "org.example.provider", [
-        "library:import:custom",
-      ]),
+      repositories.install(
+        repositoryUrl,
+        "org.example.provider",
+        ["library:import:custom"],
+        { version: "1.2.0", sha256: pkg3.sha256 }
+      ),
       /injected-registry-write-failure/
     );
     const afterFailedUpdate = await service.list();
@@ -452,8 +498,36 @@ test("installs from a real HTTP repository with approval, update rollback and cl
     assert.equal(afterFailedUpdate[0]?.manifest.version, "1.0.0");
     assert.equal(afterFailedUpdate[0]?.error, null);
 
+    const secondPublisher = generateKeyPairSync("ed25519");
+    await service.addTrustedPluginKey(
+      "publisher-two",
+      secondPublisher.publicKey
+        .export({ type: "spki", format: "pem" })
+        .toString()
+    );
+    const otherPublisherPackage = await createSignedArchive(
+      root,
+      "1.3.0",
+      secondPublisher.privateKey,
+      true,
+      "publisher-two"
+    );
+    await assert.rejects(
+      service.installFromPath(otherPublisherPackage.archive, {
+        requireVerified: true,
+      }),
+      /plugin\/publisher-mismatch/
+    );
+    assert.equal((await service.list())[0]?.manifest.version, "1.0.0");
+
     await service.setEnabled("org.example.provider", false);
     assert.equal((await service.list())[0]?.enabled, false);
+
+    await service.setEnabled("org.example.provider", true);
+    await service.removeTrustedPluginKey("repository-test");
+    const revoked = (await service.list())[0];
+    assert.equal(revoked?.enabled, false);
+    assert.equal(revoked?.publisherKeyId, "repository-test");
 
     const dataDirectory = path.join(storeDirectory, "data");
     await fsp.mkdir(dataDirectory, { recursive: true });

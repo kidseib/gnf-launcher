@@ -5,6 +5,7 @@ import {
   applyLibraryGroupAction,
   getRemoveFilesTarget,
   isLibraryGameDownloading,
+  isLocalOnlyLibraryShop,
   type RemoveFilesTarget,
 } from "@shared";
 import {
@@ -78,6 +79,12 @@ export function GameContextMenu({
   const { showSuccessToast, showErrorToast } = useToast();
   const group = useLibraryGamePresentation(game);
   const preferenceGame = group ?? game;
+  const isLocalOnlyGame = isLocalOnlyLibraryShop(preferenceGame.shop);
+  // Local-only games have no profile entry to hide. Their single hide action is
+  // the local concealed flag, so the menu never offers a no-op duplicate.
+  const hideField = isLocalOnlyGame
+    ? ("isConcealed" as const)
+    : ("isHiddenFromOthers" as const);
   const { library, updateLibrary } = useLibrary();
   const [searchParams] = useSearchParams();
   const [showConfirmRemoveLibrary, setShowConfirmRemoveLibrary] =
@@ -443,27 +450,31 @@ export function GameContextMenu({
         },
         {
           id: "hide-game",
-          label: visibility.isHiddenFromOthers
-            ? t("unhide_game")
-            : t("hide_game"),
+          label: visibility[hideField] ? t("unhide_game") : t("hide_game"),
           icon: <EyeClosedIcon size={16} />,
           onClick: () =>
-            void handleVisibilityChange(
-              "isHiddenFromOthers",
-              !visibility.isHiddenFromOthers
-            ),
+            void handleVisibilityChange(hideField, !visibility[hideField]),
           closeOnClick: false,
           disabled: isDeleting || isVisibilityPending,
         },
-        {
-          id: "conceal-game",
-          label: visibility.isConcealed ? t("reveal_game") : t("conceal_game"),
-          icon: <LockIcon size={16} />,
-          onClick: () =>
-            void handleVisibilityChange("isConcealed", !visibility.isConcealed),
-          closeOnClick: false,
-          disabled: isDeleting || isVisibilityPending,
-        },
+        ...(isLocalOnlyGame
+          ? []
+          : [
+              {
+                id: "conceal-game",
+                label: visibility.isConcealed
+                  ? t("reveal_game")
+                  : t("conceal_game"),
+                icon: <LockIcon size={16} />,
+                onClick: () =>
+                  void handleVisibilityChange(
+                    "isConcealed",
+                    !visibility.isConcealed
+                  ),
+                closeOnClick: false,
+                disabled: isDeleting || isVisibilityPending,
+              },
+            ]),
         ...(hasPs4GameFolder
           ? [
               {

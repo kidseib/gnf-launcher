@@ -137,7 +137,10 @@ export class PluginStore {
 
   async setAllowUnsigned(allowUnsigned: boolean) {
     const registry = await this.readRegistry();
-    await writeRegistry(this.baseDirectory, { ...registry, allowUnsigned });
+    await this.registryWriter(this.baseDirectory, {
+      ...registry,
+      allowUnsigned,
+    });
   }
 
   async readManifest(directory: string): Promise<PluginManifest> {
@@ -155,7 +158,11 @@ export class PluginStore {
    */
   async installFromDirectory(
     sourceDirectory: string,
-    options: { now?: Date; trust?: InstalledPlugin["trust"] } = {}
+    options: {
+      now?: Date;
+      trust?: InstalledPlugin["trust"];
+      publisherKeyId?: string | null;
+    } = {}
   ): Promise<InstalledPlugin> {
     const manifest = await this.readManifest(sourceDirectory);
     const entryPath = path.join(sourceDirectory, manifest.entry);
@@ -192,6 +199,10 @@ export class PluginStore {
     const now = (options.now ?? new Date()).toISOString();
     const installedAt = existing?.installedAt ?? now;
     const trust = options.trust ?? existing?.trust ?? "unsigned";
+    const publisherKeyId =
+      options.publisherKeyId !== undefined
+        ? options.publisherKeyId
+        : (existing?.publisherKeyId ?? null);
     const nextRegistry: PluginRegistryState = {
       ...registry,
       plugins: {
@@ -202,6 +213,7 @@ export class PluginStore {
           digest,
           installedAt,
           updatedAt: now,
+          publisherKeyId,
         },
       },
     };
@@ -267,6 +279,7 @@ export class PluginStore {
           updatedAt: state.updatedAt,
           directory,
           error: error instanceof Error ? error.message : String(error),
+          publisherKeyId: state.publisherKeyId ?? null,
           canRollback: fs.existsSync(path.join(this.rollbackRoot, id)),
           activeProviders: [],
         });
@@ -288,7 +301,7 @@ export class PluginStore {
     const registry = await this.readRegistry();
     const existing = registry.plugins[id];
     if (!existing) throw new Error("plugin/not-installed");
-    await writeRegistry(this.baseDirectory, {
+    await this.registryWriter(this.baseDirectory, {
       ...registry,
       plugins: {
         ...registry.plugins,
@@ -307,7 +320,7 @@ export class PluginStore {
     });
     const nextPlugins = { ...registry.plugins };
     delete nextPlugins[id];
-    await writeRegistry(this.baseDirectory, {
+    await this.registryWriter(this.baseDirectory, {
       ...registry,
       plugins: nextPlugins,
     });
@@ -322,29 +335,55 @@ export class PluginStore {
     if (!fs.existsSync(previous)) throw new Error("plugin/no-rollback");
 
     const retired = path.join(this.stagingRoot, `${id}-${randomUUID()}`);
-    await fsp.mkdir(this.stagingRoot, { recursive: true });
-    if (fs.existsSync(current)) await fsp.rename(current, retired);
-    await fsp.rename(previous, current);
-    const manifest = await this.readManifest(current);
-    const digest = await computePluginDigest(current);
+    let movedCurrent = false;
+    let restoredPrevious = false;
+    let manifest: PluginManifest;
+    let digest: string;
+    const updatedAt = new Date().toISOString();
+    try {
+      await fsp.mkdir(this.stagingRoot, { recursive: true });
+      if (fs.existsSync(current)) {
+        await fsp.rename(current, retired);
+        movedCurrent = true;
+      }
+      await fsp.rename(previous, current);
+      restoredPrevious = true;
+      manifest = await this.readManifest(current);
+      digest = await computePluginDigest(current);
 
-    await writeRegistry(this.baseDirectory, {
-      ...registry,
-      plugins: {
-        ...registry.plugins,
-        [id]: {
-          ...state,
-          digest,
-          updatedAt: new Date().toISOString(),
-          enabled: true,
+      await this.registryWriter(this.baseDirectory, {
+        ...registry,
+        plugins: {
+          ...registry.plugins,
+          [id]: {
+            ...state,
+            digest,
+            updatedAt,
+            enabled: true,
+          },
         },
-      },
-    });
+      });
+    } catch (error) {
+      // A failed registry write must leave both versions exactly where they
+      // were: the current package stays installed and the rollback copy is
+      // still available for a later attempt.
+      if (restoredPrevious) {
+        await fsp.rename(current, previous).catch(async () => {
+          await fsp
+            .rm(current, { recursive: true, force: true })
+            .catch(() => {});
+        });
+      }
+      if (movedCurrent && fs.existsSync(retired)) {
+        await fsp.rename(retired, current).catch(() => {});
+      }
+      throw error;
+    }
     await fsp.rm(retired, { recursive: true, force: true }).catch(() => {});
 
     return this.toInstalledPlugin(
       manifest,
-      { ...state, digest, updatedAt: new Date().toISOString(), enabled: true },
+      { ...state, digest, updatedAt, enabled: true },
       current
     );
   }
@@ -368,6 +407,7 @@ export class PluginStore {
       updatedAt: state.updatedAt,
       directory,
       error: null,
+      publisherKeyId: state.publisherKeyId ?? null,
       canRollback: fs.existsSync(path.join(this.rollbackRoot, manifest.id)),
       activeProviders: [],
     };

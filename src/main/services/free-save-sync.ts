@@ -19,6 +19,10 @@ import {
   resolveFreeSaveSyncLudusaviTarget,
   validateBackupId,
 } from "./free-save-sync-layout";
+import {
+  discoverFreeSaveSyncFolders,
+  findFolderSuggestionProvider,
+} from "./free-save-sync-folders";
 import type {
   FreeSaveSyncBackup,
   FreeSaveSyncOverview,
@@ -264,11 +268,21 @@ const getOverview = async (
   const backups = folder ? await listBackups(folder, shop, objectId) : [];
   const source = game ? await resolveSaveSource(game) : null;
   const ludusaviName = game ? getFreeSaveSyncLudusaviName(game) : objectId;
+  const folderSuggestions = discoverFreeSaveSyncFolders({
+    platform: process.platform,
+    homeDir: os.homedir(),
+    env: process.env,
+  });
 
   return {
     folderPath: folder,
     folderConfigured: Boolean(selectedFolder),
     folderAvailable: isFreeSaveSyncFolderAvailable(selectedFolder),
+    folderSuggestions,
+    folderProvider: findFolderSuggestionProvider(
+      folderSuggestions,
+      selectedFolder
+    ),
     enabled: game?.freeSaveSyncEnabled === true,
     ludusaviName,
     customSavePath: source?.customSavePath ?? null,
@@ -293,6 +307,17 @@ const selectFolder = async (rawFolderPath: string): Promise<void> => {
     { ...preferences, saveSyncFolderPath: resolved },
     { valueEncoding: "json" }
   );
+};
+
+const selectSuggestedFolder = async (suggestionId: string): Promise<void> => {
+  const suggestions = discoverFreeSaveSyncFolders({
+    platform: process.platform,
+    homeDir: os.homedir(),
+    env: process.env,
+  });
+  const suggestion = suggestions.find((entry) => entry.id === suggestionId);
+  if (!suggestion) throw new Error("save-sync/suggestion-not-found");
+  await selectFolder(suggestion.path);
 };
 
 const setCustomSavePath = async (
@@ -355,6 +380,7 @@ export const runFreeSaveSyncOnGameClose = async (game: {
 export const FreeSaveSync = {
   getOverview,
   selectFolder,
+  selectSuggestedFolder,
   setCustomSavePath,
   setEnabled,
   createBackup,

@@ -220,6 +220,17 @@ contextBridge.exposeInMainWorld("electron", {
       shop,
       objectId
     ) as Promise<FreeSaveSyncOverview>,
+  selectFreeSaveSyncSuggestedFolder: (
+    shop: GameShop,
+    objectId: string,
+    suggestionId: string
+  ) =>
+    ipcRenderer.invoke(
+      "selectFreeSaveSyncSuggestedFolder",
+      shop,
+      objectId,
+      suggestionId
+    ) as Promise<FreeSaveSyncOverview>,
   selectFreeSaveSyncSavePath: (
     shop: GameShop,
     objectId: string,
@@ -1216,6 +1227,14 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("openItchGame", objectId),
   getPlugins: () =>
     ipcRenderer.invoke("getPlugins") as Promise<InstalledPlugin[]>,
+  getTrustedPluginKeys: () =>
+    ipcRenderer.invoke("getTrustedPluginKeys") as Promise<string[]>,
+  addTrustedPluginKey: (keyId: string, publicKey: string) =>
+    ipcRenderer.invoke("addTrustedPluginKey", keyId, publicKey) as Promise<
+      string[]
+    >,
+  removeTrustedPluginKey: (keyId: string) =>
+    ipcRenderer.invoke("removeTrustedPluginKey", keyId) as Promise<string[]>,
   getPluginRepositories: () =>
     ipcRenderer.invoke("getPluginRepositories") as Promise<
       PluginRepositorySource[]
@@ -1235,13 +1254,17 @@ contextBridge.exposeInMainWorld("electron", {
   installPluginFromRepository: (
     repositoryUrl: string,
     pluginId: string,
-    approvedPermissions: string[]
+    approvedPermissions: string[],
+    approvedVersion: string,
+    approvedSha256: string
   ) =>
     ipcRenderer.invoke(
       "installPluginFromRepository",
       repositoryUrl,
       pluginId,
-      approvedPermissions
+      approvedPermissions,
+      approvedVersion,
+      approvedSha256
     ) as Promise<InstalledPlugin>,
   getPluginUnsignedSetting: () =>
     ipcRenderer.invoke("getPluginUnsignedSetting") as Promise<boolean>,

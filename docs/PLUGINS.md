@@ -144,8 +144,10 @@ export HYDRA_PLUGIN_PRIVATE_KEY=/secure/path/plugin-private-key.pem
 node scripts/sign-plugin.mjs path/to/plugin org.example.key
 ```
 
-The tool writes `signature.json` and prints the public key. Put that public key
-in the user's trusted-key file, keyed by the same `keyId`:
+The tool writes `signature.json` and prints the public key. In Hydra, open
+**Settings → Plugins → Trusted publisher keys**, enter the same `keyId` and
+paste the PEM public key. The manual file below is an equivalent fallback for
+headless setups:
 
 ```text
 <userData>/plugins/trusted-keys.json
@@ -164,10 +166,16 @@ in the user's trusted-key file, keyed by the same `keyId`:
 }
 ```
 
-- A trusted, valid signature marks the plugin **verified**.
+- A trusted, valid signature marks the plugin **verified** and binds the
+  plugin id to that publisher key. A later update signed by a different key is
+  refused with `publisher-mismatch`; remove the plugin first to change
+  publishers deliberately.
 - A signature from an unknown key is treated as unsigned.
 - A malformed or tampered signature is an error and the package is not
   installed.
+- Removing a trusted key revokes it for installed packages. Verified plugins
+  signed by that key are disabled (files, settings and saves are retained) so
+  they cannot keep running with revoked authority.
 - Unsigned packages can only be installed while **Allow unsigned plugins** is
   enabled. Keep that off except for development or packages you fully trust.
 
@@ -218,6 +226,10 @@ downloads must use HTTPS. URLs containing credentials are rejected.
 - Before an install starts, the Plugins page shows the full permission list.
   Approval applies to that exact set. Nothing is downloaded or written until
   the user approves.
+- Approval also pins the exact catalogue `version` and `sha256`. If the
+  repository changes either before the install starts, Hydra refuses with
+  `repository-approval-stale` instead of installing bytes the user did not
+  review.
 - A failure during index fetch, hash verification, signature verification,
   manifest comparison or installation leaves no half-installed plugin.
 - Removing a repository removes its catalogue and index cache. Installed
@@ -242,6 +254,9 @@ index template and publishing steps.
   the next import.
 - A failed or incompatible SDK package leaves the installed version untouched.
 - Installer staging directories left by a crash are cleaned at startup.
+- Safe mode: three consecutive host failures (crash, start timeout or import
+  timeout) disable the plugin automatically and stop its process. The card
+  shows it disabled; re-enable it after installing a fixed version.
 
 ## Isolation and limitations
 
@@ -262,9 +277,11 @@ signature.
 Not yet implemented: background/automatic provider sync, fully custom
 plugin-owned HTML panels, native modules, timers, and plugin-owned
 download/install actions. Declared settings use a schema-driven form, not
-arbitrary plugin HTML. The bundled itch provider is still native; the plugin API
-is ready for the migration but the native path remains the supported one in
-this release.
+arbitrary plugin HTML. Signed repository indexes are not implemented; indexes
+are trusted by their HTTPS origin and explicit addition. There is no online
+revocation list: revocation is local by removing the key. The bundled itch
+provider is still native; the plugin API is ready for the migration but the
+native path remains the supported one in this release.
 
 ## Diagnostics
 
@@ -274,8 +291,11 @@ this release.
 - Repository errors are deliberately specific: `repository-integrity-mismatch`,
   `repository-signature-required`, `repository-incompatible-hydra`,
   `repository-permissions-not-approved`, `repository-manifest-mismatch`,
-  `repository-https-required`, `repository-unreachable` and
-  `repository-fetch-failed` identify the failed gate.
+  `repository-approval-stale`, `repository-https-required`,
+  `repository-unreachable` and `repository-fetch-failed` identify the failed
+  gate. Trusted-key import reports `trusted-key-id-invalid`,
+  `trusted-key-invalid` or `trusted-key-not-ed25519`. Publisher changes report
+  `publisher-mismatch`.
 - Host logs appear in the Hydra main-process log prefixed with `[plugin:<id>]`.
 - A provider that hangs is stopped after 60 seconds and reported as
   `plugin/enumerate-timeout`.

@@ -67,16 +67,26 @@ registerEvent(
 
       logger.error("[itch] import failed", error);
       const message = error instanceof Error ? error.message : "";
-      if (message.startsWith("itch-butler")) {
+      if (message.includes("itch-butler-timeout")) {
         throw new Error(
-          "Could not install the official itch.io Butler automatically. Check your connection and try again."
+          "The itch.io import took too long. Check your connection and try again; large libraries can take a few minutes."
         );
       }
-      if (message.includes("itch-login")) {
-        throw new Error("That itch.io API key was not accepted.");
+      if (
+        message.startsWith("itch-butler") ||
+        /spawn .* ENOENT|ENOENT.*spawn/i.test(message)
+      ) {
+        throw new Error(
+          "Hydra could not set up the official itch.io Butler tool automatically. Check your connection, then retry. If the itch.io app is already installed, make sure it has been launched once."
+        );
+      }
+      if (message.includes("itch-login") || message.includes("401")) {
+        throw new Error(
+          "itch.io rejected that API key. Create a fresh key at itch.io → Settings → API keys, or remove the saved key and paste a new one."
+        );
       }
       throw new Error(
-        "Could not import itch.io games. Check your API key and connection, then try again."
+        "Could not import itch.io games. Check the API key and your connection, then try again."
       );
     } finally {
       activeImport = null;

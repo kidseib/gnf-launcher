@@ -57,6 +57,7 @@ export * from "./controller-support";
 export * from "./recompilations";
 export * from "./artwork-resolver";
 export * from "./library-catalogue";
+export * from "./library-visibility";
 export * from "./finished-download-step";
 export * from "./format-bit-rate";
 export * from "./library-group-actions";

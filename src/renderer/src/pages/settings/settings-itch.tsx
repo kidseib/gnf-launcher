@@ -97,8 +97,19 @@ export function SettingsItch() {
       </p>
       <p>
         Create a key on itch.io under <strong>Settings → API keys</strong>. It
-        is used only for the import you start here.
+        is used only for the import you start here. You do not need to create an
+        itch.io app password or install anything by hand.
       </p>
+      <Button
+        type="button"
+        onClick={() =>
+          void window.electron.openExternal(
+            "https://itch.io/user/settings/api-keys"
+          )
+        }
+      >
+        Open itch.io API keys
+      </Button>
       <form
         onSubmit={(event) => {
           event.preventDefault();

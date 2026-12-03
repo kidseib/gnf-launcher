@@ -5,6 +5,7 @@ import {
   belongsToLibraryCollection,
   isLocalOnlyLibraryShop,
   resetAccountScopedGameState,
+  resolveLocalVisibilityChange,
   shouldSyncLibraryPreferenceToAccount,
 } from "./game-visibility.ts";
 
@@ -58,6 +59,44 @@ describe("account game visibility", () => {
       assert.equal(reset.isConcealed, true, shop);
       assert.equal(reset.isHiddenFromOthers, true, shop);
     }
+  });
+});
+
+describe("local visibility actions", () => {
+  it("hides an imported game in the library when the menu hides it", () => {
+    assert.deepEqual(
+      resolveLocalVisibilityChange(
+        { isHiddenFromOthers: false, isConcealed: false },
+        "itch",
+        "isHiddenFromOthers",
+        true
+      ),
+      { isHiddenFromOthers: false, isConcealed: true }
+    );
+  });
+
+  it("keeps profile hiding separate for official stores", () => {
+    assert.deepEqual(
+      resolveLocalVisibilityChange(
+        { isHiddenFromOthers: false, isConcealed: false },
+        "steam",
+        "isHiddenFromOthers",
+        true
+      ),
+      { isHiddenFromOthers: true, isConcealed: false }
+    );
+  });
+
+  it("conceals and restores local-only games through the same flag", () => {
+    assert.deepEqual(
+      resolveLocalVisibilityChange(
+        { isHiddenFromOthers: false, isConcealed: true },
+        "launchbox",
+        "isConcealed",
+        false
+      ),
+      { isHiddenFromOthers: false, isConcealed: false }
+    );
   });
 });
 

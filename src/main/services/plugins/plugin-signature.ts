@@ -12,6 +12,24 @@ export interface PluginSignatureFile {
 
 export type TrustedPluginKeys = Record<string, string>;
 
+/** Normalizes and validates a publisher public key before it is trusted. */
+export const validateTrustedPluginKey = (publicKey: string): string => {
+  const normalized = publicKey.trim();
+  if (normalized.length === 0 || normalized.length > 4096) {
+    throw new Error("plugin/trusted-key-invalid");
+  }
+  let key: ReturnType<typeof createPublicKey>;
+  try {
+    key = createPublicKey(normalized);
+  } catch {
+    throw new Error("plugin/trusted-key-invalid");
+  }
+  if (key.asymmetricKeyType !== "ed25519") {
+    throw new Error("plugin/trusted-key-not-ed25519");
+  }
+  return normalized;
+};
+
 export const readTrustedPluginKeys = async (
   filePath: string
 ): Promise<TrustedPluginKeys> => {

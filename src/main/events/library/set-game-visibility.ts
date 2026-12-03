@@ -5,6 +5,7 @@ import { createGame } from "@main/services/library-sync";
 import { HydraApi, logger } from "@main/services";
 import {
   resetAccountScopedGameState,
+  resolveLocalVisibilityChange,
   shouldSyncLibraryPreferenceToAccount,
 } from "@main/services/library-sync/game-visibility";
 import type { GameShop } from "@types";
@@ -36,11 +37,7 @@ const setGameVisibility = async (
 
   // Local-first: the library preference is valid even with no network or
   // account. Imported itch/custom/launchbox games are local-only.
-  const local: VisibilityFlags = {
-    isHiddenFromOthers: Boolean(game.isHiddenFromOthers),
-    isConcealed: Boolean(game.isConcealed),
-    [field]: value,
-  };
+  const local = resolveLocalVisibilityChange(game, shop, field, value);
   await updateGameRecord(gameKey, local);
 
   if (!shouldSyncLibraryPreferenceToAccount(shop, HydraApi.isLoggedIn())) {

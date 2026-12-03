@@ -79,6 +79,39 @@ const getPluginRepositories = (event: Electron.IpcMainInvokeEvent) => {
   return pluginService.listRepositories();
 };
 
+const getTrustedPluginKeys = (event: Electron.IpcMainInvokeEvent) => {
+  assertPluginRequest(event);
+  return pluginService.listTrustedPluginKeys();
+};
+
+const addTrustedPluginKey = (
+  event: Electron.IpcMainInvokeEvent,
+  keyId: string,
+  publicKey: string
+) => {
+  assertPluginRequest(event);
+  if (
+    typeof keyId !== "string" ||
+    typeof publicKey !== "string" ||
+    keyId.length > 120 ||
+    publicKey.length > 4096
+  ) {
+    throw new Error("plugin/trusted-key-invalid");
+  }
+  return pluginService.addTrustedPluginKey(keyId, publicKey);
+};
+
+const removeTrustedPluginKey = (
+  event: Electron.IpcMainInvokeEvent,
+  keyId: string
+) => {
+  assertPluginRequest(event);
+  if (typeof keyId !== "string" || keyId.length > 120) {
+    throw new Error("plugin/trusted-key-id-invalid");
+  }
+  return pluginService.removeTrustedPluginKey(keyId);
+};
+
 const addPluginRepository = (
   event: Electron.IpcMainInvokeEvent,
   url: string
@@ -110,7 +143,9 @@ const installPluginFromRepository = async (
   event: Electron.IpcMainInvokeEvent,
   repositoryUrl: string,
   pluginId: string,
-  approvedPermissions: unknown
+  approvedPermissions: unknown,
+  approvedVersion: unknown,
+  approvedSha256: unknown
 ): Promise<InstalledPlugin> => {
   assertPluginRequest(event, pluginId);
   if (typeof repositoryUrl !== "string" || repositoryUrl.length > 2048) {
@@ -123,10 +158,18 @@ const installPluginFromRepository = async (
   ) {
     throw new Error("plugin/repository-permissions-not-approved");
   }
+  if (
+    typeof approvedVersion !== "string" ||
+    typeof approvedSha256 !== "string" ||
+    !/^[a-f0-9]{64}$/.test(approvedSha256)
+  ) {
+    throw new Error("plugin/repository-approval-stale");
+  }
   const plugin = await pluginService.installFromRepository(
     repositoryUrl,
     pluginId,
-    approvedPermissions
+    approvedPermissions,
+    { version: approvedVersion, sha256: approvedSha256 }
   );
   event.sender.send("on-plugins-updated");
   return plugin;
@@ -187,10 +230,25 @@ const importPluginProvider = async (
   ) {
     throw new Error("plugin/provider-not-declared");
   }
-  return pluginService.importProvider(pluginId, providerId);
+  try {
+    return await pluginService.importProvider(pluginId, providerId);
+  } finally {
+    // A repeated host failure may have put the plugin in safe mode. Refresh
+    // the cards so its disabled state is visible without reopening Settings.
+    event.sender.send("on-plugins-updated");
+  }
 };
 
 registerEvent("getPlugins", listPlugins);
+registerEvent("getTrustedPluginKeys", getTrustedPluginKeys, {
+  jsonSafeResult: true,
+});
+registerEvent("addTrustedPluginKey", addTrustedPluginKey, {
+  jsonSafeResult: true,
+});
+registerEvent("removeTrustedPluginKey", removeTrustedPluginKey, {
+  jsonSafeResult: true,
+});
 registerEvent("getPluginRepositories", getPluginRepositories, {
   jsonSafeResult: true,
 });
