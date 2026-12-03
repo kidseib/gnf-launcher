@@ -17,6 +17,9 @@ export const getReleaseMetadata = (version) => {
   const isPrerelease = version.includes("-");
   const channel = isLegacy ? "mi-stable" : isPrerelease ? "beta" : "latest";
 
+  const tag = `${isLegacy ? "mi-" : ""}v${version}`;
+  const revision = isLegacy ? version.match(/-mi\.(\d+)$/)?.[1] : undefined;
+
   return {
     version,
     isLegacy,
@@ -24,8 +27,13 @@ export const getReleaseMetadata = (version) => {
     channel,
     windowsYml: `${channel}.yml`,
     linuxYml: `${channel}-linux.yml`,
-    // The pre-GNF updater only accepted `mi-v*` tags; GNF uses plain SemVer.
-    tag: `${isLegacy ? "mi-" : ""}v${version}`,
+    // Plain SemVer tags let GitHubProvider discover prereleases. The bridge
+    // tag carries the `mi-stable` prerelease component so an mi.19 client picks
+    // it and then fetches `mi-stable.yml` from the same release.
+    tag,
+    bridgeTag: isLegacy
+      ? `v${version.split("-")[0]}-mi-stable.${revision}`
+      : tag,
   };
 };
 
@@ -40,9 +48,9 @@ if (isMain) {
 
   if (tagIndex >= 0) {
     const tag = args[tagIndex + 1];
-    if (tag !== metadata.tag) {
+    if (tag !== metadata.tag && tag !== metadata.bridgeTag) {
       console.error(
-        `Tag ${tag ?? "(missing)"} does not match package ${metadata.version}; expected ${metadata.tag}`
+        `Tag ${tag ?? "(missing)"} does not match package ${metadata.version}; expected ${metadata.tag} or ${metadata.bridgeTag}`
       );
       process.exit(1);
     }

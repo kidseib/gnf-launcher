@@ -11,6 +11,7 @@ test("GNF beta uses the beta channel and plain SemVer tag", () => {
     windowsYml: "beta.yml",
     linuxYml: "beta-linux.yml",
     tag: "v1.0.0-beta.1",
+    bridgeTag: "v1.0.0-beta.1",
   });
 });
 
@@ -23,6 +24,7 @@ test("legacy bridge keeps the old mi-stable channel and tag", () => {
     windowsYml: "mi-stable.yml",
     linuxYml: "mi-stable-linux.yml",
     tag: "mi-v4.4.2-mi.20",
+    bridgeTag: "v4.4.2-mi-stable.20",
   });
 });
 
@@ -35,5 +37,6 @@ test("stable GNF uses latest.yml", () => {
     windowsYml: "latest.yml",
     linuxYml: "latest-linux.yml",
     tag: "v1.0.0",
+    bridgeTag: "v1.0.0",
   });
 });

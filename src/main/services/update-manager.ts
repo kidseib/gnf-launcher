@@ -15,6 +15,14 @@ import {
 const { autoUpdater } = updater;
 const sendEventsForDebug = false;
 
+/** The candidate electron-updater currently holds, after policy approval. */
+const getCurrentCandidateVersion = (): string | null =>
+  (
+    autoUpdater as unknown as {
+      updateInfoAndProvider?: { info?: { version?: string } };
+    }
+  ).updateInfoAndProvider?.info?.version ?? null;
+
 export class UpdateManager {
   private static hasNotified = false;
   private static newVersion = "";
@@ -38,6 +46,13 @@ export class UpdateManager {
       throw new Error("update/no-approved-version");
     }
     if (this.downloadedVersion === this.approvedVersion) return true;
+    const candidate = getCurrentCandidateVersion();
+    if (candidate && candidate !== this.approvedVersion) {
+      // A newer check replaced the candidate after approval; never download a
+      // version the user did not see or approve.
+      this.approvedVersion = null;
+      throw new Error("update/candidate-changed");
+    }
     this.isDownloading = true;
     try {
       await autoUpdater.downloadUpdate();
@@ -128,6 +143,7 @@ export class UpdateManager {
         this.lastDecisionReason = decision.reason;
 
         if (decision.action === "ignore") {
+          this.approvedVersion = null;
           logger.warn(
             `Ignoring update ${info.version} (${decision.reason}); this build is not replaced by that release`
           );
@@ -172,11 +188,20 @@ export class UpdateManager {
           this.hasNotified = true;
           publishNotificationUpdateReadyToInstall(this.newVersion);
         }
+      })
+      .on("update-not-available", () => {
+        this.approvedVersion = null;
+      })
+      .on("error", (error: Error) => {
+        this.approvedVersion = null;
+        logger.error("Update check failed", error);
       });
 
     if (app.isPackaged) {
-      // Never let electron-updater download or stage an unreviewed candidate.
+      // Never let electron-updater download or stage an unreviewed candidate,
+      // and never install one just because the app quits.
       autoUpdater.autoDownload = false;
+      autoUpdater.autoInstallOnAppQuit = isAutoInstallAvailable;
       autoUpdater.checkForUpdates().then((result) => {
         logger.log(`Check for updates result: ${result}`);
       });

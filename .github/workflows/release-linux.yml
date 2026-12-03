@@ -10,7 +10,7 @@ on:
       - "v1.*"
       - "v2.*"
       - "v3.*"
-      - "mi-v*"
+      - "v4.*-mi-stable.*"
   workflow_dispatch:
 
 permissions:
