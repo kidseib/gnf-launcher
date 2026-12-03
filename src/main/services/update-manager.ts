@@ -47,7 +47,7 @@ export class UpdateManager {
     }
     if (this.downloadedVersion === this.approvedVersion) return true;
     const candidate = getCurrentCandidateVersion();
-    if (candidate && candidate !== this.approvedVersion) {
+    if (candidate !== this.approvedVersion) {
       // A newer check replaced the candidate after approval; never download a
       // version the user did not see or approve.
       this.approvedVersion = null;
@@ -162,6 +162,13 @@ export class UpdateManager {
           !this.isDownloading &&
           this.downloadedVersion !== info.version
         ) {
+          if (getCurrentCandidateVersion() !== this.approvedVersion) {
+            this.approvedVersion = null;
+            logger.warn(
+              "Not downloading: the candidate changed after approval"
+            );
+            return;
+          }
           this.isDownloading = true;
           autoUpdater
             .downloadUpdate()
