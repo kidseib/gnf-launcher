@@ -46,6 +46,9 @@ export class UpdateManager {
       throw new Error("update/no-approved-version");
     }
     if (this.downloadedVersion === this.approvedVersion) return true;
+    // Auto-install and a manual click can both reach this method; only one
+    // download may be in flight at a time.
+    if (this.isDownloading) return false;
     const candidate = getCurrentCandidateVersion();
     if (candidate !== this.approvedVersion) {
       // A newer check replaced the candidate after approval; never download a

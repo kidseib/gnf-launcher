@@ -64,12 +64,13 @@ uploads `latest.yml`/`latest-linux.yml` instead of the beta files.
 ### Legacy bridge
 
 Installations still on `4.4.2-mi.*` look for `mi-stable.yml` and only accept
-`mi-v*` tags. Before publishing the first GNF beta, publish a bridge from a
+`v4.*-mi.*` tags. Before publishing the first GNF beta, publish a bridge from a
 branch based on the GNF code with:
 
 1. `package.json` version `4.4.2-mi.20`.
-2. `publish.channel: mi-stable` in `electron-builder.yml`.
-3. Tag `mi-v4.4.2-mi.20`.
+2. `publish.channel: mi` in `electron-builder.yml` (the bridge workflow's
+   channel).
+3. Tag `v4.4.2-mi.20`.
 
 The bridge contains the GNF update policy, so its next check switches to the
 `beta` channel and offers `v1.0.0-beta.1`. Always publish the bridge before

@@ -5,8 +5,7 @@ import { SteamIcon } from "@renderer/components/steam-library-badge/steam-librar
 import type { LibrarySource } from "./library-category";
 import "./source-icon.scss";
 
-const GNF_ICON_VIEW_BOX = "0 0 708 160";
-const GNF_ICON_BLEED = 0;
+const GNF_ICON_VIEW_BOX = "0 0 250 250";
 
 interface SourceIconProps {
   source: LibrarySource;
@@ -40,8 +39,8 @@ export function SourceIcon({ source, size = 14 }: Readonly<SourceIconProps>) {
   return (
     <HydraIcon
       viewBox={GNF_ICON_VIEW_BOX}
-      width={size + GNF_ICON_BLEED}
-      height={size + GNF_ICON_BLEED}
+      width={size}
+      height={size}
       className="library-source-icon library-source-icon--hydra"
       aria-hidden="true"
     />
