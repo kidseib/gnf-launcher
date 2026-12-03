@@ -26,9 +26,10 @@ const openGame = async (
     objectId = parseEpicManagedObjectId(objectId);
   }
   if (shop === "itch") {
+    const action = executablePath ? "launch" : "install";
     const provider = await pluginService.findActiveProviderForShop(
       "itch",
-      "launch",
+      action,
       ITCH_PLUGIN_ID
     );
     if (provider) {
@@ -36,7 +37,7 @@ const openGame = async (
         const result = await pluginService.runProviderAction(
           provider.plugin.manifest.id,
           provider.provider.id,
-          "launch",
+          action,
           objectId
         );
         if (result.kind === "launch" || result.kind === "external") return;

@@ -154,6 +154,12 @@ const validateProviderGames = (
         typeof game.installRecordId === "string" && game.installRecordId.trim()
           ? game.installRecordId.trim()
           : null,
+      installed:
+        game.installed === true
+          ? true
+          : game.installed === false
+            ? false
+            : undefined,
       updateAvailable: game.updateAvailable === true,
     };
   });
@@ -884,8 +890,10 @@ export class PluginService {
     providerId: string,
     options: {
       credential?: { key: string; value: string; persist?: boolean };
+      signal?: AbortSignal;
     } = {}
   ): Promise<PluginProviderImportResult> {
+    if (options.signal?.aborted) throw new Error("plugin/cancelled");
     await this.initialize();
     const plugin = await this.store.get(pluginId);
     if (!plugin) throw new Error("plugin/not-installed");
@@ -927,7 +935,7 @@ export class PluginService {
     let rawGames: unknown;
     try {
       try {
-        rawGames = await host.enumerate(providerId);
+        rawGames = await host.enumerate(providerId, options.signal);
       } catch (error) {
         await this.recordHostFailure(pluginId, error);
         throw error;
@@ -940,7 +948,9 @@ export class PluginService {
         ).catch(() => {});
       }
     }
+    if (options.signal?.aborted) throw new Error("plugin/cancelled");
     const games = validateProviderGames(rawGames, provider.shop);
+    if (options.signal?.aborted) throw new Error("plugin/cancelled");
     const existing = (await gamesSublevel.iterator().all()) as Array<
       [string, Game]
     >;

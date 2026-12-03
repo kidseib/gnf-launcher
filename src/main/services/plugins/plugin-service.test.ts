@@ -733,7 +733,9 @@ test("seeds a bundled package once and respects an explicit removal", async () =
 });
 
 test("updates a bundled package but does not undo a deliberate rollback", async () => {
-  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-bundled-update-"));
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "hydra-bundled-update-")
+  );
   try {
     const sourceRoot = path.join(root, "bundled");
     await fsp.mkdir(sourceRoot, { recursive: true });

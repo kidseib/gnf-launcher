@@ -817,9 +817,7 @@ export function SettingsPlugins() {
                       ) : (
                         <ShieldLockIcon size={12} />
                       )}
-                      {plugin.trust === "bundled"
-                        ? "built in"
-                        : plugin.trust}
+                      {plugin.trust === "bundled" ? "built in" : plugin.trust}
                     </span>
                   </div>
                   <div className="settings-plugins__card-controls">
@@ -922,7 +920,8 @@ export function SettingsPlugins() {
                               return (
                                 <small>
                                   Auto-refresh every {refresh.intervalMinutes}{" "}
-                                  minutes · last {formatRefresh(refresh.lastRefreshAt)}
+                                  minutes · last{" "}
+                                  {formatRefresh(refresh.lastRefreshAt)}
                                   {refresh.nextRefreshAt
                                     ? ` · next ${formatRefresh(refresh.nextRefreshAt)}`
                                     : ""}

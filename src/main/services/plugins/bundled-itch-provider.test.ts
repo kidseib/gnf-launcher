@@ -59,9 +59,9 @@ const loadProvider = () => {
       warn: (message: string) => warnings.push(message),
     },
   });
-  new vm.Script(fs.readFileSync(path.join(pluginRoot, "index.js"), "utf8")).runInContext(
-    context
-  );
+  new vm.Script(
+    fs.readFileSync(path.join(pluginRoot, "index.js"), "utf8")
+  ).runInContext(context);
   assert.ok(provider);
   return { provider: provider as Provider, calls, warnings };
 };
@@ -104,6 +104,7 @@ test("bundled provider maps the host snapshot without filesystem access", async 
       installFolder: "/games/eleven",
       installedSizeInBytes: 2048,
       installRecordId: "cave-11",
+      installed: true,
       updateAvailable: true,
     },
     {
@@ -114,6 +115,7 @@ test("bundled provider maps the host snapshot without filesystem access", async 
       installFolder: null,
       installedSizeInBytes: null,
       installRecordId: null,
+      installed: false,
       updateAvailable: false,
     },
   ]);

@@ -46,6 +46,7 @@
         installFolder: cave ? cave.installFolder : null,
         installedSizeInBytes: cave ? cave.installedSizeInBytes : null,
         installRecordId: cave ? cave.caveId : null,
+        installed: Boolean(cave),
         updateAvailable: cave ? updated.has(cave.caveId) : false,
       };
     });

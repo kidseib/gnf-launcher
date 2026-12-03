@@ -222,8 +222,9 @@ export class PluginHostClient {
     this.child?.postMessage(message);
   }
 
-  async enumerate(providerId: string): Promise<unknown> {
+  async enumerate(providerId: string, signal?: AbortSignal): Promise<unknown> {
     if (this.fatalError) throw new Error(this.fatalError);
+    if (signal?.aborted) throw new Error("plugin/cancelled");
     await this.start();
 
     const requestId = `${this.getPluginId()}:${++this.requestSequence}`;
@@ -236,13 +237,23 @@ export class PluginHostClient {
         reject(new Error("plugin/enumerate-timeout"));
       }, ENUMERATE_TIMEOUT_MS);
 
+      const cancel = () => {
+        clearTimeout(timer);
+        this.pending.delete(requestId);
+        this.stop();
+        reject(new Error("plugin/cancelled"));
+      };
+      signal?.addEventListener("abort", cancel, { once: true });
+
       this.pending.set(requestId, {
         resolve: (games) => {
           clearTimeout(timer);
+          signal?.removeEventListener("abort", cancel);
           resolve(games);
         },
         reject: (error) => {
           clearTimeout(timer);
+          signal?.removeEventListener("abort", cancel);
           reject(error);
         },
       });

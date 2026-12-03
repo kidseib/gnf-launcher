@@ -123,7 +123,7 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
         const result = await window.electron.runStoreProviderAction(
           "itch",
           game.objectId,
-          "launch"
+          game.executablePath ? "launch" : "install"
         );
         if (result.kind === "message") showErrorToast(result.message);
       } catch (error) {
