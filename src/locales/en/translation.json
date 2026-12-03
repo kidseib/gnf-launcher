@@ -2603,7 +2603,7 @@
     "selected_consoles_one": "{{count}} selected console",
     "selected_consoles_other": "{{count}} selected consoles",
     "all_libraries": "All Libraries",
-    "library_hydra": "GNF",
+    "library_hydra": "Hydra",
     "library_steam": "Steam",
     "sort_by": "Sort by",
     "sort_title": "Title",
