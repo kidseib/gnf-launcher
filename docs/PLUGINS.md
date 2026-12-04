@@ -254,7 +254,7 @@ itch provider and a later migration of other native imports.
 | Call                                            | Permission                       | Notes                                                              |
 | ----------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ |
 | `hydra.library.list()`                          | `library:read`                   | Returns the local library.                                         |
-| `hydra.http.fetch(url, init)`                   | `network:https:<exact-host>`     | HTTPS only, no credentials in URLs, 2 MiB response, 1 MiB request. |
+| `hydra.http.fetch(url, init)`                   | `network:https:<exact-host>`     | HTTPS only, no credentials in URLs, 4 MiB response, 1 MiB request. |
 | `hydra.credentials.get/set/delete(key)`         | `credentials:own`                | Encrypted with the OS credential store, scoped to this plugin.     |
 | `hydra.provider.jobs.progress(jobId, progress)` | `jobs` on the provider           | Real byte progress for this provider's own job.                    |
 | `hydra.provider.jobs.status(jobId)`             | `jobs` on the provider           | Returns `status`, `canPause` and the error for this job.           |

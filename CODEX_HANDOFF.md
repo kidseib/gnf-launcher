@@ -54,6 +54,25 @@
 - Manual checks still required: start, pause, resume and cancel a job from a provider package; restart mid-install and confirm the same destination/bytes are shown as interrupted; disable the plugin mid-job; confirm the installed-file manifest and the launched executable on Windows and Linux. The GOG package still declares no `jobs`, install action, interactive sign-in, refresh flow or native downloader, so it cannot exercise this contract yet. Its `actions` remain catalogue-only.
 - Still open from the roadmap: GOG interactive authentication/refresh, native GOG download/install/update, automatic installed detection, the GNF Sync extraction, Amazon Games via Nile, RecompLauncher catalogue expansion and the remaining visual refresh surfaces.
 
+## Provider library checkpoint (unreleased)
+
+- `gnf-extensions` source `recomplauncher-catalogue` reads the live public
+  `recomplauncher.com/pc-catalog-web.json` catalogue through a declared host.
+  Only `recomplauncher-<id>` entries present in the Hydra library are marked
+  installed; catalogue entries do not create library state. Artwork is limited to
+  RecompLauncher's own HTTPS hosts. Fixture tests cover pagination-free catalogue
+  parsing, installed detection, skipped invalid entries and malformed feeds.
+- GOG now reads the Hydra library to mark owned catalogue entries as installed
+  and exposes a declared `launch` action. It launches only an executable path the
+  user linked; it still does not claim native download, install or update.
+- The plugin HTTP response limit is 4 MiB (from 2 MiB) so the complete
+  RecompLauncher catalogue can be read within one bounded request. The request
+  limit remains 1 MiB and URLs remain HTTPS-only.
+- Local verification: 8 extension tests pass; `yarn typecheck` (node+web)
+  exits 0; 16 focused plugin job/service tests pass. The real catalogue was
+  downloaded (2.89 MB) to confirm the new bound, but no live provider account,
+  GUI click-through or packaged runtime was available.
+
 ## Verification and preview
 
 - Targeted launcher suite: 83 passed. GOG provider fixtures: 4 passed. Build configuration and custom seam checks passed. Chromium fixture IPC covered plugin disable and removal, catalogue pagination, import, progress, cancellation and credential clearing. [GOG catalogue fixture](docs/screenshots/gog-owned-catalogue-fixture.png)

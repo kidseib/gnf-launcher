@@ -71,7 +71,7 @@ import { providerJobFolderName } from "../../../shared/plugins/provider-jobs.js"
 
 const MAX_ARCHIVE_FILES = 2_000;
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_HTTP_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_HTTP_REQUEST_BYTES = 1024 * 1024;
 const MAX_STORAGE_VALUE_BYTES = 64 * 1024;
 const CREDENTIAL_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,120}$/;
