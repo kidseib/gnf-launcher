@@ -7,7 +7,9 @@ import type { DownloadSource } from "@types";
 
 import {
   BULK_SOURCE_CONCURRENCY,
+  countBulkSourceEntries,
   exportDownloadSourcesAsText,
+  mergeBulkImportResults,
   parseBulkDownloadSources,
   runBulkDownloadSourceImport,
   type BulkSourceEntry,
@@ -55,6 +57,10 @@ export function BulkDownloadSourcesModal({
     () => parseBulkDownloadSources(text, existingUrls),
     [text, existingUrls]
   );
+  const counts = useMemo(
+    () => countBulkSourceEntries(parsed.entries),
+    [parsed.entries]
+  );
 
   const failed = results.filter((result) => result.status === "failed");
 
@@ -80,9 +86,7 @@ export function BulkDownloadSourcesModal({
         (url) => window.electron.addDownloadSource(url),
         BULK_SOURCE_CONCURRENCY
       );
-      setResults((current) =>
-        [...current, ...imported].sort((a, b) => a.line - b.line)
-      );
+      setResults((current) => mergeBulkImportResults(current, imported));
       onImported();
     } catch (importError) {
       logger.error("Failed to import download source list:", importError);
@@ -188,32 +192,10 @@ export function BulkDownloadSourcesModal({
         />
 
         <div className="bulk-download-sources__summary" role="status">
-          <span>{parsed.actionable.length} ready</span>
-          <span>
-            {
-              parsed.entries.filter((entry) => entry.problem === "duplicate")
-                .length
-            }{" "}
-            duplicate
-          </span>
-          <span>
-            {
-              parsed.entries.filter(
-                (entry) => entry.problem === "already-exists"
-              ).length
-            }{" "}
-            already present
-          </span>
-          <span>
-            {
-              parsed.entries.filter(
-                (entry) =>
-                  entry.problem === "invalid-url" ||
-                  entry.problem === "unsupported-protocol"
-              ).length
-            }{" "}
-            invalid
-          </span>
+          <span>{counts.ready} ready</span>
+          <span>{counts.duplicate} duplicate</span>
+          <span>{counts.alreadyExists} already present</span>
+          <span>{counts.invalid} invalid</span>
           {parsed.truncated && (
             <span className="bulk-download-sources__warning">
               Only the first usable lines are imported.
@@ -249,10 +231,14 @@ export function BulkDownloadSourcesModal({
         )}
 
         {results.length > 0 && (
-          <ul className="bulk-download-sources__results">
+          <ul
+            className="bulk-download-sources__results"
+            aria-live="polite"
+            aria-label="Import results"
+          >
             {results.map((result) => (
               <li
-                key={`${result.line}-${result.url}`}
+                key={result.line}
                 className={`bulk-download-sources__result bulk-download-sources__result--${result.status}`}
               >
                 <span className="bulk-download-sources__line">

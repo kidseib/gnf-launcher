@@ -1,4 +1,5 @@
 export * from "./use-download";
+export * from "./use-installed-plugins";
 export * from "./use-download-layout";
 export * from "./use-library";
 export * from "./use-library-game-presentation";

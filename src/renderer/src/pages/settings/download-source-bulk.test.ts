@@ -3,7 +3,9 @@ import test from "node:test";
 
 import {
   BULK_SOURCE_LIMIT,
+  countBulkSourceEntries,
   exportDownloadSourcesAsText,
+  mergeBulkImportResults,
   parseBulkDownloadSources,
   runBulkDownloadSourceImport,
 } from "./download-source-bulk.js";
@@ -148,6 +150,74 @@ test("treats an already present source and a failure as reported rows", async ()
       message: "The source service timed out.",
     },
   ]);
+});
+
+test("counts each outcome once for the summary", () => {
+  const parsed = parseBulkDownloadSources(
+    [
+      "https://example.org/a.json",
+      "https://example.org/a.json",
+      "https://example.org/known.json",
+      "not a url",
+      "ftp://example.org/a.json",
+    ].join("\n"),
+    ["https://example.org/known.json"]
+  );
+
+  assert.deepEqual(countBulkSourceEntries(parsed.entries), {
+    ready: 1,
+    duplicate: 1,
+    alreadyExists: 1,
+    invalid: 2,
+  });
+});
+
+test("a retry replaces the failed row instead of appending it", () => {
+  const initial = mergeBulkImportResults(
+    [],
+    [
+      {
+        line: 1,
+        url: "https://example.org/a.json",
+        status: "added",
+        message: null,
+      },
+      {
+        line: 2,
+        url: "https://example.org/b.json",
+        status: "failed",
+        message: "The source service timed out.",
+      },
+    ]
+  );
+
+  const retried = mergeBulkImportResults(initial, [
+    {
+      line: 2,
+      url: "https://example.org/b.json",
+      status: "added",
+      message: null,
+    },
+  ]);
+
+  assert.deepEqual(retried, [
+    {
+      line: 1,
+      url: "https://example.org/a.json",
+      status: "added",
+      message: null,
+    },
+    {
+      line: 2,
+      url: "https://example.org/b.json",
+      status: "added",
+      message: null,
+    },
+  ]);
+  assert.equal(
+    retried.filter((result) => result.status === "failed").length,
+    0
+  );
 });
 
 test("exports a list that imports back to the same sources", () => {
