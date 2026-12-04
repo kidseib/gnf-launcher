@@ -119,6 +119,7 @@ const makeAssets = (appId: number, title: string) => ({
 });
 
 const showActiveDownloads = location.search.includes("qa-downloads=active");
+const showCustomHero = location.search.includes("qa-custom-hero");
 
 const activeDownloads: Record<number, Record<string, unknown>> = {
   1145360: {
@@ -183,6 +184,10 @@ const activeDownloads: Record<number, Record<string, unknown>> = {
 const library = catalogueSeed.map((seed) => ({
   ...makeAssets(seed.appId, seed.title),
   customCoverImageUrl: `${CDN}/${seed.appId}/library_600x900.jpg`,
+  customHeroImageUrl:
+    showCustomHero && seed.appId === 1145360
+      ? `${CDN}/271590/library_hero.jpg`
+      : undefined,
   id: `steam:${seed.appId}`,
   download: showActiveDownloads ? (activeDownloads[seed.appId] ?? null) : null,
   executablePath: seed.installed ? `/games/${seed.appId}/game` : null,
@@ -436,7 +441,7 @@ const api: Record<string, any> = {
   platform: "linux",
   hasNativeWindowDecorations: false,
   isWayland: false,
-  getVersion: async () => "1.0.0-beta.5",
+  getVersion: async () => "1.0.0-beta.6",
   isStaging: async () => false,
   isMainWindowMaximized: async () => false,
   getMe: async () => user,

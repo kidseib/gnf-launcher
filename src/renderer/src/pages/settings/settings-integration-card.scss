@@ -251,7 +251,7 @@
   fieldset {
     display: grid;
     gap: 8px;
-    border: 1px solid var(--gnf-border, #3b3557);
+    border: 1px solid var(--gnf-line-strong);
     border-radius: 8px;
     min-width: 0;
   }
@@ -260,7 +260,7 @@
     padding: 8px;
     background: transparent;
     color: inherit;
-    border: 1px solid var(--gnf-border, #3b3557);
+    border: 1px solid var(--gnf-line-strong);
     border-radius: 6px;
   }
 

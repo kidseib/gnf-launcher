@@ -19,7 +19,7 @@
     h3 {
       margin: 6px 0 7px;
       color: var(--gnf-text, #e9f2ff);
-      font-family: var(--gnf-font-display);
+      font-family: var(--gnf-display);
       font-size: 22px;
       font-weight: 700;
       letter-spacing: -0.025em;
@@ -377,7 +377,7 @@
         gap: 6px;
         margin: 0;
         color: var(--gnf-text, #e9f2ff);
-        font-family: var(--gnf-font-display);
+        font-family: var(--gnf-display);
         font-size: 14px;
         font-weight: 700;
       }
@@ -410,7 +410,7 @@
     p {
       margin: 0 0 4px;
       color: var(--gnf-text, #e9f2ff);
-      font-family: var(--gnf-font-display);
+      font-family: var(--gnf-display);
       font-size: 14px;
       font-weight: 600;
     }
