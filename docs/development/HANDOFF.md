@@ -20,7 +20,7 @@ not recreated.
 | Ref                          | Commit                       | Meaning                                             |
 | ---------------------------- | ---------------------------- | --------------------------------------------------- |
 | `main`                       | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                | `c8bd72bb1`                  | Beta.7 development (includes `7527d30a5`)           |
+| `development`                | `f8c6d8a0d`                  | Beta.7 development (includes `c8bd72bb1`)           |
 | `maintenance-2026-12-04` tag | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag          | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag          | `23fef0ad2`                  | Earlier published prerelease                        |
@@ -46,7 +46,7 @@ increments are:
   setting. The integration-card header reflows without overlap and the Settings
   rail becomes a horizontal scroller at 900 px and below. Renderer QA at
   800/1024/1440/2560 px is in `docs/screenshots/beta7-integrations-*.png`.
-- `c8bd72bb1` — Save Sync pre-launch pull. A per-game opt-in restores a newer
+- `c8bd72bb1` and `f8c6d8a0d` — Save Sync pre-launch pull and its hardening. A per-game opt-in restores a newer
   snapshot from another PC after the existing safety snapshot, runs before
   standard, classic and Recompilation launches, and is exposed in the Save Sync
   tab. The pull is skipped when local save files changed since the last snapshot,
