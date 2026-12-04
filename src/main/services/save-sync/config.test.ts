@@ -34,6 +34,13 @@ test("migrates legacy settings once without overwriting plugin values", async ()
     assert.equal(config.folderPath, "/legacy/sync");
     assert.equal(config.games[saveSyncGameKey("steam", "123")]?.enabled, false);
     assert.equal(config.games[saveSyncGameKey("epic", "456")]?.enabled, true);
+    assert.deepEqual(config.games[saveSyncGameKey("epic", "456")]?.settings, {
+      enabled: true,
+    });
+    assert.equal(
+      config.games[saveSyncGameKey("steam", "123")]?.settings,
+      undefined
+    );
     assert.ok(config.legacyMigratedAt);
 
     await store.migrateLegacy({

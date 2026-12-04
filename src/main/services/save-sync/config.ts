@@ -273,6 +273,14 @@ export class SaveSyncConfigStore {
         ...(typeof game.pullBeforeLaunch === "boolean"
           ? { pullBeforeLaunch: game.pullBeforeLaunch }
           : {}),
+        settings: {
+          ...(typeof game.enabled === "boolean"
+            ? { enabled: game.enabled }
+            : {}),
+          ...(typeof game.pullBeforeLaunch === "boolean"
+            ? { pullBeforeLaunch: game.pullBeforeLaunch }
+            : {}),
+        },
       };
     }
 
