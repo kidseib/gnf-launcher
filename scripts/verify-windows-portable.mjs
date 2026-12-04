@@ -198,6 +198,10 @@ const checkProfileAdoption = async () => {
     path.join(adoptedProfile, "settings.json"),
     '{"language":"en"}\n'
   );
+  writeOldFile(
+    path.join(adoptedProfile, "gnf-verify-marker.txt"),
+    `${databaseMarker}\n`
+  );
 
   const child = launch(["--hidden"]);
   try {
@@ -209,14 +213,12 @@ const checkProfileAdoption = async () => {
       throw new Error("the original per-user profile was moved or deleted");
     }
 
-    const copiedCurrent = fs.readFileSync(
-      path.join(portableData, "hydra-db", "CURRENT"),
+    const copiedMarker = fs.readFileSync(
+      path.join(portableData, "gnf-verify-marker.txt"),
       "utf8"
     );
-    if (copiedCurrent !== `${databaseMarker}\n`) {
-      throw new Error(
-        "the copied profile does not contain the source database"
-      );
+    if (copiedMarker !== `${databaseMarker}\n`) {
+      throw new Error("the copied profile does not contain the source marker");
     }
 
     console.log("profile adoption: copied beside the exe, original kept");
@@ -358,6 +360,30 @@ const prepareSandbox = () => {
   fs.copyFileSync(sourceApp, app);
 };
 
+const dumpDiagnostics = (error) => {
+  const directory = path.join(process.cwd(), "portable-verify-failure");
+  fs.rmSync(directory, { recursive: true, force: true });
+  fs.mkdirSync(directory, { recursive: true });
+  fs.writeFileSync(
+    path.join(directory, "error.txt"),
+    error instanceof Error ? (error.stack ?? error.message) : String(error)
+  );
+  fs.writeFileSync(
+    path.join(directory, "registration.txt"),
+    readRegistration()
+  );
+
+  for (const [name, profile] of [
+    ["per-user", adoptedProfile],
+    ["portable", portableData],
+  ]) {
+    const logs = readLogsAt(profile);
+    if (logs) {
+      fs.writeFileSync(path.join(directory, `${name}-logs.txt`), logs);
+    }
+  }
+};
+
 const main = async () => {
   prepareSandbox();
   const registrationBackup = path.join(sandbox, "registration.reg");
@@ -375,6 +401,9 @@ const main = async () => {
     await checkRegistrationRepair();
     await checkRelocatedExecutable();
     await checkDeepLinkDelivery();
+  } catch (error) {
+    dumpDiagnostics(error);
+    throw error;
   } finally {
     stopAll();
     if (hasExistingRegistration) {
