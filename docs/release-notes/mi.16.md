@@ -58,7 +58,7 @@ and adds visible cross-device Save Sync recovery.
 
 ## Verification
 
-Local validation for this checkpoint is recorded in `docs/CHECKPOINTS.md`.
+Local validation for this checkpoint is recorded in `docs/development/CHECKPOINTS.md`.
 Trust migration, direct trusted-key removal, private-key rejection, revocation
 re-enable refusal, machine-id persistence and legacy-hostname fallback are
 covered by tests. The packaged runtime smoke harness now parses the catalogue

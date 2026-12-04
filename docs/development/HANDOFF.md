@@ -1,0 +1,117 @@
+# Agent handoff — 2026-12-04 maintenance
+
+Read this before changing GNF. It records the maintenance consolidation, what
+was preserved, and where Beta.7 should start.
+
+## Repositories
+
+| Repository | URL                                       | Default branch | Role                         |
+| ---------- | ----------------------------------------- | -------------- | ---------------------------- |
+| Launcher   | https://github.com/kidseib/gnf-launcher   | `development`  | Product source               |
+| Extensions | https://github.com/kidseib/gnf-extensions | `main`         | Signed plugin index/packages |
+| Upstream   | https://github.com/hydralauncher/hydra    | `main`         | Read-only Hydra upstream     |
+
+The launcher repository was renamed from `hydra-more-integrations`. GitHub
+redirects the old repository and release URLs. The old name is intentionally
+not recreated.
+
+## Current refs
+
+| Ref                 | Commit                                                | Meaning                                        |
+| ------------------- | ----------------------------------------------------- | ---------------------------------------------- |
+| `main`              | `b9b1a1937`                                           | Validated beta.6 source promoted without force |
+| `development`       | `b9b1a1937` plus the maintenance documentation commit | Active development branch                      |
+| `v1.0.0-beta.6` tag | `011abed7a`                                           | Published current prerelease                   |
+| `v1.0.0-beta.3` tag | `23fef0ad2`                                           | Earlier published prerelease                   |
+| `v1.0.0-beta.2` tag | `427ae292e`                                           | Earlier published prerelease                   |
+| `v1.0.0-beta.1` tag | `333dc8af6`                                           | First GNF prerelease                           |
+| Extensions `main`   | `b6173b4`                                             | Signed index/packages current                  |
+
+`main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
+validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
+`development` remain as launcher branches.
+
+## Preserved unique work
+
+These refs were archived by annotated tags before their branch names were
+removed. The tags are on GitHub under `archive/*`:
+
+| Archive tag                                      | Commit        | Unique work                                                                 |
+| ------------------------------------------------ | ------------- | --------------------------------------------------------------------------- |
+| `archive/gnf-beta.1`                             | `333dc8af6`   | Nine beta.1-only commits, including checksum/update fixes and UI glyph work |
+| `archive/gnf-beta.2`                             | `427ae292e`   | Beta.2 branch head (also tagged `v1.0.0-beta.2`)                            |
+| `archive/gnf-beta.3-head`                        | `b9b1a1937`   | Pre-maintenance beta.3/zip head (also promoted to main/development)         |
+| `archive/diag-windows-tests`                     | `2e76a1168`   | Two diagnostic commits for Windows test annotations                         |
+| `archive/upstream-sync-20261204`                 | `e9fbf3967`   | Latest upstream-sync merge line; not merged during maintenance              |
+| `archive/codex-gnf-provider-ui`                  | `7dd0132bb`   | Merged Codex provider UI work                                               |
+| `archive/codex-gnf-store-sdk`                    | `7aa97b955`   | Merged Codex store SDK work                                                 |
+| `archive/chore-upstream-sync-4.4.2`              | `25915d9d4`   | Old upstream-sync branch head                                               |
+| `archive/gnf-legacy-bridge`                      | `63d9b9c6b`   | Legacy bridge branch head                                                   |
+| `archive/release-assets-itch-portable-preview-1` | `64520a7f3`   | Unique Linux portable preview asset commit                                  |
+| `archive/recovery-provider`                      | `51e1afb18`   | Unique provider recovery fix                                                |
+| `archive/recovery-final`                         | `795561c60`   | Recovery final reference                                                    |
+| `archive/full-suite-followup`                    | `f3b09afdc`   | Full-suite follow-up head from a prunable worktree                          |
+| `archive/recovery-base`                          | `a8a4bba7383` | Recovery-base worktree head                                                 |
+
+The two old worktree registrations without a live directory were pruned. The
+`/tmp/at427` worktree was removed after its only untracked content was verified
+as reproducible `node_modules`. No stash existed in either repository.
+
+A recovery bundle was kept at `exports/gnf-launcher-maintenance-2026-12-04.bundle`
+or the closest existing verified bundle; the previous full bundle and the provider
+increment bundle under `recovery/` remain recovery material. The canonical
+source of truth is the remote `main`, `development` and `archive/*` refs.
+
+## Release mapping
+
+| Tag                | Release object          | Assets    | Notes                                                                                                                |
+| ------------------ | ----------------------- | --------- | -------------------------------------------------------------------------------------------------------------------- |
+| `v1.0.0-beta.6`    | Published prerelease    | 10        | **Current.** Windows setup/portable/blockmap/`beta.yml`/checksums; Linux AppImage/deb/rpm/`beta-linux.yml`/checksums |
+| `v1.0.0-beta.5`    | No release object (404) | 0         | Intermediate tag; not a published version                                                                            |
+| `v1.0.0-beta.4`    | No release object (404) | 0         | Intermediate tag; not a published version                                                                            |
+| `v1.0.0-beta.3`    | Published prerelease    | 10        | Earlier published assets                                                                                             |
+| `v1.0.0-beta.2`    | Published prerelease    | 10        | Earlier published assets                                                                                             |
+| `v1.0.0-beta.1`    | Published prerelease    | 10        | First GNF release                                                                                                    |
+| `mi-v4.4.2-mi.N`   | Published prereleases   | 5–10 each | Legacy migration line; preserve feeds and assets                                                                     |
+| `v4.4.1-*preview*` | Published prereleases   | 0–2       | Legacy preview assets; preserve                                                                                      |
+
+Release URLs redirect from the old repository name. Do not delete or rewrite a
+tag, asset or manifest. Do not delete a referenced download.
+
+## Workspace state
+
+- Before maintenance: **2.0 GB** (about 1.7 GB launcher, 226 MB exports,
+  3.7 MB root screenshots, 664 KB extensions).
+- Generated dependency/build output was removed only after validation; the exact
+  after size and remaining files are reported in the maintenance result.
+- One active checkout per repository. The launcher is one worktree; the
+  extensions repository is one checkout. The root `serve/` and `recovery/`
+  directories are recovery inputs, not active checkouts.
+- Temporary deploy keys used for the maintenance push were deleted after the
+  final verified push. `.gnf-secrets/` is never read, committed or printed.
+
+## Next step
+
+Start Beta.7 from `development`. Do not start from an old `gnf/1.0.0-beta.*`
+branch. Before changing code:
+
+1. Read this file, `ROADMAP.md` and `CHECKPOINTS.md`.
+2. `git fetch --all --tags --prune`; confirm `main` is an ancestor of
+   `development`.
+3. Use `docs/UPSTREAM_SYNC.md` for the upstream merge. Open a
+   `sync/upstream-YYYYMMDD` branch if the merge is not a clean fast-forward.
+   Never merge upstream directly into `main`.
+4. Run the checkpoint checks in `AGENTS.md`; update the roadmap and ledger.
+5. Preserve the current release and redirects until a newer verified release
+   exists.
+
+## Open blockers
+
+- No Electron display server in this workspace: packaged GUI click-through, live
+  store sign-in and live provider installs are not verified here.
+- GOG interactive sign-in/download/install, RecompLauncher catalogue/install,
+  two-PC Save Sync and the optional GNF Sync plugin remain partial/planned.
+- Windows builds are unsigned.
+- The latest upstream-sync line is preserved by tag but not merged; Beta.7 must
+  decide the upstream merge deliberately.
+- Some GNF surfaces still contain literal colours; do not claim full theme parity.

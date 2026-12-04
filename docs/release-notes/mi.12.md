@@ -27,7 +27,7 @@ same local-first library, plugin platform and free Save Sync design.
 
 ## Verification
 
-CI results and checksums are recorded in `docs/CHECKPOINTS.md` and on the GitHub
+CI results and checksums are recorded in `docs/development/CHECKPOINTS.md` and on the GitHub
 release after the tag workflows finish. Nothing in this file claims a check that
 did not run for this tag.
 

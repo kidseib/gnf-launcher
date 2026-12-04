@@ -30,7 +30,7 @@ Publishers get a complete index template and signing steps in
 
 ## Verification
 
-`docs/CHECKPOINTS.md` records the exact local checks, CI run ids and checksum
+`docs/development/CHECKPOINTS.md` records the exact local checks, CI run ids and checksum
 verification for this tag. Repository tests use a real loopback HTTP server and
 real signed ZIP archives and prove index fetch/install, the permission gate, bad
 hash rejection, incompatible versions, unsigned packages, update + rollback,

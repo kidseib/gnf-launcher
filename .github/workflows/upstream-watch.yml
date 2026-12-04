@@ -1,8 +1,8 @@
 name: Upstream watch
 
-# Daily check for new upstream Hydra commits. When `main` is behind, the merge
-# happens on an isolated branch and lands as a pull request, never as a direct
-# push to main. Conflicts fail the job loudly for human review.
+# Daily check for new upstream Hydra commits. When `development` is behind, the
+# merge happens on an isolated branch and lands as a pull request, never as a
+# direct push to development or main. Conflicts fail the job loudly for review.
 
 on:
   schedule:
@@ -26,7 +26,7 @@ jobs:
       - name: Configure git identity
         run: |
           git config user.name "hydra-mi-bot"
-          git config user.email "noreply@hydra-more-integrations.local"
+          git config user.email "noreply@gnf-launcher.local"
 
       - name: Fetch upstream
         run: |
@@ -36,10 +36,10 @@ jobs:
       - name: Detect drift and create sync branch
         id: sync
         run: |
-          BEHIND=$(git rev-list --count main..upstream/main)
+          BEHIND=$(git rev-list --count development..upstream/main)
           echo "behind=$BEHIND" >> "$GITHUB_OUTPUT"
           if [ "$BEHIND" -eq 0 ]; then
-            echo "main is up to date with upstream"
+            echo "development is up to date with upstream"
             exit 0
           fi
           BRANCH="sync/upstream-$(date -u +%Y%m%d)-$(git rev-parse --short upstream/main)"
@@ -75,12 +75,12 @@ jobs:
             > /tmp/pr-body.md
           gh pr create \
             --head "$BRANCH" \
-            --base main \
+            --base development \
             --title "chore(sync): upstream Hydra $(date -u +%Y-%m-%d)" \
             --body-file /tmp/pr-body.md
 
       - name: Fail when the merge needs a human
         if: steps.sync.outputs.conflict == 'true'
         run: |
-          echo "::error::Upstream merge has conflicts. Resolve them manually on a sync branch; do not force-push main."
+          echo "::error::Upstream merge has conflicts. Resolve them manually on a sync branch; do not force-push development."
           exit 1

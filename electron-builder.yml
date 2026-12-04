@@ -151,7 +151,7 @@ npmRebuild: false
 publish:
   provider: github
   owner: kidseib
-  repo: hydra-more-integrations
+  repo: gnf-launcher
   channel: beta
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/

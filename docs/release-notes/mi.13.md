@@ -23,7 +23,7 @@ itch, LaunchBox and emulator games.
 
 ## Verification
 
-`docs/CHECKPOINTS.md` records the exact CI run ids, checksum verification and
+`docs/development/CHECKPOINTS.md` records the exact CI run ids, checksum verification and
 runtime smoke results for this tag. No check is claimed before it runs.
 
 ## Known limitations

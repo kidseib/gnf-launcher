@@ -1,0 +1,94 @@
+# GNF Launcher roadmap
+
+**Status date:** 2026-12-04
+**Current release:** `v1.0.0-beta.6` (prerelease, published)
+**Active branch:** `development`
+**Stable promotion branch:** `main`
+
+This is the single authoritative status page. The historical direction lives in
+[`DIRECTION.md`](./DIRECTION.md), the release ledger in
+[`CHECKPOINTS.md`](./CHECKPOINTS.md), and the approved visual direction in
+[`../design/GNF_VISUAL_ROADMAP.md`](../design/GNF_VISUAL_ROADMAP.md).
+
+Status meanings:
+
+- **Working** — implemented and covered by unit/type/build checks and, where
+  stated, Chromium renderer QA. It does not imply a packaged GUI run.
+- **Partial** — implemented in source with a known missing runtime, account,
+  provider or packaged-app check.
+- **Planned** — approved direction, not implemented or not ready to use.
+- **Unverified** — no evidence yet. Do not describe it as working.
+
+## Working
+
+- GNF identity, Midnight/Purple/Blue/Pink/Ice tokens, branded titlebar and
+  navigation, and theme-aware active states.
+- Home, Library, Catalogue, Downloads, Extensions, Integrations, Sources,
+  Settings and Save Sync surfaces in the renderer, with loading, empty and error
+  states.
+- Native download manager, torrent queue, pause/resume/cancel controls and
+  completed-download handling.
+- Bulk download-source import/export, deduplication and validation.
+- Signed plugin index/package verification, publisher-key pinning and the plugin
+  host/capability boundary.
+- Provider installation-job UI and host contract: stable job identity, progress,
+  pause/resume/cancel, interruption recovery and destination selection.
+- Release packaging and checksum verification for the current beta; the Windows
+  and Linux workflows completed through packaging, smoke tests and publication.
+- Folder-backed Save Sync UI and local snapshot logic, covered by tests and
+  renderer QA.
+
+## Partial
+
+- Provider ownership: disabling/uninstalling a plugin stops its provider actions
+  in the tested paths, but the real GUI click-through and live provider flows
+  still need a packaged desktop run.
+- GOG provider: owned-catalogue browse, installed detection and a declared
+  launch action exist; interactive sign-in, refresh, native download/install,
+  update and real-account enumeration are not complete.
+- RecompLauncher: installed-library import and launch are supported; catalogue,
+  installation and update transactions are not exposed by RecompLauncher.
+- Save Sync: folder-backed snapshots and restore review exist; a two-PC
+  real-world recovery run and the optional personal sync plugin are not verified.
+- Theme compatibility: Hydra selectors and tokens are preserved, but some GNF
+  surfaces still contain explicit colours. Do not claim complete theme parity.
+- Localisation: many new GNF strings are translated, but not every new settings
+  string is covered in every locale.
+- Big Picture and Game Details retain upstream behaviour. Only the Save Sync
+  section of Game Details was restyled; the rest of that page and onboarding are
+  not part of the Beta.6 visual pass.
+
+## Planned
+
+- Beta.7 development on `development`, starting from the validated Beta.6 line.
+- GOG account/session flow, native download/install/update and a provider job
+  adapter with real-account validation.
+- RecompLauncher catalogue discovery, installation and update support when a
+  supported interface exists.
+- Optional personal Save Sync transport (for example WebDAV, SMB or a Syncthing
+  folder index) on top of the existing folder-backed engine.
+- Remaining GNF visual surfaces, full theme parity, accessibility review and
+  complete localisation.
+- Additional providers only after a documented interface and acceptance plan
+  exist. Planned providers are not current features.
+
+## Unverified
+
+- Packaged Electron GUI click-through on a real Windows or Linux desktop.
+- Live store accounts, live Hydra Cloud, live GOG, live RecompLauncher and real
+  third-party repository installations.
+- A complete two-PC Save Sync recovery and a disabled-plugin mid-job recovery.
+- Actual provider downloads/installs with a real provider account.
+- Anything described in older documents as "done" without current evidence.
+
+## Release and branch policy
+
+- `main` holds the validated promotion line; `development` is the only active
+  development branch.
+- Beta.6 remains the current prerelease until a newer verified release exists.
+  Beta.4 and Beta.5 are tags without published release objects and must not be
+  presented as released versions.
+- Do not bump the version, add a new integration or redesign a surface during a
+  maintenance task. Beta.7 starts only from an explicit development request.
+- Every status claim must link to evidence in the checkpoint ledger or be labelled
+  unverified.

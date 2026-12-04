@@ -99,7 +99,7 @@ const seams = [
   },
   {
     file: "electron-builder.yml",
-    marker: "repo: hydra-more-integrations",
+    marker: "repo: gnf-launcher",
     description: "fork publish target",
   },
   {

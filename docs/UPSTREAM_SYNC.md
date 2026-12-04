@@ -26,18 +26,20 @@
 
 ## Playbook
 
-1. `git fetch upstream main`
-2. `git log --oneline main..upstream/main` — classify: providers, cloud-save,
+1. `git fetch upstream main` while on `development`.
+2. `git log --oneline development..upstream/main` — classify: providers, cloud-save,
    IPC/preload, build, deps.
-3. Branch `sync/upstream-YYYYMMDD` (the daily workflow does this automatically).
+3. Branch `sync/upstream-YYYYMMDD` from `development` (the daily workflow does
+   this automatically).
 4. `git merge --no-ff upstream/main`.
 5. Resolve conflicts only in the seam files listed in `docs/FORK.md`; never take
    "ours" or "theirs" wholesale in `src/preload/index.ts`, `constants.ts`,
    `package.json` or `electron-builder.yml`.
 6. Run in order: `yarn check:seams`, `yarn typecheck`, `yarn test`,
    `yarn format-check`, then a packaged smoke test on Windows and Linux.
-7. Bump `package.json` on the GNF semantic line (`1.0.0-beta.1`, `1.0.0`,
+7. Bump `package.json` on the GNF semantic line (`1.0.0-beta.6`, `1.0.0`,
    `1.1.0`, …). Hydra's upstream version is tracked separately in
    `branding.ts` and must never be reused as the product version.
-8. Update this log with the range, conflicts and verification results, then
-   merge the pull request. Never force-push `main`.
+8. Open the pull request against `development`; never merge upstream directly
+   into `main`. Update this log with the range, conflicts and verification
+   results. Never force-push `main` or `development`.

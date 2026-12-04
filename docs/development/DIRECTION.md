@@ -1,8 +1,12 @@
 # GNF development direction
 
-This is the direction of record for the GNF line. It supersedes older M0–M7
-ordering where the two disagree. `docs/CHECKPOINTS.md` remains the release
-ledger and `docs/BACKLOG.md` the ordered queue.
+This is the product direction and milestone record for the GNF line. It
+supersedes older M0–M7 documents where the two disagree. Current
+implementation status is in [`ROADMAP.md`](./ROADMAP.md), release evidence is
+in [`CHECKPOINTS.md`](./CHECKPOINTS.md), and the current branch/commit handoff
+is in [`HANDOFF.md`](./HANDOFF.md). "Done" below means done at that milestone,
+not every part verified in a packaged app; read the roadmap before claiming a
+feature works.
 
 ## Vision
 
@@ -19,7 +23,7 @@ optional future plugin built on Ludusavi/Rclone/Syncthing. No Neo rewrite.
 
 | Line            | Version        | Channel     | Purpose                          |
 | --------------- | -------------- | ----------- | -------------------------------- |
-| GNF beta        | `1.0.0-beta.2` | `beta`      | current product line             |
+| GNF beta        | `1.0.0-beta.6` | `beta`      | current prerelease product line  |
 | Legacy bridge   | `4.4.2-mi.N`   | `mi-stable` | keeps `4.4.2-mi.*` users updated |
 | Stable (future) | `1.0.0`        | `latest`    | after the beta line              |
 
@@ -106,7 +110,10 @@ hides a skipped line once it has a result so a source that was just added does
 not reappear as “already present”, and exports the current list as TXT that the
 importer reads back.
 
-## Test feedback status
+## Historical test feedback
+
+This table records feedback from the earlier beta test. It is not a current
+status page; see `ROADMAP.md` for what is working today.
 
 | Area                                                                                                                   | Status                                                                       |
 | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -115,7 +122,10 @@ importer reads back.
 | disabling itch leaves its native integration visible                                                                   | fixed at the card, Play and itch-install levels; unit-tested, not GUI-tested |
 | official Hydra Cloud                                                                                                   | untested — no account/network in this workspace                              |
 
-## Gates for `v1.0.0-beta.2`
+## Historical gates for `v1.0.0-beta.2`
+
+These were the gates for that earlier milestone. They are history, not the
+current release checklist; the current evidence is in `CHECKPOINTS.md`.
 
 1. Typecheck, unit tests, seams, format and build pass.
 2. itch plugin package is published in `gnf-extensions` and installs from the

@@ -70,7 +70,7 @@ a follow-up to that release, not a replacement for it.
 
 ## Verification
 
-Local validation for this checkpoint is recorded in `docs/CHECKPOINTS.md`.
+Local validation for this checkpoint is recorded in `docs/development/CHECKPOINTS.md`.
 Repository, publisher, revocation and rollback behaviour is covered by real
 loopback HTTP fixtures, real signed ZIP packages and injected registry-write
 failures. The Plugins and Save Sync pages were typechecked and built; the new

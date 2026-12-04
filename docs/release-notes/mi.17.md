@@ -23,7 +23,7 @@ new services or setup steps.
 
 ## Verification
 
-Local validation for this checkpoint is recorded in `docs/CHECKPOINTS.md`:
+Local validation for this checkpoint is recorded in `docs/development/CHECKPOINTS.md`:
 `typecheck` exit 0, full suite **3041 tests / 3025 pass / 0 fail / 16 skipped**,
 `format-check` clean and `npm run build` exit 0 (`out/main/plugin-host.js`
 present). Windows and Linux release workflows build these changes before

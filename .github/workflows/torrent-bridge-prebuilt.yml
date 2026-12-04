@@ -9,7 +9,7 @@ name: Torrent bridge prebuilts
 on:
   push:
     branches-ignore:
-      - main
+      - development
       - "release/**"
     paths:
       - "native/torrent-bridge/**"

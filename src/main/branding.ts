@@ -88,14 +88,14 @@ MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
 `,
   },
   links: {
-    repository: "https://github.com/kidseib/hydra-more-integrations",
-    issues: "https://github.com/kidseib/hydra-more-integrations/issues",
+    repository: "https://github.com/kidseib/gnf-launcher",
+    issues: "https://github.com/kidseib/gnf-launcher/issues",
     upstream: "https://github.com/hydralauncher/hydra",
   },
   update: {
     provider: "github" as const,
     owner: "kidseib",
-    repo: "hydra-more-integrations",
+    repo: "gnf-launcher",
     /** Standard electron-updater prerelease channel for the beta line. */
     channel: "beta",
   },

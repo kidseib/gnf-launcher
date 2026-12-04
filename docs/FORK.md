@@ -10,7 +10,7 @@ never replace it.
 | --------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | appId           | `gg.hydra.moreintegrations`                       | Stable install/uninstall identity inherited from the pre-GNF fork; keeps installer updates in place.                                |
 | productName     | `GNF Launcher`                                    | Distinct shortcuts, uninstall entry, window and taskbar identity.                                                                   |
-| Update feed     | `kidseib/hydra-more-integrations`, channel `beta` | Standard electron-updater prerelease channel; stable builds move to `latest`. Official Hydra releases are never offered as updates. |
+| Update feed     | `kidseib/gnf-launcher`, channel `beta`            | Standard electron-updater prerelease channel; stable builds move to `latest`. Official Hydra releases are never offered as updates. |
 | Version scheme  | GNF semantic versions, starting at `1.0.0-beta.1` | Independent product line; Hydra upstream is tracked separately.                                                                     |
 | Legacy versions | `<upstream>-mi.<n>` e.g. `4.4.2-mi.19`            | Still understood, ordered below every GNF version for the one-time upgrade.                                                         |
 | Protocol        | `hydralauncher://` (unchanged)                    | Deep links, shortcuts and existing user links keep working.                                                                         |
@@ -46,10 +46,10 @@ reason instead of crashing before a window exists.
 
 ## Release channels and tags
 
-The beta line publishes with electron-builder channel `beta` and the GitHub tag
-`v1.0.0-beta.1` (a plain SemVer tag, so electron-updater resolves the prerelease
-channel). `scripts/check-release-channel.mjs` fails packaging if the version and
-`electron-builder.yml` disagree.
+The beta line publishes with electron-builder channel `beta` and a plain SemVer
+prerelease tag such as the current `v1.0.0-beta.6`. electron-updater resolves
+those tags on the prerelease channel. `scripts/check-release-channel.mjs` fails
+packaging if the version and `electron-builder.yml` disagree.
 
 When releasing the first stable GNF version:
 
@@ -79,8 +79,8 @@ prerelease selects the release, while the version inside `mi-stable.yml`
 passes the old `-mi.N` policy. `scripts/release-metadata.mjs` owns that
 mapping and `scripts/check-release-channel.mjs` asserts the channel. The
 bridge contains the GNF update policy, so its next check switches to the
-`beta` channel and offers `v1.0.0-beta.1`. Always publish the bridge before
-advertising the GNF beta to existing users.
+`beta` channel and offers the current `v1.0.0-beta.6` line. Always publish the
+bridge before advertising the GNF beta to existing users.
 
 ## Portable builds
 
@@ -125,7 +125,7 @@ advertising the GNF beta to existing users.
 - Updates are **not** self-installed: replace the file. The updater is disabled
   for portable/AppImage builds (`isPortableBuild`).
 - A portable profile inside a cloud-sync folder (OneDrive/Dropbox/Drive) is a
-  corruption risk; a warning is planned (see `docs/BACKLOG.md`).
+  corruption risk; a warning is planned (see `docs/development/ROADMAP.md`).
 
 ## Custom seams (do not lose these in a merge)
 
@@ -138,7 +138,7 @@ advertising the GNF beta to existing users.
 - `src/main/events/guards/assert-trusted-renderer.ts` — shared IPC trust guard.
 - `src/main/events/library/itch-library.ts` — itch import/launch IPC.
 - `src/preload/index.ts`, `src/renderer/src/declaration.d.ts` — bridge + types.
-- `electron-builder.yml` — `kidseib/hydra-more-integrations` publish target.
+- `electron-builder.yml` — `kidseib/gnf-launcher` publish target.
 
 CI fails if a seam disappears, which is how upstream merges stay safe.
 
@@ -147,5 +147,5 @@ CI fails if a seam disappears, which is how upstream merges stay safe.
 1. Keep edits to upstream files to a single registration line where possible.
 2. Never reuse the upstream appId or publish target.
 3. Never remove a working upstream feature to simplify a change.
-4. Never force-push `main` or a release branch.
+4. Never force-push `main`, `development` or a release branch.
 5. Document every intentional divergence in `docs/UPSTREAM_SYNC.md`.
