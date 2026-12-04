@@ -320,7 +320,7 @@ export const createProviderLibraryGame = (
   title: incoming.title.trim(),
   iconUrl: incoming.iconUrl ?? null,
   logoImageUrl: null,
-  libraryHeroImageUrl: null,
+  libraryHeroImageUrl: incoming.coverImageUrl ?? null,
   remoteId: null,
   isDeleted: false,
   playTimeInMilliseconds: 0,

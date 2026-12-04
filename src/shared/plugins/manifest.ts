@@ -1,7 +1,7 @@
 import type { GameShop } from "../../types/game.types.js";
 import {
   PLUGIN_PROVIDER_ACTIONS,
-  PLUGIN_SDK_VERSION,
+  supportsPluginSdk,
   type PluginManifest,
   type PluginPermission,
   type PluginProviderAction,
@@ -198,9 +198,35 @@ const validateProvider = (
     "shop",
     "actions",
     "refreshIntervalMinutes",
+    "catalogue",
+    "credential",
   ];
   if (Object.keys(value).some((key) => !allowedProviderKeys.includes(key))) {
     throw new Error("plugin/manifest-invalid:provider-field");
+  }
+
+  if (value.catalogue !== undefined && value.catalogue !== true) {
+    throw new Error("plugin/manifest-invalid:provider-catalogue");
+  }
+  let credential: PluginProviderManifest["credential"];
+  if (value.credential !== undefined) {
+    const raw = value.credential;
+    if (
+      !isRecord(raw) ||
+      Object.keys(raw).some((key) => !["key", "label", "help"].includes(key)) ||
+      typeof raw.key !== "string" ||
+      !PLUGIN_SETTING_KEY_PATTERN.test(raw.key) ||
+      typeof raw.label !== "string" ||
+      !raw.label.trim() ||
+      raw.label.length > 120
+    ) {
+      throw new Error("plugin/manifest-invalid:provider-credential");
+    }
+    credential = {
+      key: raw.key,
+      label: raw.label.trim(),
+      help: optionalString(raw.help, "provider-credential-help", 400),
+    };
   }
 
   let actions: PluginProviderAction[] | undefined;
@@ -239,6 +265,8 @@ const validateProvider = (
     id: value.id,
     name: value.name.trim(),
     shop: value.shop as GameShop,
+    ...(value.catalogue ? { catalogue: true } : {}),
+    ...(credential ? { credential } : {}),
     ...(actions ? { actions } : {}),
     ...(refreshIntervalMinutes ? { refreshIntervalMinutes } : {}),
   };
@@ -290,7 +318,7 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
   // SDK 1 packages remain installable. Provider actions and background
   // refresh were added in SDK 2; the fields below are validated regardless of
   // the declared version so a v1 manifest cannot smuggle them past a v2 host.
-  if (value.sdkVersion !== 1 && value.sdkVersion !== PLUGIN_SDK_VERSION) {
+  if (!supportsPluginSdk(value.sdkVersion)) {
     throw new Error("plugin/manifest-incompatible-sdk");
   }
   if (
@@ -325,6 +353,14 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
     throw new Error("plugin/manifest-invalid:duplicate-provider");
   }
   for (const provider of providers) {
+    if (
+      (provider.catalogue || provider.credential) &&
+      (value.sdkVersion < 3 ||
+        provider.shop !== "custom" ||
+        (provider.credential && !permissions.includes("credentials:own")))
+    ) {
+      throw new Error("plugin/manifest-invalid:provider-account-capability");
+    }
     if (!permissions.includes(`library:import:${provider.shop}`)) {
       throw new Error("plugin/manifest-invalid:provider-permission");
     }

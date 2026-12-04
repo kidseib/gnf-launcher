@@ -127,3 +127,43 @@ test("compares versions without accepting downgrades accidentally", () => {
   assert.equal(comparePluginVersions("1.2.3-beta.1", "1.2.2"), 1);
   assert.equal(comparePluginVersions("1.0.0", "2.0.0"), -1);
 });
+
+test("gates declarative catalogue credentials on SDK 3, custom providers and credential permission", () => {
+  const provider = {
+    id: "org.example.provider.catalog",
+    name: "Owned catalogue",
+    shop: "custom",
+    catalogue: true,
+    credential: { key: "session", label: "Account session" },
+  };
+  const options = {
+    permissions: ["library:import:custom", "credentials:own"],
+    providers: [provider],
+  };
+
+  assert.equal(
+    parsePluginManifest(manifest(options)).providers?.[0]?.catalogue,
+    true
+  );
+  assert.throws(
+    () => parsePluginManifest(manifest({ ...options, sdkVersion: 2 })),
+    /provider-account-capability/
+  );
+  assert.throws(
+    () =>
+      parsePluginManifest(
+        manifest({ ...options, permissions: ["library:import:custom"] })
+      ),
+    /provider-account-capability/
+  );
+  assert.throws(
+    () =>
+      parsePluginManifest(
+        manifest({
+          permissions: ["library:import:steam", "credentials:own"],
+          providers: [{ ...provider, shop: "steam" }],
+        })
+      ),
+    /provider-account-capability/
+  );
+});

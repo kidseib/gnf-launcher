@@ -13,7 +13,7 @@ const seams = [
     description: "independent install identity and update feed",
   },
   {
-    file: "src/main/branding.ts",
+    file: "src/shared/brand.ts",
     marker: "Your games. Finally found.",
     description: "GNF product tagline",
   },

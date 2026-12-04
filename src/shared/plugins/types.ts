@@ -1,6 +1,11 @@
 import type { GameShop } from "../../types/game.types.js";
 
-export const PLUGIN_SDK_VERSION = 2;
+export const PLUGIN_SDK_VERSION = 3;
+export const supportsPluginSdk = (version: unknown): version is number =>
+  typeof version === "number" &&
+  Number.isInteger(version) &&
+  version >= 1 &&
+  version <= PLUGIN_SDK_VERSION;
 /** GNF package extension; legacy `.hydraplugin` archives stay installable. */
 export const PLUGIN_PACKAGE_EXTENSION = "gnfplugin";
 export const PLUGIN_LEGACY_PACKAGE_EXTENSIONS = ["hydraplugin"] as const;
@@ -35,6 +40,10 @@ export interface PluginProviderManifest {
   id: string;
   name: string;
   shop: GameShop;
+  /** Enumerates an owned catalogue suitable for read-only browsing. */
+  catalogue?: true;
+  /** An optional local password input backed by the encrypted plugin vault. */
+  credential?: { key: string; label: string; help?: string };
   /** Optional provider-owned actions, each also requiring its permission. */
   actions?: PluginProviderAction[];
   /** Opt-in background resync cadence for providers with `refresh`. */
@@ -189,6 +198,26 @@ export interface PluginProviderImportResult {
   skipped: number;
   /** Providers that expose install folders can report installed games. */
   installed: number;
+}
+
+export interface PluginProviderCredentialInput {
+  key: string;
+  value: string;
+  persist?: boolean;
+}
+
+export interface PluginProviderProgress {
+  phase: "enumerating" | "metadata";
+  processed: number;
+  total: number | null;
+}
+
+export interface PluginProviderCatalogue {
+  games: Pick<
+    PluginProviderGame,
+    "objectId" | "title" | "coverImageUrl" | "installed"
+  >[];
+  skipped: number;
 }
 
 /** The closed result surface a provider action may return to the host. */

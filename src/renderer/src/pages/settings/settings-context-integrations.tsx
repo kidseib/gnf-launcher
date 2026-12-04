@@ -18,6 +18,7 @@ import { SettingsSteam } from "./settings-steam";
 import { SettingsEpic } from "./settings-epic";
 import { SettingsItch } from "./settings-itch";
 import { SettingsRecompLauncher } from "./settings-recomplauncher";
+import { PluginCatalogueControls } from "./plugin-catalogue-controls";
 import { SettingsIntegrationCard } from "./settings-integration-card";
 
 const providerStatusTone = (
@@ -150,6 +151,10 @@ export function SettingsContextIntegrations() {
                     {provider.pluginName} {provider.pluginVersion}
                   </small>
                 </div>
+                {provider.enabled &&
+                  (provider.catalogue || provider.credential) && (
+                    <PluginCatalogueControls provider={provider} />
+                  )}
               </SettingsIntegrationCard>
             ))}
           </div>

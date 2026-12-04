@@ -226,3 +226,39 @@
     transform: translateX(300%);
   }
 }
+
+.plugin-catalogue-controls {
+  display: grid;
+  gap: 12px;
+
+  fieldset {
+    display: grid;
+    gap: 8px;
+    border: 1px solid var(--gnf-border, #3b3557);
+    border-radius: 8px;
+    min-width: 0;
+  }
+
+  input[type="password"] {
+    padding: 8px;
+    background: transparent;
+    color: inherit;
+    border: 1px solid var(--gnf-border, #3b3557);
+    border-radius: 6px;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  &__games {
+    margin-block: 0;
+    padding-inline-start: 24px;
+
+    li + li {
+      margin-block-start: 4px;
+    }
+  }
+}

@@ -65,6 +65,9 @@ const BOOTSTRAP = String.raw`
       set: (key, value) => call("storage.set", { key, value }),
       delete: (key) => call("storage.delete", { key }),
     }),
+    provider: Object.freeze({
+      reportProgress: (progress) => call("provider.progress", progress),
+    }),
     library: Object.freeze({
       list: () => call("library.list", {}),
     }),

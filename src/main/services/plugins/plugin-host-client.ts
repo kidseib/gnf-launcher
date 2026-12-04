@@ -253,6 +253,7 @@ export class PluginHostClient {
       (resolve, reject) => {
         const timer = setTimeout(() => {
           this.pending.delete(requestId);
+          signal?.removeEventListener("abort", cancel);
           // A plugin that never settles is consuming its process; stop it so a
           // stuck provider cannot accumulate runaway CPU or memory.
           this.stop();

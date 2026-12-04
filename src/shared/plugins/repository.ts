@@ -5,7 +5,7 @@ import {
   isPluginPermission,
 } from "./manifest.js";
 import {
-  PLUGIN_SDK_VERSION,
+  supportsPluginSdk,
   type PluginPermission,
   type PluginRepositoryIndex,
   type PluginRepositoryIndexEntry,
@@ -137,7 +137,7 @@ const parseEntry = (value: unknown): PluginRepositoryIndexEntry => {
   ) {
     throw new Error("plugin/repository-invalid:version");
   }
-  if (value.sdkVersion !== 1 && value.sdkVersion !== PLUGIN_SDK_VERSION) {
+  if (!supportsPluginSdk(value.sdkVersion)) {
     throw new Error("plugin/repository-incompatible-sdk");
   }
   const sha256 =
