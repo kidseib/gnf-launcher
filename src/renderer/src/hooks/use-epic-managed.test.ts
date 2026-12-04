@@ -34,6 +34,12 @@ import {
   isEpicUpdateInterrupted,
 } from "../../../shared/official-store-options.js";
 
+const pluginErrors = {
+  PROVIDER_DISABLED_MESSAGE: "provider disabled",
+  isProviderDisabled: (error: unknown) =>
+    /plugin\/(?:provider-)?disabled/.test(String(error)),
+};
+
 const requireModule = createRequire(import.meta.url);
 function loadModule(filename: string, stubs: Record<string, unknown> = {}) {
   const { outputText } = ts.transpileModule(
@@ -723,6 +729,7 @@ describe("Epic managed UI lifecycle", () => {
             "SteamIcon",
           ].map((name) => [name, () => null])
         ),
+        "@renderer/helpers/plugin-errors": pluginErrors,
         "@renderer/helpers": {
           canDownloadOnSteam: () => false,
           isSteamImportedGame: () => false,
@@ -880,6 +887,7 @@ describe("Epic managed UI lifecycle", () => {
           CheckboxField: () => null,
           SteamIcon: () => null,
         },
+        "@renderer/helpers/plugin-errors": pluginErrors,
         "@renderer/helpers": {
           canDownloadOnSteam: () => false,
           isSteamImportedGame: () => false,
@@ -2391,6 +2399,7 @@ describe("Epic managed UI lifecycle", () => {
             useLocation: () => ({ pathname: "/", search: "", state: null }),
           },
           "@renderer/logger": { logger: { error: () => {} } },
+          "@renderer/helpers/plugin-errors": pluginErrors,
           "@renderer/helpers": {
             canDownloadOnSteam: () => false,
             handleClassicsLaunchError: () => {},
