@@ -101,7 +101,9 @@ export class PluginRepositoryService {
 
   private async readDefaultSeeds(): Promise<string[]> {
     try {
-      const value = JSON.parse(await fsp.readFile(this.defaultSeedsPath, "utf8"));
+      const value = JSON.parse(
+        await fsp.readFile(this.defaultSeedsPath, "utf8")
+      );
       if (
         typeof value === "object" &&
         value !== null &&

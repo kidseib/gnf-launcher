@@ -722,9 +722,7 @@ test("migrates a verified mi.14 install to its publisher key", async () => {
 });
 
 test("seeds the default publisher key once and respects removal", async () => {
-  const root = await fsp.mkdtemp(
-    path.join(os.tmpdir(), "gnf-publisher-seed-")
-  );
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-publisher-seed-"));
   try {
     const { publicKey } = generateKeyPairSync("ed25519");
     const options = {
@@ -732,7 +730,9 @@ test("seeds the default publisher key once and respects removal", async () => {
       hostPath: "unused",
       defaultPublisher: {
         keyId: "gg.gamesnotfound.test",
-        publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString(),
+        publicKeyPem: publicKey
+          .export({ type: "spki", format: "pem" })
+          .toString(),
       },
     };
     const service = new (loadPluginService())(options);
