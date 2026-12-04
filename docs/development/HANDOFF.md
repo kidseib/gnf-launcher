@@ -57,6 +57,12 @@ The two old worktree registrations without a live directory were pruned. The
 `/tmp/at427` worktree was removed after its only untracked content was verified
 as reproducible `node_modules`. No stash existed in either repository.
 
+In `gnf-extensions`, both older Codex branch heads were verified as ancestors of
+`main`, then archived and removed. Their tags are
+`archive/gnf-extensions-codex-provider` → `59070ed` and
+`archive/gnf-extensions-codex-store-sdk` → `2681540`. Only `main` remains as an
+extension branch.
+
 A targeted recovery bundle was created at
 `exports/gnf-launcher-maintenance-2026-12-04.bundle` with `main`, `development`
 and all `archive/*` tags; it is verified with `git bundle verify`. The extension
