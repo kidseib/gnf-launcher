@@ -63,6 +63,8 @@ export interface PluginProviderManifest {
   credential?: { key: string; label: string; help?: string };
   /** Optional provider-owned actions, each also requiring its permission. */
   actions?: PluginProviderAction[];
+  /** Actions that run as persistent jobs; each must also be declared. */
+  jobs?: PluginProviderJobAction[];
   /** Opt-in background resync cadence for providers with `refresh`. */
   refreshIntervalMinutes?: number;
   /** Opt-in pause/resume for install and update jobs. */

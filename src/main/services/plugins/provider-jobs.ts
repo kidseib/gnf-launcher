@@ -337,7 +337,7 @@ export class ProviderJobService {
 
   async fail(id: string, message: string): Promise<PluginProviderJob> {
     const job = await this.requireJob(id);
-    if (isFinished(job) && job.status !== "interrupted") {
+    if (!ACTIVE_STATUSES.has(job.status)) {
       throw new Error("plugin/provider-job-invalid:status");
     }
     job.status = "failed";

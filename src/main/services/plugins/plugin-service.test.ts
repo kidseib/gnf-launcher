@@ -1082,6 +1082,7 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
             shop: "custom",
             catalogue: true,
             actions: ["install"],
+            jobs: ["install"],
             supportsPause: true,
             credential: { key: "session", label: "Account session" },
           },

@@ -128,6 +128,12 @@ test("cancels only through the supported states", async () => {
 
   const unstarted = await createJob(service);
   assert.equal((await service.cancel(unstarted.id)).status, "cancelled");
+
+  await assert.rejects(
+    service.fail(unstarted.id, "late failure"),
+    /invalid:status/
+  );
+  assert.equal((await service.get(unstarted.id))?.status, "cancelled");
 });
 
 test("pause and resume are exposed only when the provider supports them", async () => {
@@ -192,5 +198,10 @@ test("marks active jobs interrupted when their plugin is disabled", async () => 
   await service.start(job.id);
 
   await service.markPluginJobsInterrupted("gg.gamesnotfound.gog");
+  assert.equal((await service.get(job.id))?.status, "interrupted");
+  await assert.rejects(
+    service.fail(job.id, "host rejected after disable"),
+    /invalid:status/
+  );
   assert.equal((await service.get(job.id))?.status, "interrupted");
 });

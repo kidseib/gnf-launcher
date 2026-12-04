@@ -39,7 +39,7 @@ install a signed package.
   "id": "org.example.itch-provider",
   "name": "Example itch provider",
   "version": "1.0.0",
-  "sdkVersion": 2,
+  "sdkVersion": 3,
   "description": "Imports a catalogue and owns install actions.",
   "author": "Example",
   "homepage": "https://example.org",
@@ -48,6 +48,7 @@ install a signed package.
     "library:import:custom",
     "provider:launch:custom",
     "provider:install:custom",
+    "provider:update:custom",
     "provider:uninstall:custom",
     "ui:settings-panel"
   ],
@@ -56,7 +57,9 @@ install a signed package.
       "id": "org.example.catalogue",
       "name": "Example catalogue",
       "shop": "custom",
-      "actions": ["launch", "install", "uninstall"],
+      "actions": ["launch", "install", "update", "uninstall"],
+      "jobs": ["install", "update"],
+      "supportsPause": true,
       "refreshIntervalMinutes": 360
     }
   ],
@@ -89,7 +92,14 @@ install a signed package.
   `library:import:<shop>` permission.
 - Each action in `providers[].actions` requires
   `provider:<action>:<shop>`, and the action names are limited to `launch`,
-  `install` and `uninstall`. SDK 1 providers cannot declare actions.
+  `install`, `update` and `uninstall`. SDK 1 providers cannot declare
+  actions.
+- `jobs` opts an install, update or uninstall action into a persistent
+  installation job. Every job action must also appear in `actions`. Without
+  `jobs`, the action runs as a short declarative call exactly as in SDK 2; an
+  external result still opens the store's own installer.
+- `supportsPause` allows pause/resume for install and update jobs. It has no
+  effect on actions that are not jobs.
 - `refreshIntervalMinutes` is optional, between 15 minutes and 7 days, and
   requires `background:refresh`. It is not a poll loop: Hydra checks on its own
   timer, starts the provider host only when the interval is due, and closes it
@@ -171,8 +181,67 @@ A result is one of:
 - `{ kind: "external", url }` opening an `https:` page or a protocol the API
   documents for that store. Other protocols and credential-bearing URLs are
   refused.
-- `{ kind: "uninstalled" }`, `{ kind: "message", message }` or
-  `{ kind: "none" }` for a no-op.
+- `{ kind: "installed", manifest }` completes an installation job. The
+  manifest lists files relative to the chosen destination and can include
+  `executablePath`, `installFolder` and `installedSizeInBytes`; both absolute
+  paths must stay inside the destination.
+- `{ kind: "cancelled" }` completes a cancellation, `{ kind: "failed",
+message }` reports a real failure, and `{ kind: "uninstalled" }`, `{ kind:
+"message", message }` or `{ kind: "none" }` is a no-op.
+
+### Installation jobs
+
+A job action receives the same context plus `jobId`, `destination`, `action`
+and `canPause`. The provider downloads into the user-selected destination and
+reports real byte progress; Hydra derives speed and ETA from those bytes and
+the clock, so a provider cannot supply fabricated speed:
+
+```js
+async install(context) {
+  await hydra.provider.jobs.progress(context.jobId, {
+    phase: "downloading",
+    processedBytes: 0,
+    totalBytes: 4294967296,
+  });
+
+  for (const chunk of downloadChunks(context)) {
+    const { status } = await hydra.provider.jobs.status(context.jobId);
+    if (status === "cancelling" || status === "cancelled") {
+      return { kind: "cancelled" };
+    }
+    if (status === "paused") {
+      await waitUntilResumed(context.jobId);
+      continue;
+    }
+
+    await writeChunk(context.destination, chunk);
+    await hydra.provider.jobs.progress(context.jobId, {
+      phase: "downloading",
+      processedBytes: (processed += chunk.length),
+      totalBytes: 4294967296,
+    });
+  }
+
+  return {
+    kind: "installed",
+    manifest: {
+      files: [{ path: "game/game.exe", sizeBytes: 12 }],
+      installFolder: `${context.destination}/game`,
+      executablePath: `${context.destination}/game/game.exe`,
+      installedSizeInBytes: 12,
+    },
+  };
+}
+```
+
+Jobs persist across restarts. A job that was running or paused when the
+launcher stopped is shown as `interrupted` with its real destination and byte
+progress, and is never silently resumed. Disabling, updating, rolling back or
+uninstalling the plugin interrupts its jobs the same way. Cancellation is
+cooperative: Hydra marks the job `cancelling`, and the provider must return
+`{ kind: "cancelled" }`; a provider that does not answer within 30 seconds is
+stopped. Jobs appear in Downloads with pause/resume when enabled by the
+manifest, destination, progress, speed, ETA and cancel.
 
 `hydra.integrations.itch.library()` is available to a provider that declares
 `integration:itch`; it returns the host's itch library snapshot for a plugin that
@@ -181,16 +250,18 @@ itch provider and a later migration of other native imports.
 
 ### Capabilities
 
-| Call                                    | Permission                       | Notes                                                              |
-| --------------------------------------- | -------------------------------- | ------------------------------------------------------------------ |
-| `hydra.library.list()`                  | `library:read`                   | Returns the local library.                                         |
-| `hydra.http.fetch(url, init)`           | `network:https:<exact-host>`     | HTTPS only, no credentials in URLs, 2 MiB response, 1 MiB request. |
-| `hydra.credentials.get/set/delete(key)` | `credentials:own`                | Encrypted with the OS credential store, scoped to this plugin.     |
-| `hydra.storage.get/set/delete(key)`     | none                             | 64 KiB values, scoped to this plugin.                              |
-| `hydra.settings.get()`                  | none                             | Resolved values for the manifest's declared settings.              |
-| `hydra.registerProvider(...)`           | matching `library:import:<shop>` | Registers a provider declared in the manifest.                     |
-| `hydra.integrations.itch.library()`     | `integration:itch`               | Returns the host's itch library snapshot for provider mapping.     |
-| `ui:settings-panel`                     | none                             | Enables the schema-driven settings form in Settings → Plugins.     |
+| Call                                            | Permission                       | Notes                                                              |
+| ----------------------------------------------- | -------------------------------- | ------------------------------------------------------------------ |
+| `hydra.library.list()`                          | `library:read`                   | Returns the local library.                                         |
+| `hydra.http.fetch(url, init)`                   | `network:https:<exact-host>`     | HTTPS only, no credentials in URLs, 2 MiB response, 1 MiB request. |
+| `hydra.credentials.get/set/delete(key)`         | `credentials:own`                | Encrypted with the OS credential store, scoped to this plugin.     |
+| `hydra.provider.jobs.progress(jobId, progress)` | `jobs` on the provider           | Real byte progress for this provider's own job.                    |
+| `hydra.provider.jobs.status(jobId)`             | `jobs` on the provider           | Returns `status`, `canPause` and the error for this job.           |
+| `hydra.storage.get/set/delete(key)`             | none                             | 64 KiB values, scoped to this plugin.                              |
+| `hydra.settings.get()`                          | none                             | Resolved values for the manifest's declared settings.              |
+| `hydra.registerProvider(...)`                   | matching `library:import:<shop>` | Registers a provider declared in the manifest.                     |
+| `hydra.integrations.itch.library()`             | `integration:itch`               | Returns the host's itch library snapshot for provider mapping.     |
+| `ui:settings-panel`                             | none                             | Enables the schema-driven settings form in Settings → Plugins.     |
 
 Network permissions name one host, for example
 `network:https:api.example.org`. Wildcards, schemes other than HTTPS and paths

@@ -1071,8 +1071,8 @@ export class PluginService {
         const prefix = providerLibraryPrefix(plugin.manifest, provider);
         if (!objectId.startsWith(prefix)) continue;
         if (
-          !this.providerHasAction(provider, "install") &&
-          !this.providerHasAction(provider, "update")
+          !provider.jobs?.includes("install") &&
+          !provider.jobs?.includes("update")
         ) {
           continue;
         }
@@ -1483,7 +1483,8 @@ export class PluginService {
     }
 
     const jobAction: PluginProviderJobAction | null =
-      action === "install" || action === "update" || action === "uninstall"
+      (action === "install" || action === "update" || action === "uninstall") &&
+      provider.jobs?.includes(action)
         ? action
         : null;
     let job: PluginProviderJob | null = null;
@@ -1540,10 +1541,23 @@ export class PluginService {
           await this.providerJobs.finishCancellation(job.id);
           return { kind: "cancelled" };
         }
-        await this.providerJobs.fail(
-          job.id,
-          error instanceof Error ? error.message : String(error)
-        );
+        if (current?.status === "cancelled") {
+          return { kind: "cancelled" };
+        }
+        if (current?.status === "interrupted") {
+          // The host was stopped deliberately; keep the recoverable state.
+          throw error;
+        }
+        if (
+          current?.status === "running" ||
+          current?.status === "paused" ||
+          current?.status === "queued"
+        ) {
+          await this.providerJobs.fail(
+            job.id,
+            error instanceof Error ? error.message : String(error)
+          );
+        }
       }
       await this.recordHostFailure(pluginId, error);
       throw error;

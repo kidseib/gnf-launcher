@@ -98,6 +98,41 @@ test("rejects background refresh without its permission", () => {
   );
 });
 
+test("accepts only declared persistent job actions", () => {
+  const base = {
+    schemaVersion: 1,
+    id: "org.example.provider",
+    name: "Provider",
+    version: "1.0.0",
+    sdkVersion: 3,
+    entry: "index.js",
+    permissions: [
+      "library:import:custom",
+      "provider:install:custom",
+      "provider:update:custom",
+    ],
+    providers: [
+      {
+        id: "org.example.provider.catalog",
+        name: "Provider",
+        shop: "custom",
+        actions: ["install", "update"],
+        jobs: ["install", "update"],
+      },
+    ],
+  };
+  const parsed = parsePluginManifest(JSON.parse(JSON.stringify(base)));
+  assert.deepEqual(parsed.providers?.[0]?.jobs, ["install", "update"]);
+
+  const undeclared = JSON.parse(JSON.stringify(base));
+  undeclared.providers[0].jobs = ["uninstall"];
+  assert.throws(() => parsePluginManifest(undeclared), /provider-jobs/);
+
+  const duplicate = JSON.parse(JSON.stringify(base));
+  duplicate.providers[0].jobs = ["install", "install"];
+  assert.throws(() => parsePluginManifest(duplicate), /provider-jobs/);
+});
+
 test("rejects unknown or duplicate provider actions", () => {
   assert.throws(
     () =>

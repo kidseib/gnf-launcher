@@ -5,6 +5,7 @@ import {
   type PluginManifest,
   type PluginPermission,
   type PluginProviderAction,
+  type PluginProviderJobAction,
   type PluginProviderManifest,
   type PluginSettingDefinition,
   type PluginSettingOption,
@@ -201,6 +202,7 @@ const validateProvider = (
     "catalogue",
     "credential",
     "supportsPause",
+    "jobs",
   ];
   if (Object.keys(value).some((key) => !allowedProviderKeys.includes(key))) {
     throw new Error("plugin/manifest-invalid:provider-field");
@@ -257,6 +259,26 @@ const validateProvider = (
     });
   }
 
+  let jobs: PluginProviderJobAction[] | undefined;
+  if (value.jobs !== undefined) {
+    if (!Array.isArray(value.jobs) || value.jobs.length === 0) {
+      throw new Error("plugin/manifest-invalid:provider-jobs");
+    }
+    const seen = new Set<string>();
+    jobs = value.jobs.map((job) => {
+      if (
+        typeof job !== "string" ||
+        (job !== "install" && job !== "update" && job !== "uninstall") ||
+        seen.has(job) ||
+        !actions?.includes(job as PluginProviderAction)
+      ) {
+        throw new Error("plugin/manifest-invalid:provider-jobs");
+      }
+      seen.add(job);
+      return job as PluginProviderJobAction;
+    });
+  }
+
   let refreshIntervalMinutes: number | undefined;
   if (value.refreshIntervalMinutes !== undefined) {
     if (
@@ -277,6 +299,7 @@ const validateProvider = (
     ...(value.catalogue ? { catalogue: true } : {}),
     ...(credential ? { credential } : {}),
     ...(actions ? { actions } : {}),
+    ...(jobs ? { jobs } : {}),
     ...(refreshIntervalMinutes ? { refreshIntervalMinutes } : {}),
     ...(supportsPause === true ? { supportsPause: true } : {}),
   };
