@@ -25,7 +25,7 @@ not recreated.
 | `v1.0.0-beta.3` tag | `23fef0ad2`                                   | Earlier published prerelease                   |
 | `v1.0.0-beta.2` tag | `427ae292e`                                   | Earlier published prerelease                   |
 | `v1.0.0-beta.1` tag | `333dc8af6`                                   | First GNF prerelease                           |
-| Extensions `main`   | `a84ca32`                                     | Signed packages unchanged; docs corrected      |
+| Extensions `main`   | `23e2632`                                     | Signed packages unchanged; docs corrected      |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
@@ -63,13 +63,17 @@ In `gnf-extensions`, both older Codex branch heads were verified as ancestors of
 `archive/gnf-extensions-codex-store-sdk` → `2681540`. Only `main` remains as an
 extension branch.
 
-A targeted recovery bundle was created at
-`exports/gnf-launcher-maintenance-2026-12-04.bundle` with `main`, `development`
-and all `archive/*` tags; it is verified with `git bundle verify`. The extension
-repository is backed up in `exports/gnf-extensions-main-2026-12-04.bundle`. The
-previous full bundle and the provider increment bundle under `recovery/` remain
-recovery material. The canonical source of truth is the remote `main`,
-`development` and `archive/*` refs.
+Recovery material is split rather than duplicated: the existing 175 MB
+`exports/hydra-more-integrations-4.4.2-mi.1.bundle` supplies history through
+`94179dcab`, and the 78 MB
+`exports/gnf-launcher-incremental-2026-12-04.bundle` adds `main` and
+`development` after that base. Both verify, and fetching them in order into an
+empty repository reconstructs both heads. `exports/gnf-launcher-refs-2026-12-04.txt`
+records every active branch and `archive/*` tag (annotated tag object and commit).
+The extension repository is backed up in
+`exports/gnf-extensions-main-2026-12-04.bundle`. The provider increment
+bundle under `recovery/` remains recovery material. The canonical source of
+truth is the remote `main`, `development` and `archive/*` refs.
 
 ## Release mapping
 
@@ -93,13 +97,13 @@ tag, asset or manifest. Do not delete a referenced download.
   3.7 MB root screenshots, 664 KB extensions).
 - Validation peak: **4.7 GB** while the temporary clean clone and its
   dependencies existed; this was transient and is not part of the handoff.
-- After cleanup: **1.5 GB** total. Launcher **740 MB** (source plus Git history),
-  exports **739 MB** (verified recovery material, including the 513 MB complete
-  bundle and the earlier 175 MB bundle), extensions **744 KB**, root
-  evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/` **64 KB**.
-  `hydra/node_modules`, `hydra/out` and the validation clone are removed. The
-  large bundle is deliberate: it carries every active branch and archive tag
-  with a complete history check rather than relying only on GitHub refs.
+- After cleanup: **1.05 GB** total. Launcher **741 MB** (source plus Git
+  history), exports **303 MB** (175 MB baseline recovery bundle, 78 MB current
+  delta, source archive, CI logs and the extension bundle), extensions **744 KB**,
+  root evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/` **64 KB**.
+  `hydra/node_modules`, `hydra/out` and the validation clone are removed.
+  The split recovery bundle avoids duplicating full history while preserving
+  the baseline and the current branch heads; the refs manifest covers tags.
 - One active checkout per repository. The launcher is one worktree; the
   extensions repository is one checkout. The root `serve/` and `recovery/`
   directories are recovery inputs, not active checkouts.
@@ -107,6 +111,10 @@ tag, asset or manifest. Do not delete a referenced download.
   final verified push. `.gnf-secrets/` is never read, committed or printed.
 
 ## Maintenance verification
+
+M5 is **partial**, not complete: clean-clone dependency install and native
+compile succeeded, but the Electron postinstall load check, packaged startup and
+GUI flows cannot run on this runner without `libglib-2.0`/GTK.
 
 - Current workspace: `yarn typecheck` exit 0, `yarn check:seams` 20/20,
   `yarn build` exit 0, `yarn format-check` clean, `git diff --check` clean.

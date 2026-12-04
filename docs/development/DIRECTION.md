@@ -1,12 +1,11 @@
 # GNF development direction
 
-This is the product direction and milestone record for the GNF line. It
-supersedes older M0–M7 documents where the two disagree. Current
-implementation status is in [`ROADMAP.md`](./ROADMAP.md), release evidence is
-in [`CHECKPOINTS.md`](./CHECKPOINTS.md), and the current branch/commit handoff
-is in [`HANDOFF.md`](./HANDOFF.md). "Done" below means done at that milestone,
-not every part verified in a packaged app; read the roadmap before claiming a
-feature works.
+> **Historical record.** This page preserves product direction and milestone
+> decisions. It is not a live status owner. Do not add current status here;
+> update [`ROADMAP.md`](./ROADMAP.md) instead. Release evidence is in
+> [`CHECKPOINTS.md`](./CHECKPOINTS.md), and branch state is in
+> [`HANDOFF.md`](./HANDOFF.md). "Done" below means done at that milestone, not
+> every part verified in a packaged app.
 
 ## Vision
 
@@ -61,7 +60,7 @@ Done:
   same fallback. The hero shows a plain “enable it under Settings → Plugins”
   message, not the Epic launch error.
 
-Current gaps:
+Gaps recorded at this milestone:
 
 - The published signed RecompLauncher package (1.0.1) imports installed
   recompilations only. Catalogue browse and provider launch exist in the staged

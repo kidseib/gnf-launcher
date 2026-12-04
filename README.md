@@ -30,7 +30,7 @@ integrations.
 | Area                                                                          | Status                     | Evidence / limit                                                              |
 | ----------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------- |
 | GNF identity, Midnight tokens, branded titlebar/navigation                    | **Working**                | Renderer QA and typecheck/build; see [roadmap](./docs/development/ROADMAP.md) |
-| Home, Library, Catalogue, Downloads, Settings, Sources and Save Sync surfaces | **Working in renderer QA** | [20 renderer screenshots](./docs/screenshots); not a packaged GUI run         |
+| Home, Library, Catalogue, Downloads, Settings, Sources and Save Sync surfaces | **Working in renderer QA** | [20 GNF screenshots](./docs/screenshots); not a packaged GUI run              |
 | Native downloads, torrent queue and completed downloads                       | **Working**                | Unit/build checks; packaged smoke tests ran in CI                             |
 | Signed plugin index, package verification and plugin host                     | **Working**                | Hash/match tests; live third-party repository install is **unverified**       |
 | Provider installation jobs and owned-provider actions                         | **Partial**                | Contract/UI covered; real GOG/RecompLauncher accounts remain unverified       |
