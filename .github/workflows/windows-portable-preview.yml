@@ -63,14 +63,6 @@ jobs:
           $exe = (Get-ChildItem dist/*-portable.exe -File)[0].FullName
           node scripts/verify-windows-portable.mjs --app "$exe"
 
-      - name: Upload portable verification diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: portable-verification-diagnostics
-          path: portable-verify-failure
-          if-no-files-found: ignore
-
       - uses: actions/upload-artifact@v4
         with:
           name: hydra-windows-x64-portable

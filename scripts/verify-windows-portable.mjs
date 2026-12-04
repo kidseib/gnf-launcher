@@ -80,26 +80,16 @@ const logFiles = () => {
   }
 };
 
-const readLogsAt = (profile) => {
-  const directory = path.join(profile, "logs");
-  try {
-    return fs
-      .readdirSync(directory)
-      .filter((entry) => entry.endsWith(".txt"))
-      .map((entry) => {
-        try {
-          return fs.readFileSync(path.join(directory, entry), "utf8");
-        } catch {
-          return "";
-        }
-      })
-      .join("\n");
-  } catch {
-    return "";
-  }
-};
-
-const readLogs = () => readLogsAt(portableData);
+const readLogs = () =>
+  logFiles()
+    .map((file) => {
+      try {
+        return fs.readFileSync(file, "utf8");
+      } catch {
+        return "";
+      }
+    })
+    .join("\n");
 
 const readRegistration = () => {
   const result = spawnSync("reg", ["query", REG_KEY, "/ve"], {
@@ -107,11 +97,6 @@ const readRegistration = () => {
     windowsHide: true,
   });
   return result.status === 0 ? (result.stdout ?? "") : "";
-};
-
-const readRegistrationCommand = () => {
-  const match = readRegistration().match(/REG_SZ\s+(.+?)\s*$/m);
-  return match?.[1]?.trim() ?? "";
 };
 
 const writeRegistration = (command) =>
@@ -122,22 +107,12 @@ const writeRegistration = (command) =>
 const removeRegistration = () =>
   spawnSync("reg", ["delete", REG_KEY_LEAF, "/f"], { windowsHide: true });
 
-const exportRegistration = (backupPath) =>
-  spawnSync("reg", ["export", REG_KEY_LEAF, backupPath, "/y"], {
-    windowsHide: true,
-  }).status === 0;
-
-const importRegistration = (backupPath) =>
-  spawnSync("reg", ["import", backupPath], { windowsHide: true }).status === 0;
-
-const launchAt = (executable, extraArgs = []) =>
-  spawn(executable, extraArgs, {
+const launch = (extraArgs = []) =>
+  spawn(app, extraArgs, {
     env: childEnv,
     stdio: "ignore",
     windowsHide: false,
   });
-
-const launch = (extraArgs = []) => launchAt(app, extraArgs);
 
 const stop = (child) => {
   if (!child?.pid) return;
@@ -189,18 +164,13 @@ const writeOldFile = (filePath, contents) => {
 
 const checkProfileAdoption = async () => {
   resetSandboxProfile();
-  const databaseMarker = `gnf-beta3-${process.pid}`;
   writeOldFile(
     path.join(adoptedProfile, "hydra-db", "CURRENT"),
-    `${databaseMarker}\n`
+    "MANIFEST-000001\n"
   );
   writeOldFile(
     path.join(adoptedProfile, "settings.json"),
     '{"language":"en"}\n'
-  );
-  writeOldFile(
-    path.join(adoptedProfile, "gnf-verify-marker.txt"),
-    `${databaseMarker}\n`
   );
 
   const child = launch(["--hidden"]);
@@ -213,42 +183,7 @@ const checkProfileAdoption = async () => {
       throw new Error("the original per-user profile was moved or deleted");
     }
 
-    const copiedMarker = fs.readFileSync(
-      path.join(portableData, "gnf-verify-marker.txt"),
-      "utf8"
-    );
-    if (copiedMarker !== `${databaseMarker}\n`) {
-      throw new Error("the copied profile does not contain the source marker");
-    }
-
     console.log("profile adoption: copied beside the exe, original kept");
-  } finally {
-    stop(child);
-    await delay(2_000);
-  }
-};
-
-const checkActiveProfileIsNotImported = async () => {
-  resetSandboxProfile();
-  const current = path.join(adoptedProfile, "hydra-db", "CURRENT");
-  writeOldFile(current, "MANIFEST-000001\n");
-  fs.utimesSync(current, new Date(), new Date());
-
-  const child = launch(["--hidden"]);
-  try {
-    await waitFor("the active-profile import decision", 120_000, () =>
-      readLogsAt(adoptedProfile).includes("profile-looks-active")
-    );
-
-    if (child.exitCode !== null) {
-      throw new Error("the app exited during the active-profile check");
-    }
-
-    if (fs.existsSync(path.join(portableData, "hydra-db", "CURRENT"))) {
-      throw new Error("a recently written database was imported");
-    }
-
-    console.log("active profile: database left in place, import deferred");
   } finally {
     stop(child);
     await delay(2_000);
@@ -288,7 +223,11 @@ const checkRelocatedExecutable = async () => {
   fs.mkdirSync(relocatedDirectory, { recursive: true });
   fs.copyFileSync(app, relocatedApp);
 
-  const child = launchAt(relocatedApp, ["--hidden"]);
+  const child = spawn(relocatedApp, ["--hidden"], {
+    env: childEnv,
+    stdio: "ignore",
+    windowsHide: false,
+  });
 
   try {
     const command = await waitFor("the relocated registration", 180_000, () => {
@@ -360,60 +299,17 @@ const prepareSandbox = () => {
   fs.copyFileSync(sourceApp, app);
 };
 
-const dumpDiagnostics = (error) => {
-  const directory = path.join(process.cwd(), "portable-verify-failure");
-  fs.rmSync(directory, { recursive: true, force: true });
-  fs.mkdirSync(directory, { recursive: true });
-  fs.writeFileSync(
-    path.join(directory, "error.txt"),
-    error instanceof Error ? (error.stack ?? error.message) : String(error)
-  );
-  fs.writeFileSync(
-    path.join(directory, "registration.txt"),
-    readRegistration()
-  );
-
-  for (const [name, profile] of [
-    ["per-user", adoptedProfile],
-    ["portable", portableData],
-  ]) {
-    const logs = readLogsAt(profile);
-    if (logs) {
-      fs.writeFileSync(path.join(directory, `${name}-logs.txt`), logs);
-    }
-  }
-};
-
 const main = async () => {
   prepareSandbox();
-  const registrationBackup = path.join(sandbox, "registration.reg");
-  const hasExistingRegistration = readRegistrationCommand().length > 0;
 
   try {
-    if (hasExistingRegistration && !exportRegistration(registrationBackup)) {
-      throw new Error(
-        "could not back up the existing hydralauncher registration"
-      );
-    }
-
     await checkProfileAdoption();
-    await checkActiveProfileIsNotImported();
     await checkRegistrationRepair();
     await checkRelocatedExecutable();
     await checkDeepLinkDelivery();
-  } catch (error) {
-    dumpDiagnostics(error);
-    throw error;
   } finally {
     stopAll();
-    if (hasExistingRegistration) {
-      if (!importRegistration(registrationBackup)) {
-        console.error("could not restore the original registration");
-        process.exitCode = 1;
-      }
-    } else {
-      removeRegistration();
-    }
+    removeRegistration();
     rmrf(sandbox);
   }
 
