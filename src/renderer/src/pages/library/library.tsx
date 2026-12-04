@@ -1283,6 +1283,10 @@ export default function Library() {
       <div
         className={`library__page-header${hasGames && isHeaderHidden ? " library__page-header--hidden" : ""}`}
       >
+        <div className="library__page-heading">
+          <span className="library__page-eyebrow">{t("collection_label")}</span>
+          <h1 className="library__page-title">{t("library")}</h1>
+        </div>
         <div className="library__toolbar">
           {showControls && (
             <>

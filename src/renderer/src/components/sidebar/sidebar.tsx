@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -17,7 +24,7 @@ import {
   selectGroupedLibrary,
   selectIsLibraryLoading,
 } from "@renderer/features";
-import { routes } from "./routes";
+import { routes, SIDEBAR_ROUTE_GROUPS } from "./routes";
 
 import "./sidebar.scss";
 import { GnfBrand } from "@renderer/pages/settings/gnf-brand";
@@ -466,8 +473,10 @@ export function Sidebar() {
     [lastPacket?.gameId, progress, t]
   );
 
+  const currentLocation = `${location.pathname}${location.search}`;
+
   const handleSidebarItemClick = (path: string) => {
-    if (path !== location.pathname) {
+    if (path !== currentLocation) {
       navigate(path);
     }
   };
@@ -502,39 +511,67 @@ export function Sidebar() {
           type="button"
           className="sidebar__brand"
           onClick={() => handleSidebarItemClick("/")}
+          aria-label={t("home")}
         >
           <GnfBrand />
         </button>
-        <SidebarProfile />
 
         <div className="sidebar__content">
-          <section className="sidebar__section">
+          <nav className="sidebar__nav" aria-label={t("main_navigation")}>
             <ul className="sidebar__menu">
               {routes
                 .filter(
                   (route) =>
                     !route.isGlobalLeaderboards || isGlobalLeaderboardsEnabled
                 )
-                .map(({ nameKey, path, render }) => (
-                  <li
-                    key={nameKey}
-                    className={cn("sidebar__menu-item", {
-                      "sidebar__menu-item--active": location.pathname === path,
-                    })}
-                  >
-                    <button
-                      type="button"
-                      className="sidebar__menu-item-button"
-                      aria-current={
-                        location.pathname === path ? "page" : undefined
-                      }
-                      onClick={() => handleSidebarItemClick(path)}
-                    >
-                      {render()}
-                      <span>{t(nameKey)}</span>
-                    </button>
-                  </li>
-                ))}
+                .map(
+                  ({ nameKey, path, group, render }, index, visibleRoutes) => {
+                    const previousGroup = visibleRoutes[index - 1]?.group;
+                    const targetTab = path.includes("?tab=")
+                      ? path.split("?tab=")[1]
+                      : "general";
+                    const currentTab =
+                      new URLSearchParams(location.search).get("tab") ??
+                      "general";
+                    const isActive =
+                      currentLocation === path ||
+                      (location.pathname === "/settings" &&
+                        path.startsWith("/settings") &&
+                        targetTab === currentTab);
+
+                    return (
+                      <Fragment key={nameKey}>
+                        {group !== previousGroup && (
+                          <li
+                            className="sidebar__menu-group"
+                            role="presentation"
+                          >
+                            {t(SIDEBAR_ROUTE_GROUPS[group])}
+                          </li>
+                        )}
+                        <li
+                          className={cn("sidebar__menu-item", {
+                            "sidebar__menu-item--active": isActive,
+                          })}
+                        >
+                          <button
+                            type="button"
+                            className="sidebar__menu-item-button"
+                            aria-current={isActive ? "page" : undefined}
+                            onClick={() => handleSidebarItemClick(path)}
+                          >
+                            <span className="sidebar__menu-item-icon">
+                              {render()}
+                            </span>
+                            <span className="sidebar__menu-item-button-label">
+                              {t(nameKey)}
+                            </span>
+                          </button>
+                        </li>
+                      </Fragment>
+                    );
+                  }
+                )}
 
               {window.electron.platform === "linux" && homebrewFolderExists && (
                 <li className="sidebar__menu-item sidebar__menu-item--decky">
@@ -548,7 +585,7 @@ export function Sidebar() {
                       alt=""
                       style={{ width: 16, height: 16 }}
                     />
-                    <span>
+                    <span className="sidebar__menu-item-button-label">
                       {deckyPluginInfo.installed && !deckyPluginInfo.outdated
                         ? t("decky_plugin_installed_version", {
                             version: deckyPluginInfo.version,
@@ -561,9 +598,16 @@ export function Sidebar() {
                 </li>
               )}
             </ul>
-          </section>
+          </nav>
 
           <section className="sidebar__section sidebar__section--games">
+            <div className="sidebar__library-heading">
+              <span>{t("your_library")}</span>
+              {!isLibraryLoading && library.length > 0 && (
+                <span className="sidebar__library-count">{library.length}</span>
+              )}
+            </div>
+
             <div className="sidebar__search-row">
               <TextField
                 ref={filterRef}
@@ -624,6 +668,10 @@ export function Sidebar() {
               getGameTitle={getGameTitle}
             />
           </section>
+        </div>
+
+        <div className="sidebar__profile">
+          <SidebarProfile />
         </div>
       </div>
 

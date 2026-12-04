@@ -13,21 +13,26 @@
     gap: 24px;
     flex-wrap: wrap;
     align-items: end;
-    padding: clamp(16px, 4cqi, 36px);
+    padding: clamp(18px, 3.4cqi, 30px);
     border: 1px solid var(--gnf-line);
-    border-radius: 18px 18px 6px 18px;
+    border-radius: 16px;
     background:
       radial-gradient(
         ellipse at 95% 5%,
-        rgba(255, 45, 155, 0.16),
+        color-mix(in srgb, var(--gnf-pink) 16%, transparent),
         transparent 52%
       ),
-      linear-gradient(120deg, #24134f, #111b43 80%);
+      linear-gradient(
+        120deg,
+        color-mix(in srgb, var(--gnf-purple) 20%, #111b43),
+        #111b43 80%
+      );
 
     h3 {
       color: var(--gnf-ice);
-      font: 700 clamp(26px, 4cqi, 42px) / 1.08 var(--gnf-display);
+      font: 700 clamp(24px, 3.4cqi, 34px) / 1.08 var(--gnf-display);
       margin: 0 0 6px;
+      letter-spacing: -0.03em;
     }
 
     p {
@@ -58,8 +63,8 @@
 
       &[aria-pressed="true"] {
         color: var(--gnf-ice);
-        border-color: #b995ff;
-        background: rgba(123, 44, 255, 0.18);
+        border-color: color-mix(in srgb, var(--gnf-purple) 52%, var(--gnf-ice));
+        background: color-mix(in srgb, var(--gnf-purple) 18%, transparent);
       }
     }
   }
@@ -75,25 +80,35 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 6px;
-    background: var(--button-background, #2c2c2c);
-    color: var(--text-color, #fff);
-    padding: 8px 12px;
-    font-size: 13px;
+    min-height: 31px;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--gnf-ice) 30%, var(--gnf-purple));
+    border-radius: 8px;
+    background: var(--gnf-gradient-primary);
+    color: var(--gnf-ice);
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
 
     &:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.1);
+      filter: brightness(1.1);
+    }
+
+    &--secondary {
+      border-color: var(--gnf-line-strong);
+      background: rgba(9, 10, 28, 0.38);
+      color: var(--gnf-text-secondary);
+
+      &:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--gnf-purple) 65%, transparent);
+        background: color-mix(in srgb, var(--gnf-purple) 15%, transparent);
+        color: var(--gnf-ice);
+      }
     }
 
     &:disabled {
       opacity: 0.55;
       cursor: default;
-    }
-
-    &--secondary {
-      background: transparent;
     }
 
     &--danger {

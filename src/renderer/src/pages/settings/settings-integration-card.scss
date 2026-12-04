@@ -1,17 +1,32 @@
 @use "../../scss/globals.scss";
 
 .settings-integration-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: calc(globals.$spacing-unit * 2);
-  padding: calc(globals.$spacing-unit * 2);
+  gap: 16px;
+  overflow: hidden;
+  padding: 18px 20px;
   border: 1px solid var(--gnf-line);
   border-radius: 14px;
-  background: linear-gradient(
-    120deg,
-    rgba(99, 79, 177, 0.15),
-    rgba(51, 67, 123, 0.08)
-  );
+  background:
+    radial-gradient(
+      ellipse at 100% 0%,
+      rgba(123, 44, 255, 0.09),
+      transparent 48%
+    ),
+    linear-gradient(120deg, rgba(35, 36, 76, 0.58), rgba(13, 15, 38, 0.48));
+  box-shadow: inset 0 1px rgba(233, 242, 255, 0.035);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 20px;
+    width: 46px;
+    height: 1px;
+    background: linear-gradient(90deg, var(--gnf-purple), transparent);
+  }
 
   &__header {
     display: flex;
@@ -47,10 +62,11 @@
 
   &__title {
     margin: 0;
-    color: globals.$muted-color;
+    color: var(--gnf-ice);
     font-family: var(--gnf-display);
-    font-size: 18px;
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   &__status {
@@ -71,10 +87,11 @@
   }
 
   &__status-dot {
-    width: 8px;
-    height: 8px;
-    border: 1px solid currentColor;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px color-mix(in srgb, currentColor 50%, transparent);
     flex-shrink: 0;
   }
 
@@ -98,9 +115,9 @@
   &__description,
   &__message {
     margin: 0;
-    color: globals.$body-color;
-    font-size: globals.$small-font-size;
-    line-height: 1.5;
+    color: var(--gnf-text-secondary);
+    font-size: 12px;
+    line-height: 1.55;
   }
 
   &__profile {

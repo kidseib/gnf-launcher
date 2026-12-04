@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { levelDBService } from "@renderer/services/leveldb.service";
 import { logger } from "@renderer/logger";
@@ -8,25 +8,58 @@ import { useNavigate } from "react-router-dom";
 import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 
 import { Button, GameCard, Hero } from "@renderer/components";
-import type { DownloadSource, ShopAssets, Steam250Game } from "@types";
+import { useLibrary } from "@renderer/hooks";
+import type {
+  DownloadSource,
+  LibraryGame,
+  ShopAssets,
+  Steam250Game,
+} from "@types";
 
 import flameIconStatic from "@renderer/assets/icons/flame-static.png";
 import flameIconAnimated from "@renderer/assets/icons/flame-animated.gif";
 import starsIconAnimated from "@renderer/assets/icons/stars-animated.gif";
 
-import { buildGameDetailsPath, ensureArray } from "@renderer/helpers";
+import {
+  buildGameDetailsPath,
+  ensureArray,
+  isGameInstalled,
+} from "@renderer/helpers";
 import { CatalogueCategory } from "@shared";
 import "./home.scss";
 
 export default function Home() {
   const { t } = useTranslation("home");
   const navigate = useNavigate();
+  const { library } = useLibrary();
 
   const [animateFlame, setAnimateFlame] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [randomGame, setRandomGame] = useState<Steam250Game | null>(null);
+
+  // The storefront's recent row is the user's own play history, not a
+  // recommendation we cannot back with data.
+  const recentGames = useMemo(
+    () =>
+      library
+        .filter(
+          (game) =>
+            game.lastTimePlayed &&
+            ((game as LibraryGame & { customLibraryHeroImageUrl?: string })
+              .customLibraryHeroImageUrl ||
+              game.libraryHeroImageUrl ||
+              game.coverImageUrl)
+        )
+        .sort(
+          (left, right) =>
+            new Date(right.lastTimePlayed ?? 0).getTime() -
+            new Date(left.lastTimePlayed ?? 0).getTime()
+        )
+        .slice(0, 6),
+    [library]
+  );
 
   const [currentCatalogueCategory, setCurrentCatalogueCategory] = useState(
     CatalogueCategory.Hot
@@ -140,9 +173,71 @@ export default function Home() {
   };
 
   return (
-    <SkeletonTheme baseColor="#1c1c1c" highlightColor="#444">
+    <SkeletonTheme baseColor="#12152f" highlightColor="#242752">
       <section className="home__content">
         <Hero />
+
+        {recentGames.length > 0 && (
+          <section className="home__recent" aria-labelledby="home-recent-title">
+            <header className="home__recent-header">
+              <div>
+                <span className="home__eyebrow">Continue</span>
+                <h2 id="home-recent-title">Jump back in</h2>
+              </div>
+              <Button
+                theme="outline"
+                size="small"
+                onClick={() => navigate("/library")}
+              >
+                Open library
+              </Button>
+            </header>
+
+            <ul className="home__recent-list">
+              {recentGames.map((game) => (
+                <li key={game.id}>
+                  <button
+                    type="button"
+                    className="home__recent-card"
+                    onClick={() =>
+                      navigate(
+                        buildGameDetailsPath({
+                          ...game,
+                          shop: game.shop,
+                          objectId: game.objectId,
+                        })
+                      )
+                    }
+                  >
+                    <span className="home__recent-cover">
+                      <img
+                        src={
+                          (
+                            game as LibraryGame & {
+                              customLibraryHeroImageUrl?: string;
+                            }
+                          ).customLibraryHeroImageUrl ??
+                          game.libraryHeroImageUrl ??
+                          game.coverImageUrl ??
+                          game.libraryImageUrl ??
+                          undefined
+                        }
+                        alt=""
+                        loading="lazy"
+                      />
+                      {isGameInstalled(game) && (
+                        <span className="home__recent-installed">
+                          Installed
+                        </span>
+                      )}
+                    </span>
+                    <span className="home__recent-title">{game.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="home__header">
           <ul className="home__buttons-list">
@@ -154,6 +249,7 @@ export default function Home() {
                       ? "primary"
                       : "outline"
                   }
+                  aria-pressed={category === currentCatalogueCategory}
                   onClick={() => handleCategoryClick(category)}
                   onMouseEnter={() => handleMouseEnterCategory(category)}
                   onMouseLeave={() => handleMouseLeaveCategory(category)}
@@ -181,20 +277,25 @@ export default function Home() {
             ))}
           </ul>
 
-          <Button
-            onClick={handleRandomizerClick}
-            theme="outline"
-            disabled={!randomGame}
-          >
-            <div className="home__icon-wrapper">
-              <img
-                src={starsIconAnimated}
-                alt=""
-                className="home__stars-icon"
-              />
-            </div>
-            {t("surprise_me")}
-          </Button>
+          <div className="home__header-actions">
+            <Button theme="outline" onClick={() => navigate("/library")}>
+              {t("library", { ns: "sidebar" })}
+            </Button>
+            <Button
+              onClick={handleRandomizerClick}
+              theme="outline"
+              disabled={!randomGame}
+            >
+              <div className="home__icon-wrapper">
+                <img
+                  src={starsIconAnimated}
+                  alt=""
+                  className="home__stars-icon"
+                />
+              </div>
+              {t("surprise_me")}
+            </Button>
+          </div>
         </section>
 
         <h2 className="home__title">

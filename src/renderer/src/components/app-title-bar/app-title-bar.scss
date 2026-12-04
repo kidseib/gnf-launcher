@@ -1,16 +1,34 @@
 @use "../../scss/globals.scss";
 
 .title-bar {
+  position: relative;
   display: flex;
   align-items: center;
   width: 100%;
   height: var(--title-bar-height);
   min-height: var(--title-bar-height);
   padding-right: calc(globals.$spacing-unit * 1.5);
-  background-color: globals.$dark-background-color;
-  border-bottom: 1px solid globals.$border-color;
+  background: var(--gnf-titlebar-bg);
+  border-bottom: 1px solid transparent;
+  backdrop-filter: blur(18px);
   -webkit-app-region: drag;
   z-index: globals.$title-bar-z-index;
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: var(--sidebar-width, 250px);
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      rgba(123, 44, 255, 0.5),
+      rgba(11, 107, 255, 0.2) 42%,
+      transparent 82%
+    );
+    pointer-events: none;
+  }
 
   // Leaves room for the window controls Windows draws over the bar.
   &--windows {
@@ -27,7 +45,7 @@
   &__brand {
     display: flex;
     align-items: center;
-    gap: globals.$spacing-unit;
+    gap: 9px;
     width: var(--sidebar-width, 250px);
     height: 100%;
     flex-shrink: 0;
@@ -35,9 +53,30 @@
     overflow: hidden;
 
     h4 {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
       margin: 0;
       white-space: nowrap;
     }
+  }
+
+  &__wordmark {
+    color: var(--gnf-ice);
+    font-family: var(--gnf-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1;
+  }
+
+  &__edition {
+    color: var(--gnf-text-muted);
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
 
   // The traffic lights sit over the start of the bar.
@@ -46,23 +85,27 @@
   }
 
   &__cloud-text {
-    background: linear-gradient(
-      270deg,
-      globals.$brand-teal 50%,
-      globals.$brand-blue 100%
-    );
-    background-clip: text;
-    color: transparent;
+    padding: 2px 6px;
+    border: 1px solid rgba(48, 237, 197, 0.24);
+    border-radius: 999px;
+    background: rgba(48, 237, 197, 0.08);
+    color: #8debd5;
+    font-family: var(--gnf-body);
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   &__version {
-    padding: 2px globals.$spacing-unit;
-    border: 1px solid globals.$border-color;
-    border-radius: 4px;
-    background-color: rgba(255, 255, 255, 0.04);
-    color: globals.$body-color;
-    font-size: globals.$tiny-font-size;
-    line-height: 14px;
+    padding: 3px 7px;
+    border: 1px solid rgba(177, 173, 247, 0.14);
+    border-radius: 999px;
+    background-color: rgba(233, 242, 255, 0.035);
+    color: var(--gnf-text-muted);
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    font-size: 9px;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
     -webkit-app-region: no-drag;
@@ -71,8 +114,8 @@
       background-color ease 0.1s;
 
     &:hover {
-      color: globals.$muted-color;
-      background-color: rgba(255, 255, 255, 0.1);
+      color: var(--gnf-ice);
+      background-color: rgba(233, 242, 255, 0.08);
     }
   }
 
@@ -93,22 +136,25 @@
     display: flex;
     align-items: center;
     flex-shrink: 0;
-    gap: calc(globals.$spacing-unit / 2);
-    padding: 4px globals.$spacing-unit;
-    border-radius: 4px;
-    color: globals.$muted-color;
-    font-size: globals.$small-font-size;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: var(--gnf-text-secondary);
+    font-size: 11px;
+    font-weight: 600;
     white-space: nowrap;
-    opacity: 0.6;
     cursor: pointer;
     -webkit-app-region: no-drag;
     transition:
-      opacity ease 0.1s,
+      color ease 0.1s,
+      border-color ease 0.1s,
       background-color ease 0.1s;
 
     &:hover {
-      opacity: 1;
-      background-color: rgba(255, 255, 255, 0.1);
+      border-color: rgba(177, 173, 247, 0.16);
+      color: var(--gnf-ice);
+      background-color: rgba(233, 242, 255, 0.06);
     }
   }
 

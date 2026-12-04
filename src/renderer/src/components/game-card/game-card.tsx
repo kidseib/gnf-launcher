@@ -17,7 +17,7 @@ export interface GameCardProps
     React.ButtonHTMLAttributes<HTMLButtonElement>,
     HTMLButtonElement
   > {
-  game: ShopAssets;
+  game: ShopAssets & { customCoverImageUrl?: string | null };
 }
 
 const shopIcon = {
@@ -49,7 +49,12 @@ export function GameCard({ game, ...props }: GameCardProps) {
     >
       <div className="game-card__backdrop">
         <img
-          src={game.libraryImageUrl ?? undefined}
+          src={
+            game.customCoverImageUrl ??
+            game.coverImageUrl ??
+            game.libraryImageUrl ??
+            undefined
+          }
           alt={game.title}
           className="game-card__cover"
           loading="lazy"

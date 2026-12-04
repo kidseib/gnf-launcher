@@ -11,23 +11,20 @@
     transition: all ease 0.2s;
     width: 100%;
     align-items: center;
-    border-radius: 8px;
-    border: solid 1px globals.$border-color;
+    border-radius: 9px;
+    border: solid 1px rgba(177, 173, 247, 0.2);
     height: 40px;
     min-height: 40px;
     flex: 1;
     min-width: 0;
 
     &:hover {
-      border-color: rgba(255, 255, 255, 0.5);
+      border-color: rgba(188, 166, 255, 0.36);
     }
 
-    &--primary {
-      background-color: globals.$dark-background-color;
-    }
-
+    &--primary,
     &--dark {
-      background-color: globals.$background-color;
+      background-color: rgba(6, 7, 22, 0.36);
     }
 
     &--has-error {
@@ -35,7 +32,8 @@
     }
 
     &--focused {
-      border-color: #dadbe1;
+      border-color: rgba(188, 166, 255, 0.72);
+      box-shadow: 0 0 0 3px rgba(123, 44, 255, 0.12);
     }
   }
 
@@ -45,7 +43,7 @@
     width: 100%;
     height: 100%;
     outline: none;
-    color: #dadbe1;
+    color: var(--gnf-ice);
     cursor: default;
     font-family: inherit;
     text-overflow: ellipsis;

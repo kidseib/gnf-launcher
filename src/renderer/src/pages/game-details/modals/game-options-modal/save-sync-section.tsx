@@ -198,11 +198,15 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
     <div className="save-sync">
       <section className="save-sync__hero">
         <div>
-          <h3>Save Synchronization</h3>
+          <span className="save-sync__eyebrow">
+            <span className="save-sync__eyebrow-dot" />
+            GNF Sync
+          </span>
+          <h3>Save synchronization</h3>
           <p>
             Free, account-optional snapshots of this game&apos;s saves. Use a
             folder already synced by Google Drive, OneDrive, Dropbox or
-            Syncthing, or a mounted NAS/SMB/WebDAV share. Hydra never replaces a
+            Syncthing, or a mounted NAS/SMB/WebDAV share. GNF never replaces a
             save without a safety backup.
           </p>
         </div>
@@ -229,6 +233,28 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           </button>
         </div>
       </section>
+
+      <div className="save-sync__status-row">
+        <span
+          className={`save-sync__status ${
+            overview?.folderConfigured
+              ? "save-sync__status--ready"
+              : "save-sync__status--setup"
+          }`}
+        >
+          <span className="save-sync__status-dot" />
+          {overview?.folderConfigured ? "Folder ready" : "Needs setup"}
+        </span>
+        <span className="save-sync__status">
+          <span className="save-sync__status-dot" />
+          {overview?.enabled ? "Automatic sync on" : "Automatic sync off"}
+        </span>
+        <span className="save-sync__status">
+          <span className="save-sync__status-dot" />
+          {overview?.backups.length ?? 0} snapshot
+          {(overview?.backups.length ?? 0) === 1 ? "" : "s"}
+        </span>
+      </div>
 
       <div className="save-sync__folder">
         <CloudIcon size={16} />
@@ -268,7 +294,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           <small>
             Custom, itch and emulator games often need an explicit save file or
             folder. Choose the file for a single save, or the folder for a
-            memory-card directory. Hydra never guesses or overwrites silently.
+            memory-card directory. GNF never guesses or overwrites silently.
           </small>
         </div>
       </div>
@@ -281,7 +307,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             <strong>Detected on this PC</strong>
             <small>
               These folders are already synced by your cloud client. Choosing
-              one is free and needs no Hydra account or subscription.
+              one is free and needs no GNF account or subscription.
             </small>
             <div className="save-sync__path-actions">
               {overview.folderSuggestions.map((suggestion) => (
@@ -335,14 +361,14 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         <details className="save-sync__guide">
           <summary>Playing on a second PC?</summary>
           <p>
-            Install Hydra on the other PC and choose this same cloud-synced
-            folder there. Both PCs can then back up and restore snapshots from
-            it — no Hydra account, pairing code or subscription is needed.
+            Install GNF on the other PC and choose this same cloud-synced folder
+            there. Both PCs can then back up and restore snapshots from it — no
+            GNF account, pairing code or subscription is needed.
           </p>
           <p>
             Keep the folder online in your sync client on both PCs. A snapshot
             made on one PC appears as “Newer snapshot from another PC” on the
-            other. Hydra asks before restoring it and always keeps a safety
+            other. GNF asks before restoring it and always keeps a safety
             backup.
           </p>
           <button
@@ -509,9 +535,8 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       </section>
 
       <p className="save-sync__footnote">
-        Snapshots are stored as ordinary Ludusavi backups. Hydra does not
-        require a Hydra account for this feature and never uploads saves to a
-        Hydra server.
+        Snapshots are stored as ordinary Ludusavi backups. GNF does not require
+        an account for this feature and never uploads saves to a GNF server.
       </p>
     </div>
   );

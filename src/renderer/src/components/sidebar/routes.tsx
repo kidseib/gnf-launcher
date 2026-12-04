@@ -1,60 +1,84 @@
-import { AppsIcon, GearIcon, HomeIcon, BookIcon } from "@primer/octicons-react";
+import {
+  Compass,
+  Database,
+  Home,
+  Library,
+  Plug,
+  Puzzle,
+  Settings,
+  Trophy,
+} from "lucide-react";
 
 import { SidebarDownloadIcon } from "./sidebar-download-icon";
 
-function LeaderboardsIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      style={{
-        display: "inline-block",
-        verticalAlign: "text-bottom",
-        overflow: "visible",
-      }}
-    >
-      <path d="M5 2.5h6V6a3 3 0 0 1-6 0zM5 4H3v1a2 2 0 0 0 2 2M11 4h2v1a2 2 0 0 1-2 2M8 9v3M5.5 13.5h5" />
-    </svg>
-  );
-}
+export type SidebarRouteGroup = "discover" | "manage" | "system";
 
-export const routes = [
+export const routes: {
+  path: string;
+  nameKey: string;
+  group: SidebarRouteGroup;
+  render: () => React.ReactNode;
+  isGlobalLeaderboards?: boolean;
+}[] = [
   {
     path: "/",
     nameKey: "home",
-    render: () => <HomeIcon />,
+    group: "discover",
+    render: () => <Home size={16} strokeWidth={1.8} />,
   },
   {
     path: "/catalogue",
     nameKey: "catalogue",
-    render: () => <AppsIcon />,
+    group: "discover",
+    render: () => <Compass size={16} strokeWidth={1.8} />,
   },
   {
     path: "/library",
     nameKey: "library",
-    render: () => <BookIcon />,
+    group: "discover",
+    render: () => <Library size={16} strokeWidth={1.8} />,
   },
   {
     path: "/downloads",
     nameKey: "downloads",
+    group: "manage",
     render: () => <SidebarDownloadIcon />,
+  },
+  {
+    path: "/settings?tab=plugins",
+    nameKey: "extensions",
+    group: "manage",
+    render: () => <Puzzle size={16} strokeWidth={1.8} />,
+  },
+  {
+    path: "/settings?tab=integrations",
+    nameKey: "integrations",
+    group: "manage",
+    render: () => <Plug size={16} strokeWidth={1.8} />,
+  },
+  {
+    path: "/settings?tab=download_sources",
+    nameKey: "download_sources",
+    group: "manage",
+    render: () => <Database size={16} strokeWidth={1.8} />,
   },
   {
     path: "/leaderboards",
     nameKey: "leaderboards",
+    group: "system",
     isGlobalLeaderboards: true,
-    render: () => <LeaderboardsIcon />,
+    render: () => <Trophy size={16} strokeWidth={1.8} />,
   },
   {
-    path: "/settings",
+    path: "/settings?tab=general",
     nameKey: "settings",
-    render: () => <GearIcon />,
+    group: "system",
+    render: () => <Settings size={16} strokeWidth={1.8} />,
   },
 ];
+
+export const SIDEBAR_ROUTE_GROUPS: Record<SidebarRouteGroup, string> = {
+  discover: "nav_discover",
+  manage: "nav_manage",
+  system: "nav_system",
+};

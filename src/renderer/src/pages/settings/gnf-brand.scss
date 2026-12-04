@@ -1,54 +1,125 @@
 @use "../../scss/globals.scss";
+@use "../../scss/gnf.scss";
 
 .gnf-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
 
-  &__mark {
-    width: 30px;
-    height: 30px;
+  &__mark-frame {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
     flex-shrink: 0;
+    overflow: hidden;
     color: var(--gnf-ice);
-    padding: 6px;
-    border-radius: 9px;
-    background: linear-gradient(145deg, #4820b5, #153a99 70%, #a51775);
-    box-shadow: 0 0 0 1px rgba(233, 242, 255, 0.14) inset;
+    border: 1px solid rgba(233, 242, 255, 0.2);
+    border-radius: 11px;
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.14), transparent 42%),
+      var(--gnf-gradient-primary);
+    box-shadow:
+      inset 0 0 0 1px rgba(233, 242, 255, 0.06),
+      0 8px 20px rgba(67, 28, 168, 0.36);
+  }
+
+  &__mark-frame::after {
+    content: "";
+    position: absolute;
+    inset: auto 3px 2px;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(233, 242, 255, 0.65),
+      transparent
+    );
+  }
+
+  &__mark {
+    width: 23px;
+    height: 23px;
+    filter: drop-shadow(0 1px 4px rgba(5, 3, 24, 0.5));
   }
 
   &__copy {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    line-height: 1.2;
+    line-height: 1.15;
   }
 
   &__name {
-    font-size: 14px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  &__word {
     color: var(--gnf-ice);
     font-family: var(--gnf-display);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  &__edition {
+    overflow: hidden;
+    color: #b9a6ff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
   &__tagline {
-    font-size: globals.$tiny-font-size;
-    color: #bcb7d8;
-    white-space: nowrap;
     overflow: hidden;
+    margin-top: 3px;
+    color: var(--gnf-text-muted);
+    font-size: 10px;
+    letter-spacing: 0.01em;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__flag {
+    margin-left: auto;
+    padding: 2px 5px;
+    border: 1px solid rgba(255, 45, 155, 0.28);
+    border-radius: 4px;
+    color: rgba(255, 152, 207, 0.78);
+    font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
   }
 
   &--compact {
     gap: 8px;
 
+    .gnf-brand__mark-frame {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+    }
+
     .gnf-brand__mark {
-      width: 26px;
-      height: 26px;
-      padding: 5px;
-      border-radius: 8px;
+      width: 18px;
+      height: 18px;
+    }
+
+    .gnf-brand__word {
+      font-size: 15px;
+    }
+
+    .gnf-brand__edition {
+      font-size: 9px;
     }
   }
 }

@@ -494,8 +494,8 @@ export function SettingsPlugins() {
     <div className="settings-plugins">
       <section className="settings-plugins__intro">
         <div>
-          <h3>Extensions</h3>
-          <p>Discover and manage plugins for your game library.</p>
+          <h3>Build your launcher</h3>
+          <p>Add providers, tools and workflows to your game library.</p>
         </div>
         <div className="settings-plugins__install-actions">
           <button

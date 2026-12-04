@@ -12,6 +12,137 @@
     overflow-y: auto;
   }
 
+  &__eyebrow {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--gnf-text-muted);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  &__recent {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    margin: 4px globals.$page-gutter 0;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--gnf-line);
+  }
+
+  &__recent-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+
+    h2 {
+      margin: 0;
+      color: var(--gnf-ice);
+      font-family: var(--gnf-display);
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+  }
+
+  &__recent-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 11px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__recent-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 100%;
+    border-radius: 10px;
+    color: var(--gnf-text-secondary);
+    cursor: pointer;
+    text-align: left;
+    transition:
+      color var(--gnf-duration) ease,
+      transform var(--gnf-duration) var(--gnf-ease);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--gnf-ice);
+      transform: translateY(-2px);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gnf-focus);
+      outline-offset: 3px;
+    }
+  }
+
+  &__recent-cover {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border: 1px solid var(--gnf-line);
+    border-radius: 9px;
+    background: linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--gnf-purple) 18%, #101630),
+      #101630
+    );
+    box-shadow: 0 8px 18px rgba(3, 4, 16, 0.24);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 320ms var(--gnf-ease);
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(0deg, rgba(5, 6, 20, 0.35), transparent 50%);
+      pointer-events: none;
+    }
+  }
+
+  &__recent-card:hover &__recent-cover img {
+    transform: scale(1.035);
+  }
+
+  &__recent-installed {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    z-index: 1;
+    padding: 2px 5px;
+    border: 1px solid rgba(121, 217, 172, 0.34);
+    border-radius: 4px;
+    background: rgba(9, 35, 25, 0.76);
+    color: #91e7c1;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__recent-title {
+    overflow: hidden;
+    padding: 0 2px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   &__header {
     display: flex;
     gap: globals.$spacing-unit;
@@ -20,7 +151,7 @@
     flex-wrap: wrap;
     margin-inline: globals.$page-gutter;
     border-block-end: 1px solid var(--gnf-line);
-    padding: 8px 0 16px;
+    padding: 4px 0 16px;
   }
 
   &__buttons-list {
@@ -29,7 +160,14 @@
     flex-wrap: wrap;
     margin: 0;
     padding: 0;
-    gap: globals.$spacing-unit;
+    gap: 6px;
+  }
+
+  &__header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   &__card-skeleton {
@@ -94,10 +232,13 @@
   &__title {
     display: flex;
     align-items: center;
+    margin: 2px 0 0;
     color: var(--gnf-ice);
     font-family: var(--gnf-display);
-    font-size: clamp(20px, 3cqi, 30px);
-    gap: globals.$spacing-unit;
+    font-size: clamp(21px, 3cqi, 28px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    gap: 7px;
     padding: 0 calc(globals.$spacing-unit * 3);
   }
 
@@ -128,10 +269,23 @@
     opacity: 0.7;
   }
 
+  &__recent-card:hover,
+  &__recent-card:focus-visible {
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
+  }
+
+  &__recent-card:hover &__recent-cover img {
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
+  }
+
   &__cards {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: calc(globals.$spacing-unit * 2);
+    gap: 14px;
     transition: all ease 0.2s;
     padding: 0 calc(globals.$spacing-unit * 3) calc(globals.$spacing-unit * 3);
 

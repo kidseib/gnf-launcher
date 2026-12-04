@@ -1,3 +1,5 @@
+// GNF design primitives. Upstream screens consume these variables so a user
+// theme can replace any of them without touching component selectors.
 @mixin tokens {
   :root {
     --gnf-midnight: #0b0d2a;
@@ -6,9 +8,82 @@
     --gnf-pink: #ff2d9b;
     --gnf-ice: #e9f2ff;
     --gnf-focus: #bca6ff;
-    --gnf-line: rgba(177, 173, 247, 0.22);
+
+    --gnf-text: #e9f2ff;
+    --gnf-text-secondary: #b9b8d6;
+    --gnf-text-muted: #8b8aa9;
+    --gnf-line: rgba(177, 173, 247, 0.2);
+    --gnf-line-strong: rgba(190, 176, 255, 0.4);
+
     --gnf-surface: rgba(123, 113, 184, 0.09);
+    --gnf-surface-raised: rgba(28, 29, 62, 0.72);
+    --gnf-surface-glass: rgba(13, 15, 40, 0.72);
+    --gnf-surface-hover: rgba(233, 242, 255, 0.07);
+
+    --gnf-sidebar-bg:
+      radial-gradient(
+        ellipse at 0% 0%,
+        rgba(123, 44, 255, 0.18),
+        transparent 54%
+      ),
+      linear-gradient(168deg, #12102b 0%, #0d0e22 46%, #090a16 100%);
+    --gnf-titlebar-bg: rgba(10, 11, 30, 0.86);
+    --gnf-content-bg:
+      linear-gradient(rgba(233, 242, 255, 0.018) 1px, transparent 1px) 0 0 /
+        48px 48px,
+      linear-gradient(90deg, rgba(233, 242, 255, 0.018) 1px, transparent 1px) 0
+        0 / 48px 48px,
+      radial-gradient(
+        ellipse 60% 48% at 88% -12%,
+        rgba(86, 46, 186, 0.2),
+        transparent 68%
+      ),
+      radial-gradient(
+        ellipse 42% 40% at 2% 104%,
+        rgba(11, 107, 255, 0.09),
+        transparent 66%
+      ),
+      linear-gradient(165deg, #0b0d2a 0%, #0a0b21 55%, #080916 100%);
+
+    --gnf-gradient-primary: linear-gradient(
+      135deg,
+      #8c46ff 0%,
+      #6b2bff 46%,
+      #0b6bff 130%
+    );
+    --gnf-gradient-hot: linear-gradient(120deg, #7b2cff 0%, #ff2d9b 100%);
+    --gnf-gradient-line: linear-gradient(
+      90deg,
+      transparent,
+      rgba(123, 44, 255, 0.7),
+      rgba(255, 45, 155, 0.55),
+      transparent
+    );
+
+    --gnf-radius-xs: 6px;
+    --gnf-radius-sm: 8px;
+    --gnf-radius-md: 12px;
+    --gnf-radius-lg: 16px;
+    --gnf-radius-xl: 22px;
+
+    --gnf-space-1: 4px;
+    --gnf-space-2: 8px;
+    --gnf-space-3: 12px;
+    --gnf-space-4: 16px;
+    --gnf-space-5: 24px;
+    --gnf-space-6: 32px;
+    --gnf-space-7: 48px;
+
+    --gnf-shadow-panel: 0 18px 44px rgba(3, 4, 16, 0.34);
+    --gnf-shadow-lift: 0 16px 34px rgba(4, 5, 20, 0.48);
+    --gnf-glow-purple:
+      0 0 0 1px rgba(168, 138, 255, 0.22), 0 12px 30px rgba(80, 36, 190, 0.24);
+
+    --gnf-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --gnf-duration: 180ms;
+
     --gnf-display: "Space Grotesk", "Noto Sans", sans-serif;
+    --gnf-body: "Noto Sans", sans-serif;
   }
 }
 
@@ -16,5 +91,38 @@
   &:focus-visible {
     outline: 2px solid var(--gnf-focus);
     outline-offset: 3px;
+  }
+}
+
+@mixin eyebrow {
+  color: var(--gnf-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+@mixin panel {
+  background: var(--gnf-surface-raised);
+  border: 1px solid var(--gnf-line);
+  border-radius: var(--gnf-radius-lg);
+  box-shadow: var(--gnf-shadow-panel);
+}
+
+// Reduced-motion users keep every state change, without the decorative
+// movement. Components opt in by checking the same query in JavaScript.
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --gnf-duration: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

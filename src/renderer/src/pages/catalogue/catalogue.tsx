@@ -736,42 +736,50 @@ export default function Catalogue() {
         onShowRecompilations={showRecompilationsSkippingClassicsOnboarding}
       />
       <div className="catalogue__header">
-        <div className="catalogue__header-row">
-          <div className="catalogue__header-summary">
-            <span className="catalogue__result-count">
-              {t("result_count", {
-                resultCount: formatNumber(itemsCount),
-              })}
-            </span>
-            {selectedFiltersCount === 0 && (
-              <span className="catalogue__filters-hint">
-                {t("filters_sidebar_hint")}
-              </span>
-            )}
-          </div>
-
-          <div className="catalogue__sort-inline">
-            <span className="catalogue__sort-label">{t("sort_by")}</span>
-            <SelectField
-              theme="dark"
-              className="catalogue__sort-select"
-              value={
-                sortValues.includes(selectedSortValue as CatalogueSortValue)
-                  ? selectedSortValue
-                  : "popularity:desc"
-              }
-              options={sortOptions}
-              onChange={(event) => {
-                const [sortBy, sortOrder] = event.target.value.split(":") as [
-                  CatalogueSearchPayload["sortBy"],
-                  CatalogueSearchPayload["sortOrder"],
-                ];
-
-                dispatch(setFilters({ sortBy, sortOrder }));
-              }}
-            />
-          </div>
+        <div className="catalogue__page-heading">
+          <span className="catalogue__page-eyebrow">{t("discover_label")}</span>
+          <h1 className="catalogue__page-title">
+            {t("catalogue", { ns: "sidebar" })}
+          </h1>
         </div>
+        {!showSkeleton && !loadError && (
+          <div className="catalogue__header-row">
+            <div className="catalogue__header-summary">
+              <span className="catalogue__result-count">
+                {t("result_count", {
+                  resultCount: formatNumber(itemsCount),
+                })}
+              </span>
+              {selectedFiltersCount === 0 && (
+                <span className="catalogue__filters-hint">
+                  {t("filters_sidebar_hint")}
+                </span>
+              )}
+            </div>
+
+            <div className="catalogue__sort-inline">
+              <span className="catalogue__sort-label">{t("sort_by")}</span>
+              <SelectField
+                theme="dark"
+                className="catalogue__sort-select"
+                value={
+                  sortValues.includes(selectedSortValue as CatalogueSortValue)
+                    ? selectedSortValue
+                    : "popularity:desc"
+                }
+                options={sortOptions}
+                onChange={(event) => {
+                  const [sortBy, sortOrder] = event.target.value.split(":") as [
+                    CatalogueSearchPayload["sortBy"],
+                    CatalogueSearchPayload["sortOrder"],
+                  ];
+
+                  dispatch(setFilters({ sortBy, sortOrder }));
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {selectedFiltersCount > 0 && (
           <div className="catalogue__header-row catalogue__header-row--filters">
@@ -882,18 +890,20 @@ export default function Catalogue() {
             results.map((game) => <GameItem key={game.id} game={game} />)
           )}
 
-          <div className="catalogue__pagination-container">
-            <Pagination
-              page={page}
-              totalPages={Math.ceil(itemsCount / PAGE_SIZE)}
-              onPageChange={(page) => {
-                dispatch(setPage(page));
-                if (cataloguePageRef.current) {
-                  cataloguePageRef.current.scrollTop = 0;
-                }
-              }}
-            />
-          </div>
+          {!showSkeleton && !loadError && itemsCount > 0 && (
+            <div className="catalogue__pagination-container">
+              <Pagination
+                page={page}
+                totalPages={Math.ceil(itemsCount / PAGE_SIZE)}
+                onPageChange={(page) => {
+                  dispatch(setPage(page));
+                  if (cataloguePageRef.current) {
+                    cataloguePageRef.current.scrollTop = 0;
+                  }
+                }}
+              />
+            </div>
+          )}
         </div>
 
         <div className="catalogue__filters-container">

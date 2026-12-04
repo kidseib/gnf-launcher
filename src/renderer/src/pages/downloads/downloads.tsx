@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 
 import {
   useAppSelector,
@@ -7,6 +8,7 @@ import {
   useLibrary,
   useToast,
 } from "@renderer/hooks";
+import { Button } from "@renderer/components";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BinaryNotFoundModal } from "../shared-modals/binary-not-found-modal";
@@ -32,6 +34,7 @@ export default function Downloads() {
   const extraction = useAppSelector((state) => state.download.extraction);
 
   const { t } = useTranslation("downloads");
+  const navigate = useNavigate();
 
   const gameToBeDeleted = useRef<[GameShop, string] | null>(null);
 
@@ -294,37 +297,54 @@ export default function Downloads() {
         deleteGame={handleDeleteGame}
       />
 
-      {hasItemsInLibrary ? (
-        <section className="downloads__container">
-          <div className="downloads__groups">
-            <ProviderJobGroup
-              jobs={providerJobs}
-              onDismiss={dismissProviderJob}
-            />
-            <Ps4PkgJobGroup />
-            {downloadGroups.map((group) => (
-              <DownloadGroup
-                key={group.title}
-                title={group.title}
-                library={group.library}
-                openDeleteGameModal={handleOpenDeleteGameModal}
-                openGameInstaller={handleOpenGameInstaller}
-                seedingStatus={seedingStatus}
-                runningGameIds={runningGameIds}
-                queuedGameIds={group.queuedGameIds}
+      <section className="downloads__page">
+        <header className="downloads__page-heading">
+          <span className="downloads__page-eyebrow">
+            {t("transfers_label")}
+          </span>
+          <h1>{t("downloads", { ns: "sidebar" })}</h1>
+        </header>
+
+        {hasItemsInLibrary ? (
+          <section className="downloads__container">
+            <div className="downloads__groups">
+              <ProviderJobGroup
+                jobs={providerJobs}
+                onDismiss={dismissProviderJob}
               />
-            ))}
+              <Ps4PkgJobGroup />
+              {downloadGroups.map((group) => (
+                <DownloadGroup
+                  key={group.title}
+                  title={group.title}
+                  library={group.library}
+                  openDeleteGameModal={handleOpenDeleteGameModal}
+                  openGameInstaller={handleOpenGameInstaller}
+                  seedingStatus={seedingStatus}
+                  runningGameIds={runningGameIds}
+                  queuedGameIds={group.queuedGameIds}
+                />
+              ))}
+            </div>
+          </section>
+        ) : (
+          <div className="downloads__no-downloads">
+            <div className="downloads__arrow-icon">
+              <ArrowDownIcon size={24} />
+            </div>
+            <h2>{t("no_downloads_title")}</h2>
+            <p>{t("no_downloads_description")}</p>
+            <Button
+              theme="outline"
+              size="small"
+              className="downloads__empty-action"
+              onClick={() => navigate("/catalogue")}
+            >
+              {t("browse_catalogue")}
+            </Button>
           </div>
-        </section>
-      ) : (
-        <div className="downloads__no-downloads">
-          <div className="downloads__arrow-icon">
-            <ArrowDownIcon size={24} />
-          </div>
-          <h2>{t("no_downloads_title")}</h2>
-          <p>{t("no_downloads_description")}</p>
-        </div>
-      )}
+        )}
+      </section>
     </>
   );
 }

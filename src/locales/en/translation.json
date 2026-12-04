@@ -27,6 +27,14 @@
   },
   "sidebar": {
     "leaderboards": "Leaderboards",
+    "extensions": "Extensions",
+    "integrations": "Integrations",
+    "download_sources": "Download sources",
+    "nav_discover": "Discover",
+    "nav_manage": "Manage",
+    "nav_system": "System",
+    "your_library": "Your library",
+    "main_navigation": "Main navigation",
     "catalogue": "Catalogue",
     "library": "Library",
     "downloads": "Downloads",
@@ -226,6 +234,7 @@
     "installation_complete_message": "Common redistributables installed successfully"
   },
   "catalogue": {
+    "discover_label": "Discover",
     "search": "Filter…",
     "developers": "Developers",
     "genres": "Genres",
@@ -1207,6 +1216,8 @@
     "loading": "Loading…"
   },
   "downloads": {
+    "transfers_label": "Transfers",
+    "browse_catalogue": "Browse catalogue",
     "reconnecting": "Reconnecting…",
     "recovering": "Re-downloading the saved portion… {{percentage}}",
     "resume": "Resume",
@@ -1426,6 +1437,7 @@
     "debrid_services": "Debrid services",
     "download_sources": "Download sources",
     "plugins": "Plugins",
+    "extensions": "Extensions",
     "compatibility": "Compatibility",
     "language": "Language",
     "api_token": "API Token",
@@ -1438,6 +1450,8 @@
     "save_changes": "Save changes",
     "changes_saved": "Changes successfully saved",
     "download_sources_description": "GNF will fetch the download links from these sources. The source URL must be a direct link to a .json file containing the download links.",
+    "no_download_sources_title": "No download sources yet",
+    "no_download_sources_description": "Add a source, or import a TXT list, to surface community download links in your catalogue.",
     "validate_download_source": "Validate",
     "remove_download_source": "Remove",
     "add_download_source": "Add source",
@@ -2585,6 +2599,7 @@
   },
   "library": {
     "library": "Library",
+    "collection_label": "Collection",
     "hidden_games": "Concealed games",
     "hidden_from_others_tooltip": "Only you can see this game on your profile and in your library.",
     "hidden_game_tooltip": "This game can only be seen in Concealed games.",

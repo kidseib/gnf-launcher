@@ -28,20 +28,23 @@
 
       h2 {
         margin: 0;
-        font-size: 20px;
+        color: var(--gnf-text);
+        font-family: var(--gnf-font-display);
+        font-size: 18px;
         font-weight: 700;
-        color: rgba(255, 255, 255, 0.95);
+        letter-spacing: -0.02em;
       }
     }
 
     &-count {
-      background-color: rgba(255, 255, 255, 0.1);
-      color: rgba(255, 255, 255, 0.7);
-      padding: 4px 8px;
-      border-radius: 6px;
-      font-size: globals.$small-font-size;
-      font-weight: 600;
       min-width: 24px;
+      padding: 3px 8px;
+      border: 1px solid var(--gnf-line);
+      border-radius: 999px;
+      background-color: rgba(9, 10, 28, 0.38);
+      color: var(--gnf-text-muted);
+      font-size: 11px;
+      font-weight: 600;
       text-align: center;
       flex-shrink: 0;
     }
@@ -50,9 +53,12 @@
     width: 100%;
     position: relative;
     overflow: hidden;
-    margin: 0;
+    margin: 0 0 8px;
     padding: 0;
-    padding-bottom: globals.$spacing-unit;
+    border: 1px solid var(--gnf-line);
+    border-radius: 18px;
+    background: var(--gnf-surface);
+    box-shadow: 0 18px 44px rgba(3, 4, 16, 0.24);
   }
 
   &__hero-background {
@@ -70,19 +76,25 @@
       object-position: 50% 20%;
     }
   }
-  // PLEASE FIX THE COLORS
   &__hero-overlay {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    background: linear-gradient(
-      to bottom,
-      rgba(0, 0, 0, 0.3) 0%,
-      rgb(5, 5, 5) 70%,
-      rgb(26, 26, 26) 100%
-    );
+    background:
+      linear-gradient(
+        90deg,
+        rgba(7, 8, 24, 0.72) 0%,
+        rgba(7, 8, 24, 0.18) 62%,
+        transparent 100%
+      ),
+      linear-gradient(
+        to bottom,
+        rgba(7, 8, 24, 0.08) 0%,
+        rgba(9, 10, 28, 0.76) 58%,
+        rgba(9, 10, 28, 0.98) 100%
+      );
   }
 
   &__hero-content {
@@ -206,15 +218,17 @@
   // Shared outline Button with a frosted surface, since it sits on the hero art.
   // Paired with `.button` so it outranks the theme regardless of CSS order.
   &__glass-btn.button {
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(12px);
-    border-color: rgba(255, 255, 255, 0.2);
+    border-color: var(--gnf-line-strong);
+    background: rgba(9, 10, 28, 0.58);
+    color: var(--gnf-ice);
     box-shadow:
-      0 10px 15px -3px rgba(0, 0, 0, 0.1),
-      0 4px 6px -4px rgba(0, 0, 0, 0.1);
+      inset 0 1px rgba(233, 242, 255, 0.06),
+      0 10px 24px rgba(3, 4, 16, 0.18);
+    backdrop-filter: blur(12px);
 
-    &:hover {
-      background: rgba(255, 255, 255, 0.2);
+    &:hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--gnf-purple) 65%, transparent);
+      background: color-mix(in srgb, var(--gnf-purple) 16%, transparent);
     }
   }
 
@@ -241,21 +255,23 @@
   }
 
   &__progress-status {
-    font-size: globals.$hint-font-size;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.9);
+    color: color-mix(in srgb, var(--gnf-ice) 90%, var(--gnf-purple));
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
   }
 
   &__progress-percentage {
-    font-size: globals.$body-font-size;
-    font-weight: 700;
-    color: #ffffff;
     align-self: flex-end;
     display: inline-block;
     overflow: hidden;
-    line-height: 1.2;
+    color: var(--gnf-ice);
+    font-family: var(--gnf-font-display);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
 
     span {
       display: inline-block;
@@ -266,34 +282,31 @@
     display: flex;
     align-items: center;
     gap: calc(globals.$spacing-unit);
-    font-size: globals.$hint-font-size;
+    color: color-mix(in srgb, var(--gnf-ice) 82%, transparent);
+    font-size: 12px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.9);
-  }
-
-  &__progress-status {
-    font-size: globals.$hint-font-size;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.9);
+    font-variant-numeric: tabular-nums;
   }
 
   &__progress-time {
     display: flex;
     align-items: center;
     gap: calc(globals.$spacing-unit);
-    font-size: globals.$hint-font-size;
-    color: globals.$muted-color;
+    color: var(--gnf-text-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
   }
 
   &__hero-stats {
     display: flex;
     gap: calc(globals.$spacing-unit * 4);
-    padding: calc(globals.$spacing-unit * 2);
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(26, 26, 26, 0.1);
-    backdrop-filter: blur(8px);
     margin-top: calc(globals.$spacing-unit * 2);
+    padding: calc(globals.$spacing-unit * 2);
+    border: 1px solid var(--gnf-line);
+    border-radius: 12px;
+    background: rgba(9, 10, 28, 0.54);
+    box-shadow: inset 0 1px rgba(233, 242, 255, 0.04);
+    backdrop-filter: blur(12px);
   }
 
   &__stats-column {
@@ -302,7 +315,7 @@
     gap: calc(globals.$spacing-unit * 2);
     min-width: 200px;
     padding-right: calc(globals.$spacing-unit * 2);
-    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    border-right: 1px solid var(--gnf-line);
     align-self: flex-start;
   }
 
@@ -339,18 +352,19 @@
   }
 
   &__stat-label {
-    font-weight: 600;
+    color: var(--gnf-text-muted);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
-    font-size: globals.$tiny-font-size;
-    color: rgba(255, 255, 255, 0.6);
   }
 
   &__stat-value {
-    color: #ffffff;
+    color: var(--gnf-ice);
+    font-size: 11px;
     font-weight: 700;
-    font-size: globals.$tiny-font-size;
     line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
 
   &__simple-list {
@@ -367,17 +381,28 @@
     display: flex;
     align-items: center;
     gap: calc(globals.$spacing-unit * 2);
-    border-radius: 8px;
+    padding: 10px;
+    border: 1px solid var(--gnf-line);
+    border-radius: 12px;
+    background: rgba(9, 10, 28, 0.34);
+    transition:
+      border-color var(--gnf-duration) ease,
+      background-color var(--gnf-duration) ease;
+
+    &:hover {
+      border-color: var(--gnf-line-strong);
+      background: rgba(9, 10, 28, 0.5);
+    }
   }
 
   &__simple-thumbnail {
-    width: 200px;
-    height: 100px;
-    border-radius: 6px;
+    width: 112px;
+    height: 63px;
+    border-radius: 8px;
     overflow: hidden;
     flex-shrink: 0;
     background-color: rgba(0, 0, 0, 0.3);
-    border: 1px solid globals.$border-color;
+    border: 1px solid var(--gnf-line);
     padding: 0;
     cursor: pointer;
     transition:
@@ -425,11 +450,13 @@
   }
 
   &__simple-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: globals.$muted-color;
     margin: 0;
     overflow: hidden;
+    color: var(--gnf-ice);
+    font-family: var(--gnf-font-display);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -444,8 +471,8 @@
     display: flex;
     align-items: center;
     gap: calc(globals.$spacing-unit * 2);
-    font-size: globals.$hint-font-size;
-    color: globals.$muted-color;
+    color: var(--gnf-text-muted);
+    font-size: 11px;
   }
 
   &__simple-size {
@@ -480,10 +507,11 @@
   }
 
   &__simple-progress-text {
-    font-size: globals.$small-font-size;
+    color: var(--gnf-text-secondary);
+    font-size: 11px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.8);
     text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
   &__simple-actions {
@@ -492,6 +520,22 @@
     justify-content: center;
     align-items: center;
     gap: calc(globals.$spacing-unit);
+  }
+
+  @media (max-width: 800px) {
+    margin-inline: 0;
+
+    &__simple-card {
+      flex-wrap: wrap;
+    }
+
+    &__simple-progress {
+      width: 100%;
+    }
+
+    &__simple-actions {
+      margin-left: auto;
+    }
   }
 
   &__simple-menu-btn {
@@ -521,25 +565,35 @@
 
   &__progress-bar {
     width: 100%;
-    height: 8px;
-    background-color: rgba(255, 255, 255, 0.08);
-    border-radius: 4px;
+    height: 7px;
+    background-color: rgba(233, 242, 255, 0.08);
+    border-radius: 999px;
     overflow: hidden;
     margin-top: calc(globals.$spacing-unit / 2);
 
     &--small {
-      height: 6px;
+      height: 5px;
     }
   }
 
   &__progress-fill {
     height: 100%;
-    background-color: globals.$muted-color;
+    background: linear-gradient(
+      90deg,
+      var(--gnf-purple),
+      var(--gnf-sapphire) 58%,
+      var(--gnf-pink)
+    );
+    border-radius: inherit;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--gnf-purple) 55%, transparent);
     transition: width 0.3s ease;
-    border-radius: 4px;
 
     &--extraction {
-      background-color: globals.$muted-color;
+      background: linear-gradient(
+        90deg,
+        var(--gnf-sapphire),
+        color-mix(in srgb, var(--gnf-sapphire) 58%, var(--gnf-ice))
+      );
     }
   }
 }

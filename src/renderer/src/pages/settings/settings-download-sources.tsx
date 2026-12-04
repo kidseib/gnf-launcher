@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import type { DownloadSource } from "@types";
 import {
+  LinkIcon,
   NoEntryIcon,
   PlusCircleIcon,
   SyncIcon,
@@ -270,6 +271,25 @@ export function SettingsDownloadSources() {
           </Button>
         </div>
       </div>
+
+      {hasLoadedDownloadSources && !downloadSources.length && (
+        <div className="settings-download-sources__empty">
+          <span className="settings-download-sources__empty-icon">
+            <LinkIcon size={22} />
+          </span>
+          <h3>{t("no_download_sources_title")}</h3>
+          <p>{t("no_download_sources_description")}</p>
+          <Button
+            type="button"
+            theme="primary"
+            size="small"
+            onClick={() => setShowAddDownloadSourceModal(true)}
+          >
+            <PlusCircleIcon />
+            {t("add_download_source")}
+          </Button>
+        </div>
+      )}
 
       <ul className="settings-download-sources__list">
         {downloadSources.map((downloadSource) => {

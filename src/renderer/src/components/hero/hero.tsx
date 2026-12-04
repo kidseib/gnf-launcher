@@ -60,28 +60,64 @@ export function Hero() {
         onClick={() => navigate(game.uri)}
         className="hero"
         key={game.uri}
+        aria-label={game.title}
       >
         <div className="hero__backdrop">
           <img
             src={game.libraryHeroImageUrl ?? undefined}
-            alt={game.description ?? ""}
+            alt=""
             className="hero__media"
           />
 
           <div className="hero__content">
+            <span className="hero__eyebrow">
+              <span className="hero__eyebrow-dot" aria-hidden="true" />
+              Featured
+              <span className="hero__eyebrow-shop">{game.shop}</span>
+            </span>
             <img
               src={game.logoImageUrl ?? undefined}
               width="250px"
-              alt={game.description ?? ""}
+              alt=""
               loading="eager"
               className="hero__logo"
             />
             <p className="hero__description">{game.description}</p>
+            <span className="hero__cta">
+              View game
+              <span className="hero__cta-arrow" aria-hidden="true">
+                →
+              </span>
+            </span>
           </div>
         </div>
       </button>
     ));
   }
 
-  return null;
+  return (
+    <section className="hero hero--empty" aria-labelledby="hero-empty-title">
+      <span className="hero__empty-grid" aria-hidden="true" />
+      <span className="hero__eyebrow">
+        <span className="hero__eyebrow-dot" aria-hidden="true" />
+        GNF // 404
+      </span>
+      <h1 id="hero-empty-title" className="hero__empty-title">
+        Your games.
+        <span>Finally found.</span>
+      </h1>
+      <p className="hero__empty-copy">
+        The featured selection is unavailable right now. The catalogue and your
+        library are still ready.
+      </p>
+      <button
+        type="button"
+        className="hero__empty-action"
+        onClick={() => navigate("/catalogue")}
+      >
+        Explore catalogue
+        <span aria-hidden="true">→</span>
+      </button>
+    </section>
+  );
 }

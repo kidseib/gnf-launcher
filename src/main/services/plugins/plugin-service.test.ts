@@ -92,7 +92,11 @@ interface PluginServiceLike {
     {
       stop: () => void;
       signal?: AbortSignal;
-      enumerate?: () => Promise<{ games: unknown[]; skipped: number }>;
+      enumerate?: (
+        providerId: string,
+        signal?: AbortSignal,
+        mode?: "library" | "catalogue"
+      ) => Promise<{ games: unknown[]; skipped: number }>;
     }
   >;
 }

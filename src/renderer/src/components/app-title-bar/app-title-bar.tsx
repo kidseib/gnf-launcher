@@ -58,10 +58,11 @@ export function AppTitleBar({
     >
       <div className="title-bar__brand">
         {hasCustomFrame && (
-          <h4>
+          <h4 className="title-bar__wordmark">
             {GNF_SHORT_NAME}
+            <span className="title-bar__edition">Launcher</span>
             {hasActiveSubscription && (
-              <span className="title-bar__cloud-text"> Hydra Cloud</span>
+              <span className="title-bar__cloud-text">Hydra Cloud</span>
             )}
           </h4>
         )}

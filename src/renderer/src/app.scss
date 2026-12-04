@@ -8,21 +8,24 @@
 }
 
 ::-webkit-scrollbar {
-  width: 9px;
-  background-color: globals.$dark-background-color;
+  width: 10px;
+  height: 10px;
+  background-color: transparent;
 }
 
 ::-webkit-scrollbar-track {
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: rgba(4, 5, 18, 0.18);
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.15);
+  border: 2px solid transparent;
   border-radius: 999px;
+  background-color: rgba(178, 174, 224, 0.24);
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: rgba(198, 186, 255, 0.4);
 }
 
 html,
@@ -35,12 +38,21 @@ main {
 body {
   overflow: hidden;
   user-select: none;
-  font-family:
-    Noto Sans,
-    sans-serif;
+  background: var(--gnf-midnight);
+  font-family: var(--gnf-body);
   font-size: globals.$body-font-size;
-  color: globals.$body-color;
+  color: var(--gnf-text-secondary);
   margin: 0;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--gnf-purple);
+}
+
+::selection {
+  background: rgba(123, 44, 255, 0.48);
+  color: var(--gnf-ice);
 }
 
 body.window-rounded {
@@ -132,13 +144,8 @@ progress[value] {
     flex-direction: column;
     position: relative;
     height: 100%;
-    background:
-      radial-gradient(
-        ellipse at 88% -30%,
-        rgba(72, 42, 149, 0.24),
-        transparent 66%
-      ),
-      linear-gradient(165deg, var(--gnf-midnight), #10101a 53%, #0d0d15);
+    background: var(--gnf-content-bg);
+    background-attachment: local;
   }
 }
 
