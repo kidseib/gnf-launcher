@@ -17,15 +17,15 @@ not recreated.
 
 ## Current refs
 
-| Ref                 | Commit                                                | Meaning                                        |
-| ------------------- | ----------------------------------------------------- | ---------------------------------------------- |
-| `main`              | `b9b1a1937`                                           | Validated beta.6 source promoted without force |
-| `development`       | `b9b1a1937` plus the maintenance documentation commit | Active development branch                      |
-| `v1.0.0-beta.6` tag | `011abed7a`                                           | Published current prerelease                   |
-| `v1.0.0-beta.3` tag | `23fef0ad2`                                           | Earlier published prerelease                   |
-| `v1.0.0-beta.2` tag | `427ae292e`                                           | Earlier published prerelease                   |
-| `v1.0.0-beta.1` tag | `333dc8af6`                                           | First GNF prerelease                           |
-| Extensions `main`   | `a84ca32`                                             | Signed packages unchanged; docs corrected      |
+| Ref                 | Commit                                        | Meaning                                        |
+| ------------------- | --------------------------------------------- | ---------------------------------------------- |
+| `main`              | `b9b1a1937`                                   | Validated beta.6 source promoted without force |
+| `development`       | `a19d2ea95` plus the documentation follow-ups | Active development branch                      |
+| `v1.0.0-beta.6` tag | `011abed7a`                                   | Published current prerelease                   |
+| `v1.0.0-beta.3` tag | `23fef0ad2`                                   | Earlier published prerelease                   |
+| `v1.0.0-beta.2` tag | `427ae292e`                                   | Earlier published prerelease                   |
+| `v1.0.0-beta.1` tag | `333dc8af6`                                   | First GNF prerelease                           |
+| Extensions `main`   | `a84ca32`                                     | Signed packages unchanged; docs corrected      |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
@@ -95,7 +95,7 @@ tag, asset or manifest. Do not delete a referenced download.
   dependencies existed; this was transient and is not part of the handoff.
 - After cleanup: **1.5 GB** total. Launcher **740 MB** (source plus Git history),
   exports **739 MB** (verified recovery material, including the 513 MB complete
-  bundle and the earlier 175 MB bundle), extensions **664 KB**, root
+  bundle and the earlier 175 MB bundle), extensions **744 KB**, root
   evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/` **64 KB**.
   `hydra/node_modules`, `hydra/out` and the validation clone are removed. The
   large bundle is deliberate: it carries every active branch and archive tag
@@ -119,8 +119,8 @@ tag, asset or manifest. Do not delete a referenced download.
 - The last complete suite before maintenance was **3142 tests / 3126 pass / 0
   fail / 16 skipped**. The maintenance full-suite attempt exceeded the five-minute
   command cap with no failing assertion observed; it is not recorded as a pass.
-- Upstream `1582ab849`: `git merge-tree` against `development` is **clean**
-  (126 ahead, 8 behind). No upstream merge was performed.
+- Upstream `1582ab849`: `git merge-tree` against `development` is **clean**;
+  upstream is 8 commits beyond the merge base. No upstream merge was performed.
 - New and old release URLs and assets return 200 through the rename; both
   `beta.yml` and `beta-linux.yml` use relative asset paths.
 - Extensions: Node tests **11/11 pass**; all four signed packages verify against

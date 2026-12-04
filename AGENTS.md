@@ -17,8 +17,9 @@ restart completed work from an older handoff or branch.
 | `hydralauncher/hydra`    | Upstream                                  | Read-only tracking remote; never push GNF work there                    |
 
 - `kidseib/gnf-launcher` was renamed from `hydra-more-integrations`. GitHub
-  redirects the old repository, release, issue and raw URLs. Do not remove the
-  redirect by recreating the old repository name.
+  redirects old repository, release, issue and action URLs; raw-content URLs are
+  not guaranteed to redirect, so use the current repository name in code and
+  docs. Do not remove the redirect by recreating the old repository name.
 - `main` is only advanced by fast-forward from a validated GNF line, or by an
   explicitly reviewed merge. Never force-push `main` or `development`.
 - `development` is the single active development branch. Feature, provider,

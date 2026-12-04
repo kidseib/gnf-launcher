@@ -61,16 +61,17 @@ Done:
   same fallback. The hero shows a plain “enable it under Settings → Plugins”
   message, not the Epic launch error.
 
-Not done:
+Current gaps:
 
-- RecompLauncher is still a native read-only importer (`docs/INTEGRATIONS.md`);
-  its `.rlplugin` packages are not GNF plugins and it publishes no external
-  catalog/install API. Extracting it needs a host-side library snapshot API,
-  migration of existing records and removal only after parity.
-- The itch package is bundled with the app, not yet published in
-  `gnf-extensions`; the published example catalogue package remains the
-  evidence for the external signed gate.
-- Fully plugin-owned HTML panels, native modules and arbitrary plugin timers.
+- The published signed RecompLauncher package (1.0.1) imports installed
+  recompilations only. Catalogue browse and provider launch exist in the staged
+  1.0.2 source but are not signed or published; installation and update remain
+  unavailable until a supported interface exists. This remains a host-side
+  migration project, not a native fallback to re-add.
+- The itch provider is published in `gnf-extensions` as signed 1.0.1 and is also
+  bundled with the app; the external signed gate is satisfied.
+- Fully plugin-owned HTML panels, native modules and arbitrary plugin timers are
+  still outside the host contract.
 
 ## M2 — a distinct GNF experience
 
@@ -93,7 +94,8 @@ Not done:
   and primitives. This is the largest open design gap and needs a display server
   to review visually.
 - About 150 renderer strings still say Hydra; official service names (Hydra
-  Cloud, upstream Hydra) must stay. Tracked as `T-084` in the backlog.
+  Cloud, upstream Hydra) must stay. This is tracked in the archived beta
+  backlog (`T-084`); the current roadmap owns its status.
 
 ## M3 — download source experience
 

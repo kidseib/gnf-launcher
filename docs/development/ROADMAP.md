@@ -43,11 +43,14 @@ Status meanings:
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
-- GOG provider: owned-catalogue browse, installed detection and a declared
-  launch action exist; interactive sign-in, refresh, native download/install,
-  update and real-account enumeration are not complete.
-- RecompLauncher: installed-library import and launch are supported; catalogue,
-  installation and update transactions are not exposed by RecompLauncher.
+- GOG provider: the published signed 0.1.0 package browses the owned catalogue
+  and imports it. Installed-copy detection and a declared launch action exist
+  only in the unsigned, unpublished 0.2.0 source. Interactive sign-in, refresh,
+  native download/install, update and real-account enumeration are not complete.
+- RecompLauncher: the published signed 1.0.1 package imports installed
+  recompilations. Catalogue browse and provider launch are in the unsigned,
+  unpublished 1.0.2 source; installation and update transactions are not
+  exposed by RecompLauncher.
 - Save Sync: folder-backed snapshots and restore review exist; a two-PC
   real-world recovery run and the optional personal sync plugin are not verified.
 - Theme compatibility: Hydra selectors and tokens are preserved, but some GNF

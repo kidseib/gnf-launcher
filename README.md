@@ -34,7 +34,7 @@ integrations.
 | Native downloads, torrent queue and completed downloads                       | **Working**                | Unit/build checks; packaged smoke tests ran in CI                             |
 | Signed plugin index, package verification and plugin host                     | **Working**                | Hash/match tests; live third-party repository install is **unverified**       |
 | Provider installation jobs and owned-provider actions                         | **Partial**                | Contract/UI covered; real GOG/RecompLauncher accounts remain unverified       |
-| GOG interactive sign-in, native install/update                                | **Planned**                | Catalogue/launch foundation exists; do not describe it as complete            |
+| GOG interactive sign-in, native install/update                                | **Planned**                | Signed 0.1.0 browses/imports; launch is staged source only                    |
 | Optional personal Save Sync plugin / two-PC recovery                          | **Planned / unverified**   | Folder-backed sync UI exists; real two-PC recovery not tested here            |
 | Big Picture, Game Details outside Save Sync, full theme parity                | **Partial**                | Upstream surfaces preserved; not all were redesigned or manually reviewed     |
 
