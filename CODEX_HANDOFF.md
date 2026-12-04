@@ -48,7 +48,7 @@
 
 ## Verification and preview
 
-- Targeted launcher suite: 83 passed. GOG provider fixtures: 4 passed. Build configuration and custom seam checks passed.
+- Targeted launcher suite: 83 passed. GOG provider fixtures: 4 passed. Build configuration and custom seam checks passed. Chromium fixture IPC covered plugin disable and removal, catalogue pagination, import, progress, cancellation and credential clearing. [GOG catalogue fixture](docs/screenshots/gog-owned-catalogue-fixture.png)
 - [Fork CI](https://github.com/kidseib/hydra-more-integrations/actions/runs/47264116253) and [Windows portable build](https://github.com/kidseib/hydra-more-integrations/actions/runs/47264073984) were dispatched for `59682ce`. For a repeat build, run `yarn install --frozen-lockfile`, `yarn typecheck`, and `yarn build:win:portable`.
 - Manually verify the Windows taskbar and Explorer icons, Compatibility responsiveness, plugin removal after restart, theme Store/editor, a custom CSS theme, signed-in GOG, and the existing Hydra Cloud and torrent flows.
 
