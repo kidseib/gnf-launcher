@@ -79,7 +79,7 @@
   RecompLauncher catalogue can be read within one bounded request. The request
   limit remains 1 MiB and URLs remain HTTPS-only.
 - Local verification: 11 extension tests pass; `yarn typecheck` (node+web)
-  exits 0; 30 focused provider-contract/plugin host/service tests pass. The real
+  exits 0; 41 focused manifest/provider-contract/plugin host/service tests pass. The real
   catalogue was downloaded (2.89 MB, 2,722 catalogue games parsed) to confirm the
   new bound, but no live provider account, GUI click-through or packaged runtime
   was available.

@@ -139,13 +139,10 @@ async function getProduct(id) {
 }
 
 async function installedGames() {
-  let library;
-  try {
-    library = await hydra.library.list();
-  } catch {
-    return new Map();
+  const library = await hydra.library.list();
+  if (!Array.isArray(library)) {
+    throw new Error("gog/invalid-library");
   }
-  if (!Array.isArray(library)) return new Map();
   const installed = new Map();
   for (const game of library) {
     if (game?.shop !== "custom" || typeof game.objectId !== "string") {
@@ -159,27 +156,7 @@ async function installedGames() {
 }
 
 function installationFields(installed) {
-  if (!installed) return {};
-  const executablePath =
-    typeof installed.executablePath === "string" &&
-    installed.executablePath.length > 0
-      ? installed.executablePath
-      : null;
-  return {
-    installed: true,
-    executablePath,
-    installFolder:
-      typeof installed.installFolderPath === "string" &&
-      installed.installFolderPath.length > 0
-        ? installed.installFolderPath
-        : null,
-    installedSizeInBytes:
-      typeof installed.installedSizeInBytes === "number" &&
-      Number.isFinite(installed.installedSizeInBytes) &&
-      installed.installedSizeInBytes >= 0
-        ? installed.installedSizeInBytes
-        : null,
-  };
+  return installed ? { installed: true } : {};
 }
 
 async function enumerate() {

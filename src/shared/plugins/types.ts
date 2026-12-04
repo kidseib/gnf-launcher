@@ -69,6 +69,8 @@ export interface PluginProviderManifest {
   refreshIntervalMinutes?: number;
   /** Opt-in pause/resume for install and update jobs. */
   supportsPause?: boolean;
+  /** Prefix of local ids from before this provider adopted a scoped identity. */
+  legacyObjectIdPrefix?: string;
 }
 
 export type PluginSettingValue = string | boolean;

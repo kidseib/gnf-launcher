@@ -20,7 +20,8 @@
       "name": "RecompLauncher",
       "shop": "custom",
       "catalogue": true,
-      "actions": ["launch"]
+      "actions": ["launch"],
+      "legacyObjectIdPrefix": "recomplauncher-"
     }
   ]
 }

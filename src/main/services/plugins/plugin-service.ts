@@ -135,7 +135,8 @@ const providerLibraryPrefix = (
 const validateProviderGames = (
   value: unknown,
   shop: ProviderGame["shop"],
-  prefix: string
+  prefix: string,
+  legacyObjectIdPrefix?: string
 ): ProviderGame[] => {
   if (!Array.isArray(value)) throw new Error("plugin/invalid-provider-result");
   if (value.length > 20_000)
@@ -230,8 +231,10 @@ const validateProviderGames = (
             : undefined,
       updateAvailable: game.updateAvailable === true,
       legacyObjectId:
+        legacyObjectIdPrefix &&
         typeof game.legacyObjectId === "string" &&
         /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(game.legacyObjectId.trim()) &&
+        game.legacyObjectId.trim().startsWith(legacyObjectIdPrefix) &&
         game.legacyObjectId.trim() !== `${prefix}${game.objectId.trim()}`
           ? game.legacyObjectId.trim()
           : null,
@@ -1417,7 +1420,8 @@ export class PluginService {
     const games = validateProviderGames(
       enumeration.games,
       provider.shop,
-      providerLibraryPrefix(plugin.manifest, provider)
+      providerLibraryPrefix(plugin.manifest, provider),
+      provider.legacyObjectIdPrefix
     );
     const skipped =
       typeof enumeration.skipped === "number" &&

@@ -204,6 +204,7 @@ const validateProvider = (
     "credential",
     "supportsPause",
     "jobs",
+    "legacyObjectIdPrefix",
   ];
   if (Object.keys(value).some((key) => !allowedProviderKeys.includes(key))) {
     throw new Error("plugin/manifest-invalid:provider-field");
@@ -283,6 +284,19 @@ const validateProvider = (
     });
   }
 
+  let legacyObjectIdPrefix: string | undefined;
+  if (value.legacyObjectIdPrefix !== undefined) {
+    if (
+      sdkVersion < 3 ||
+      value.shop !== "custom" ||
+      typeof value.legacyObjectIdPrefix !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(value.legacyObjectIdPrefix)
+    ) {
+      throw new Error("plugin/manifest-invalid:provider-legacy-prefix");
+    }
+    legacyObjectIdPrefix = value.legacyObjectIdPrefix;
+  }
+
   let refreshIntervalMinutes: number | undefined;
   if (value.refreshIntervalMinutes !== undefined) {
     if (
@@ -306,6 +320,7 @@ const validateProvider = (
     ...(jobs ? { jobs } : {}),
     ...(refreshIntervalMinutes ? { refreshIntervalMinutes } : {}),
     ...(supportsPause === true ? { supportsPause: true } : {}),
+    ...(legacyObjectIdPrefix ? { legacyObjectIdPrefix } : {}),
   };
 };
 

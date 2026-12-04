@@ -148,7 +148,9 @@ remaining fields are optional:
 `legacyObjectId`. A provider that gained an SDK 3 scoped identity can set
 `legacyObjectId` to its old local id; the next import updates that record in
 place, moves it to the scoped key and keeps favourites, artwork, collections
-and playtime.
+and playtime. The provider manifest must declare the allowed namespace as
+`legacyObjectIdPrefix` (SDK 3 custom providers only), so a package cannot
+retarget another provider's records.
 
 Imported games go through the same provider contract as built-in providers:
 records are merged by `objectId`, previously removed records are **not**

@@ -121,6 +121,46 @@ test("rejects a select setting without usable options", () => {
   );
 });
 
+test("gates legacy provider ids to SDK 3 custom providers", () => {
+  const provider = {
+    id: "org.example.provider.catalog",
+    name: "Catalogue",
+    shop: "custom",
+    catalogue: true,
+    legacyObjectIdPrefix: "example-",
+  };
+  assert.equal(
+    parsePluginManifest(
+      manifest({
+        permissions: ["library:import:custom"],
+        providers: [provider],
+      })
+    ).providers?.[0]?.legacyObjectIdPrefix,
+    "example-"
+  );
+  assert.throws(
+    () =>
+      parsePluginManifest(
+        manifest({
+          sdkVersion: 2,
+          permissions: ["library:import:custom"],
+          providers: [provider],
+        })
+      ),
+    /provider-legacy-prefix/
+  );
+  assert.throws(
+    () =>
+      parsePluginManifest(
+        manifest({
+          permissions: ["library:import:custom"],
+          providers: [{ ...provider, legacyObjectIdPrefix: "../escape" }],
+        })
+      ),
+    /provider-legacy-prefix/
+  );
+});
+
 test("compares versions without accepting downgrades accidentally", () => {
   assert.equal(comparePluginVersions("1.2.3", "1.2.3"), 0);
   assert.equal(comparePluginVersions("1.3.0", "1.2.9"), 1);
