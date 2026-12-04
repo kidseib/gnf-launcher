@@ -58,19 +58,22 @@ export function SettingsContextCompatibility() {
   useEffect(() => {
     if (!shouldShowCommonRedist) return;
 
-    const applyCanInstall = (canInstall: boolean) => {
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = async () => {
+      const canInstall = await window.electron
+        .canInstallCommonRedist()
+        .catch(() => false);
+      if (disposed) return;
       lastKnownCanInstallCommonRedist = canInstall;
       setCanInstallCommonRedist(canInstall);
+      timer = setTimeout(() => void refresh(), 5_000);
     };
 
-    window.electron.canInstallCommonRedist().then(applyCanInstall);
-
-    const interval = setInterval(() => {
-      window.electron.canInstallCommonRedist().then(applyCanInstall);
-    }, 1000 * 5);
-
+    void refresh();
     return () => {
-      clearInterval(interval);
+      disposed = true;
+      clearTimeout(timer);
     };
   }, [shouldShowCommonRedist]);
 

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
@@ -10,7 +10,7 @@ import {
   listPluginIntegrationProviders,
   type PluginIntegrationProvider,
 } from "@shared";
-import type { InstalledPlugin } from "@types";
+import { useInstalledPlugins } from "@renderer/hooks";
 import { Puzzle } from "lucide-react";
 import { SettingsDebrid } from "./settings-debrid";
 import { SettingsRetroAchievements } from "./settings-retroachievements";
@@ -19,14 +19,6 @@ import { SettingsEpic } from "./settings-epic";
 import { SettingsItch } from "./settings-itch";
 import { SettingsRecompLauncher } from "./settings-recomplauncher";
 import { SettingsIntegrationCard } from "./settings-integration-card";
-
-const loadInstalledPlugins = async (): Promise<InstalledPlugin[]> => {
-  try {
-    return await window.electron.getPlugins();
-  } catch {
-    return [];
-  }
-};
 
 const providerStatusTone = (
   provider: PluginIntegrationProvider
@@ -62,17 +54,17 @@ function ManagedIntegration({
   children,
 }: Readonly<{
   title: string;
-  provider?: PluginIntegrationProvider;
+  provider: PluginIntegrationProvider;
   onOpenPlugins: () => void;
   children: React.ReactNode;
 }>) {
-  if (provider?.enabled) return children;
+  if (provider.enabled) return children;
 
   return (
     <SettingsIntegrationCard
       title={title}
       logo={<Puzzle size={20} aria-hidden />}
-      status={provider ? "Plugin disabled" : "Plugin unavailable"}
+      status="Plugin disabled"
       statusTone="warning"
       actions={
         <Button type="button" theme="outline" onClick={onOpenPlugins}>
@@ -81,8 +73,8 @@ function ManagedIntegration({
       }
     >
       <p>
-        {provider ? "Enable" : "Install"} the plugin to import games. Previously
-        imported games stay in your library.
+        Enable the plugin to import games. Previously imported games stay in
+        your library.
       </p>
     </SettingsIntegrationCard>
   );
@@ -91,30 +83,8 @@ function ManagedIntegration({
 export function SettingsContextIntegrations() {
   const { t } = useTranslation("settings");
   const { setCurrentCategoryId } = useContext(settingsContext);
-  const [plugins, setPlugins] = useState<InstalledPlugin[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const refresh = () => {
-      void loadInstalledPlugins().then((installed) => {
-        if (!cancelled) setPlugins(installed);
-      });
-    };
-
-    refresh();
-    const unsubscribe = window.electron.onPluginsUpdated(refresh);
-
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, []);
-
-  const providers = useMemo(
-    () => listPluginIntegrationProviders(plugins),
-    [plugins]
-  );
+  const { plugins } = useInstalledPlugins();
+  const providers = listPluginIntegrationProviders(plugins);
   const itch = providers.find(
     (provider) =>
       provider.pluginId === ITCH_PLUGIN_ID &&
@@ -135,20 +105,24 @@ export function SettingsContextIntegrations() {
       <div className="settings-context-panel__group">
         <SettingsSteam />
         <SettingsEpic />
-        <ManagedIntegration
-          title="itch.io"
-          provider={itch}
-          onOpenPlugins={openPlugins}
-        >
-          <SettingsItch />
-        </ManagedIntegration>
-        <ManagedIntegration
-          title="RecompLauncher"
-          provider={recomp}
-          onOpenPlugins={openPlugins}
-        >
-          <SettingsRecompLauncher />
-        </ManagedIntegration>
+        {itch && (
+          <ManagedIntegration
+            title="itch.io"
+            provider={itch}
+            onOpenPlugins={openPlugins}
+          >
+            <SettingsItch />
+          </ManagedIntegration>
+        )}
+        {recomp && (
+          <ManagedIntegration
+            title="RecompLauncher"
+            provider={recomp}
+            onOpenPlugins={openPlugins}
+          >
+            <SettingsRecompLauncher />
+          </ManagedIntegration>
+        )}
         <SettingsRetroAchievements />
       </div>
 

@@ -45,7 +45,10 @@ asarUnpack:
   - node_modules/@img/sharp-libvips-*/**
 win:
   executableName: GNF Launcher
+  icon: build/icon.ico
   extraResources:
+    - from: build/icon.ico
+      to: app.ico
     - from: legendary/win32/${arch}
       to: legendary
       filter:

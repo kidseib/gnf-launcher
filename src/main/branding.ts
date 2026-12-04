@@ -29,13 +29,12 @@ export const GNF_COLORS = {
   iceWhite: "#E9F2FF",
 } as const;
 
-export const GNF_NAME = "GNF Launcher";
-export const GNF_TAGLINE = "Your games. Finally found.";
+import { GNF_NAME, GNF_SHORT_NAME, GNF_TAGLINE } from "../shared/brand.js";
 
 export const BRAND = {
   appId: "gg.hydra.moreintegrations",
   productName: GNF_NAME,
-  shortName: "GNF",
+  shortName: GNF_SHORT_NAME,
   company: "GamesNotFound",
   tagline: GNF_TAGLINE,
   colors: GNF_COLORS,
