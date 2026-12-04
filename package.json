@@ -1,7 +1,7 @@
 {
   "name": "gnf-launcher",
   "productName": "GNF Launcher",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-beta.3",
   "description": "GNF Launcher — Your games. Finally found.",
   "main": "./out/main/index.js",
   "author": "Los Broxas",
