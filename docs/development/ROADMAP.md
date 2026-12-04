@@ -37,9 +37,23 @@ Status meanings:
   and Linux workflows completed through packaging, smoke tests and publication.
 - Folder-backed Save Sync UI and local snapshot logic, covered by tests and
   renderer QA.
+- Beta.7 manifest-driven provider Integrations: every installed provider uses
+  the shared card; the hardcoded itch.io and RecompLauncher panels are gone;
+  the signed itch package reads its key through the shared vault and the Recomp
+  source reads its data folder from the manifest.
+- Beta.7 Save Sync manager choice: an opt-in per-game pre-launch pull restores a
+  newer snapshot after taking a safety snapshot, and enabling GNF Sync pauses
+  Hydra Cloud automatic sync for that game so the two managers do not race.
+- Beta.7 integration-card responsiveness: heading/actions reflow at the container
+  breakpoint and renderer QA checks 800, 1024, 1440 and 2560 px without card or
+  action overflow.
 
 ## Partial
 
+- Beta.7 Save Sync extraction: the folder-backed engine, UI, pre-launch pull
+  and automatic-sync exclusion work, but they still live in the launcher rather
+  than an independently installable GNF Sync plugin. The optional plugin
+  boundary and a real two-profile recovery run remain open.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
@@ -48,13 +62,20 @@ Status meanings:
   only in the unsigned, unpublished 0.2.0 source. Interactive sign-in, refresh,
   native download/install, update and real-account enumeration are not complete.
 - RecompLauncher: the published signed 1.0.1 package imports installed
-  recompilations. Catalogue browse and provider launch are in the unsigned,
-  unpublished 1.0.2 source; installation and update transactions are not
-  exposed by RecompLauncher.
+  recompilations, but it predates the declarative data-folder setting and
+  catalogue. Catalogue browse, provider launch and the `libraryPath` setting
+  are in the unsigned, unpublished 1.0.2 source; installation and update
+  transactions are not exposed by RecompLauncher. The host keeps native
+  auto-detection as a fallback for the signed 1.0.1 package.
+- Signed itch.io 1.0.1: its manifest has no credential field, so the host
+  exposes the existing `itch-api-key` vault entry through the shared provider
+  card using the declared `integration:itch` capability. A future signed
+  package should declare the credential itself.
 - Save Sync: folder-backed snapshots and restore review exist; a two-PC
   real-world recovery run and the optional personal sync plugin are not verified.
-- Theme compatibility: Hydra selectors and tokens are preserved, but some GNF
-  surfaces still contain explicit colours. Do not claim complete theme parity.
+- Theme compatibility: Hydra selectors and tokens are preserved and the main
+  settings/hero accent colours now follow GNF tokens, but some GNF surfaces
+  still contain explicit neutral colours. Do not claim complete theme parity.
 - Localisation: many new GNF strings are translated, but not every new settings
   string is covered in every locale.
 - Big Picture and Game Details retain upstream behaviour. Only the Save Sync
@@ -63,7 +84,7 @@ Status meanings:
 
 ## Planned
 
-- Beta.7 development on `development`, starting from the validated Beta.6 line.
+- Beta.7 is in progress on `development`; no Beta.7 tag or release exists yet.
 - GOG account/session flow, native download/install/update and a provider job
   adapter with real-account validation.
 - RecompLauncher catalogue discovery, installation and update support when a

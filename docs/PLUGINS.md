@@ -8,11 +8,13 @@ Plugins can be installed from a folder, a `.gnfplugin` archive (or legacy
 `.hydraplugin`), or a trusted remote repository. The Plugins page is under
 **Settings → Plugins**.
 
-The current SDK version is **2**; packages declaring SDK **1** remain installable.
-A package declaring any other version is refused rather than guessed at.
-SDK 2 adds provider-owned actions, an opt-in background refresh interval and
-provider results that open a URL or point at a local executable. Those fields are
-absent from SDK 1 packages, so existing providers keep their current behaviour.
+The current SDK version is **3**; packages declaring SDK **1** or **2** remain
+installable. A package declaring any other version is refused rather than
+guessed at. SDK 2 adds provider-owned actions, an opt-in background refresh
+interval and provider results that open a URL or point at a local executable.
+SDK 3 adds scoped custom-library ownership, read-only owned catalogues and
+persistent provider jobs. Those fields are absent from older packages, so
+existing providers keep their current behaviour.
 
 ## Package layout
 
@@ -522,3 +524,19 @@ aborts its requests. Browsing does not create or edit library entries.
 
 The current launcher accepts SDK 1, 2 and 3. Stage SDK 3 packages in a separate
 compatible index until released older clients can tolerate unfamiliar entries.
+
+## Integration cards
+
+Settings → Integrations renders one shared card for each provider declared by an
+installed plugin. The card is generated from the manifest: provider name, shop,
+declared actions, credential field and settings summary. A provider cannot add a
+native settings panel to the launcher; provider-specific controls stay in
+Settings → Plugins, where the manifest settings form is rendered.
+
+The signed itch.io 1.0.1 package predates a manifest credential field but
+declares `integration:itch`. The host exposes the existing `itch-api-key` vault
+entry through that capability, so the shared card can import and remember a key
+without a new signed package. The unpublished RecompLauncher 1.0.2 source adds
+`integration:recomplauncher` and a `libraryPath` text setting; the signed 1.0.1
+package keeps native auto-detection as its fallback until a signed 1.0.2 package
+is published.

@@ -20,7 +20,7 @@ not recreated.
 | Ref                          | Commit                       | Meaning                                             |
 | ---------------------------- | ---------------------------- | --------------------------------------------------- |
 | `main`                       | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                | `maintenance-2026-12-04` tag | Active development branch at this handoff           |
+| `development`                | `c8bd72bb1`                  | Beta.7 development (includes `7527d30a5`)           |
 | `maintenance-2026-12-04` tag | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag          | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag          | `23fef0ad2`                  | Earlier published prerelease                        |
@@ -31,6 +31,41 @@ not recreated.
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
 `development` remain as launcher branches.
+
+## Beta.7 start (2026-12-04)
+
+Beta.7 is active on `development`; Beta.6 remains the current published
+prerelease and `main` remains the promotion line. The first two pushed
+increments are:
+
+- `7527d30a5` — manifest-driven provider cards. The native itch.io and
+  RecompLauncher settings files are deleted; every installed provider renders
+  through the shared provider card. The signed itch 1.0.1 package keeps working
+  through the declared `integration:itch` capability and the existing encrypted
+  key, and the RecompLauncher 1.0.2 source reads `libraryPath` from its manifest
+  setting. The integration-card header reflows without overlap. Renderer QA at
+  800/1024/1440/2560 px is in `docs/screenshots/beta7-integrations-*.png`.
+- `c8bd72bb1` — Save Sync pre-launch pull. A per-game opt-in restores a newer
+  snapshot from another PC after the existing safety snapshot, runs before
+  standard, classic and Recompilation launches, and is exposed in the Save Sync
+  tab. Enabling GNF Sync now suppresses Hydra Cloud automatic sync for that game;
+  manual Hydra Cloud actions remain. Steam/Epic client-side sync still needs the
+  user's own attention and is called out in the UI.
+
+GNF Sync is **not yet an independently installable plugin**. The folder-backed
+engine and UI remain in the launcher; extraction, a two-profile recovery run and
+personal storage transports remain Beta.7 work. Do not describe M2 as complete.
+
+Upstream was fetched during this start. The eight pending `upstream/main`
+commits (`27a4239a8` Steam Store sync through `1582ab849` torrent resume) were
+reviewed separately; they touch Steam Store/library sync and download resume,
+not the GNF integration or Save Sync files. They are not merged in these
+increments, so upstream mergeability is preserved for a dedicated sync.
+
+M5 remains blocked on the official plugin signing key: no signed 1.0.2
+RecompLauncher package or itch credential-declaring package was produced, and
+verification was not bypassed. The Windows/Linux Beta.7 assets are not built or
+published from this development state.
 
 ## Preserved unique work
 
