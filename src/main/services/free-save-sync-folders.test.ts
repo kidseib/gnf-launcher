@@ -65,6 +65,25 @@ test("detects macOS CloudStorage mounts without hardcoding an account name", () 
   );
 });
 
+test("detects rclone mount folders on Linux", () => {
+  const directories = new Set(["/home/player/rclone", "/home/player/mnt"]);
+
+  const suggestions = discoverFreeSaveSyncFolders({
+    platform: "linux",
+    homeDir: "/home/player",
+    env: {},
+    isDirectory: (candidate) => directories.has(candidate),
+  });
+
+  assert.deepEqual(
+    suggestions.map(({ id, provider }) => ({ id, provider })),
+    [
+      { id: "rclone", provider: "rclone" },
+      { id: "rclone-mnt", provider: "rclone" },
+    ]
+  );
+});
+
 test("reports the provider for the selected folder and its children", () => {
   const suggestion = {
     id: "onedrive",

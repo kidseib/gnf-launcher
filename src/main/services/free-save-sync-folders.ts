@@ -147,6 +147,7 @@ export const discoverFreeSaveSyncFolders = (
       join(options.homeDir, "Sync"),
       "syncthing"
     );
+    add("rclone", "Rclone mount", join(options.homeDir, "rclone"), "rclone");
     return found;
   }
 
@@ -175,6 +176,8 @@ export const discoverFreeSaveSyncFolders = (
     join(options.homeDir, "Sync"),
     "syncthing"
   );
+  add("rclone", "Rclone mount", join(options.homeDir, "rclone"), "rclone");
+  add("rclone", "Rclone mount", join(options.homeDir, "mnt"), "rclone-mnt");
   return found;
 };
 

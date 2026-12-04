@@ -408,7 +408,8 @@ export type FreeSaveSyncFolderProvider =
   | "onedrive"
   | "dropbox"
   | "icloud"
-  | "syncthing";
+  | "syncthing"
+  | "rclone";
 
 export interface FreeSaveSyncFolderSuggestion {
   id: string;
