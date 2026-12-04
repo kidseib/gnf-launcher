@@ -270,6 +270,78 @@ let installedPlugins = [
   },
 ];
 
+const pluginRepositories = [
+  {
+    url: "https://extensions.gnf.games/index.json",
+    error: null,
+    fetchedAt: "2026-12-04T10:24:00.000Z",
+    index: {
+      schemaVersion: 1 as const,
+      name: "GNF Extensions",
+      plugins: [
+        {
+          id: gogManifest.id,
+          name: "GOG Galaxy Provider",
+          version: "0.3.0",
+          sdkVersion: gogManifest.sdkVersion,
+          description:
+            "Owned GOG library import, launch and installation through the GOG provider.",
+          author: "GamesNotFound",
+          permissions: gogManifest.permissions,
+          minHydraVersion: "1.0.0-beta.1",
+          downloadUrl:
+            "https://extensions.gnf.games/plugins/gog-provider-0.3.0.gnfplugin",
+          sha256: "d".repeat(64),
+          changelog: "Adds catalogue mode and scoped provider ids.",
+        },
+        {
+          id: "gg.gamesnotfound.controller-bridge",
+          name: "Controller Bridge",
+          version: "1.1.0",
+          sdkVersion: 3,
+          description:
+            "Shared controller profiles and Big Picture shortcuts for living-room play.",
+          author: "GamesNotFound",
+          permissions: ["library:read", "ui:settings-panel"],
+          minHydraVersion: "1.0.0-beta.3",
+          downloadUrl:
+            "https://extensions.gnf.games/plugins/controller-bridge-1.1.0.gnfplugin",
+          sha256: "e".repeat(64),
+        },
+      ],
+    },
+  },
+];
+
+const activeProviderJobs = showActiveDownloads
+  ? [
+      {
+        id: "provider-job-disco",
+        pluginId: "gg.gamesnotfound.gog",
+        providerId: "gg.gamesnotfound.gog",
+        shop: "gog" as const,
+        objectId: "1207658924",
+        title: "Disco Elysium",
+        action: "install" as const,
+        status: "running" as const,
+        destination: "/games/Disco Elysium",
+        phase: "Downloading game files",
+        processedBytes: 4_831_838_208,
+        totalBytes: 11_811_356_672,
+        speedBytesPerSecond: 6_291_456,
+        etaSeconds: 18 * 60 + 15,
+        canPause: true,
+        canCancel: true,
+        error: null,
+        createdAt: "2026-12-04T10:01:00.000Z",
+        updatedAt: "2026-12-04T10:12:00.000Z",
+        startedAt: "2026-12-04T10:02:00.000Z",
+        finishedAt: null,
+        fileCount: 0,
+      },
+    ]
+  : [];
+
 const requestedTheme =
   new URLSearchParams(window.location.search).get("qa-theme") === "ember";
 const userThemeCss = `
@@ -364,7 +436,7 @@ const api: Record<string, any> = {
   platform: "linux",
   hasNativeWindowDecorations: false,
   isWayland: false,
-  getVersion: async () => "1.0.0-beta.3",
+  getVersion: async () => "1.0.0-beta.4",
   isStaging: async () => false,
   isMainWindowMaximized: async () => false,
   getMe: async () => user,
@@ -441,9 +513,9 @@ const api: Record<string, any> = {
     );
   },
   getPluginUnsignedSetting: async () => false,
-  getPluginRepositories: async () => [],
+  getPluginRepositories: async () => pluginRepositories,
   getTrustedPluginKeys: async () => [],
-  listPluginProviderJobs: async () => [],
+  listPluginProviderJobs: async () => activeProviderJobs,
   getGameStats: async () => ({
     downloadCount: 184_000,
     playerCount: 2_300,

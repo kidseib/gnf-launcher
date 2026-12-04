@@ -218,22 +218,36 @@ const loadPluginService = (): new (
     },
     "./provider-jobs.js": {
       ProviderJobService: class {
-        async initialize() {}
-        async flush() {}
+        async initialize() {
+          return;
+        }
+        async flush() {
+          return;
+        }
         async create() {
           return { id: "fixture", destination: os.tmpdir(), canPause: false };
         }
-        async start() {}
-        async complete() {}
-        async fail() {}
+        async start() {
+          return;
+        }
+        async complete() {
+          return;
+        }
+        async fail() {
+          return;
+        }
         async cancel() {
           return { status: "cancelled" };
         }
         async get() {
           return null;
         }
-        async finishCancellation() {}
-        async markPluginJobsInterrupted() {}
+        async finishCancellation() {
+          return;
+        }
+        async markPluginJobsInterrupted() {
+          return;
+        }
       },
     },
     "../../../shared/plugins/provider-jobs.js": {

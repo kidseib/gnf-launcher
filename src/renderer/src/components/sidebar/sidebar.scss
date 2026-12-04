@@ -276,7 +276,7 @@
   }
 
   &__menu-item--active &__menu-item-icon {
-    color: #d9c8ff;
+    color: color-mix(in srgb, var(--gnf-ice) 55%, var(--gnf-purple));
     opacity: 1;
   }
 

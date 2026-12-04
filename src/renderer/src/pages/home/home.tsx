@@ -28,6 +28,13 @@ import {
 import { CatalogueCategory } from "@shared";
 import "./home.scss";
 
+const recentArtwork = (game: LibraryGame) =>
+  game.customHeroImageUrl ||
+  game.libraryHeroImageUrl ||
+  game.coverImageUrl ||
+  game.libraryImageUrl ||
+  undefined;
+
 export default function Home() {
   const { t } = useTranslation("home");
   const navigate = useNavigate();
@@ -44,14 +51,7 @@ export default function Home() {
   const recentGames = useMemo(
     () =>
       library
-        .filter(
-          (game) =>
-            game.lastTimePlayed &&
-            ((game as LibraryGame & { customLibraryHeroImageUrl?: string })
-              .customLibraryHeroImageUrl ||
-              game.libraryHeroImageUrl ||
-              game.coverImageUrl)
-        )
+        .filter((game) => game.lastTimePlayed && recentArtwork(game))
         .sort(
           (left, right) =>
             new Date(right.lastTimePlayed ?? 0).getTime() -
@@ -210,21 +210,7 @@ export default function Home() {
                     }
                   >
                     <span className="home__recent-cover">
-                      <img
-                        src={
-                          (
-                            game as LibraryGame & {
-                              customLibraryHeroImageUrl?: string;
-                            }
-                          ).customLibraryHeroImageUrl ??
-                          game.libraryHeroImageUrl ??
-                          game.coverImageUrl ??
-                          game.libraryImageUrl ??
-                          undefined
-                        }
-                        alt=""
-                        loading="lazy"
-                      />
+                      <img src={recentArtwork(game)} alt="" loading="lazy" />
                       {isGameInstalled(game) && (
                         <span className="home__recent-installed">
                           Installed
