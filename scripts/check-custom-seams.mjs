@@ -116,6 +116,10 @@ for (const seam of seams) {
 }
 
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
+const builderConfig = readFileSync("electron-builder.yml", "utf8");
+const releaseMetadata = await import("./release-metadata.mjs").then((m) =>
+  m.getReleaseMetadata(packageJson.version)
+);
 // The legacy fork used `<upstream>-mi.<n>`, the bridge uses
 // `<upstream>-mi-stable.<n>`, and GNF uses an independent semantic version.
 // All stay valid while an in-flight release branch is repaired; anything else
@@ -127,6 +131,15 @@ if (
 ) {
   failures.push(
     `package.json: version "${packageJson.version}" does not follow the GNF semantic, legacy -mi, or bridge -mi-stable scheme`
+  );
+}
+
+const publishChannel = builderConfig.match(
+  /^publish:\n(?:  .*\n)*?  channel: (\S+)$/m
+)?.[1];
+if (publishChannel !== releaseMetadata.channel) {
+  failures.push(
+    `electron-builder.yml: publish.channel "${publishChannel ?? "(missing)"}" does not match the ${releaseMetadata.channel} channel for ${packageJson.version}`
   );
 }
 
