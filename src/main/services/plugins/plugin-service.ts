@@ -1959,6 +1959,22 @@ export class PluginService {
    * Per-game control schema from the active provider. Undefined when no
    * plugin owns saves, so the renderer keeps its built-in controls.
    */
+  async getActiveSaveProviderId(): Promise<string | null> {
+    await this.initialize();
+    const pluginId = this.activeSaveProviderPluginId;
+    if (!pluginId) return null;
+    const plugin = await this.store.get(pluginId);
+    return plugin?.enabled ? pluginId : null;
+  }
+
+  async getSettings(
+    pluginId: string
+  ): Promise<Record<string, PluginSettingValue>> {
+    const plugin = await this.store.get(pluginId);
+    if (!plugin) return {};
+    return this.readPluginSettings(plugin.manifest);
+  }
+
   async getActiveSaveProviderSchema(): Promise<
     PluginSettingDefinition[] | undefined
   > {

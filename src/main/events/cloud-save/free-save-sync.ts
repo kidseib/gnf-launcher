@@ -174,6 +174,17 @@ const setFreeSaveSyncEnabled = async (
 ) => {
   assertGameIdentity(event, shop, objectId);
   await FreeSaveSync.setEnabled(shop, objectId, enabled === true);
+  if (enabled === true) {
+    const providerId = await pluginService.getActiveSaveProviderId();
+    if (providerId) {
+      const settings = await pluginService.getSettings(providerId);
+      if (settings.enabled !== true) {
+        await pluginService
+          .setSettings(providerId, { ...settings, enabled: true })
+          .catch(() => {});
+      }
+    }
+  }
   return FreeSaveSync.getOverview(shop, objectId);
 };
 
