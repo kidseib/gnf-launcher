@@ -12,10 +12,14 @@
   background:
     radial-gradient(
       ellipse at 100% 0%,
-      rgba(123, 44, 255, 0.09),
+      color-mix(in srgb, var(--gnf-purple) 9%, transparent),
       transparent 48%
     ),
-    linear-gradient(120deg, rgba(35, 36, 76, 0.58), rgba(13, 15, 38, 0.48));
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--gnf-purple) 7%, var(--gnf-surface-raised)),
+      color-mix(in srgb, var(--gnf-midnight) 62%, transparent)
+    );
   box-shadow: inset 0 1px rgba(233, 242, 255, 0.035);
 
   &::before {
@@ -30,6 +34,7 @@
 
   &__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: calc(globals.$spacing-unit * 2);
@@ -38,6 +43,7 @@
 
   &__heading {
     min-width: 0;
+    flex: 1 1 280px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -78,7 +84,7 @@
     white-space: nowrap;
 
     &--success {
-      color: #8be6c3;
+      color: var(--gnf-success);
     }
 
     &--warning {
@@ -101,7 +107,8 @@
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: globals.$spacing-unit;
-    flex-shrink: 0;
+    flex: 0 1 auto;
+    max-width: 100%;
   }
 
   &__content {
@@ -162,6 +169,7 @@
   }
 
   &__meta {
+    display: block;
     color: globals.$body-color;
     font-size: globals.$small-font-size;
   }
@@ -221,16 +229,28 @@
     gap: calc(globals.$spacing-unit / 2);
   }
 
-  @include globals.page-max-width(760px) {
+  @include globals.page-max-width(1200px) {
     &__header {
       align-items: flex-start;
       flex-direction: column;
     }
 
+    &__heading,
     &__actions {
       width: 100%;
+    }
+
+    &__heading {
+      flex: 0 0 auto;
+    }
+
+    &__actions {
       justify-content: flex-start;
     }
+  }
+
+  @include globals.page-max-width(760px) {
+    padding: 16px;
   }
 }
 
@@ -257,6 +277,9 @@
   }
 
   input[type="password"] {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     padding: 8px;
     background: transparent;
     color: inherit;

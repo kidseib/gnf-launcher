@@ -12,7 +12,8 @@
     "library:import:custom",
     "provider:launch:custom",
     "integration:recomplauncher",
-    "network:https:recomplauncher.com"
+    "network:https:recomplauncher.com",
+    "ui:settings-panel"
   ],
   "providers": [
     {
@@ -22,6 +23,14 @@
       "catalogue": true,
       "actions": ["launch"],
       "legacyObjectIdPrefix": "recomplauncher-"
+    }
+  ],
+  "settings": [
+    {
+      "key": "libraryPath",
+      "label": "RecompLauncher data folder",
+      "type": "text",
+      "description": "Optional. Choose the folder that contains library.json for a portable install, or leave blank for automatic detection."
     }
   ]
 }

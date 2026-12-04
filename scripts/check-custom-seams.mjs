@@ -107,6 +107,29 @@ const seams = [
     marker: "owner: kidseib",
     description: "fork publish owner",
   },
+  {
+    file: "src/renderer/src/pages/settings/settings-context-integrations.tsx",
+    marker: "listPluginIntegrationProviders",
+    description: "manifest-driven provider integration cards",
+  },
+  {
+    file: "src/shared/plugins/integrations.ts",
+    marker: "getPluginProviderCredential",
+    description: "shared provider credential declaration",
+  },
+];
+
+const forbiddenSeams = [
+  {
+    file: "src/renderer/src/pages/settings/settings-context-integrations.tsx",
+    marker: "SettingsRecompLauncher",
+    description: "legacy hardcoded RecompLauncher panel",
+  },
+  {
+    file: "src/renderer/src/pages/settings/settings-context-integrations.tsx",
+    marker: "SettingsItch",
+    description: "legacy hardcoded itch.io panel",
+  },
 ];
 
 const failures = [];
@@ -121,6 +144,15 @@ for (const seam of seams) {
   if (!contents.includes(seam.marker)) {
     failures.push(
       `${seam.file}: missing "${seam.marker}" (${seam.description}) — likely lost in an upstream merge`
+    );
+  }
+}
+
+for (const seam of forbiddenSeams) {
+  if (!existsSync(seam.file)) continue;
+  if (readFileSync(seam.file, "utf8").includes(seam.marker)) {
+    failures.push(
+      `${seam.file}: found "${seam.marker}" (${seam.description}) — use the manifest-driven provider card instead`
     );
   }
 }

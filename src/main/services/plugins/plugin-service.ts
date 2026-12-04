@@ -19,7 +19,10 @@ import {
   normalizePluginSettings,
   resolvePluginSettings,
 } from "../../../shared/plugins/settings.js";
-import { getShopIntegrationOwnership } from "../../../shared/plugins/integrations.js";
+import {
+  getPluginProviderCredential,
+  getShopIntegrationOwnership,
+} from "../../../shared/plugins/integrations.js";
 import {
   comparePluginVersions,
   parsePluginManifest,
@@ -104,6 +107,7 @@ interface CapabilityRequest {
   key?: unknown;
   value?: unknown;
   apiKey?: unknown;
+  libraryPath?: unknown;
 }
 
 const isSafeHttpUrl = (raw: unknown): URL => {
@@ -1297,9 +1301,12 @@ export class PluginService {
       await this.initialize();
       const plugin = await this.store.get(pluginId);
       if (!plugin?.enabled) throw new Error("plugin/provider-unavailable");
-      const credential = plugin.manifest.providers?.find(
-        (provider) => provider.id === providerId
-      )?.credential;
+      const provider = plugin.manifest.providers?.find(
+        (entry) => entry.id === providerId
+      );
+      const credential = provider
+        ? getPluginProviderCredential(plugin.manifest, provider)
+        : undefined;
       if (!credential)
         throw new Error("plugin/provider-credential-not-declared");
       await this.removeCredential(plugin.manifest, credential.key);
@@ -1363,12 +1370,16 @@ export class PluginService {
     if (browse && !provider.catalogue) {
       throw new Error("plugin/provider-catalogue-not-declared");
     }
+    const declaredCredential = getPluginProviderCredential(
+      plugin.manifest,
+      provider
+    );
     if (
       options.credential &&
       (options.requireDeclaredCredential ||
-        provider.credential ||
+        declaredCredential ||
         plugin.manifest.sdkVersion >= 3) &&
-      options.credential.key !== provider.credential?.key
+      options.credential.key !== declaredCredential?.key
     ) {
       throw new Error("plugin/provider-credential-not-declared");
     }
@@ -1944,7 +1955,11 @@ export class PluginService {
       case "integration.itch.library":
         return this.readItchLibraryForPlugin(manifest, params, signal);
       case "integration.recomplauncher.library":
-        return this.readRecompLauncherLibraryForPlugin(manifest, signal);
+        return this.readRecompLauncherLibraryForPlugin(
+          manifest,
+          params,
+          signal
+        );
       default:
         throw new Error("plugin/capability-not-allowed");
     }
@@ -2217,14 +2232,25 @@ export class PluginService {
 
   private async readRecompLauncherLibraryForPlugin(
     manifest: PluginManifest,
+    params: CapabilityRequest,
     signal: AbortSignal
   ) {
     if (!this.hasPermission(manifest, "integration:recomplauncher")) {
       throw new Error("plugin/permission-denied");
     }
+    const requestedPath = params.libraryPath;
+    if (
+      requestedPath !== undefined &&
+      requestedPath !== null &&
+      (typeof requestedPath !== "string" || requestedPath.length > 4_096)
+    ) {
+      throw new Error("plugin/recomplauncher-path-invalid");
+    }
     const { getRecompLauncherLibraryPath, collectRecompLauncherGames } =
       await import("@main/services/recomplauncher");
-    const libraryPath = await getRecompLauncherLibraryPath();
+    const libraryPath =
+      (typeof requestedPath === "string" && requestedPath.trim()) ||
+      (await getRecompLauncherLibraryPath());
     signal.throwIfAborted();
     const { games, skipped } = await collectRecompLauncherGames(
       { libraryPath },

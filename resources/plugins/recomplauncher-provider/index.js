@@ -48,7 +48,14 @@ function installationFields(game) {
 }
 
 async function installedGames() {
-  const library = await hydra.integrations.recomplauncher.library();
+  const settings = await hydra.settings.get();
+  const libraryPath =
+    typeof settings?.libraryPath === "string"
+      ? settings.libraryPath.trim()
+      : "";
+  const library = await hydra.integrations.recomplauncher.library(
+    libraryPath ? { libraryPath } : {}
+  );
   const entries = library?.games;
   if (!Array.isArray(entries)) {
     throw new Error("recomplauncher/invalid-library");

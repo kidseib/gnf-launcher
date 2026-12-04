@@ -2,9 +2,13 @@ import type { GameShop } from "../../types/game.types.js";
 
 import type {
   InstalledPlugin,
+  PluginManifest,
   PluginProviderAction,
   PluginProviderManifest,
+  PluginSettingDefinition,
 } from "./types.js";
+
+import { ITCH_CREDENTIAL_KEY } from "./itch.js";
 
 /**
  * One provider a plugin declares, in the shape Settings → Integrations renders.
@@ -23,6 +27,7 @@ export interface PluginIntegrationProvider {
   enabled: boolean;
   catalogue?: true;
   credential?: PluginProviderManifest["credential"];
+  settings?: PluginSettingDefinition[];
   /** Provider is registered by the running host, not only declared. */
   active: boolean;
 }
@@ -38,6 +43,30 @@ export type ShopIntegrationOwnership =
 const providerActions = (
   provider: PluginProviderManifest
 ): PluginProviderAction[] => [...(provider.actions ?? [])];
+
+/**
+ * The credential a provider operation must use. The officially signed itch
+ * package predates the `credential` manifest field, so its long-standing
+ * `integration:itch` bridge exposes the same key to the shared credential UI.
+ * This is capability-driven, not a separate native settings panel.
+ */
+export const getPluginProviderCredential = (
+  manifest: PluginManifest,
+  provider: PluginProviderManifest
+): PluginProviderManifest["credential"] => {
+  if (provider.credential) return provider.credential;
+  if (
+    provider.shop === "itch" &&
+    manifest.permissions.includes("integration:itch")
+  ) {
+    return {
+      key: ITCH_CREDENTIAL_KEY,
+      label: "itch.io API key",
+      help: "Create a key at itch.io/user/settings/api-keys. It is stored in the encrypted plugin vault.",
+    };
+  }
+  return undefined;
+};
 
 const refreshInterval = (provider: PluginProviderManifest) => {
   const minutes = provider.refreshIntervalMinutes;
@@ -76,7 +105,16 @@ export const listPluginIntegrationProviders = (
         enabled: plugin.enabled,
         active: plugin.activeProviders.includes(provider.id),
         ...(provider.catalogue ? { catalogue: provider.catalogue } : {}),
-        ...(provider.credential ? { credential: provider.credential } : {}),
+        ...(() => {
+          const credential = getPluginProviderCredential(
+            plugin.manifest,
+            provider
+          );
+          return credential ? { credential } : {};
+        })(),
+        ...(plugin.manifest.settings?.length
+          ? { settings: plugin.manifest.settings }
+          : {}),
       }))
     )
     .sort(compareProviders);

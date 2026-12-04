@@ -3,10 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
 import {
-  ITCH_PLUGIN_ID,
-  RECOMP_PLUGIN_ID,
-  ITCH_PROVIDER_ID,
-  RECOMP_PROVIDER_ID,
   listPluginIntegrationProviders,
   type PluginIntegrationProvider,
 } from "@shared";
@@ -16,8 +12,6 @@ import { SettingsDebrid } from "./settings-debrid";
 import { SettingsRetroAchievements } from "./settings-retroachievements";
 import { SettingsSteam } from "./settings-steam";
 import { SettingsEpic } from "./settings-epic";
-import { SettingsItch } from "./settings-itch";
-import { SettingsRecompLauncher } from "./settings-recomplauncher";
 import { PluginCatalogueControls } from "./plugin-catalogue-controls";
 import { SettingsIntegrationCard } from "./settings-integration-card";
 
@@ -44,61 +38,20 @@ const providerDetail = (provider: PluginIntegrationProvider) => {
       `Background refresh every ${provider.refreshIntervalMinutes} min`
     );
   }
+  if (provider.settings?.length) {
+    details.push(
+      `${provider.settings.length} plugin setting${provider.settings.length === 1 ? "" : "s"}`
+    );
+  }
 
   return details.join(" · ");
 };
-
-function ManagedIntegration({
-  title,
-  provider,
-  onOpenPlugins,
-  children,
-}: Readonly<{
-  title: string;
-  provider: PluginIntegrationProvider;
-  onOpenPlugins: () => void;
-  children: React.ReactNode;
-}>) {
-  if (provider.enabled) return children;
-
-  return (
-    <SettingsIntegrationCard
-      title={title}
-      logo={<Puzzle size={20} aria-hidden />}
-      status="Plugin disabled"
-      statusTone="warning"
-      actions={
-        <Button type="button" theme="outline" onClick={onOpenPlugins}>
-          Open Plugins
-        </Button>
-      }
-    >
-      <p>
-        Enable the plugin to import games. Previously imported games stay in
-        your library.
-      </p>
-    </SettingsIntegrationCard>
-  );
-}
 
 export function SettingsContextIntegrations() {
   const { t } = useTranslation("settings");
   const { setCurrentCategoryId } = useContext(settingsContext);
   const { plugins } = useInstalledPlugins();
   const providers = listPluginIntegrationProviders(plugins);
-  const itch = providers.find(
-    (provider) =>
-      provider.pluginId === ITCH_PLUGIN_ID &&
-      provider.providerId === ITCH_PROVIDER_ID
-  );
-  const recomp = providers.find(
-    (provider) =>
-      provider.pluginId === RECOMP_PLUGIN_ID &&
-      provider.providerId === RECOMP_PROVIDER_ID
-  );
-  const otherProviders = providers.filter(
-    (provider) => provider !== itch && provider !== recomp
-  );
   const openPlugins = () => setCurrentCategoryId("plugins");
 
   return (
@@ -106,33 +59,15 @@ export function SettingsContextIntegrations() {
       <div className="settings-context-panel__group">
         <SettingsSteam />
         <SettingsEpic />
-        {itch && (
-          <ManagedIntegration
-            title="itch.io"
-            provider={itch}
-            onOpenPlugins={openPlugins}
-          >
-            <SettingsItch />
-          </ManagedIntegration>
-        )}
-        {recomp && (
-          <ManagedIntegration
-            title="RecompLauncher"
-            provider={recomp}
-            onOpenPlugins={openPlugins}
-          >
-            <SettingsRecompLauncher />
-          </ManagedIntegration>
-        )}
         <SettingsRetroAchievements />
       </div>
 
-      {otherProviders.length > 0 && (
+      {providers.length > 0 && (
         <>
           <hr className="settings-context-panel__divider" />
           <div className="settings-context-panel__group">
             <h3>Plugin providers</h3>
-            {otherProviders.map((provider) => (
+            {providers.map((provider) => (
               <SettingsIntegrationCard
                 key={`${provider.pluginId}:${provider.providerId}`}
                 title={provider.providerName}
@@ -147,12 +82,19 @@ export function SettingsContextIntegrations() {
               >
                 <div className="settings-integration-card__content-copy">
                   <p>{providerDetail(provider)}</p>
+                  {provider.settings?.length ? (
+                    <small className="settings-integration-card__meta">
+                      Configure {provider.settings[0]!.label} in Plugins.
+                    </small>
+                  ) : null}
                   <small className="settings-integration-card__meta">
                     {provider.pluginName} {provider.pluginVersion}
                   </small>
                 </div>
                 {provider.enabled &&
-                  (provider.catalogue || provider.credential) && (
+                  (provider.catalogue ||
+                    provider.credential ||
+                    provider.actions.length > 0) && (
                     <PluginCatalogueControls provider={provider} />
                   )}
               </SettingsIntegrationCard>

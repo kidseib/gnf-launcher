@@ -10,7 +10,7 @@
   flex-shrink: 0;
   margin: globals.$page-gutter globals.$page-gutter 0;
   overflow: hidden;
-  border: 1px solid rgba(177, 173, 247, 0.2);
+  border: 1px solid var(--gnf-line);
   border-radius: 20px;
   background:
     radial-gradient(
@@ -20,9 +20,9 @@
     ),
     linear-gradient(
       128deg,
-      color-mix(in srgb, var(--gnf-purple) 10%, #0b0d2a),
-      #0a0d29 58%,
-      #0a0b1c
+      color-mix(in srgb, var(--gnf-purple) 10%, var(--gnf-midnight)),
+      color-mix(in srgb, var(--gnf-midnight) 92%, var(--gnf-sapphire)) 58%,
+      var(--gnf-midnight)
     );
   color: var(--gnf-ice);
   box-shadow:
@@ -219,7 +219,12 @@
 
     span {
       color: transparent;
-      background: linear-gradient(96deg, #c8b3ff 0%, #7b2cff 42%, #ff2d9b 100%);
+      background: linear-gradient(
+        96deg,
+        var(--gnf-ice) 0%,
+        var(--gnf-purple) 42%,
+        var(--gnf-pink) 100%
+      );
       background-clip: text;
     }
   }

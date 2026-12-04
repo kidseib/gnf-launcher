@@ -92,7 +92,12 @@
         left: -1px;
         width: 2px;
         border-radius: 2px;
-        background: linear-gradient(180deg, #c09aff, #7b2cff 60%, #0b6bff);
+        background: linear-gradient(
+          180deg,
+          var(--gnf-focus),
+          var(--gnf-purple) 60%,
+          var(--gnf-sapphire)
+        );
       }
     }
 
@@ -104,7 +109,7 @@
     }
 
     &--active &-icon {
-      color: #d9c8ff;
+      color: var(--gnf-ice);
       opacity: 1;
     }
 
