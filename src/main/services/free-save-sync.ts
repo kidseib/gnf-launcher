@@ -109,6 +109,39 @@ const getSelectedFolder = async (): Promise<string | null> => {
   return (await selectedFolderFromPreferences()) ?? config.folderPath;
 };
 
+export type SaveSyncHookName = "pre-launch-pull" | "post-exit-backup";
+
+type SaveHookRunner = (
+  hook: SaveSyncHookName,
+  context: { shop: GameShop; objectId: string }
+) => Promise<boolean>;
+
+let saveHookRunner: SaveHookRunner | null = null;
+
+/**
+ * Installed by the plugin service. A declared hook owns the decision, so the
+ * launcher skips its built-in path and never runs two managers at once.
+ */
+export const setSaveHookRunner = (runner: SaveHookRunner | null) => {
+  saveHookRunner = runner;
+};
+
+const runProviderSaveHook = async (
+  hook: SaveSyncHookName,
+  game: { shop: GameShop; objectId: string }
+): Promise<boolean> => {
+  if (!saveHookRunner) return false;
+  try {
+    return await saveHookRunner(hook, {
+      shop: game.shop,
+      objectId: game.objectId,
+    });
+  } catch (error) {
+    logger.warn(`GNF Sync ${hook} hook failed`, error);
+    return true;
+  }
+};
+
 export interface SaveSyncRuntimeState {
   mode: SaveSyncPluginConfig["mode"];
   providerActive: boolean;
@@ -569,6 +602,7 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
     levelKeys.game(game.shop, game.objectId)
   );
   if (!record) return;
+  if (await runProviderSaveHook("pre-launch-pull", game)) return;
   const config = await getGameConfig(record);
   if (config.enabled !== true || config.pullBeforeLaunch !== true) return;
 
@@ -637,6 +671,7 @@ export const runFreeSaveSyncOnGameClose = async (game: {
   const config = record
     ? await getGameConfig(record)
     : { enabled: game.freeSaveSyncEnabled === true };
+  if (await runProviderSaveHook("post-exit-backup", game)) return;
   if (config.enabled !== true) return;
   try {
     await createBackup(game.shop, game.objectId, "After playing", {

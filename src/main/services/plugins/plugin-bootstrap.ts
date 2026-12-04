@@ -6,10 +6,11 @@
  * primitives, so there is no host object to climb through to `Function`.
  */
 const BOOTSTRAP = String.raw`
-((nativeInvoke, nativeRegister, nativeLog) => {
+((nativeInvoke, nativeRegister, nativeRegisterSave, nativeLog) => {
   "use strict";
   delete globalThis.__hydraInvoke;
   delete globalThis.__hydraRegister;
+  delete globalThis.__hydraRegisterSave;
   delete globalThis.__hydraLog;
   const stringify = (value) => {
     try { return JSON.stringify(value === undefined ? null : value); }
@@ -44,6 +45,20 @@ const BOOTSTRAP = String.raw`
         throw new Error("plugin/invalid-provider");
       }
       const error = nativeRegister(definition.id, definition);
+      if (error) throw new Error(error);
+    },
+    registerSaveProvider: (definition) => {
+      if (!definition || typeof definition.id !== "string" ||
+          !definition.hooks || typeof definition.hooks !== "object" ||
+          Array.isArray(definition.hooks)) {
+        throw new Error("plugin/invalid-save-provider");
+      }
+      const hooks = {};
+      for (const name of Object.keys(definition.hooks)) {
+        if (typeof definition.hooks[name] !== "function") continue;
+        hooks[name] = definition.hooks[name];
+      }
+      const error = nativeRegisterSave(definition.id, hooks);
       if (error) throw new Error(error);
     },
     log: log("info"),
@@ -125,7 +140,7 @@ const BOOTSTRAP = String.raw`
     configurable: false,
     enumerable: true,
   });
-})(__hydraInvoke, __hydraRegister, __hydraLog);
+})(__hydraInvoke, __hydraRegister, __hydraRegisterSave, __hydraLog);
 `;
 
 export const createPluginBootstrap = (id: string, version: string) =>

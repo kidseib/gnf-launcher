@@ -18,6 +18,7 @@ const createContext = () => {
         resolve(JSON.stringify(nextResult));
       },
       __hydraRegister: () => null,
+      __hydraRegisterSave: () => null,
       __hydraLog: () => {},
     },
     { codeGeneration: { strings: false, wasm: false } }
@@ -38,6 +39,10 @@ test("publishes the plugin identity and bridge without host globals", () => {
   assert.equal(vm.runInContext("hydra.version", context), "1.2.3");
   assert.equal(vm.runInContext("typeof __hydraInvoke", context), "undefined");
   assert.equal(vm.runInContext("typeof __hydraRegister", context), "undefined");
+  assert.equal(
+    vm.runInContext("typeof __hydraRegisterSave", context),
+    "undefined"
+  );
   assert.equal(vm.runInContext("typeof __hydraLog", context), "undefined");
 });
 

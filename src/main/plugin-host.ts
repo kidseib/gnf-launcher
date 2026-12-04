@@ -115,6 +115,36 @@ type ProviderDefinition = {
 };
 const providers = new Map<string, ProviderDefinition>();
 
+type SaveHookCallback = (context: unknown) => Promise<unknown>;
+const saveHooks = new Map<string, SaveHookCallback>();
+
+const nativeRegisterSave = (
+  providerId: string,
+  hooks: Record<string, unknown>
+): string | null => {
+  try {
+    const declared = manifest.saveProvider;
+    if (!declared || declared.id !== providerId) {
+      return "plugin/save-provider-not-declared";
+    }
+    const allowed = new Set<string>(declared.hooks ?? []);
+    const registered = new Map<string, SaveHookCallback>();
+    for (const [name, callback] of Object.entries(hooks)) {
+      if (!allowed.has(name)) {
+        return `plugin/save-hook-not-declared:${name}`;
+      }
+      if (typeof callback !== "function") {
+        return `plugin/save-hook-invalid:${name}`;
+      }
+      registered.set(name, callback as SaveHookCallback);
+    }
+    for (const [name, callback] of registered) saveHooks.set(name, callback);
+    return null;
+  } catch {
+    return "plugin/invalid-save-provider";
+  }
+};
+
 const nativeRegister = (
   providerId: string,
   definition: unknown
@@ -158,6 +188,7 @@ const context = vm.createContext(
   {
     __hydraInvoke: nativeInvoke,
     __hydraRegister: nativeRegister,
+    __hydraRegisterSave: nativeRegisterSave,
     __hydraLog: nativeLog,
   },
   {
@@ -186,6 +217,12 @@ parentPort.on("message", (event) => {
         requestId: string;
         providerId: string;
         action: string;
+        context: unknown;
+      }
+    | {
+        type: "save-hook";
+        requestId: string;
+        hook: string;
         context: unknown;
       }
     | { type: "shutdown" };
@@ -254,6 +291,49 @@ parentPort.on("message", (event) => {
       .catch((error: unknown) => {
         send({
           type: "provider-action-result",
+          requestId: message.requestId,
+          ok: false,
+          error: String(error instanceof Error ? error.message : error).slice(
+            0,
+            4_000
+          ),
+        });
+      });
+    return;
+  }
+
+  if (message.type === "save-hook") {
+    const declared = manifest.saveProvider;
+    const callback = saveHooks.get(message.hook);
+    if (
+      !declared ||
+      !(declared.hooks ?? []).includes(
+        message.hook as "pre-launch-pull" | "post-exit-backup"
+      ) ||
+      typeof callback !== "function"
+    ) {
+      send({
+        type: "save-hook-result",
+        requestId: message.requestId,
+        ok: false,
+        error: "plugin/save-hook-not-registered",
+      });
+      return;
+    }
+
+    Promise.resolve()
+      .then(() => callback(message.context))
+      .then((result) => {
+        send({
+          type: "save-hook-result",
+          requestId: message.requestId,
+          ok: true,
+          result,
+        });
+      })
+      .catch((error: unknown) => {
+        send({
+          type: "save-hook-result",
           requestId: message.requestId,
           ok: false,
           error: String(error instanceof Error ? error.message : error).slice(
@@ -351,7 +431,18 @@ if (missingProviders.length > 0) {
   process.exit(1);
 }
 
+const declaredHooks = manifest.saveProvider?.hooks ?? [];
+const missingHooks = declaredHooks.filter((hook) => !saveHooks.has(hook));
+if (manifest.saveProvider && missingHooks.length > 0) {
+  send({
+    type: "fatal",
+    error: `plugin/save-hooks-not-registered:${missingHooks.join(",")}`,
+  });
+  process.exit(1);
+}
+
 send({
   type: "ready",
   providers: declaredProviders.map((provider) => provider.id),
+  saveHooks: [...saveHooks.keys()],
 });

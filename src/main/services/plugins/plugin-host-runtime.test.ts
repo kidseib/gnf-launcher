@@ -16,6 +16,7 @@ interface HostMessage {
   type: string;
   requestId?: string;
   providers?: string[];
+  saveHooks?: string[];
   ok?: boolean;
   games?: unknown;
   method?: string;
@@ -310,4 +311,116 @@ test("runs the shipped RecompLauncher provider through its capability bridge", a
       installed: true,
     },
   ]);
+});
+
+test("runs declared save hooks through the plugin host harness", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-host-hooks-"));
+  try {
+    await fsp.writeFile(
+      path.join(root, "manifest.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: "gg.gamesnotfound.sync",
+        name: "GNF Sync",
+        version: "1.0.0",
+        sdkVersion: 4,
+        entry: "index.js",
+        permissions: ["saves:manage", "saves:hooks"],
+        saveProvider: {
+          id: "gg.gamesnotfound.sync.provider",
+          name: "GNF Sync",
+          backend: "folder",
+          hooks: ["pre-launch-pull", "post-exit-backup"],
+        },
+      })
+    );
+    await fsp.writeFile(
+      path.join(root, "index.js"),
+      `hydra.registerSaveProvider({
+        id: "gg.gamesnotfound.sync.provider",
+        hooks: {
+          async "pre-launch-pull"(context) {
+            return { action: "pulled", objectId: context.objectId };
+          },
+          async "post-exit-backup"(context) {
+            return { action: "backed-up", objectId: context.objectId };
+          }
+        }
+      });`
+    );
+
+    const host = await runHost(root);
+    const ready = host.messages.find((message) => message.type === "ready");
+    assert.deepEqual(ready?.saveHooks, [
+      "pre-launch-pull",
+      "post-exit-backup",
+    ]);
+
+    host.send({
+      type: "save-hook",
+      requestId: "hook-1",
+      hook: "pre-launch-pull",
+      context: { shop: "custom", objectId: "game-1" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const result = host.messages.find(
+      (message) =>
+        message.type === "save-hook-result" && message.requestId === "hook-1"
+    );
+    assert.equal(result?.ok, true);
+    assert.equal(
+      JSON.stringify(result?.result),
+      JSON.stringify({ action: "pulled", objectId: "game-1" })
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects an undeclared save hook", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-host-hooks2-"));
+  try {
+    await fsp.writeFile(
+      path.join(root, "manifest.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: "gg.gamesnotfound.sync",
+        name: "GNF Sync",
+        version: "1.0.0",
+        sdkVersion: 4,
+        entry: "index.js",
+        permissions: ["saves:manage", "saves:hooks"],
+        saveProvider: {
+          id: "gg.gamesnotfound.sync.provider",
+          name: "GNF Sync",
+          backend: "folder",
+          hooks: ["post-exit-backup"],
+        },
+      })
+    );
+    await fsp.writeFile(
+      path.join(root, "index.js"),
+      `hydra.registerSaveProvider({
+        id: "gg.gamesnotfound.sync.provider",
+        hooks: { async "post-exit-backup"() { return { ok: true }; } }
+      });`
+    );
+
+    const host = await runHost(root);
+    host.send({
+      type: "save-hook",
+      requestId: "hook-2",
+      hook: "pre-launch-pull",
+      context: {},
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const result = host.messages.find(
+      (message) =>
+        message.type === "save-hook-result" && message.requestId === "hook-2"
+    );
+    assert.equal(result?.ok, false);
+    assert.match(result?.error ?? "", /save-hook-not-registered/);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
 });

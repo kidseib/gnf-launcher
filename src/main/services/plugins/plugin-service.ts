@@ -53,6 +53,7 @@ import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.js";
 import {
   FreeSaveSync,
   migrateLegacySaveSyncConfig,
+  setSaveHookRunner,
 } from "@main/services/free-save-sync";
 import {
   getSaveSyncConfigStore,
@@ -311,6 +312,7 @@ export class PluginService {
       await this.store.cleanupStaging();
       await this.seedDefaultPublisher();
       await this.reconcilePublisherBindings();
+      setSaveHookRunner((hook, context) => this.invokeSaveHook(hook, context));
       await this.refreshSaveSyncActivation();
     })().catch((error) => {
       this.initialization = undefined;
@@ -1916,6 +1918,28 @@ export class PluginService {
     await migrateLegacySaveSyncConfig().catch((error) => {
       logger.warn("[plugins] GNF Sync legacy migration failed", error);
     });
+  }
+
+  /**
+   * Runs a declared save hook in the active provider. Returning true means the
+   * plugin owns this decision, even when the hook fails, so the launcher never
+   * falls back to a second automatic save manager.
+   */
+  async invokeSaveHook(hook: string, context: unknown): Promise<boolean> {
+    await this.initialize();
+    const pluginId = this.activeSaveProviderPluginId;
+    if (!pluginId) return false;
+    const plugin = await this.store.get(pluginId);
+    if (!plugin?.enabled) return false;
+    const declared = plugin.manifest.saveProvider?.hooks ?? [];
+    if (!declared.includes(hook as (typeof declared)[number])) return false;
+    try {
+      const host = this.getHost(plugin);
+      await host.invokeSaveHook(hook, context);
+    } catch (error) {
+      logger.warn(`[plugins] Save hook ${hook} failed`, error);
+    }
+    return true;
   }
 
   private parseSaveGame(raw: unknown): {

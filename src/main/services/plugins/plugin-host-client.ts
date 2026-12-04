@@ -7,6 +7,7 @@ export interface PluginHostMessage {
     | "invoke"
     | "enumerate-result"
     | "provider-action-result"
+    | "save-hook-result"
     | "fatal";
   requestId?: string;
   method?: string;
@@ -232,6 +233,18 @@ export class PluginHostClient {
           );
         return;
       }
+
+      case "save-hook-result": {
+        const request = message.requestId
+          ? this.pending.get(message.requestId)
+          : undefined;
+        if (!request || !message.requestId) return;
+        this.pending.delete(message.requestId);
+        if (message.ok) request.resolve(message.result);
+        else
+          request.reject(new Error(message.error ?? "plugin/save-hook-failed"));
+        return;
+      }
     }
   }
 
@@ -341,6 +354,49 @@ export class PluginHostClient {
         action,
         context,
       });
+    });
+  }
+
+  async invokeSaveHook(
+    hook: string,
+    context: unknown,
+    options: { timeoutMs?: number; signal?: AbortSignal } = {}
+  ): Promise<unknown> {
+    if (this.fatalError) throw new Error(this.fatalError);
+    if (options.signal?.aborted) throw new Error("plugin/cancelled");
+    await this.start();
+
+    const requestId = `${this.getPluginId()}:hook:${++this.requestSequence}`;
+    const timeoutMs = options.timeoutMs ?? ACTION_TIMEOUT_MS;
+    return new Promise((resolve, reject) => {
+      const timer =
+        timeoutMs > 0
+          ? setTimeout(() => {
+              this.pending.delete(requestId);
+              this.stop();
+              reject(new Error("plugin/save-hook-timeout"));
+            }, timeoutMs)
+          : null;
+      const cancel = () => {
+        this.pending.delete(requestId);
+        if (timer) clearTimeout(timer);
+        reject(new Error("plugin/cancelled"));
+      };
+      options.signal?.addEventListener("abort", cancel, { once: true });
+
+      this.pending.set(requestId, {
+        resolve: (result) => {
+          if (timer) clearTimeout(timer);
+          options.signal?.removeEventListener("abort", cancel);
+          resolve(result);
+        },
+        reject: (error) => {
+          if (timer) clearTimeout(timer);
+          options.signal?.removeEventListener("abort", cancel);
+          reject(error);
+        },
+      });
+      this.post({ type: "save-hook", requestId, hook, context });
     });
   }
 

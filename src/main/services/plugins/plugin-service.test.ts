@@ -213,6 +213,7 @@ const loadPluginService = (): new (
         getFolderSuggestions: async () => ({ suggestions: [] }),
       },
       migrateLegacySaveSyncConfig: async () => undefined,
+      setSaveHookRunner: () => undefined,
     },
     "@main/services/save-sync/config": {
       SAVE_SYNC_PLUGIN_ID: "gg.gamesnotfound.sync",

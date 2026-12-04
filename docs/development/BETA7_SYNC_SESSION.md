@@ -44,3 +44,18 @@ sandbox deletion cannot lose unpublished work.
   files across two isolated profiles), `save-sync/config.test.ts` (3,
   migration + retirement). 58 save-sync/plugin tests pass; node + web
   typecheck clean.
+
+### Checkpoint 3 — save hooks (saves:hooks)
+
+- `hydra.registerSaveProvider({ id, hooks })` in the bootstrap; the host
+  rejects undeclared hooks and requires every manifest-declared hook to be
+  registered before `ready`.
+- `plugin-host.ts` validates hooks against `manifest.saveProvider.hooks` and
+  runs them over a new `save-hook` message; `plugin-host-client.ts` adds
+  `invokeSaveHook`.
+- `plugin-service.invokeSaveHook` only runs for the active provider, and
+  `free-save-sync` consults a hook runner before its built-in pre-launch pull
+  and post-exit backup. A declared hook owns the decision, so a failing hook
+  never falls back to a second manager.
+- Host runtime tests cover a successful hook and an undeclared hook. 61
+  targeted tests pass; typecheck clean.
