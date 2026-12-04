@@ -72,12 +72,12 @@ function DisabledPluginIntegration({
     >
       <p>
         {ownerName} is installed but disabled. Enable it under Settings →
-        Plugins to import, launch and install again.
+        Plugins to use this store again.
       </p>
       <small className="settings-integration-card__meta">
-        Play and install stay unavailable until the plugin is enabled. Your
-        library, favourites, collections, artwork, hidden games and playtime are
-        kept while it is disabled.
+        Play stays unavailable while the plugin is disabled, and the itch
+        installer flow too. Your library, favourites, collections, artwork,
+        hidden games and playtime are kept.
       </small>
     </SettingsIntegrationCard>
   );

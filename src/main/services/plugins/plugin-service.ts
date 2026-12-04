@@ -18,6 +18,7 @@ import {
   normalizePluginSettings,
   resolvePluginSettings,
 } from "../../../shared/plugins/settings.js";
+import { getShopIntegrationOwnership } from "../../../shared/plugins/integrations.js";
 import {
   comparePluginVersions,
   parsePluginManifest,
@@ -1077,17 +1078,9 @@ export class PluginService {
     shop: PluginProviderManifest["shop"]
   ): Promise<"native" | "plugin" | "plugin-disabled"> {
     await this.initialize();
-    const plugins = await this.store.list();
-    const owners = plugins.filter((plugin) =>
-      (plugin.manifest.providers ?? []).some(
-        (provider) => provider.shop === shop
-      )
-    );
-
-    if (owners.length === 0) return "native";
-    return owners.some((plugin) => plugin.enabled)
-      ? "plugin"
-      : "plugin-disabled";
+    // One ownership rule for the renderer and the main process; two
+    // implementations would eventually disagree about who owns a store.
+    return getShopIntegrationOwnership(await this.store.list(), shop);
   }
 
   async findActiveProviderForShop(

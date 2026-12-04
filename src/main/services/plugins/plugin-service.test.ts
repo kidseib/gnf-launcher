@@ -11,6 +11,7 @@ import path from "node:path";
 import test from "node:test";
 import ts from "typescript";
 
+import { getShopIntegrationOwnership } from "../../../shared/plugins/integrations.ts";
 import {
   comparePluginVersions,
   parsePluginManifest,
@@ -58,6 +59,9 @@ interface PluginServiceLike {
   rollback(pluginId: string): Promise<InstalledPlugin>;
   seedBundledPlugins(sourceRoot: string): Promise<void>;
   list(): Promise<InstalledPlugin[]>;
+  getProviderShopOwnership(
+    shop: Parameters<typeof getShopIntegrationOwnership>[1]
+  ): Promise<"native" | "plugin" | "plugin-disabled">;
   listRepositories(): Promise<{ url: string }[]>;
   removeRepository(url: string): Promise<{ url: string }[]>;
   hosts: Map<string, { stop: () => void }>;
@@ -163,6 +167,9 @@ const loadPluginService = (): new (
     "../../../shared/plugins/manifest.js": {
       comparePluginVersions,
       parsePluginManifest,
+    },
+    "../../../shared/plugins/integrations.js": {
+      getShopIntegrationOwnership,
     },
     "./provider-actions.js": {
       normalizeProviderActionResult,
@@ -822,6 +829,35 @@ test("seeds a bundled package once and respects an explicit removal", async () =
     await service.seedBundledPlugins(sourceRoot);
     plugins = await service.list();
     assert.equal(plugins.length, 0);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("reports who owns a store while a provider is installed, disabled and removed", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-shop-ownership-"));
+  try {
+    const sourceRoot = path.join(root, "bundled");
+    await fsp.mkdir(sourceRoot, { recursive: true });
+    await createPackage(sourceRoot, "1.0.0");
+    const service = new (loadPluginService())({
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    });
+
+    assert.equal(await service.getProviderShopOwnership("custom"), "native");
+
+    await service.seedBundledPlugins(sourceRoot);
+    assert.equal(await service.getProviderShopOwnership("custom"), "plugin");
+
+    await service.setEnabled("org.example.provider", false);
+    assert.equal(
+      await service.getProviderShopOwnership("custom"),
+      "plugin-disabled"
+    );
+
+    await service.uninstall("org.example.provider");
+    assert.equal(await service.getProviderShopOwnership("custom"), "native");
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

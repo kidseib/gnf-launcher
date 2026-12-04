@@ -38,7 +38,9 @@ spec, threat model, test strategy).
 - [x] T-032 Lifecycle: install/update/rollback/uninstall/crash-loop breaker
 - [x] T-033 Credential vault (`safeStorage`, tickets, audit log)
 - [x] T-034 Signed index client, trust tiers, revocation
-- [ ] T-035 Plugins UI (Discover/Installed/Configure/Developer/Diagnostics)
+- [x] T-035 Plugins UI (Discover/Installed/Configure/Developer/Diagnostics) —
+      repositories + catalogue, installed cards, settings form, unsigned/trusted
+      keys, folder install and error cards; a GUI pass is still outstanding
 - [ ] T-036 SDK package, `create-hydra-plugin`, templates, samples
 - [ ] T-037 Malicious-plugin corpus (11 tests, must fail closed)
 
@@ -46,8 +48,9 @@ spec, threat model, test strategy).
 
 - [x] T-080 Bulk source import: paste or TXT file, `#`/blank/comment lines
       ignored, dedupe against the list and itself, per-line validation and
-      results, retry for failures, 500-line cap, three-at-a-time registration
-      through the existing service, TXT export that imports back
+      results, retry for failures (replaces its row), skipped rows hidden once
+      they have a result, 500-line cap, three-at-a-time registration through
+      the existing service, TXT export that imports back
       (`download-source-bulk.ts` + tests)
 - [ ] T-081 Exercise the bulk round-trip against a live source service and a
       real TXT file on a desktop build
@@ -86,6 +89,8 @@ spec, threat model, test strategy).
       Plugins marketplace header
 - [ ] T-083 Design system beyond Settings: typography, page headers, first-run,
       notifications and loading states (`docs/GNF_DEVELOPMENT_DIRECTION.md`)
+- [ ] T-084 Replace the remaining user-facing Hydra copy in the renderer without
+      renaming official services (Hydra Cloud, upstream Hydra)
 
 ## Cross-cutting
 

@@ -129,8 +129,8 @@ export function SettingsRecompLauncher() {
       }
     >
       <p>
-        Import the games already installed by RecompLauncher into your Hydra
-        library. Hydra launches their existing executables directly, so
+        Import the games already installed by RecompLauncher into your GNF
+        library. GNF launches their existing executables directly, so
         favourites, collections, artwork and playtime stay with the game.
       </p>
       {!status?.found && (

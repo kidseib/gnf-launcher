@@ -5,6 +5,7 @@ import {
   BULK_SOURCE_LIMIT,
   countBulkSourceEntries,
   exportDownloadSourcesAsText,
+  listSkippedBulkSources,
   mergeBulkImportResults,
   parseBulkDownloadSources,
   runBulkDownloadSourceImport,
@@ -217,6 +218,31 @@ test("a retry replaces the failed row instead of appending it", () => {
   assert.equal(
     retried.filter((result) => result.status === "failed").length,
     0
+  );
+});
+
+test("hides a skipped row once that line has an import result", () => {
+  const parsed = parseBulkDownloadSources(
+    ["https://example.org/new.json", "https://example.org/known.json"].join(
+      "\n"
+    ),
+    ["https://example.org/known.json"]
+  );
+
+  assert.equal(listSkippedBulkSources(parsed.entries, []).length, 1);
+
+  const afterRefresh = listSkippedBulkSources(parsed.entries, [
+    {
+      line: 1,
+      url: "https://example.org/new.json",
+      status: "added",
+      message: null,
+    },
+  ]);
+
+  assert.deepEqual(
+    afterRefresh.map((entry) => [entry.line, entry.problem]),
+    [[2, "already-exists"]]
   );
 });
 

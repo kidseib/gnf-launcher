@@ -25,17 +25,16 @@ const openGame = async (
     if (shop !== "epic") throw new Error("epic-launch-invalid-store");
     objectId = parseEpicManagedObjectId(objectId);
   }
-  if (shop === "itch") {
-    // Disabling the provider plugin stops its integration, so Play must not
-    // silently take the native path the user turned off. Uninstalling it still
-    // hands the store back to the native path.
-    if (
-      (await pluginService.getProviderShopOwnership("itch")) ===
-      "plugin-disabled"
-    ) {
-      throw new Error("plugin/provider-disabled");
-    }
+  // Disabling the provider plugin stops its integration, so Play must not
+  // silently take the native path the user turned off. Uninstalling it still
+  // hands the store back to the native path.
+  if (
+    (await pluginService.getProviderShopOwnership(shop)) === "plugin-disabled"
+  ) {
+    throw new Error("plugin/provider-disabled");
+  }
 
+  if (shop === "itch") {
     const action = executablePath ? "launch" : "install";
     const provider = await pluginService.findActiveProviderForShop(
       "itch",

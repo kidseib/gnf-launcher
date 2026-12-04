@@ -9,6 +9,7 @@ import {
   BULK_SOURCE_CONCURRENCY,
   countBulkSourceEntries,
   exportDownloadSourcesAsText,
+  listSkippedBulkSources,
   mergeBulkImportResults,
   parseBulkDownloadSources,
   runBulkDownloadSourceImport,
@@ -63,6 +64,10 @@ export function BulkDownloadSourcesModal({
   );
 
   const failed = results.filter((result) => result.status === "failed");
+  const skipped = useMemo(
+    () => listSkippedBulkSources(parsed.entries, results),
+    [parsed.entries, results]
+  );
 
   useEffect(() => {
     if (visible) return;
@@ -203,30 +208,27 @@ export function BulkDownloadSourcesModal({
           )}
         </div>
 
-        {parsed.entries.some((entry) => entry.problem) && (
+        {skipped.length > 0 && (
           <ul className="bulk-download-sources__skipped">
-            {parsed.entries
-              .filter((entry) => entry.problem)
-              .slice(0, 50)
-              .map((entry) => (
-                <li key={`${entry.line}-${entry.problem}`}>
-                  <span className="bulk-download-sources__line">
-                    Line {entry.line}
-                  </span>
-                  <span className="bulk-download-sources__skipped-value">
-                    {entry.value}
-                  </span>
-                  <span className="bulk-download-sources__skipped-reason">
-                    {entry.problem === "already-exists"
-                      ? "already in the list"
-                      : entry.problem === "unsupported-protocol"
-                        ? "only http and https are supported"
-                        : entry.problem === "invalid-url"
-                          ? "not a valid URL"
-                          : "duplicate of an earlier line"}
-                  </span>
-                </li>
-              ))}
+            {skipped.slice(0, 50).map((entry) => (
+              <li key={`${entry.line}-${entry.problem}`}>
+                <span className="bulk-download-sources__line">
+                  Line {entry.line}
+                </span>
+                <span className="bulk-download-sources__skipped-value">
+                  {entry.value}
+                </span>
+                <span className="bulk-download-sources__skipped-reason">
+                  {entry.problem === "already-exists"
+                    ? "already in the list"
+                    : entry.problem === "unsupported-protocol"
+                      ? "only http and https are supported"
+                      : entry.problem === "invalid-url"
+                        ? "not a valid URL"
+                        : "duplicate of an earlier line"}
+                </span>
+              </li>
+            ))}
           </ul>
         )}
 

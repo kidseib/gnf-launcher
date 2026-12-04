@@ -81,6 +81,22 @@ export const countBulkSourceEntries = (
 };
 
 /**
+ * Skipped rows that still explain the list. Once a line has an import result it
+ * is not "skipped": after the source list refreshes, a line the user just added
+ * would otherwise reappear as "already present".
+ */
+export const listSkippedBulkSources = (
+  entries: readonly BulkSourceEntry[],
+  results: readonly BulkSourceImportResult[]
+): BulkSourceEntry[] => {
+  const imported = new Set(results.map((result) => result.line));
+
+  return entries.filter(
+    (entry) => entry.problem !== null && !imported.has(entry.line)
+  );
+};
+
+/**
  * A retry replaces the row for its line; results are never appended twice, so a
  * successful retry clears the failure instead of leaving a stale row behind.
  */

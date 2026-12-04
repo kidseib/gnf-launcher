@@ -51,11 +51,11 @@ Done:
   uninstalling the plugin hands the store back to the upstream integration
   (`getShopIntegrationOwnership`).
 - Launch/install honours the same ownership from the registry only: `openGame`
-  and the game-details Play/Install buttons report `plugin/provider-disabled`
-  while the owning plugin is disabled instead of silently taking the native
-  path, and the itch installer event refuses the same fallback. The hero shows
-  a plain “enable it under Settings → Plugins” message, not the Epic launch
-  error.
+  (every store) and the game-details Play/Install buttons report
+  `plugin/provider-disabled` while the owning plugin is disabled instead of
+  silently taking the native path, and the itch installer event refuses the
+  same fallback. The hero shows a plain “enable it under Settings → Plugins”
+  message, not the Epic launch error.
 
 Not done:
 
@@ -80,12 +80,16 @@ Done:
   `GNF Launcher` product identity and update epoch.
 - In-app lockup (`GnfBrand`) in the Settings rail and the Plugins marketplace
   header.
+- The itch and RecompLauncher settings cards and the integrations doc now say
+  GNF instead of Hydra in user-facing copy.
 
 Not done:
 
 - A full typography/layout system; the rest of the app still uses Hydra's shell
   and primitives. This is the largest open design gap and needs a display server
   to review visually.
+- About 150 renderer strings still say Hydra; official service names (Hydra
+  Cloud, upstream Hydra) must stay. Tracked as `T-084` in the backlog.
 
 ## M3 — download source experience
 
@@ -97,17 +101,19 @@ downloads responsive.
 Done: Settings → Download sources → _Import list_ parses pasted text or a TXT
 file offline, reports every line (ready, duplicate, already present, invalid),
 imports three at a time through the existing registration service, keeps a
-per-line result list, retries failures and exports the current list as TXT that
-the importer reads back.
+per-line result list, retries failures (replacing the row, not appending it),
+hides a skipped line once it has a result so a source that was just added does
+not reappear as “already present”, and exports the current list as TXT that the
+importer reads back.
 
 ## Test feedback status
 
-| Area                                                                                                                   | Status                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| upgrade, library, settings, catalog, downloads, sources, plugin install, repository discovery, itch.io, RecompLauncher | works (reported by the product test, not re-run in this workspace)        |
-| branding                                                                                                               | open — only the settings/marketplace surfaces carry the GNF lockup so far |
-| disabling itch leaves its native integration visible                                                                   | fixed at the card and launch levels; unit-tested, not GUI-tested          |
-| official Hydra Cloud                                                                                                   | untested — no account/network in this workspace                           |
+| Area                                                                                                                   | Status                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| upgrade, library, settings, catalog, downloads, sources, plugin install, repository discovery, itch.io, RecompLauncher | works (reported by the product test, not re-run in this workspace)           |
+| branding                                                                                                               | open — only the settings/marketplace surfaces carry the GNF lockup so far    |
+| disabling itch leaves its native integration visible                                                                   | fixed at the card, Play and itch-install levels; unit-tested, not GUI-tested |
+| official Hydra Cloud                                                                                                   | untested — no account/network in this workspace                              |
 
 ## Gates for `v1.0.0-beta.2`
 

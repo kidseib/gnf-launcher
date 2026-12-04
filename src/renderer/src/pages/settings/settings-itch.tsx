@@ -91,10 +91,10 @@ export function SettingsItch({
     <section>
       <h3>itch.io</h3>
       <p>
-        Paste an itch.io API key once. Hydra finds an existing Butler or
-        installs the official stable build automatically, imports your owned
-        games and detects installed copies. You do not need to download Butler
-        or locate its executable yourself.
+        Paste an itch.io API key once. GNF finds an existing Butler or installs
+        the official stable build automatically, imports your owned games and
+        detects installed copies. You do not need to download Butler or locate
+        its executable yourself.
       </p>
       <p>
         Create a key on itch.io under <strong>Settings → API keys</strong>. It
@@ -105,7 +105,7 @@ export function SettingsItch({
         <p role="status">
           <strong>Built-in itch provider active.</strong> Imports run through
           the plugin at <strong>Settings → Plugins</strong>, where you can
-          disable it or roll back to Hydra&apos;s native provider. Your library,
+          disable it or roll back to GNF&apos;s native provider. Your library,
           favourites, collections, artwork, hidden games and playtime are kept.
         </p>
       )}
