@@ -20,7 +20,7 @@ not recreated.
 | Ref                          | Commit                       | Meaning                                             |
 | ---------------------------- | ---------------------------- | --------------------------------------------------- |
 | `main`                       | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                | `f8c6d8a0d`                  | Beta.7 development (includes `c8bd72bb1`)           |
+| `development`                | `877b01433`                  | Beta.7 development (includes `f8c6d8a0d`)           |
 | `maintenance-2026-12-04` tag | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag          | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag          | `23fef0ad2`                  | Earlier published prerelease                        |
