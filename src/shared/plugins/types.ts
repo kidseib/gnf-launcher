@@ -14,10 +14,27 @@ export const PLUGIN_LEGACY_PACKAGE_EXTENSIONS = ["hydraplugin"] as const;
 export const PLUGIN_PROVIDER_ACTIONS = [
   "launch",
   "install",
+  "update",
   "uninstall",
 ] as const;
 
 export type PluginProviderAction = (typeof PLUGIN_PROVIDER_ACTIONS)[number];
+
+/** Actions that run as a persisted installation job. */
+export type PluginProviderJobAction = Extract<
+  PluginProviderAction,
+  "install" | "update" | "uninstall"
+>;
+
+export type PluginProviderJobStatus =
+  | "queued"
+  | "running"
+  | "paused"
+  | "cancelling"
+  | "cancelled"
+  | "completed"
+  | "failed"
+  | "interrupted";
 
 /**
  * Every permission is a closed, human-readable capability. A plugin can never
@@ -48,6 +65,8 @@ export interface PluginProviderManifest {
   actions?: PluginProviderAction[];
   /** Opt-in background resync cadence for providers with `refresh`. */
   refreshIntervalMinutes?: number;
+  /** Opt-in pause/resume for install and update jobs. */
+  supportsPause?: boolean;
 }
 
 export type PluginSettingValue = string | boolean;
@@ -212,6 +231,67 @@ export interface PluginProviderProgress {
   total: number | null;
 }
 
+/** One file written by a provider job, relative to its destination. */
+export interface PluginProviderJobFile {
+  path: string;
+  sizeBytes?: number | null;
+  sha256?: string | null;
+}
+
+/** The installed-file record a completed job leaves behind. */
+export interface PluginProviderJobManifest {
+  files: PluginProviderJobFile[];
+  executablePath?: string | null;
+  installFolder?: string | null;
+  installedSizeInBytes?: number | null;
+}
+
+/** Real byte progress reported by a provider job. */
+export interface PluginProviderJobProgress {
+  phase: string;
+  processedBytes: number;
+  totalBytes: number | null;
+}
+
+/** A persisted provider installation, update or removal job. */
+export interface PluginProviderJob {
+  id: string;
+  pluginId: string;
+  providerId: string;
+  shop: GameShop;
+  objectId: string;
+  title: string;
+  action: PluginProviderJobAction;
+  status: PluginProviderJobStatus;
+  destination: string;
+  phase: string;
+  processedBytes: number;
+  totalBytes: number | null;
+  speedBytesPerSecond: number | null;
+  etaSeconds: number | null;
+  canPause: boolean;
+  canCancel: boolean;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  manifest: PluginProviderJobManifest | null;
+}
+
+/** A job without its manifest, for renderer lists and updates. */
+export type PluginProviderJobSummary = Omit<PluginProviderJob, "manifest"> & {
+  fileCount: number;
+};
+
+/** Action context passed to install/update/uninstall callbacks. */
+export interface PluginProviderJobContext {
+  jobId: string;
+  destination: string;
+  action: PluginProviderJobAction;
+  canPause: boolean;
+}
+
 export interface PluginProviderCatalogue {
   games: Pick<
     PluginProviderGame,
@@ -223,7 +303,10 @@ export interface PluginProviderCatalogue {
 /** The closed result surface a provider action may return to the host. */
 export type PluginProviderActionResult =
   | { kind: "launch"; executablePath?: string | null }
+  | { kind: "installed"; manifest: PluginProviderJobManifest }
   | { kind: "external"; url: string }
   | { kind: "uninstalled" }
+  | { kind: "cancelled" }
+  | { kind: "failed"; message: string }
   | { kind: "message"; message: string }
   | { kind: "none" };

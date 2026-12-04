@@ -200,6 +200,7 @@ const validateProvider = (
     "refreshIntervalMinutes",
     "catalogue",
     "credential",
+    "supportsPause",
   ];
   if (Object.keys(value).some((key) => !allowedProviderKeys.includes(key))) {
     throw new Error("plugin/manifest-invalid:provider-field");
@@ -227,6 +228,14 @@ const validateProvider = (
       label: raw.label.trim(),
       help: optionalString(raw.help, "provider-credential-help", 400),
     };
+  }
+
+  let supportsPause: boolean | undefined;
+  if (value.supportsPause !== undefined) {
+    if (typeof value.supportsPause !== "boolean") {
+      throw new Error("plugin/manifest-invalid:provider-supports-pause");
+    }
+    supportsPause = value.supportsPause;
   }
 
   let actions: PluginProviderAction[] | undefined;
@@ -269,6 +278,7 @@ const validateProvider = (
     ...(credential ? { credential } : {}),
     ...(actions ? { actions } : {}),
     ...(refreshIntervalMinutes ? { refreshIntervalMinutes } : {}),
+    ...(supportsPause === true ? { supportsPause: true } : {}),
   };
 };
 

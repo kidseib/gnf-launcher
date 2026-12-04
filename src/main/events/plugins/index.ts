@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { dialog } from "electron";
 
 import { pluginService } from "@main/services/plugins/plugin-service";
@@ -317,7 +319,8 @@ const runPluginProviderAction = async (
   pluginId: string,
   providerId: string,
   action: string,
-  objectId: string
+  objectId: string,
+  destination?: unknown
 ): Promise<PluginProviderActionResult> => {
   assertPluginRequest(event, pluginId);
   if (
@@ -326,7 +329,12 @@ const runPluginProviderAction = async (
   ) {
     throw new Error("plugin/provider-not-declared");
   }
-  if (action !== "launch" && action !== "install" && action !== "uninstall") {
+  if (
+    action !== "launch" &&
+    action !== "install" &&
+    action !== "update" &&
+    action !== "uninstall"
+  ) {
     throw new Error("plugin/provider-action-not-declared");
   }
   if (
@@ -336,17 +344,81 @@ const runPluginProviderAction = async (
   ) {
     throw new Error("plugin/game-not-found");
   }
+  if (
+    destination !== undefined &&
+    (typeof destination !== "string" ||
+      destination.length === 0 ||
+      destination.length > 4_096 ||
+      !path.isAbsolute(destination) ||
+      destination.includes("\0"))
+  ) {
+    throw new Error("plugin/provider-destination-invalid");
+  }
 
   return pluginService.runProviderAction(
     pluginId,
     providerId,
     action as PluginProviderAction,
-    objectId
+    objectId,
+    { destination: destination as string | undefined }
   );
+};
+
+const listPluginProviderJobs = (event: Electron.IpcMainInvokeEvent) => {
+  assertPluginRequest(event);
+  return pluginService.getProviderJobService().list();
+};
+
+const cancelPluginProviderJob = (
+  event: Electron.IpcMainInvokeEvent,
+  jobId: string
+) => {
+  assertPluginRequest(event);
+  return pluginService.cancelProviderJob(jobId);
+};
+
+const dismissPluginProviderJob = async (
+  event: Electron.IpcMainInvokeEvent,
+  jobId: string
+) => {
+  assertPluginRequest(event);
+  await pluginService.getProviderJobService().dismiss(jobId);
+  return true;
+};
+
+const pausePluginProviderJob = (
+  event: Electron.IpcMainInvokeEvent,
+  jobId: string
+) => {
+  assertPluginRequest(event);
+  return pluginService.getProviderJobService().pause(jobId);
+};
+
+const resumePluginProviderJob = (
+  event: Electron.IpcMainInvokeEvent,
+  jobId: string
+) => {
+  assertPluginRequest(event);
+  return pluginService.getProviderJobService().resume(jobId);
 };
 
 registerEvent("getPlugins", listPlugins);
 registerEvent("runPluginProviderAction", runPluginProviderAction, {
+  jsonSafeResult: true,
+});
+registerEvent("listPluginProviderJobs", listPluginProviderJobs, {
+  jsonSafeResult: true,
+});
+registerEvent("cancelPluginProviderJob", cancelPluginProviderJob, {
+  jsonSafeResult: true,
+});
+registerEvent("pausePluginProviderJob", pausePluginProviderJob, {
+  jsonSafeResult: true,
+});
+registerEvent("dismissPluginProviderJob", dismissPluginProviderJob, {
+  jsonSafeResult: true,
+});
+registerEvent("resumePluginProviderJob", resumePluginProviderJob, {
   jsonSafeResult: true,
 });
 registerEvent("getTrustedPluginKeys", getTrustedPluginKeys, {

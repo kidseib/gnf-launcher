@@ -1,0 +1,188 @@
+@use "../../scss/globals.scss";
+
+.provider-job-group {
+  display: flex;
+  flex-direction: column;
+  gap: calc(globals.$spacing-unit * 2);
+  margin-inline: calc(globals.$spacing-unit * 3);
+  padding-block: calc(globals.$spacing-unit * 3);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: calc(globals.$spacing-unit);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.95);
+  }
+
+  &__count {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.7);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: globals.$small-font-size;
+    font-weight: 600;
+    min-width: 24px;
+    text-align: center;
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(globals.$spacing-unit * 1.5);
+  }
+
+  &__job {
+    display: flex;
+    align-items: flex-start;
+    gap: calc(globals.$spacing-unit * 2);
+    padding: calc(globals.$spacing-unit * 2);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+
+    &[data-status="failed"],
+    &[data-status="interrupted"] {
+      border-color: rgba(255, 120, 120, 0.3);
+    }
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  &__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  &__title-row {
+    display: flex;
+    align-items: baseline;
+    gap: calc(globals.$spacing-unit * 1.5);
+    min-width: 0;
+
+    strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__status {
+    color: rgba(255, 255, 255, 0.65);
+    font-size: globals.$small-font-size;
+    flex-shrink: 0;
+  }
+
+  &__destination {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: globals.$small-font-size;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+    text-align: left;
+  }
+
+  &__progress-bar {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  &__progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #8b5cf6, #ec4899);
+    transition: width 0.3s ease;
+
+    &--indeterminate {
+      width: 30%;
+      animation: provider-job-indeterminate 1.4s ease-in-out infinite;
+    }
+  }
+
+  @keyframes provider-job-indeterminate {
+    0% {
+      transform: translateX(-100%);
+    }
+    100% {
+      transform: translateX(340%);
+    }
+  }
+
+  &__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: globals.$spacing-unit;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: globals.$small-font-size;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__error {
+    margin: 0;
+    color: #fca5a5;
+    font-size: globals.$small-font-size;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 260px;
+  }
+
+  &__button {
+    white-space: nowrap;
+  }
+
+  &__waiting {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: globals.$small-font-size;
+  }
+
+  &__updated {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    margin-inline: globals.$spacing-unit;
+
+    &__job {
+      flex-wrap: wrap;
+    }
+
+    &__actions {
+      max-width: none;
+      width: 100%;
+      justify-content: flex-start;
+      padding-inline-start: 48px;
+    }
+  }
+}

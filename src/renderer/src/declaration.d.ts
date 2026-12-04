@@ -15,6 +15,7 @@ import type {
   PluginProviderImportResult,
   PluginProviderCatalogue,
   PluginProviderCredentialInput,
+  PluginProviderJobSummary,
   PluginProviderProgress,
   PluginProviderActionResult,
   PluginRepositorySource,
@@ -555,9 +556,24 @@ declare global {
     runPluginProviderAction: (
       pluginId: string,
       providerId: string,
-      action: "launch" | "install" | "uninstall",
-      objectId: string
+      action: "launch" | "install" | "update" | "uninstall",
+      objectId: string,
+      destination?: string
     ) => Promise<PluginProviderActionResult>;
+    listPluginProviderJobs: () => Promise<PluginProviderJobSummary[]>;
+    cancelPluginProviderJob: (
+      jobId: string
+    ) => Promise<PluginProviderJobSummary>;
+    pausePluginProviderJob: (
+      jobId: string
+    ) => Promise<PluginProviderJobSummary>;
+    resumePluginProviderJob: (
+      jobId: string
+    ) => Promise<PluginProviderJobSummary>;
+    dismissPluginProviderJob: (jobId: string) => Promise<boolean>;
+    onPluginProviderJobUpdated: (
+      callback: (job: PluginProviderJobSummary) => void
+    ) => () => void;
     runStoreProviderAction: (
       shop: GameShop,
       objectId: string,

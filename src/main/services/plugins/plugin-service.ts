@@ -8,6 +8,7 @@ import { BRAND } from "@main/branding";
 import type { Game } from "@types";
 import { logger } from "@main/services/logger";
 import { SystemPath } from "@main/services/system-path";
+import { WindowManager } from "@main/services/window-manager";
 import { SevenZip } from "@main/services/7zip";
 import {
   importProviderGames,
@@ -34,6 +35,8 @@ import type {
   PluginProviderImportResult,
   PluginProviderCatalogue,
   PluginProviderCredentialInput,
+  PluginProviderJob,
+  PluginProviderJobAction,
   PluginProviderProgress,
   PluginProviderManifest,
   PluginRepositoryInstallOptions,
@@ -54,10 +57,16 @@ import {
 } from "./plugin-signature.js";
 import { PluginStore, computePluginDigest } from "./plugin-store.js";
 import {
+  isPathInside,
   normalizeProviderActionResult,
   resolveProviderLaunchExecutable,
   validateProviderExternalUrl,
 } from "./provider-actions.js";
+import {
+  ProviderJobService,
+  type ProviderJobServiceOptions,
+} from "./provider-jobs.js";
+import { providerJobFolderName } from "../../../shared/plugins/provider-jobs.js";
 
 const MAX_ARCHIVE_FILES = 2_000;
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
@@ -85,6 +94,7 @@ interface PluginServiceOptions {
   defaultRepositoryUrl?: string;
   /** Publisher key shipped with the product; seeded into a profile once. */
   defaultPublisher?: { keyId: string; publicKeyPem: string };
+  jobService?: ProviderJobService;
 }
 
 interface CapabilityRequest {
@@ -210,6 +220,7 @@ export class PluginService {
   private readonly baseDirectory: string;
   private readonly repositories: PluginRepositoryService;
   private readonly defaultPublisher: PluginServiceOptions["defaultPublisher"];
+  private readonly providerJobs: ProviderJobService;
   private hosts = new Map<string, PluginHostClient>();
   private hostFailureCounts = new Map<string, number>();
   private activeImports = new Set<string>();
@@ -226,6 +237,13 @@ export class PluginService {
     // electron-vite emits both main entries side by side in out/main.
     this.hostPath = options.hostPath ?? path.join(__dirname, "plugin-host.js");
     this.defaultPublisher = options.defaultPublisher;
+    const jobOptions: ProviderJobServiceOptions = {
+      storagePath: path.join(this.baseDirectory, "provider-jobs.json"),
+      onUpdated: (job) =>
+        WindowManager.sendToAppWindows("on-plugin-provider-job-updated", job),
+    };
+    this.providerJobs =
+      options.jobService ?? new ProviderJobService(jobOptions);
     this.repositories =
       options.repositoryService ??
       new PluginRepositoryService({
@@ -240,6 +258,7 @@ export class PluginService {
 
   initialize(): Promise<void> {
     this.initialization ??= (async () => {
+      await this.providerJobs.initialize();
       await this.store.cleanupStaging();
       await this.seedDefaultPublisher();
       await this.reconcilePublisherBindings();
@@ -979,6 +998,7 @@ export class PluginService {
     await this.markBundledRemoved(pluginId);
     await this.store.setEnabled(pluginId, false);
     this.stopHost(pluginId);
+    await this.providerJobs.markPluginJobsInterrupted(pluginId);
     await this.store.uninstall(pluginId);
     // Managed packages may be reinstalled by the same verified publisher.
     if (isManagedProviderPackage(pluginId)) return;
@@ -1025,6 +1045,28 @@ export class PluginService {
     );
   }
 
+  getProviderJobService(): ProviderJobService {
+    return this.providerJobs;
+  }
+
+  async cancelProviderJob(jobId: string): Promise<PluginProviderJob> {
+    const job = await this.providerJobs.cancel(jobId);
+    if (job.status === "cancelling") {
+      const timer = setTimeout(() => {
+        void this.forceCancelProviderJob(jobId);
+      }, 30_000);
+      timer.unref?.();
+    }
+    return job;
+  }
+
+  private async forceCancelProviderJob(jobId: string): Promise<void> {
+    const job = await this.providerJobs.get(jobId);
+    if (!job || job.status !== "cancelling") return;
+    this.stopHost(job.pluginId);
+    await this.providerJobs.finishCancellation(jobId);
+  }
+
   async setEnabled(pluginId: string, enabled: boolean) {
     await this.initialize();
     if (enabled) {
@@ -1045,7 +1087,10 @@ export class PluginService {
       }
     }
     await this.store.setEnabled(pluginId, enabled);
-    if (!enabled) this.stopHost(pluginId);
+    if (!enabled) {
+      this.stopHost(pluginId);
+      await this.providerJobs.markPluginJobsInterrupted(pluginId);
+    }
   }
 
   async rollback(pluginId: string): Promise<InstalledPlugin> {
@@ -1350,7 +1395,8 @@ export class PluginService {
     pluginId: string,
     providerId: string,
     action: PluginProviderAction,
-    objectId: string
+    objectId: string,
+    options: { destination?: string } = {}
   ): Promise<PluginProviderActionResult> {
     await this.initialize();
     const plugin = await this.store.get(pluginId);
@@ -1395,24 +1441,134 @@ export class PluginService {
     if (!latest?.enabled || latest.digest !== plugin.digest) {
       throw new Error("plugin/provider-unavailable");
     }
+
+    const jobAction: PluginProviderJobAction | null =
+      action === "install" || action === "update" || action === "uninstall"
+        ? action
+        : null;
+    let job: PluginProviderJob | null = null;
+    if (jobAction) {
+      const destination =
+        options.destination ??
+        path.join(
+          SystemPath.getPath("downloads"),
+          providerJobFolderName(game.title)
+        );
+      job = await this.providerJobs.create({
+        pluginId,
+        providerId,
+        shop: provider.shop,
+        objectId: game.objectId,
+        title: game.title,
+        action: jobAction,
+        destination,
+        canPause: jobAction !== "uninstall" && provider.supportsPause === true,
+      });
+      await this.providerJobs.start(job.id);
+    }
+
     const host = this.getHost(plugin);
     let rawResult: unknown;
     try {
-      rawResult = await host.invokeProviderAction(providerId, action, {
-        objectId: game.objectId.slice(prefix.length),
-        title: game.title,
-        executablePath: game.executablePath ?? null,
-        installFolder: game.installFolderPath ?? null,
-        installRecordId: game.itchCaveId ?? null,
-      });
+      rawResult = await host.invokeProviderAction(
+        providerId,
+        action,
+        {
+          objectId: game.objectId.slice(prefix.length),
+          title: game.title,
+          executablePath: game.executablePath ?? null,
+          installFolder: game.installFolderPath ?? null,
+          installRecordId: game.itchCaveId ?? null,
+          ...(job
+            ? {
+                job: {
+                  jobId: job.id,
+                  destination: job.destination,
+                  action: job.action,
+                  canPause: job.canPause,
+                },
+              }
+            : {}),
+        },
+        job ? { timeoutMs: 0 } : {}
+      );
       this.hostFailureCounts.delete(pluginId);
     } catch (error) {
+      if (job) {
+        const current = await this.providerJobs.get(job.id);
+        if (current?.status === "cancelling") {
+          await this.providerJobs.finishCancellation(job.id);
+          return { kind: "cancelled" };
+        }
+        await this.providerJobs.fail(
+          job.id,
+          error instanceof Error ? error.message : String(error)
+        );
+      }
       await this.recordHostFailure(pluginId, error);
       throw error;
     }
 
     host.signal.throwIfAborted();
     const result = normalizeProviderActionResult(rawResult, provider.shop);
+
+    if (result.kind === "installed") {
+      if (!job || job.action === "uninstall") {
+        throw new Error("plugin/provider-action-unexpected-result");
+      }
+      if (
+        result.manifest.installFolder &&
+        !isPathInside(result.manifest.installFolder, job.destination)
+      ) {
+        await this.providerJobs.fail(
+          job.id,
+          "The provider reported an install folder outside the chosen destination."
+        );
+        throw new Error("plugin/provider-action-folder-outside-destination");
+      }
+      const installFolder = result.manifest.installFolder ?? job.destination;
+      if (
+        result.manifest.executablePath &&
+        !isPathInside(result.manifest.executablePath, installFolder)
+      ) {
+        await this.providerJobs.fail(
+          job.id,
+          "The provider reported an executable outside the install folder."
+        );
+        throw new Error("plugin/provider-action-executable-outside-install");
+      }
+
+      await this.providerJobs.complete(job.id, result.manifest);
+      const next = { ...game };
+      next.installFolderPath = installFolder;
+      next.executablePath = result.manifest.executablePath ?? undefined;
+      if (result.manifest.installedSizeInBytes !== null) {
+        next.installedSizeInBytes = result.manifest.installedSizeInBytes;
+      }
+      await gamesSublevel.put(
+        levelKeys.game(provider.shop, game.objectId),
+        next
+      );
+      return result;
+    }
+
+    if (result.kind === "cancelled") {
+      if (job) await this.providerJobs.finishCancellation(job.id);
+      return result;
+    }
+
+    if (result.kind === "failed") {
+      if (job) await this.providerJobs.fail(job.id, result.message);
+      throw new Error(result.message);
+    }
+
+    if (job && (result.kind === "launch" || result.kind === "external")) {
+      await this.providerJobs.fail(
+        job.id,
+        "The provider returned an action result that is not valid for a job."
+      );
+      throw new Error("plugin/provider-action-unexpected-result");
+    }
 
     switch (result.kind) {
       case "launch": {
@@ -1440,6 +1596,16 @@ export class PluginService {
         return result;
       }
       case "uninstalled": {
+        if (job) {
+          if (job.action !== "uninstall") {
+            await this.providerJobs.fail(
+              job.id,
+              "The provider did not complete the installation."
+            );
+            throw new Error("plugin/provider-action-unexpected-result");
+          }
+          await this.providerJobs.complete(job.id, { files: [] });
+        }
         const next = { ...game };
         delete next.executablePath;
         delete next.executablePathUpdatedAt;
@@ -1454,8 +1620,18 @@ export class PluginService {
         return result;
       }
       case "message":
-      case "none":
+      case "none": {
+        if (job) {
+          await this.providerJobs.fail(
+            job.id,
+            result.kind === "message"
+              ? result.message
+              : "The provider did not complete the job."
+          );
+        }
+        if (job && result.kind === "message") throw new Error(result.message);
         return result;
+      }
     }
   }
 
@@ -1514,6 +1690,7 @@ export class PluginService {
     this.stopBackgroundRefresh();
     for (const host of this.hosts.values()) host.stop();
     this.hosts.clear();
+    await this.providerJobs.flush();
   }
 
   private hasPermission(
@@ -1535,6 +1712,35 @@ export class PluginService {
     ) as CapabilityRequest;
 
     switch (method) {
+      case "provider.job.progress": {
+        if (manifest.sdkVersion < 3)
+          throw new Error("plugin/capability-not-allowed");
+        const { jobId, progress } =
+          (rawParams as { jobId?: unknown; progress?: unknown }) ?? {};
+        if (typeof jobId !== "string") {
+          throw new Error("plugin/provider-job-not-found");
+        }
+        const job = await this.providerJobs.get(jobId);
+        if (!job || job.pluginId !== manifest.id) {
+          throw new Error("plugin/provider-job-not-found");
+        }
+        await this.providerJobs.reportProgress(jobId, progress);
+        return { ok: true };
+      }
+      case "provider.job.status": {
+        if (manifest.sdkVersion < 3)
+          throw new Error("plugin/capability-not-allowed");
+        const { jobId } = (rawParams as { jobId?: unknown }) ?? {};
+        if (typeof jobId !== "string") {
+          throw new Error("plugin/provider-job-not-found");
+        }
+        const job = await this.providerJobs.statusForPlugin(jobId, manifest.id);
+        return {
+          status: job.status,
+          canPause: job.status === "running",
+          error: job.error,
+        };
+      }
       case "provider.progress": {
         if (manifest.sdkVersion < 3)
           throw new Error("plugin/capability-not-allowed");

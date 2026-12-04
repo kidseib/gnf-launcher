@@ -19,6 +19,13 @@ import type { GameContentWarning } from "./souvenir.types";
 import type { RecompilationSummary } from "./recompilation.types";
 
 export type FriendRequestAction = "ACCEPTED" | "REFUSED" | "CANCEL";
+export type {
+  PluginProviderJob,
+  PluginProviderJobAction,
+  PluginProviderJobManifest,
+  PluginProviderJobStatus,
+  PluginProviderJobSummary,
+} from "../shared/plugins/types";
 export * from "./download-contract";
 
 export type HydraCloudFeature =

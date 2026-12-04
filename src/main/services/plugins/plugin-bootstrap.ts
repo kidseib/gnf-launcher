@@ -67,6 +67,11 @@ const BOOTSTRAP = String.raw`
     }),
     provider: Object.freeze({
       reportProgress: (progress) => call("provider.progress", progress),
+      jobs: Object.freeze({
+        progress: (jobId, progress) =>
+          call("provider.job.progress", { jobId, progress }),
+        status: (jobId) => call("provider.job.status", { jobId }),
+      }),
     }),
     library: Object.freeze({
       list: () => call("library.list", {}),

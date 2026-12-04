@@ -42,6 +42,54 @@ test("accepts the closed launch and external result surface", () => {
   );
 });
 
+test("accepts only relative installed file manifests", () => {
+  const installed = normalizeProviderActionResult(
+    {
+      kind: "installed",
+      manifest: {
+        files: [{ path: "game/game.exe", sizeBytes: 12 }],
+        installFolder: "/games/fixture/game",
+        executablePath: "/games/fixture/game/game.exe",
+        installedSizeInBytes: 12,
+      },
+    },
+    "custom"
+  );
+  assert.equal(installed.kind, "installed");
+  if (installed.kind !== "installed") return;
+  assert.deepEqual(installed.manifest.files, [
+    { path: "game/game.exe", sizeBytes: 12, sha256: null },
+  ]);
+
+  assert.throws(
+    () =>
+      normalizeProviderActionResult(
+        {
+          kind: "installed",
+          manifest: { files: [{ path: "../game/game.exe" }] },
+        },
+        "custom"
+      ),
+    /file-path/
+  );
+  assert.deepEqual(
+    normalizeProviderActionResult({ kind: "cancelled" }, "custom"),
+    { kind: "cancelled" }
+  );
+  assert.deepEqual(
+    normalizeProviderActionResult(
+      { kind: "failed", message: "Disk full" },
+      "custom"
+    ),
+    { kind: "failed", message: "Disk full" }
+  );
+  assert.throws(
+    () =>
+      normalizeProviderActionResult({ kind: "failed", message: "" }, "custom"),
+    /message/
+  );
+});
+
 test("rejects unknown results and unsafe URLs", () => {
   assert.throws(
     () =>

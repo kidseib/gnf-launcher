@@ -288,26 +288,40 @@ export class PluginHostClient {
   async invokeProviderAction(
     providerId: string,
     action: string,
-    context: unknown
+    context: unknown,
+    options: { timeoutMs?: number; signal?: AbortSignal } = {}
   ): Promise<unknown> {
     if (this.fatalError) throw new Error(this.fatalError);
+    if (options.signal?.aborted) throw new Error("plugin/cancelled");
     await this.start();
 
     const requestId = `${this.getPluginId()}:action:${++this.requestSequence}`;
+    const timeoutMs = options.timeoutMs ?? ACTION_TIMEOUT_MS;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const timer =
+        timeoutMs > 0
+          ? setTimeout(() => {
+              this.pending.delete(requestId);
+              this.stop();
+              reject(new Error("plugin/provider-action-timeout"));
+            }, timeoutMs)
+          : null;
+      const cancel = () => {
         this.pending.delete(requestId);
-        this.stop();
-        reject(new Error("plugin/provider-action-timeout"));
-      }, ACTION_TIMEOUT_MS);
+        if (timer) clearTimeout(timer);
+        reject(new Error("plugin/cancelled"));
+      };
+      options.signal?.addEventListener("abort", cancel, { once: true });
 
       this.pending.set(requestId, {
         resolve: (result) => {
-          clearTimeout(timer);
+          if (timer) clearTimeout(timer);
+          options.signal?.removeEventListener("abort", cancel);
           resolve(result);
         },
         reject: (error) => {
-          clearTimeout(timer);
+          if (timer) clearTimeout(timer);
+          options.signal?.removeEventListener("abort", cancel);
           reject(error);
         },
       });

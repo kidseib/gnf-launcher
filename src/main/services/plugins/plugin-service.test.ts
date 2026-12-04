@@ -197,9 +197,37 @@ const loadPluginService = (): new (
       getShopIntegrationOwnership,
     },
     "./provider-actions.js": {
+      isPathInside: (candidate: string, parent: string) =>
+        candidate === parent || candidate.startsWith(`${parent}${path.sep}`),
       normalizeProviderActionResult,
       resolveProviderLaunchExecutable,
       validateProviderExternalUrl,
+    },
+    "./provider-jobs.js": {
+      ProviderJobService: class {
+        async initialize() {}
+        async flush() {}
+        async create() {
+          return { id: "fixture", destination: os.tmpdir(), canPause: false };
+        }
+        async start() {}
+        async complete() {}
+        async fail() {}
+        async cancel() {
+          return { status: "cancelled" };
+        }
+        async get() {
+          return null;
+        }
+        async finishCancellation() {}
+        async markPluginJobsInterrupted() {}
+      },
+    },
+    "../../../shared/plugins/provider-jobs.js": {
+      providerJobFolderName: () => "Fixture Game",
+    },
+    "@main/services/window-manager": {
+      WindowManager: { sendToAppWindows: () => undefined },
     },
     "@main/helpers": {
       launchGame: async () => undefined,

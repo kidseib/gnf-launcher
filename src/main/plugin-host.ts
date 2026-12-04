@@ -107,6 +107,7 @@ type ProviderDefinition = {
   refresh?: ProviderActionCallback;
   launch?: ProviderActionCallback;
   install?: ProviderActionCallback;
+  update?: ProviderActionCallback;
   uninstall?: ProviderActionCallback;
 };
 const providers = new Map<string, ProviderDefinition>();

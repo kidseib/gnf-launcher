@@ -12,6 +12,7 @@ import type {
   PluginProviderImportResult,
   PluginProviderCatalogue,
   PluginProviderCredentialInput,
+  PluginProviderJobSummary,
   PluginProviderProgress,
   PluginRepositorySource,
   PluginSettingValue,
@@ -1376,16 +1377,48 @@ contextBridge.exposeInMainWorld("electron", {
   runPluginProviderAction: (
     pluginId: string,
     providerId: string,
-    action: "launch" | "install" | "uninstall",
-    objectId: string
+    action: "launch" | "install" | "update" | "uninstall",
+    objectId: string,
+    destination?: string
   ) =>
     ipcRenderer.invoke(
       "runPluginProviderAction",
       pluginId,
       providerId,
       action,
-      objectId
+      objectId,
+      destination
     ) as Promise<PluginProviderActionResult>,
+  listPluginProviderJobs: () =>
+    ipcRenderer.invoke("listPluginProviderJobs") as Promise<
+      PluginProviderJobSummary[]
+    >,
+  cancelPluginProviderJob: (jobId: string) =>
+    ipcRenderer.invoke(
+      "cancelPluginProviderJob",
+      jobId
+    ) as Promise<PluginProviderJobSummary>,
+  pausePluginProviderJob: (jobId: string) =>
+    ipcRenderer.invoke(
+      "pausePluginProviderJob",
+      jobId
+    ) as Promise<PluginProviderJobSummary>,
+  resumePluginProviderJob: (jobId: string) =>
+    ipcRenderer.invoke(
+      "resumePluginProviderJob",
+      jobId
+    ) as Promise<PluginProviderJobSummary>,
+  dismissPluginProviderJob: (jobId: string) =>
+    ipcRenderer.invoke("dismissPluginProviderJob", jobId) as Promise<boolean>,
+  onPluginProviderJobUpdated: (
+    callback: (job: PluginProviderJobSummary) => void
+  ) => {
+    const listener = (_event: unknown, job: PluginProviderJobSummary) =>
+      callback(job);
+    ipcRenderer.on("on-plugin-provider-job-updated", listener);
+    return () =>
+      ipcRenderer.removeListener("on-plugin-provider-job-updated", listener);
+  },
   runStoreProviderAction: (
     shop: GameShop,
     objectId: string,

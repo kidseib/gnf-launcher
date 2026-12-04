@@ -3,6 +3,7 @@ import path from "node:path";
 
 import type { GameShop } from "@types";
 import type { PluginProviderActionResult } from "../../../shared/plugins/types.js";
+import { normalizeProviderJobManifest } from "../../../shared/plugins/provider-jobs.js";
 
 /**
  * External schemes a provider may hand back to the operating system. HTTPS is
@@ -67,8 +68,21 @@ export const normalizeProviderActionResult = (
       validateProviderExternalUrl(url, shop);
       return { kind: "external", url };
     }
+    case "installed": {
+      return {
+        kind: "installed",
+        manifest: normalizeProviderJobManifest(raw.manifest),
+      };
+    }
     case "uninstalled":
       return { kind: "uninstalled" };
+    case "cancelled":
+      return { kind: "cancelled" };
+    case "failed": {
+      const message = normalizeString(raw.message, "message", 2_000);
+      if (!message) throw new Error("plugin/provider-action-invalid:message");
+      return { kind: "failed", message };
+    }
     case "message": {
       const message = normalizeString(raw.message, "message", 500);
       if (!message) throw new Error("plugin/provider-action-invalid:message");

@@ -14,6 +14,8 @@ import "./downloads.scss";
 import { DeleteGameModal } from "./delete-game-modal";
 import { DownloadGroup } from "./download-group";
 import { Ps4PkgJobGroup } from "./ps4-pkg-job-group";
+import { ProviderJobGroup } from "./provider-job-group";
+import type { PluginProviderJobSummary } from "@types";
 import {
   getDownloadId,
   getRendererDownloadBucket,
@@ -36,6 +38,9 @@ export default function Downloads() {
   const { showErrorToast } = useToast();
   const [showBinaryNotFoundModal, setShowBinaryNotFoundModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [providerJobs, setProviderJobs] = useState<PluginProviderJobSummary[]>(
+    []
+  );
 
   const { removeGameInstaller, pauseSeeding } = useDownload();
 
@@ -49,6 +54,41 @@ export default function Downloads() {
   };
 
   const { lastPacket } = useDownload();
+
+  useEffect(() => {
+    let cancelled = false;
+    const applyJobs = (jobs: PluginProviderJobSummary[]) => {
+      if (!cancelled) setProviderJobs(jobs);
+    };
+
+    window.electron
+      .listPluginProviderJobs()
+      .then(applyJobs)
+      .catch(() => applyJobs([]));
+
+    const unsubscribe = window.electron.onPluginProviderJobUpdated((job) => {
+      if (cancelled) return;
+      setProviderJobs((previous) => {
+        const index = previous.findIndex((entry) => entry.id === job.id);
+        if (index === -1) return [...previous, job];
+        const next = [...previous];
+        next[index] = job;
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
+
+  const dismissProviderJob = (jobId: string) => {
+    setProviderJobs((previous) =>
+      previous.filter((entry) => entry.id !== jobId)
+    );
+    void window.electron.dismissPluginProviderJob(jobId).catch(() => undefined);
+  };
 
   const [seedingStatus, setSeedingStatus] = useState<SeedingStatus[]>([]);
   const [runningGameIds, setRunningGameIds] =
@@ -215,13 +255,23 @@ export default function Downloads() {
   ];
 
   const hasPs4PkgJob = useAppSelector((state) => state.ps4PkgJob.job !== null);
+  const hasProviderJobs = providerJobs.some(
+    (job) =>
+      job.status === "queued" ||
+      job.status === "running" ||
+      job.status === "paused" ||
+      job.status === "cancelling" ||
+      job.status === "failed" ||
+      job.status === "interrupted"
+  );
 
   const hasItemsInLibrary = useMemo(() => {
     return (
       hasPs4PkgJob ||
+      hasProviderJobs ||
       Object.values(libraryGroup).some((group) => group.length > 0)
     );
-  }, [hasPs4PkgJob, libraryGroup]);
+  }, [hasPs4PkgJob, hasProviderJobs, libraryGroup]);
 
   return (
     <>
@@ -247,6 +297,10 @@ export default function Downloads() {
       {hasItemsInLibrary ? (
         <section className="downloads__container">
           <div className="downloads__groups">
+            <ProviderJobGroup
+              jobs={providerJobs}
+              onDismiss={dismissProviderJob}
+            />
             <Ps4PkgJobGroup />
             {downloadGroups.map((group) => (
               <DownloadGroup
