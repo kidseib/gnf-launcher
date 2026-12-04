@@ -99,6 +99,11 @@ const readRegistration = () => {
   return result.status === 0 ? (result.stdout ?? "") : "";
 };
 
+const readRegistrationCommand = () => {
+  const match = readRegistration().match(/REG_SZ\s+(.+?)\s*$/m);
+  return match?.[1]?.trim() ?? "";
+};
+
 const writeRegistration = (command) =>
   spawnSync("reg", ["add", REG_KEY, "/ve", "/d", command, "/f"], {
     windowsHide: true,
@@ -107,12 +112,14 @@ const writeRegistration = (command) =>
 const removeRegistration = () =>
   spawnSync("reg", ["delete", REG_KEY_LEAF, "/f"], { windowsHide: true });
 
-const launch = (extraArgs = []) =>
-  spawn(app, extraArgs, {
+const launchAt = (executable, extraArgs = []) =>
+  spawn(executable, extraArgs, {
     env: childEnv,
     stdio: "ignore",
     windowsHide: false,
   });
+
+const launch = (extraArgs = []) => launchAt(app, extraArgs);
 
 const stop = (child) => {
   if (!child?.pid) return;
@@ -168,9 +175,10 @@ const checkProfileAdoption = async () => {
     path.join(adoptedProfile, "hydra-db", "CURRENT"),
     "MANIFEST-000001\n"
   );
+  const marker = `gnf-beta3-${process.pid}`;
   writeOldFile(
     path.join(adoptedProfile, "settings.json"),
-    '{"language":"en"}\n'
+    `{"language":"en","gnfVerifyMarker":"${marker}"}\n`
   );
 
   const child = launch(["--hidden"]);
@@ -183,7 +191,42 @@ const checkProfileAdoption = async () => {
       throw new Error("the original per-user profile was moved or deleted");
     }
 
+    const copiedSettings = fs.readFileSync(
+      path.join(portableData, "settings.json"),
+      "utf8"
+    );
+    if (!copiedSettings.includes(marker)) {
+      throw new Error(
+        "the copied profile does not contain the source settings"
+      );
+    }
+
     console.log("profile adoption: copied beside the exe, original kept");
+  } finally {
+    stop(child);
+    await delay(2_000);
+  }
+};
+
+const checkActiveProfileIsNotImported = async () => {
+  resetSandboxProfile();
+  const current = path.join(adoptedProfile, "hydra-db", "CURRENT");
+  writeOldFile(current, "MANIFEST-000001\n");
+  fs.utimesSync(current, new Date(), new Date());
+
+  const child = launch(["--hidden"]);
+  try {
+    await delay(25_000);
+
+    if (child.exitCode !== null) {
+      throw new Error("the app exited during the active-profile check");
+    }
+
+    if (fs.existsSync(path.join(portableData, "hydra-db", "CURRENT"))) {
+      throw new Error("a recently written database was imported");
+    }
+
+    console.log("active profile: database left in place, import deferred");
   } finally {
     stop(child);
     await delay(2_000);
@@ -223,11 +266,7 @@ const checkRelocatedExecutable = async () => {
   fs.mkdirSync(relocatedDirectory, { recursive: true });
   fs.copyFileSync(app, relocatedApp);
 
-  const child = spawn(relocatedApp, ["--hidden"], {
-    env: childEnv,
-    stdio: "ignore",
-    windowsHide: false,
-  });
+  const child = launchAt(relocatedApp, ["--hidden"]);
 
   try {
     const command = await waitFor("the relocated registration", 180_000, () => {
@@ -301,15 +340,21 @@ const prepareSandbox = () => {
 
 const main = async () => {
   prepareSandbox();
+  const originalRegistration = readRegistrationCommand();
 
   try {
     await checkProfileAdoption();
+    await checkActiveProfileIsNotImported();
     await checkRegistrationRepair();
     await checkRelocatedExecutable();
     await checkDeepLinkDelivery();
   } finally {
     stopAll();
-    removeRegistration();
+    if (originalRegistration) {
+      writeRegistration(originalRegistration);
+    } else {
+      removeRegistration();
+    }
     rmrf(sandbox);
   }
 
