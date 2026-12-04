@@ -67,8 +67,8 @@ import {
 import { updateGameRecord } from "./game-record-updater";
 import { onScreenshotGameClosed, onScreenshotGameStarted } from "./screenshots";
 import {
-  isFreeSaveSyncReadyForGame,
   runFreeSaveSyncOnGameClose,
+  shouldKeepHydraAutomaticSyncPaused,
 } from "./free-save-sync";
 import { GameExecutables } from "./game-executables";
 import {
@@ -92,7 +92,7 @@ const isManagedEpicGame = (game: Game) =>
 
 const runAutomaticCloudSaveOnOpen = async (game: Game) => {
   if (isManagedEpicGame(game)) return;
-  if (await isFreeSaveSyncReadyForGame(game)) {
+  if (await shouldKeepHydraAutomaticSyncPaused(game)) {
     logger.info("[Cloud Save] Automatic open sync skipped for GNF Sync", {
       shop: game.shop,
       objectId: game.objectId,
@@ -117,7 +117,7 @@ const runAutomaticCloudSaveOnClose = async (game: Game) => {
   // GNF Sync is the explicit save manager for this game. Skip every Hydra
   // automatic cloud path, including the legacy upload, so it cannot race the
   // post-exit snapshot.
-  if (await isFreeSaveSyncReadyForGame(game)) {
+  if (await shouldKeepHydraAutomaticSyncPaused(game)) {
     logger.info("[Cloud Save] Automatic close sync skipped for GNF Sync", {
       shop: game.shop,
       objectId: game.objectId,
