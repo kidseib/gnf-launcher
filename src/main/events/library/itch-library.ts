@@ -203,6 +203,7 @@ registerEvent("openItchGame", async (event, objectId: unknown) => {
   if (!isItchObjectId(normalized)) throw new Error("Invalid itch.io game.");
 
   const mode = await getItchMode();
+  if (mode === "unavailable") throw new Error("plugin/provider-disabled");
   if (mode === "plugin") {
     try {
       const result = await pluginService.runProviderAction(

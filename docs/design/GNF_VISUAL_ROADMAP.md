@@ -9,6 +9,7 @@ The owner approved ten original concept renders: nine application views and one 
 **Archive upload pending:** place the archive in `docs/design/` beside this file, or extract the images there. Until it is present, use the written design specification below. Do not claim the archive is already in Git or substitute unrelated images.
 
 Expected files:
+
 1. `01_Home.jpg` — dashboard: cinematic hero, featured games, recently played, compact persistent download queue, source and extension status.
 2. `02_Login_and_Onboarding.jpg` — optional sign-in, continue locally, connect stores, guided setup.
 3. `03_Catalogue_Mid_Scroll.jpg` — browsable multi-provider grid, sticky filters, genre/source/ownership/install status, grid/list options.

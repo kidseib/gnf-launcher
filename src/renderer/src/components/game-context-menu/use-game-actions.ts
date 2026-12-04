@@ -127,6 +127,15 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
         );
         if (result.kind === "message") showErrorToast(result.message);
       } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.includes("plugin/provider-disabled")
+        ) {
+          showErrorToast(
+            "This store's provider plugin is disabled. Enable it under Settings → Plugins."
+          );
+          return;
+        }
         await window.electron.openItchGame(game.objectId).catch(() => {
           showErrorToast(
             error instanceof Error

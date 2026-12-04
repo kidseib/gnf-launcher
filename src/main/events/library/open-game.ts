@@ -32,10 +32,12 @@ const openGame = async (
     assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
   }
 
-  // Disabling the provider plugin stops its integration, so Play must not
-  // silently take the native path the user turned off. Uninstalling it still
-  // hands the store back to the native path.
+  // Only the itch provider declares launch/install actions in this release, so
+  // disabling it stops Play for its store instead of silently taking the native
+  // path the user turned off. Uninstalling it still hands the store back to the
+  // native path. User-added custom games keep their own launch path.
   if (
+    shop === "itch" &&
     (await pluginService.getProviderShopOwnership(shop)) === "plugin-disabled"
   ) {
     throw new Error("plugin/provider-disabled");
