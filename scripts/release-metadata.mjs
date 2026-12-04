@@ -11,11 +11,21 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const LEGACY_PATTERN = /^\d+\.\d+\.\d+-mi\.\d+$/;
-const BRIDGE_PATTERN = /^\d+\.\d+\.\d+-mi-stable\.\d+$/;
+
+/**
+ * The one-time legacy bridge needs two different strings. A
+ * `4.4.2-mi.19` client selects the release by the tag's first
+ * prerelease (`mi-stable`) but validates the version inside
+ * `mi-stable.yml` against its `-mi.<n>` policy. The tag therefore
+ * carries `mi-stable` while the advertised/package version stays
+ * `4.4.2-mi.20`.
+ */
+export const BRIDGE_VERSION = "4.4.2-mi.20";
+export const BRIDGE_TAG = "v4.4.2-mi-stable.20";
 
 export const getReleaseMetadata = (version) => {
-  const isBridge = BRIDGE_PATTERN.test(version);
-  const isLegacy = LEGACY_PATTERN.test(version) || isBridge;
+  const isBridge = version === BRIDGE_VERSION;
+  const isLegacy = LEGACY_PATTERN.test(version);
   const isPrerelease = version.includes("-");
   const channel = isBridge
     ? "mi-stable"
@@ -25,7 +35,7 @@ export const getReleaseMetadata = (version) => {
         ? "beta"
         : "latest";
 
-  const tag = `v${version}`;
+  const tag = isBridge ? BRIDGE_TAG : `v${version}`;
   return {
     version,
     isLegacy,
@@ -33,12 +43,11 @@ export const getReleaseMetadata = (version) => {
     channel,
     windowsYml: `${channel}.yml`,
     linuxYml: `${channel}-linux.yml`,
-    // The tag must be valid SemVer so GitHubProvider can discover it. A
-    // `4.4.2-mi.19` client carries the `mi-stable` channel, selects a
+    // A `4.4.2-mi.19` client carries the `mi-stable` channel, selects a
     // release whose first prerelease is `mi-stable`, and requests
     // `mi-stable.yml` from that release.
     tag,
-    bridgeTag: tag,
+    bridgeTag: isBridge ? BRIDGE_TAG : tag,
   };
 };
 

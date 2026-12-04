@@ -16,8 +16,8 @@ test("GNF beta uses the beta channel and plain SemVer tag", () => {
 });
 
 test("legacy bridge keeps the old mi-stable channel and tag", () => {
-  assert.deepEqual(getReleaseMetadata("4.4.2-mi-stable.20"), {
-    version: "4.4.2-mi-stable.20",
+  assert.deepEqual(getReleaseMetadata("4.4.2-mi.20"), {
+    version: "4.4.2-mi.20",
     isLegacy: true,
     isPrerelease: true,
     channel: "mi-stable",
@@ -26,6 +26,12 @@ test("legacy bridge keeps the old mi-stable channel and tag", () => {
     tag: "v4.4.2-mi-stable.20",
     bridgeTag: "v4.4.2-mi-stable.20",
   });
+});
+
+test("bridge version is accepted by the 4.4.2-mi.19 update policy", () => {
+  const metadata = getReleaseMetadata("4.4.2-mi.20");
+  assert.match(metadata.version, /^\d+\.\d+\.\d+-mi\.\d+$/);
+  assert.equal(metadata.tag, "v4.4.2-mi-stable.20");
 });
 
 test("legacy mi.N versions still use their own mi channel", () => {
