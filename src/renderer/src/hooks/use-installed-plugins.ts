@@ -14,17 +14,19 @@ export const useInstalledPlugins = () => {
 
   useEffect(() => {
     let cancelled = false;
+    let request = 0;
 
     const refresh = () => {
+      const current = ++request;
       void window.electron
         .getPlugins()
         .then((installed) => {
-          if (cancelled) return;
+          if (cancelled || current !== request) return;
           setPlugins(installed);
           setLoaded(true);
         })
         .catch(() => {
-          if (!cancelled) setLoaded(true);
+          if (!cancelled && current === request) setLoaded(true);
         });
     };
 

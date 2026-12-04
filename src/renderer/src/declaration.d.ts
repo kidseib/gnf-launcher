@@ -13,6 +13,9 @@ import type {
   RecompLauncherLibraryStatus,
   InstalledPlugin,
   PluginProviderImportResult,
+  PluginProviderCatalogue,
+  PluginProviderCredentialInput,
+  PluginProviderProgress,
   PluginProviderActionResult,
   PluginRepositorySource,
   PluginSettingValue,
@@ -523,9 +526,31 @@ declare global {
       pluginId: string,
       values: Record<string, PluginSettingValue>
     ) => Promise<Record<string, PluginSettingValue>>;
-    importPluginProvider: (
+    browsePluginProvider: (
+      pluginId: string,
+      providerId: string,
+      credential?: PluginProviderCredentialInput
+    ) => Promise<PluginProviderCatalogue>;
+    forgetPluginProviderCredential: (
       pluginId: string,
       providerId: string
+    ) => Promise<void>;
+    cancelPluginProviderOperation: (
+      pluginId: string,
+      providerId: string
+    ) => Promise<boolean>;
+    onPluginProviderProgress: (
+      callback: (
+        progress: PluginProviderProgress & {
+          pluginId: string;
+          providerId: string;
+        }
+      ) => void
+    ) => () => void;
+    importPluginProvider: (
+      pluginId: string,
+      providerId: string,
+      credential?: PluginProviderCredentialInput
     ) => Promise<PluginProviderImportResult>;
     runPluginProviderAction: (
       pluginId: string,

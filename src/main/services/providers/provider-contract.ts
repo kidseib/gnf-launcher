@@ -320,7 +320,7 @@ export const createProviderLibraryGame = (
   title: incoming.title.trim(),
   iconUrl: incoming.iconUrl ?? null,
   logoImageUrl: null,
-  libraryHeroImageUrl: null,
+  libraryHeroImageUrl: incoming.coverImageUrl ?? null,
   remoteId: null,
   isDeleted: false,
   playTimeInMilliseconds: 0,
@@ -362,11 +362,13 @@ export const importProviderGames = async (options: {
   games: readonly ProviderGame[];
   store: ProviderImportStore;
   now?: Date;
+  signal?: AbortSignal;
 }): Promise<ProviderImportResult> => {
   const existing = await options.store.existingEntries();
   const plan = planProviderImport(options.providerId, existing, options.games);
 
   for (const action of plan.actions) {
+    throwIfProviderCancelled(options.providerId, options.signal);
     const canonicalKey = providerIdentityKey(
       action.game.shop,
       action.game.objectId

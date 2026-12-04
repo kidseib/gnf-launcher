@@ -17,18 +17,15 @@ import {
 import {
   ITCH_CREDENTIAL_KEY,
   ITCH_PLUGIN_ID,
+  ITCH_PROVIDER_ID,
 } from "../../../shared/plugins/itch.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
 
 let activeImport: AbortController | null = null;
 
-const getActiveItchPlugin = async () => {
-  const active = await pluginService
-    .findActiveProviderForShop("itch", undefined, ITCH_PLUGIN_ID)
-    .catch(() => null);
-  return active?.plugin.manifest.id === ITCH_PLUGIN_ID ? active : null;
-};
+const getItchMode = () =>
+  pluginService.getManagedIntegration(ITCH_PLUGIN_ID, ITCH_PROVIDER_ID);
 
 registerEvent(
   "importItchLibrary",
@@ -37,70 +34,59 @@ registerEvent(
 
     const typedKey =
       typeof key === "string" && key.length <= 1024 ? key.trim() : "";
-    const apiKey = typedKey || readStoredItchApiKey() || "";
-
-    if (!apiKey) throw new Error("Enter an itch.io API key and try again.");
     if (activeImport) throw new Error("An itch.io import is already running.");
 
     const controller = new AbortController();
     activeImport = controller;
 
     try {
-      // Idempotent, and it guarantees the import never writes a legacy key.
+      const mode = await getItchMode();
+      if (mode === "unavailable") throw new Error("plugin/itch-unavailable");
+      const storedKey = typedKey ? null : readStoredItchApiKey();
+      const pluginKey =
+        mode === "plugin" && !typedKey
+          ? await pluginService
+              .getCredential(ITCH_PLUGIN_ID, ITCH_CREDENTIAL_KEY)
+              .catch(() => null)
+          : null;
+      const apiKey = typedKey || pluginKey || storedKey;
+      if (!apiKey) throw new Error("itch/not-authenticated");
+
       await runItchLegacyMigration();
-
-      const plugin = await getActiveItchPlugin();
-      if (plugin) {
-        const storedKey = typedKey ? null : readStoredItchApiKey();
-        const credentialValue = typedKey || storedKey;
-        try {
-          const result = await pluginService.importProvider(
-            plugin.plugin.manifest.id,
-            plugin.provider.id,
-            {
-              ...(credentialValue
-                ? {
-                    credential: {
-                      key: ITCH_CREDENTIAL_KEY,
-                      value: credentialValue,
-                      // A saved key should remain available for background
-                      // refresh; a one-shot pasted key is removed afterwards.
-                      persist: remember === true || Boolean(storedKey),
-                    },
-                  }
-                : {}),
-              signal: controller.signal,
-            }
-          );
-
-          if (remember === true && typedKey) {
-            await storeItchApiKey(typedKey).catch((error) => {
-              logger.warn("[itch] could not store the API key securely", error);
-            });
+      if (mode === "plugin") {
+        const result = await pluginService.importProvider(
+          ITCH_PLUGIN_ID,
+          ITCH_PROVIDER_ID,
+          {
+            ...(pluginKey
+              ? {}
+              : {
+                  credential: {
+                    key: ITCH_CREDENTIAL_KEY,
+                    value: apiKey,
+                    persist:
+                      (remember === true && Boolean(typedKey)) ||
+                      Boolean(storedKey),
+                  },
+                }),
+            signal: controller.signal,
           }
-
-          return {
-            added: result.added,
-            updated: result.updated,
-            owned: result.total,
-            installed: result.installed,
-            usedStoredKey: !typedKey,
-          };
-        } catch (error) {
-          if (controller.signal.aborted) {
-            logger.info("[itch] plugin import cancelled by the user");
-            return null;
-          }
-          // The native path remains the rollback for a disabled, incompatible
-          // or broken provider plugin. The library merge is identical.
-          logger.warn(
-            "[itch] plugin import failed; falling back to the built-in provider",
-            error
-          );
+        );
+        if (remember === true && typedKey) {
+          await storeItchApiKey(typedKey).catch((error) => {
+            logger.warn("[itch] could not save the rollback credential", error);
+          });
         }
+        return {
+          added: result.added,
+          updated: result.updated,
+          owned: result.total,
+          installed: result.installed,
+          usedStoredKey: !typedKey,
+        };
       }
 
-      const executable = await ensureButlerExecutable();
+      const executable = await ensureButlerExecutable(controller.signal);
       const result = await importItchLibraryWithButler({
         apiKey,
         butlerExecutable: executable,
@@ -130,6 +116,22 @@ registerEvent(
 
       logger.error("[itch] import failed", error);
       const message = error instanceof Error ? error.message : "";
+      if (message === "itch/not-authenticated") {
+        throw new Error("Enter an itch.io API key and try again.");
+      }
+      if (
+        message.startsWith("provider-cancelled:") ||
+        /^plugin\/(itch-unavailable|disabled|not-installed|host-stopped|provider-unavailable|publisher-key-)/.test(
+          message
+        )
+      ) {
+        throw new Error(
+          "The itch.io plugin is unavailable. Check its status in Settings → Plugins."
+        );
+      }
+      if (message.includes("secure-storage-unavailable")) {
+        throw new Error("itch/secure-storage-unavailable");
+      }
       if (message.includes("itch-butler-timeout")) {
         throw new Error(
           "The itch.io import took too long. Check your connection and try again; large libraries can take a few minutes."
@@ -140,7 +142,7 @@ registerEvent(
         /spawn .* ENOENT|ENOENT.*spawn/i.test(message)
       ) {
         throw new Error(
-          "Hydra could not set up the official itch.io Butler tool automatically. Check your connection, then retry. If the itch.io app is already installed, make sure it has been launched once."
+          "GNF could not set up the official itch.io Butler tool automatically. Check your connection, then retry. If the itch.io app is already installed, make sure it has been launched once."
         );
       }
       if (message.includes("itch-login") || message.includes("401")) {
@@ -159,26 +161,27 @@ registerEvent(
 
 registerEvent("hasStoredItchApiKey", async (event) => {
   assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
+  const mode = await getItchMode();
+  if (mode === "unavailable") return false;
   if (hasStoredItchApiKey()) return true;
-
-  const plugin = await getActiveItchPlugin().catch(() => null);
-  if (!plugin) return false;
+  if (mode !== "plugin") return false;
   return Boolean(
     await pluginService
-      .getCredential(plugin.plugin.manifest.id, ITCH_CREDENTIAL_KEY)
+      .getCredential(ITCH_PLUGIN_ID, ITCH_CREDENTIAL_KEY)
       .catch(() => null)
   );
 });
 
 registerEvent("clearStoredItchApiKey", async (event) => {
   assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
+  if (activeImport) throw new Error("An itch.io import is still running.");
   await clearStoredItchApiKey();
-  const plugin = await getActiveItchPlugin().catch(() => null);
-  if (plugin) {
-    await pluginService
-      .deleteCredential(plugin.plugin.manifest.id, ITCH_CREDENTIAL_KEY)
-      .catch(() => {});
-  }
+  await pluginService
+    .deleteCredential(ITCH_PLUGIN_ID, ITCH_CREDENTIAL_KEY)
+    .catch((error) => {
+      if (!(error instanceof Error) || error.message !== "plugin/not-installed")
+        throw error;
+    });
 });
 
 registerEvent("cancelItchImport", async (event) => {
@@ -199,34 +202,20 @@ registerEvent("openItchGame", async (event, objectId: unknown) => {
 
   if (!isItchObjectId(normalized)) throw new Error("Invalid itch.io game.");
 
-  // Disabling the provider plugin stops its integration; the native installer
-  // here must not silently take over the store the user turned off.
-  if (
-    (await pluginService.getProviderShopOwnership("itch")) === "plugin-disabled"
-  ) {
-    throw new Error("plugin/provider-disabled");
-  }
-
-  const plugin = await getActiveItchPlugin().catch(() => null);
-  if (plugin) {
-    const provider = plugin.provider;
-    if (provider.actions?.includes("launch")) {
-      try {
-        const result = await pluginService.runProviderAction(
-          plugin.plugin.manifest.id,
-          provider.id,
-          "launch",
-          normalized
-        );
-        if (result.kind === "launch" || result.kind === "external") return;
-      } catch (error) {
-        logger.warn(
-          "[itch] plugin launch failed; using the built-in launcher",
-          error
-        );
-      }
+  const mode = await getItchMode();
+  if (mode === "plugin") {
+    try {
+      const result = await pluginService.runProviderAction(
+        ITCH_PLUGIN_ID,
+        ITCH_PROVIDER_ID,
+        "launch",
+        normalized
+      );
+      if (result.kind === "launch" || result.kind === "external") return;
+    } catch (error) {
+      logger.warn("[itch] plugin could not open the game", error);
     }
   }
 
-  await launchItchGame(normalized);
+  await launchItchGame(normalized, { allowInstall: mode === "native" });
 });

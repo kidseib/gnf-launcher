@@ -48,6 +48,11 @@ jobs:
         run: |
           $executables = @(Get-ChildItem dist/*-portable.exe -File)
           if ($executables.Count -ne 1) { throw "Expected one portable executable" }
+          ./scripts/verify-windows-icons.ps1 -Executable $executables[0].FullName -ExpectedIcon build/icon.ico
+          ./scripts/verify-windows-icons.ps1 -Executable "dist/win-unpacked/GNF Launcher.exe" -ExpectedIcon build/icon.ico
+          if ((Get-FileHash build/icon.ico).Hash -ne (Get-FileHash dist/win-unpacked/resources/app.ico).Hash) {
+            throw "Packaged taskbar icon differs from build/icon.ico"
+          }
           $exe = $executables[0]
           $hash = (Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant()
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS.txt

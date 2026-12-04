@@ -107,7 +107,10 @@ const readInstallRecord = async (): Promise<ButlerInstallRecord | null> => {
   }
 };
 
-const verifyButlerBinary = async (executable: string): Promise<boolean> => {
+const verifyButlerBinary = async (
+  executable: string,
+  signal?: AbortSignal
+): Promise<boolean> => {
   try {
     const stats = await fsp.stat(executable);
     if (!stats.isFile() || stats.size === 0) return false;
@@ -116,6 +119,7 @@ const verifyButlerBinary = async (executable: string): Promise<boolean> => {
     }
     const { stdout } = await execFileAsync(executable, ["--version"], {
       timeout: 15_000,
+      signal,
       windowsHide: true,
     });
     return /\d+\.\d+/.test(stdout);
@@ -124,7 +128,9 @@ const verifyButlerBinary = async (executable: string): Promise<boolean> => {
   }
 };
 
-const findManagedButler = async (): Promise<string | null> => {
+const findManagedButler = async (
+  signal?: AbortSignal
+): Promise<string | null> => {
   const executable = path.join(
     MANAGED_BUTLER_DIRECTORY(),
     getButlerExecutableName()
@@ -135,7 +141,7 @@ const findManagedButler = async (): Promise<string | null> => {
     logger.warn("[itch] managed Butler failed its integrity check");
     return null;
   }
-  if (!(await verifyButlerBinary(executable))) return null;
+  if (!(await verifyButlerBinary(executable, signal))) return null;
   return executable;
 };
 
@@ -160,7 +166,7 @@ const findExtractedButler = async (
   return null;
 };
 
-const installManagedButler = async (): Promise<string> => {
+const installManagedButler = async (signal?: AbortSignal): Promise<string> => {
   const channel = getButlerChannel();
   const directory = MANAGED_BUTLER_DIRECTORY();
   const staging = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-butler-"));
@@ -174,6 +180,7 @@ const installManagedButler = async (): Promise<string> => {
         maxContentLength: MAX_BUTLER_ARCHIVE_BYTES,
         maxRedirects: 5,
         timeout: 60_000,
+        signal,
         headers: { "User-Agent": "Hydra-More-Integrations/ButlerManager" },
       }
     );
@@ -193,13 +200,16 @@ const installManagedButler = async (): Promise<string> => {
       throw new Error("itch-butler-archive-invalid");
     }
 
+    signal?.throwIfAborted();
     await SevenZip.extractFile({ filePath: archive, outputPath: staging });
+    signal?.throwIfAborted();
     const extracted = await findExtractedButler(staging);
     if (!extracted) throw new Error("itch-butler-executable-missing");
-    if (!(await verifyButlerBinary(extracted))) {
+    if (!(await verifyButlerBinary(extracted, signal))) {
       throw new Error("itch-butler-executable-invalid");
     }
 
+    signal?.throwIfAborted();
     await fsp.rm(directory, { recursive: true, force: true });
     await fsp.mkdir(directory, { recursive: true });
     const destination = path.join(directory, getButlerExecutableName());
@@ -222,14 +232,19 @@ const installManagedButler = async (): Promise<string> => {
  * Resolves Butler without requiring the user to locate a file manually:
  * managed install → itch app install → download the official stable build.
  */
-export const ensureButlerExecutable = async (): Promise<string> => {
-  const managed = await findManagedButler();
+export const ensureButlerExecutable = async (
+  signal?: AbortSignal
+): Promise<string> => {
+  signal?.throwIfAborted();
+  const managed = await findManagedButler(signal);
+  signal?.throwIfAborted();
   if (managed) return managed;
 
   for (const candidate of await getExistingButlerCandidates()) {
-    if (await verifyButlerBinary(candidate)) return candidate;
+    signal?.throwIfAborted();
+    if (await verifyButlerBinary(candidate, signal)) return candidate;
   }
 
   logger.info("[itch] installing the official Butler build");
-  return installManagedButler();
+  return installManagedButler(signal);
 };

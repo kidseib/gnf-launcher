@@ -165,26 +165,23 @@ export class CommonRedistManager {
   /**
    * Checks if all installer files are present in the CommonRedist folder
    */
-  public static async canInstallCommonRedist() {
-    const missingFiles: string[] = [];
+  private static installerCheck: Promise<boolean> | undefined;
 
-    for (const redist of this.redistributables) {
-      const filePath = path.join(commonRedistPath, redist);
-      const exists = fs.existsSync(filePath);
+  public static canInstallCommonRedist(): Promise<boolean> {
+    this.installerCheck ??= Promise.all(
+      this.redistributables.map((file) =>
+        fs.promises
+          .stat(path.join(commonRedistPath, file))
+          .then((stat) => stat.isFile())
+          .catch(() => false)
+      )
+    )
+      .then((checks) => checks.every(Boolean))
+      .finally(() => {
+        this.installerCheck = undefined;
+      });
 
-      if (!exists) {
-        missingFiles.push(redist);
-      }
-    }
-
-    if (missingFiles.length > 0) {
-      logger.log("Missing redistributable installer files:", missingFiles);
-      logger.log("CommonRedist path:", commonRedistPath);
-      return false;
-    }
-
-    logger.log("All redistributable installer files present");
-    return true;
+    return this.installerCheck;
   }
 
   /**

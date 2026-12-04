@@ -10,6 +10,9 @@ import type {
   InstalledPlugin,
   PluginProviderActionResult,
   PluginProviderImportResult,
+  PluginProviderCatalogue,
+  PluginProviderCredentialInput,
+  PluginProviderProgress,
   PluginRepositorySource,
   PluginSettingValue,
   DownloadProgress,
@@ -1317,11 +1320,58 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("setPluginSettings", pluginId, values) as Promise<
       Record<string, PluginSettingValue>
     >,
-  importPluginProvider: (pluginId: string, providerId: string) =>
+  browsePluginProvider: (
+    pluginId: string,
+    providerId: string,
+    credential?: PluginProviderCredentialInput
+  ) =>
+    ipcRenderer.invoke(
+      "browsePluginProvider",
+      pluginId,
+      providerId,
+      credential
+    ) as Promise<PluginProviderCatalogue>,
+  forgetPluginProviderCredential: (pluginId: string, providerId: string) =>
+    ipcRenderer.invoke(
+      "forgetPluginProviderCredential",
+      pluginId,
+      providerId
+    ) as Promise<void>,
+  cancelPluginProviderOperation: (pluginId: string, providerId: string) =>
+    ipcRenderer.invoke(
+      "cancelPluginProviderOperation",
+      pluginId,
+      providerId
+    ) as Promise<boolean>,
+  onPluginProviderProgress: (
+    callback: (
+      progress: PluginProviderProgress & {
+        pluginId: string;
+        providerId: string;
+      }
+    ) => void
+  ) => {
+    const listener = (
+      _event: unknown,
+      progress: PluginProviderProgress & {
+        pluginId: string;
+        providerId: string;
+      }
+    ) => callback(progress);
+    ipcRenderer.on("on-plugin-provider-progress", listener);
+    return () =>
+      ipcRenderer.removeListener("on-plugin-provider-progress", listener);
+  },
+  importPluginProvider: (
+    pluginId: string,
+    providerId: string,
+    credential?: PluginProviderCredentialInput
+  ) =>
     ipcRenderer.invoke(
       "importPluginProvider",
       pluginId,
-      providerId
+      providerId,
+      credential
     ) as Promise<PluginProviderImportResult>,
   runPluginProviderAction: (
     pluginId: string,

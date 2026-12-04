@@ -16,7 +16,12 @@ import {
   comparePluginVersions,
   parsePluginManifest,
 } from "../../../shared/plugins/manifest.ts";
-import type { InstalledPlugin } from "../../../shared/plugins/types.js";
+import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.ts";
+import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.ts";
+import type {
+  InstalledPlugin,
+  PluginProviderCatalogue,
+} from "../../../shared/plugins/types.js";
 import { PluginRepositoryService } from "./plugin-repository.ts";
 import {
   normalizeProviderActionResult,
@@ -52,6 +57,7 @@ interface PluginServiceLike {
   ): Promise<InstalledPlugin>;
   setAllowUnsigned(value: boolean): Promise<void>;
   setEnabled(pluginId: string, enabled: boolean): Promise<void>;
+  getManagedIntegration(pluginId: string, providerId: string): Promise<string>;
   listTrustedPluginKeys(): Promise<string[]>;
   addTrustedPluginKey(keyId: string, publicKey: string): Promise<string[]>;
   removeTrustedPluginKey(keyId: string): Promise<string[]>;
@@ -64,18 +70,35 @@ interface PluginServiceLike {
   ): Promise<"native" | "plugin" | "plugin-disabled">;
   listRepositories(): Promise<{ url: string }[]>;
   removeRepository(url: string): Promise<{ url: string }[]>;
-  hosts: Map<string, { stop: () => void }>;
+  browseProvider(
+    pluginId: string,
+    providerId: string,
+    options?: {
+      signal?: AbortSignal;
+      credential?: { key: string; value: string };
+    }
+  ): Promise<PluginProviderCatalogue>;
+  hosts: Map<
+    string,
+    {
+      stop: () => void;
+      signal?: AbortSignal;
+      enumerate?: () => Promise<{ games: unknown[]; skipped: number }>;
+    }
+  >;
 }
 
-const sevenZipBinary = path.join(
-  process.cwd(),
-  "binaries",
-  process.platform === "win32"
-    ? "7z.exe"
-    : process.platform === "darwin"
-      ? "7zz"
-      : "7zzs"
-);
+const sevenZipBinary =
+  process.env.GNF_TEST_7ZIP_BINARY ??
+  path.join(
+    process.cwd(),
+    "binaries",
+    process.platform === "win32"
+      ? "7z.exe"
+      : process.platform === "darwin"
+        ? "7zz"
+        : "7zzs"
+  );
 
 const sevenZipStub = {
   listEntries: async (filePath: string) => {
@@ -160,6 +183,8 @@ const loadPluginService = (): new (
     "@main/services/providers/provider-contract": {
       importProviderGames: async () => ({}),
     },
+    "../../../shared/plugins/itch.js": { ITCH_PLUGIN_ID },
+    "../../../shared/plugins/recomplauncher.js": { RECOMP_PLUGIN_ID },
     "../../../shared/plugins/settings.js": {
       normalizePluginSettings: (definitions: unknown) => definitions,
       resolvePluginSettings: () => ({}),
@@ -819,15 +844,32 @@ test("seeds a bundled package once and respects an explicit removal", async () =
       hostPath: "unused",
     });
 
+    const id = "org.example.provider";
+    const providerId = `${id}.catalog`;
+    const mode = () => service.getManagedIntegration(id, providerId);
+    assert.equal(await mode(), "native");
     await service.seedBundledPlugins(sourceRoot);
     let plugins = await service.list();
     assert.equal(plugins.length, 1);
     assert.equal(plugins[0]?.trust, "bundled");
     assert.equal(plugins[0]?.enabled, true);
 
+    assert.equal(await mode(), "plugin");
+    await service.setEnabled(id, false);
+    assert.equal(await mode(), "unavailable");
+    await service.setEnabled(id, true);
+    assert.equal(await mode(), "plugin");
     await service.uninstall("org.example.provider");
     await service.seedBundledPlugins(sourceRoot);
     plugins = await service.list();
+    const restarted = new (loadPluginService())({
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    });
+    assert.equal(
+      await restarted.getManagedIntegration(id, providerId),
+      "unavailable"
+    );
     assert.equal(plugins.length, 0);
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
@@ -925,6 +967,129 @@ test("stops a running host when a plugin update replaces its package", async () 
     assert.equal(updated.manifest.id, installed.manifest.id);
     assert.equal(stops, 1);
     assert.equal(service.hosts.has(installed.manifest.id), false);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("an old unsigned package cannot claim a managed provider identity after upgrade", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "gnf-managed-publisher-")
+  );
+  try {
+    const PluginService = loadPluginService();
+    const options = {
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    };
+    const oldService = new PluginService(options);
+    await oldService.setAllowUnsigned(true);
+    const directory = await createPackage(root, "1.0.0");
+    const manifestPath = path.join(directory, "manifest.json");
+    const manifest = JSON.parse(await fsp.readFile(manifestPath, "utf8"));
+    await fsp.writeFile(
+      manifestPath,
+      JSON.stringify({ ...manifest, id: ITCH_PLUGIN_ID })
+    );
+    const oldPlugin = await oldService.installFromPath(directory);
+    assert.equal(oldPlugin.enabled, true);
+
+    const officialKey = generateKeyPairSync("ed25519").publicKey;
+    const newService = new PluginService({
+      ...options,
+      defaultPublisher: {
+        keyId: "test-publisher",
+        publicKeyPem: officialKey
+          .export({ format: "pem", type: "spki" })
+          .toString(),
+      },
+    });
+    assert.equal((await newService.list())[0]?.enabled, false);
+    await assert.rejects(
+      newService.setEnabled(ITCH_PLUGIN_ID, true),
+      /plugin\/managed-publisher-required/
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("browses an SDK 3 owned game without writing library state or exposing local paths", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-catalogue-"));
+  const pluginId = "org.example.provider";
+  const providerId = "org.example.provider.catalog";
+  const Host = loadPluginService();
+  const service = new Host({
+    baseDirectory: path.join(root, "store"),
+    hostPath: "unused",
+  });
+  try {
+    await service.setAllowUnsigned(true);
+    const directory = await createPackage(root, "1.0.0");
+    const manifestPath = path.join(directory, "manifest.json");
+    const manifest = JSON.parse(await fsp.readFile(manifestPath, "utf8"));
+    await fsp.writeFile(
+      manifestPath,
+      JSON.stringify({
+        ...manifest,
+        sdkVersion: 3,
+        permissions: [...manifest.permissions, "credentials:own"],
+        providers: [
+          {
+            id: providerId,
+            name: "Test",
+            shop: "custom",
+            catalogue: true,
+            credential: { key: "session", label: "Account session" },
+          },
+        ],
+      })
+    );
+    await service.installFromPath(directory);
+    const controller = new AbortController();
+    service.hosts.set(pluginId, {
+      signal: controller.signal,
+      stop: () => controller.abort(),
+      enumerate: async () => ({
+        games: [
+          {
+            objectId: "game-one",
+            title: "Owned Game",
+            executablePath: "/path/not-to-expose",
+          },
+        ],
+        skipped: 1,
+      }),
+    });
+    const catalogue = await service.browseProvider(pluginId, providerId);
+    assert.deepEqual(catalogue, {
+      games: [
+        {
+          objectId: `${pluginId}_${providerId}_game-one`,
+          title: "Owned Game",
+          coverImageUrl: null,
+        },
+      ],
+      skipped: 1,
+    });
+    await assert.rejects(
+      service.browseProvider(pluginId, providerId, {
+        credential: { key: "other", value: "fixture" },
+      }),
+      /provider-credential-not-declared/
+    );
+    await assert.rejects(
+      service.browseProvider(pluginId, providerId, {
+        signal: AbortSignal.abort(),
+      }),
+      /plugin\/cancelled/
+    );
+    await service.setEnabled(pluginId, false);
+    assert.equal(controller.signal.aborted, true);
+    await assert.rejects(
+      service.browseProvider(pluginId, providerId),
+      /plugin\/disabled/
+    );
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

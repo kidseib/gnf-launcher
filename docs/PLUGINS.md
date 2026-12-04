@@ -366,17 +366,20 @@ arbitrary plugin HTML. Signed repository indexes are not implemented; indexes
 are trusted by their HTTPS origin and explicit addition. There is no online
 revocation list: revocation is local by removing the key.
 
-The bundled itch provider is installed and seeded on the first start after this
-release. It reuses the same encrypted `itch-api-key` credential, keeps the
-library, artwork, favourites, hidden games, collections and playtime in Hydra,
-and falls back to the previous native path if the bundled package cannot start.
-Its `launch` action validates installed games and opens the itch install flow for
-a game that is not installed. It does not advertise uninstall: butler's uninstall
-needs the installed app's live cave database, which the short-lived provider
-session deliberately does not touch. Removing the bundled package, or rolling it back,
-does not delete the user's library. Background refresh is opt-in: the bundled
-manifest asks for a six-hour interval and the provider host is started only when
-that check is due.
+The launcher seeds the itch.io and RecompLauncher packages during migration.
+An official signed update replaces a seed under the same ID; an explicit
+uninstall stays removed across restarts. Disabling a managed package stops its
+host, new imports and integration actions. Existing installed games continue
+to launch from the regular library, and the managed packages retain their
+credentials and settings for reinstallation. Itch.io uses its existing
+encrypted key and the official Butler transport. RecompLauncher reads the same
+user-selected data folder, and both providers reuse their existing game IDs.
+
+RecompLauncher declares `integration:recomplauncher` for
+`hydra.integrations.recomplauncher.library()`. The bridge returns installed game
+records and a skipped count from the selected data folder. It grants no general
+filesystem or process access. An enumeration may return a game array as before,
+or `{ games, skipped }` to include entries skipped while discovering the source.
 
 ## Diagnostics
 
@@ -408,3 +411,23 @@ distribution; it is not evidence for the external signed-plugin gate. Tests in
 install, update rollback, publisher seeding and repository seeding. The live
 GNF Extensions package is additionally verified against its published SHA-256
 and Ed25519 signature before release.
+
+## SDK 3 owned catalogues
+
+A custom provider can declare `catalogue: true`. Its existing `enumerate()`
+handler supplies the owned games for both read-only browsing and explicit
+library import. Use stable local IDs. The launcher scopes SDK 3 custom library
+IDs to the package and provider, and passes the local ID back to provider actions.
+
+With `credentials:own`, a provider can declare
+`credential: { key, label, help? }`. Integrations offers a masked session field and
+an opt-in encrypted save after a successful operation. The renderer receives no
+stored secret. `hydra.credentials.get(key)` reads the operation credential first,
+then the vault. An SDK 3 provider can call
+`hydra.provider.reportProgress({ phase, processed, total })`, where `phase` is
+`enumerating` or `metadata` and `total` may be null. Report counts that have
+actually been processed. Cancellation terminates the active provider host and
+aborts its requests. Browsing does not create or edit library entries.
+
+The current launcher accepts SDK 1, 2 and 3. Stage SDK 3 packages in a separate
+compatible index until released older clients can tolerate unfamiliar entries.

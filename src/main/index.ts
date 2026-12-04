@@ -215,8 +215,7 @@ const initializeApp = async () => {
   // own failures, so it can never block startup.
   await migrateItchLibraryOnStartup();
 
-  // The bundled provider is seeded once; the native provider remains the
-  // rollback path and the import fallback if the plugin cannot run.
+  // Seed the managed providers for upgrades; an explicit uninstall stays off.
   const bundledPluginRoot = app.isPackaged
     ? path.join(process.resourcesPath, "plugins")
     : path.join(app.getAppPath(), "resources", "plugins");

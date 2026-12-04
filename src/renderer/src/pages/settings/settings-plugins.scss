@@ -1,3 +1,5 @@
+@use "../../scss/gnf.scss";
+
 .settings-plugins {
   display: flex;
   flex-direction: column;
@@ -9,16 +11,56 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 24px;
+    flex-wrap: wrap;
+    align-items: end;
+    padding: clamp(16px, 4cqi, 36px);
+    border: 1px solid var(--gnf-line);
+    border-radius: 18px 18px 6px 18px;
+    background:
+      radial-gradient(
+        ellipse at 95% 5%,
+        rgba(255, 45, 155, 0.16),
+        transparent 52%
+      ),
+      linear-gradient(120deg, #24134f, #111b43 80%);
 
     h3 {
+      color: var(--gnf-ice);
+      font: 700 clamp(26px, 4cqi, 42px) / 1.08 var(--gnf-display);
       margin: 0 0 6px;
     }
 
     p {
       margin: 0;
       max-width: 620px;
-      color: var(--text-secondary-color, #a0a0a0);
+      color: #c8c2e2;
       line-height: 1.5;
+    }
+  }
+
+  [hidden] {
+    display: none;
+  }
+
+  &__views {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--gnf-line);
+
+    button {
+      @include gnf.focus-ring;
+      padding: 10px 15px;
+      color: #c8c2e2;
+      cursor: pointer;
+      border-radius: 8px 8px 0 0;
+      border-bottom: 2px solid transparent;
+      font-weight: 700;
+
+      &[aria-pressed="true"] {
+        color: var(--gnf-ice);
+        border-color: #b995ff;
+        background: rgba(123, 44, 255, 0.18);
+      }
     }
   }
 
@@ -29,6 +71,7 @@
   }
 
   &__button {
+    @include gnf.focus-ring;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -66,8 +109,8 @@
     gap: 12px;
     padding: 16px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.02);
+    border-radius: 14px;
+    background: var(--gnf-surface);
   }
 
   &__repository-header {

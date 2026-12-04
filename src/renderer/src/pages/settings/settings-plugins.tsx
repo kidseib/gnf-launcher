@@ -16,7 +16,6 @@ import type {
   PluginSettingDefinition,
   PluginSettingValue,
 } from "@types";
-import { GnfBrand } from "./gnf-brand";
 import "./settings-plugins.scss";
 
 const describeError = (error: unknown) => {
@@ -25,7 +24,7 @@ const describeError = (error: unknown) => {
     return "GNF could not verify this window. Close and reopen GNF Launcher, then try again. Nothing was installed or changed.";
   }
   if (message.includes("plugin/unsigned-not-allowed")) {
-    return "This package is unsigned. Enable unsigned plugins below only if you trust its source.";
+    return "This package is unsigned. Enable unsigned plugins under Installed only if you trust its source.";
   }
   if (message.includes("plugin/signature-invalid")) {
     return "The package signature is invalid. It was not installed.";
@@ -56,6 +55,9 @@ const describeError = (error: unknown) => {
   }
   if (message.includes("plugin/publisher-key-missing")) {
     return "This plugin has no publisher binding. Reinstall it from a signed package before enabling it.";
+  }
+  if (message.includes("plugin/managed-publisher-required")) {
+    return "This provider requires a package signed by the GNF Extensions publisher.";
   }
   if (message.includes("plugin/publisher-mismatch")) {
     return "This plugin was signed by a different publisher key. Remove the installed plugin before installing this package.";
@@ -98,7 +100,9 @@ const permissionLabel = (permission: string) => {
   if (permission === "background:refresh")
     return "Refresh its library in the background";
   if (permission === "integration:itch")
-    return "Use GNF's bundled itch.io/Butler connection";
+    return "Use the official itch.io Butler connection";
+  if (permission === "integration:recomplauncher")
+    return "Read installed games from the RecompLauncher data folder";
   if (permission.startsWith("library:import:")) {
     return `Import ${permission.slice("library:import:".length)} games`;
   }
@@ -223,6 +227,7 @@ export function SettingsPlugins() {
   const { updateLibrary } = useLibrary();
   const { showSuccessToast, showErrorToast } = useToast();
   const [plugins, setPlugins] = useState<InstalledPlugin[]>([]);
+  const [view, setView] = useState<"browse" | "installed">("browse");
   const [allowUnsigned, setAllowUnsigned] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [busyPluginId, setBusyPluginId] = useState<string | null>(null);
@@ -282,6 +287,7 @@ export function SettingsPlugins() {
         : await window.electron.installPlugin();
       if (installed) {
         showSuccessToast(`${installed.manifest.name} installed`);
+        setView("installed");
         await load();
       }
     } catch (installError) {
@@ -488,13 +494,8 @@ export function SettingsPlugins() {
     <div className="settings-plugins">
       <section className="settings-plugins__intro">
         <div>
-          <GnfBrand />
-          <h3>Plugins</h3>
-          <p>
-            Plugins run in a separate GNF process and receive only the
-            permissions shown here. Install, update and remove them without
-            rebuilding GNF.
-          </p>
+          <h3>Extensions</h3>
+          <p>Discover and manage plugins for your game library.</p>
         </div>
         <div className="settings-plugins__install-actions">
           <button
@@ -518,7 +519,31 @@ export function SettingsPlugins() {
         </div>
       </section>
 
-      <section className="settings-plugins__repositories">
+      <div
+        className="settings-plugins__views"
+        role="group"
+        aria-label="Extension views"
+      >
+        <button
+          type="button"
+          aria-pressed={view === "browse"}
+          onClick={() => setView("browse")}
+        >
+          Browse
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === "installed"}
+          onClick={() => setView("installed")}
+        >
+          Installed{isLoading ? "" : ` (${plugins.length})`}
+        </button>
+      </div>
+
+      <section
+        className="settings-plugins__repositories"
+        hidden={view !== "browse"}
+      >
         <header className="settings-plugins__repository-header">
           <div>
             <h4>Trusted repositories</h4>
@@ -542,7 +567,7 @@ export function SettingsPlugins() {
           <input
             type="url"
             value={repositoryUrl}
-            placeholder="https://example.org/hydra-plugins/index.json"
+            placeholder="https://example.org/extensions/index.json"
             aria-label="Plugin repository URL"
             disabled={repositoryBusy}
             onChange={(event) => setRepositoryUrl(event.target.value)}
@@ -765,7 +790,10 @@ export function SettingsPlugins() {
         )}
       </section>
 
-      <label className="settings-plugins__unsigned-toggle">
+      <label
+        className="settings-plugins__unsigned-toggle"
+        hidden={view !== "installed"}
+      >
         <input
           type="checkbox"
           checked={allowUnsigned}
@@ -780,17 +808,12 @@ export function SettingsPlugins() {
         </span>
       </label>
 
-      {error && (
-        <div className="settings-plugins__error" role="alert">
-          <AlertIcon size={16} />
-          <span>{error}</span>
-        </div>
-      )}
-
       {isLoading ? (
-        <p className="settings-plugins__empty">Loading plugins…</p>
+        <p className="settings-plugins__empty" hidden={view !== "installed"}>
+          Loading plugins…
+        </p>
       ) : error ? null : plugins.length === 0 ? (
-        <div className="settings-plugins__empty">
+        <div className="settings-plugins__empty" hidden={view !== "installed"}>
           <PlugIcon size={24} />
           <strong>No plugins installed</strong>
           <p>
@@ -800,7 +823,7 @@ export function SettingsPlugins() {
           </p>
         </div>
       ) : (
-        <div className="settings-plugins__list">
+        <div className="settings-plugins__list" hidden={view !== "installed"}>
           {plugins.map((plugin) => {
             const isBusy = busyPluginId === plugin.manifest.id;
             return (
@@ -988,6 +1011,12 @@ export function SettingsPlugins() {
               </article>
             );
           })}
+        </div>
+      )}
+      {error && (
+        <div className="settings-plugins__error" role="alert">
+          <AlertIcon size={16} />
+          <span>{error}</span>
         </div>
       )}
     </div>

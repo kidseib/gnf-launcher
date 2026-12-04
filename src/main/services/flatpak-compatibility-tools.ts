@@ -36,10 +36,10 @@ const readTool = async (
   extension: string,
   arch: string,
   branch: string,
-  isValidTool: (toolPath: string) => boolean
+  isValidTool: (toolPath: string) => boolean | Promise<boolean>
 ): Promise<FlatpakCompatibilityTool | null> => {
   const toolPath = path.join(extensionRoot, arch, branch, "active", "files");
-  if (!isValidTool(toolPath)) return null;
+  if (!(await isValidTool(toolPath))) return null;
 
   const realPath = await fs.promises.realpath(toolPath).catch(() => null);
   if (!realPath) return null;
@@ -56,7 +56,7 @@ const readTool = async (
 const findToolsInExtension = async (
   runtimeRoot: string,
   extension: string,
-  isValidTool: (toolPath: string) => boolean
+  isValidTool: (toolPath: string) => boolean | Promise<boolean>
 ) => {
   const extensionRoot = path.join(runtimeRoot, extension);
   const arches = await readDirectoryNames(extensionRoot);
@@ -79,7 +79,7 @@ const findToolsInExtension = async (
 
 const findToolsInInstallation = async (
   installationRoot: string,
-  isValidTool: (toolPath: string) => boolean
+  isValidTool: (toolPath: string) => boolean | Promise<boolean>
 ) => {
   const runtimeRoot = path.join(installationRoot, "runtime");
   const extensions = (await readDirectoryNames(runtimeRoot)).filter((name) =>
@@ -96,7 +96,7 @@ const findToolsInInstallation = async (
 
 export const findFlatpakCompatibilityTools = async (
   installationRoots: string[],
-  isValidTool: (toolPath: string) => boolean
+  isValidTool: (toolPath: string) => boolean | Promise<boolean>
 ): Promise<FlatpakCompatibilityTool[]> => {
   const toolsByInstallation = await Promise.all(
     installationRoots.map((installationRoot) =>

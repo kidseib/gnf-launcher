@@ -21,6 +21,8 @@ export interface PluginIntegrationProvider {
   actions: PluginProviderAction[];
   refreshIntervalMinutes: number | null;
   enabled: boolean;
+  catalogue?: true;
+  credential?: PluginProviderManifest["credential"];
   /** Provider is registered by the running host, not only declared. */
   active: boolean;
 }
@@ -73,6 +75,8 @@ export const listPluginIntegrationProviders = (
         refreshIntervalMinutes: refreshInterval(provider),
         enabled: plugin.enabled,
         active: plugin.activeProviders.includes(provider.id),
+        ...(provider.catalogue ? { catalogue: provider.catalogue } : {}),
+        ...(provider.credential ? { credential: provider.credential } : {}),
       }))
     )
     .sort(compareProviders);

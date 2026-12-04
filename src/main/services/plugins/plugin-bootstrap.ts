@@ -65,10 +65,16 @@ const BOOTSTRAP = String.raw`
       set: (key, value) => call("storage.set", { key, value }),
       delete: (key) => call("storage.delete", { key }),
     }),
+    provider: Object.freeze({
+      reportProgress: (progress) => call("provider.progress", progress),
+    }),
     library: Object.freeze({
       list: () => call("library.list", {}),
     }),
     integrations: Object.freeze({
+      recomplauncher: Object.freeze({
+        library: () => call("integration.recomplauncher.library", {}),
+      }),
       itch: Object.freeze({
         library: (params) => call("integration.itch.library", params || {}),
       }),

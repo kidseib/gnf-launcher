@@ -38,6 +38,18 @@ const isValidProtonDirectory = (directoryPath: string) => {
   return fs.existsSync(protonFilePath) && fs.existsSync(toolManifestPath);
 };
 
+const isDiscoverableProtonDirectory = async (directoryPath: string) => {
+  const files = await Promise.all(
+    ["proton", "toolmanifest.vdf"].map((name) =>
+      fs.promises.access(path.join(directoryPath, name)).then(
+        () => true,
+        () => false
+      )
+    )
+  );
+  return files.every(Boolean);
+};
+
 const getVersionName = (directoryPath: string) => {
   return path.basename(directoryPath);
 };
@@ -215,10 +227,6 @@ export class Umu {
     const versions: ProtonVersion[] = [];
 
     for (const steamCommonPath of steamCommonPaths) {
-      if (!fs.existsSync(steamCommonPath)) {
-        continue;
-      }
-
       const steamCommonEntries = await fs.promises
         .readdir(steamCommonPath, { withFileTypes: true })
         .catch(() => [] as fs.Dirent[]);
@@ -230,11 +238,14 @@ export class Umu {
 
         const candidatePath = path.join(steamCommonPath, entry.name);
 
-        if (!isValidProtonDirectory(candidatePath)) {
+        if (!(await isDiscoverableProtonDirectory(candidatePath))) {
           continue;
         }
 
-        const realPath = await fs.promises.realpath(candidatePath);
+        const realPath = await fs.promises
+          .realpath(candidatePath)
+          .catch(() => null);
+        if (!realPath) continue;
 
         versions.push({
           name: getVersionName(realPath),
@@ -245,10 +256,6 @@ export class Umu {
     }
 
     for (const compatibilityToolPath of compatibilityToolPaths) {
-      if (!fs.existsSync(compatibilityToolPath)) {
-        continue;
-      }
-
       const compatibilityToolEntries = await fs.promises
         .readdir(compatibilityToolPath, { withFileTypes: true })
         .catch(() => [] as fs.Dirent[]);
@@ -260,11 +267,14 @@ export class Umu {
 
         const candidatePath = path.join(compatibilityToolPath, entry.name);
 
-        if (!isValidProtonDirectory(candidatePath)) {
+        if (!(await isDiscoverableProtonDirectory(candidatePath))) {
           continue;
         }
 
-        const realPath = await fs.promises.realpath(candidatePath);
+        const realPath = await fs.promises
+          .realpath(candidatePath)
+          .catch(() => null);
+        if (!realPath) continue;
 
         versions.push({
           name: getVersionName(realPath),
@@ -276,7 +286,7 @@ export class Umu {
 
     const flatpakTools = await findFlatpakCompatibilityTools(
       getFlatpakInstallationRoots(homePath),
-      isValidProtonDirectory
+      isDiscoverableProtonDirectory
     ).catch(() => []);
 
     for (const tool of flatpakTools) {

@@ -1,0 +1,20 @@
+@mixin tokens {
+  :root {
+    --gnf-midnight: #0b0d2a;
+    --gnf-purple: #7b2cff;
+    --gnf-sapphire: #0b6bff;
+    --gnf-pink: #ff2d9b;
+    --gnf-ice: #e9f2ff;
+    --gnf-focus: #bca6ff;
+    --gnf-line: rgba(177, 173, 247, 0.22);
+    --gnf-surface: rgba(123, 113, 184, 0.09);
+    --gnf-display: "Space Grotesk", "Noto Sans", sans-serif;
+  }
+}
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--gnf-focus);
+    outline-offset: 3px;
+  }
+}

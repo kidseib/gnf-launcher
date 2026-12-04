@@ -1,6 +1,7 @@
 import { is } from "@electron-toolkit/utils";
 import { shouldPreventRendererNavigation } from "@main/events/guards/renderer-navigation";
 import { isStaging } from "@main/constants";
+import { BRAND } from "@main/branding";
 import { db, gamesSublevel, levelKeys } from "@main/level";
 import icon from "@resources/icon.png?asset";
 import trayIconDark from "@resources/tray-icon-dark.png?asset";
@@ -374,6 +375,13 @@ export class WindowManager {
       webPreferences: this.getDecoratedWindowWebPreferences(),
     });
     this.mainWindowInstance = mainWindow;
+    if (process.platform === "win32" && app.isPackaged) {
+      mainWindow.setAppDetails({
+        appId: BRAND.appId,
+        appIconPath: path.join(process.resourcesPath, "app.ico"),
+        appIconIndex: 0,
+      });
+    }
 
     this.deferredMainMaximize = false;
 

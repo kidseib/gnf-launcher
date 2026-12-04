@@ -6,6 +6,7 @@ import { readStoredItchApiKey } from "./itch-credentials.js";
 import {
   ITCH_CREDENTIAL_KEY,
   ITCH_PLUGIN_ID,
+  ITCH_PROVIDER_ID,
 } from "../../../shared/plugins/itch.js";
 
 export { ITCH_CREDENTIAL_KEY, ITCH_PLUGIN_ID };
@@ -28,6 +29,15 @@ export const migrateItchProviderToPlugin = async (
     (entry) => entry.manifest.id === ITCH_PLUGIN_ID
   );
   if (!plugin) return { seeded: false, credentialMigrated: false };
+
+  if (
+    (await pluginService.getManagedIntegration(
+      ITCH_PLUGIN_ID,
+      ITCH_PROVIDER_ID
+    )) !== "plugin"
+  ) {
+    return { seeded: true, credentialMigrated: false };
+  }
 
   const apiKey = readStoredItchApiKey();
   if (!apiKey) return { seeded: true, credentialMigrated: false };

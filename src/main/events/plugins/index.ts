@@ -7,6 +7,7 @@ import {
   type InstalledPlugin,
   type PluginProviderAction,
   type PluginProviderActionResult,
+  type PluginProviderCredentialInput,
 } from "../../../shared/plugins/types.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
@@ -231,24 +232,83 @@ const setPluginSettings = async (
   return settings;
 };
 
-const importPluginProvider = async (
+const providerOperations = new Map<
+  string,
+  {
+    senderId: number;
+    providerId: string;
+    controller: AbortController;
+  }
+>();
+
+const runProviderLibraryOperation = async (
   event: Electron.IpcMainInvokeEvent,
   pluginId: string,
-  providerId: string
+  providerId: string,
+  mode: "browse" | "import",
+  input?: unknown
 ) => {
   assertPluginRequest(event, pluginId);
   if (
     typeof providerId !== "string" ||
+    providerId.length > 200 ||
     !/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(providerId)
   ) {
     throw new Error("plugin/provider-not-declared");
   }
+  let credential: PluginProviderCredentialInput | undefined;
+  if (input !== undefined) {
+    const raw = input as Partial<PluginProviderCredentialInput> | null;
+    if (
+      !raw ||
+      typeof raw.key !== "string" ||
+      typeof raw.value !== "string" ||
+      !raw.value.trim() ||
+      Buffer.byteLength(raw.value) > 32 * 1024
+    ) {
+      throw new Error("plugin/invalid-credential");
+    }
+    credential = {
+      key: raw.key,
+      value: raw.value,
+      persist: raw.persist === true,
+    };
+  }
+
+  if (providerOperations.has(pluginId))
+    throw new Error("plugin/import-in-progress");
+  const sender = event.sender;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  sender.once("destroyed", abort);
+  providerOperations.set(pluginId, {
+    senderId: sender.id,
+    providerId,
+    controller,
+  });
+  const options = {
+    credential,
+    signal: controller.signal,
+    requireDeclaredCredential: true,
+    onProgress: (
+      progress: import("../../../shared/plugins/types.js").PluginProviderProgress
+    ) => {
+      if (!sender.isDestroyed())
+        sender.send("on-plugin-provider-progress", {
+          pluginId,
+          providerId,
+          ...progress,
+        });
+    },
+  };
   try {
-    return await pluginService.importProvider(pluginId, providerId);
+    return mode === "browse"
+      ? await pluginService.browseProvider(pluginId, providerId, options)
+      : await pluginService.importProvider(pluginId, providerId, options);
   } finally {
-    // A repeated host failure may have put the plugin in safe mode. Refresh
-    // the cards so its disabled state is visible without reopening Settings.
-    event.sender.send("on-plugins-updated");
+    sender.removeListener("destroyed", abort);
+    providerOperations.delete(pluginId);
+    if (!sender.isDestroyed()) sender.send("on-plugins-updated");
   }
 };
 
@@ -323,6 +383,50 @@ registerEvent("rollbackPlugin", rollbackPlugin);
 registerEvent("setPluginSettings", setPluginSettings, {
   jsonSafeResult: true,
 });
-registerEvent("importPluginProvider", importPluginProvider, {
-  jsonSafeResult: true,
-});
+registerEvent(
+  "importPluginProvider",
+  (event, pluginId, providerId, credential) =>
+    runProviderLibraryOperation(
+      event,
+      pluginId,
+      providerId,
+      "import",
+      credential
+    ),
+  { jsonSafeResult: true }
+);
+registerEvent(
+  "browsePluginProvider",
+  (event, pluginId, providerId, credential) =>
+    runProviderLibraryOperation(
+      event,
+      pluginId,
+      providerId,
+      "browse",
+      credential
+    ),
+  { jsonSafeResult: true }
+);
+registerEvent(
+  "cancelPluginProviderOperation",
+  (event, pluginId, providerId) => {
+    assertPluginRequest(event, pluginId);
+    const operation = providerOperations.get(pluginId);
+    if (
+      !operation ||
+      operation.providerId !== providerId ||
+      operation.senderId !== event.sender.id
+    )
+      return false;
+    operation.controller.abort();
+    return true;
+  }
+);
+
+registerEvent(
+  "forgetPluginProviderCredential",
+  async (event, pluginId: string, providerId: string) => {
+    assertPluginRequest(event, pluginId);
+    await pluginService.forgetProviderCredential(pluginId, providerId);
+  }
+);

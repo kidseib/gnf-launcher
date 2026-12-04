@@ -4,7 +4,10 @@ import vm from "node:vm";
 
 import { parsePluginManifest } from "../shared/plugins/manifest.js";
 import { createPluginBootstrap } from "./services/plugins/plugin-bootstrap.js";
-import type { PluginProviderGame } from "../shared/plugins/types.js";
+import type {
+  PluginProviderEnumeration,
+  PluginProviderGame,
+} from "../shared/plugins/types.js";
 
 /**
  * Fixed host entry for a single plugin. Electron starts this file with the
@@ -100,7 +103,7 @@ const nativeLog = (level: string, message: string) => {
 type ProviderActionCallback = (context: unknown) => Promise<unknown>;
 type ProviderDefinition = {
   id: string;
-  enumerate: () => Promise<PluginProviderGame[]>;
+  enumerate: () => Promise<PluginProviderGame[] | PluginProviderEnumeration>;
   refresh?: ProviderActionCallback;
   launch?: ProviderActionCallback;
   install?: ProviderActionCallback;
@@ -267,8 +270,15 @@ parentPort.on("message", (event) => {
 
     Promise.resolve()
       .then(() => provider.enumerate())
-      .then((games) => {
-        if (!Array.isArray(games) || games.length > 20_000) {
+      .then((result) => {
+        const games = Array.isArray(result) ? result : result?.games;
+        const skipped = Array.isArray(result) ? 0 : (result?.skipped ?? 0);
+        if (
+          !Array.isArray(games) ||
+          games.length > 20_000 ||
+          !Number.isSafeInteger(skipped) ||
+          skipped < 0
+        ) {
           throw new Error("plugin/provider-invalid-result");
         }
         send({
@@ -276,6 +286,7 @@ parentPort.on("message", (event) => {
           requestId: message.requestId,
           ok: true,
           games,
+          skipped,
         });
       })
       .catch((error: unknown) => {

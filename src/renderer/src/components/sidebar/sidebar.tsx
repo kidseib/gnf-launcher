@@ -20,6 +20,7 @@ import {
 import { routes } from "./routes";
 
 import "./sidebar.scss";
+import { GnfBrand } from "@renderer/pages/settings/gnf-brand";
 
 import { buildGameDetailsPath, sortLibraryGames } from "@renderer/helpers";
 import {
@@ -497,6 +498,13 @@ export function Sidebar() {
       }}
     >
       <div className="sidebar__container">
+        <button
+          type="button"
+          className="sidebar__brand"
+          onClick={() => handleSidebarItemClick("/")}
+        >
+          <GnfBrand />
+        </button>
         <SidebarProfile />
 
         <div className="sidebar__content">
@@ -517,6 +525,9 @@ export function Sidebar() {
                     <button
                       type="button"
                       className="sidebar__menu-item-button"
+                      aria-current={
+                        location.pathname === path ? "page" : undefined
+                      }
                       onClick={() => handleSidebarItemClick(path)}
                     >
                       {render()}

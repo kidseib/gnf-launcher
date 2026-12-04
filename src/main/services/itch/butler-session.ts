@@ -47,6 +47,7 @@ export const withButlerSession = async <T>(
   options: ButlerSessionOptions,
   run: (api: ItchButlerApi) => Promise<T>
 ): Promise<T> => {
+  options.signal?.throwIfAborted();
   const temporary = await mkdtemp(
     path.join(app.getPath("temp"), "hydra-itch-")
   );
@@ -71,6 +72,7 @@ export const withButlerSession = async <T>(
   let timeout: ReturnType<typeof setTimeout> | undefined;
 
   try {
+    options.signal?.throwIfAborted();
     const work = (async () => {
       const client = new Client(await instance.getEndpoint());
 

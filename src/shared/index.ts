@@ -409,3 +409,6 @@ export const generateAchievementCustomNotificationTest = (
 export * from "./emulator-systems";
 export * from "./plugins/integrations";
 export * from "./plugins/itch";
+export * from "./plugins/recomplauncher";
+
+export * from "./brand";

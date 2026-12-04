@@ -18,13 +18,18 @@ export interface PluginHostMessage {
   message?: string;
   providers?: string[];
   games?: unknown;
+  skipped?: unknown;
   action?: string;
   context?: unknown;
 }
 
 export interface PluginHostCallbacks {
   onLog?: (level: "info" | "warn" | "error", message: string) => void;
-  invoke: (method: string, params: unknown) => Promise<unknown>;
+  invoke: (
+    method: string,
+    params: unknown,
+    signal: AbortSignal
+  ) => Promise<unknown>;
 }
 
 const START_TIMEOUT_MS = 10_000;
@@ -44,6 +49,11 @@ export class PluginHostClient {
   private fatalError: string | null = null;
   private startReject: ((error: Error) => void) | null = null;
   private generation = 0;
+  private lifecycle = new AbortController();
+
+  get signal(): AbortSignal {
+    return this.lifecycle.signal;
+  }
 
   constructor(
     private readonly hostPath: string,
@@ -64,6 +74,7 @@ export class PluginHostClient {
   start(): Promise<string[]> {
     if (this.readyPromise) return this.readyPromise;
     this.fatalError = null;
+    if (this.signal.aborted) this.lifecycle = new AbortController();
 
     const generation = this.generation;
     this.readyPromise = new Promise<string[]>((resolve, reject) => {
@@ -127,6 +138,7 @@ export class PluginHostClient {
         const error = `plugin/host-exited:${code ?? "unknown"}`;
         this.fatalError = error;
         this.callbacks.onLog?.("error", error);
+        this.lifecycle.abort();
         this.rejectPendingRequests(error);
         settle(new Error(error));
         this.child = null;
@@ -157,6 +169,7 @@ export class PluginHostClient {
       case "fatal":
         this.fatalError = message.error ?? "plugin/host-fatal";
         settle(new Error(this.fatalError));
+        this.stop();
         return;
 
       case "log":
@@ -169,9 +182,11 @@ export class PluginHostClient {
       case "invoke": {
         const requestId = message.requestId;
         if (!requestId) return;
+        const signal = this.signal;
         void this.callbacks
-          .invoke(message.method ?? "", message.params)
+          .invoke(message.method ?? "", message.params, signal)
           .then((result) => {
+            if (signal.aborted) return;
             this.post({
               type: "invoke-result",
               requestId,
@@ -180,6 +195,7 @@ export class PluginHostClient {
             });
           })
           .catch((error: unknown) => {
+            if (signal.aborted) return;
             this.post({
               type: "invoke-result",
               requestId,
@@ -196,8 +212,9 @@ export class PluginHostClient {
           : undefined;
         if (!request || !message.requestId) return;
         this.pending.delete(message.requestId);
-        if (message.ok) request.resolve(message.games);
-        else
+        if (message.ok) {
+          request.resolve({ games: message.games, skipped: message.skipped });
+        } else
           request.reject(new Error(message.error ?? "plugin/enumerate-failed"));
         return;
       }
@@ -222,43 +239,50 @@ export class PluginHostClient {
     this.child?.postMessage(message);
   }
 
-  async enumerate(providerId: string, signal?: AbortSignal): Promise<unknown> {
+  async enumerate(providerId: string, signal?: AbortSignal) {
     if (this.fatalError) throw new Error(this.fatalError);
     if (signal?.aborted) throw new Error("plugin/cancelled");
     await this.start();
+    if (signal?.aborted) {
+      this.stop();
+      throw new Error("plugin/cancelled");
+    }
 
     const requestId = `${this.getPluginId()}:${++this.requestSequence}`;
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(requestId);
-        // A plugin that never settles is consuming its process; stop it so a
-        // stuck provider cannot accumulate runaway CPU or memory.
-        this.stop();
-        reject(new Error("plugin/enumerate-timeout"));
-      }, ENUMERATE_TIMEOUT_MS);
-
-      const cancel = () => {
-        clearTimeout(timer);
-        this.pending.delete(requestId);
-        this.stop();
-        reject(new Error("plugin/cancelled"));
-      };
-      signal?.addEventListener("abort", cancel, { once: true });
-
-      this.pending.set(requestId, {
-        resolve: (games) => {
-          clearTimeout(timer);
+    return new Promise<{ games: unknown; skipped: unknown }>(
+      (resolve, reject) => {
+        const timer = setTimeout(() => {
+          this.pending.delete(requestId);
           signal?.removeEventListener("abort", cancel);
-          resolve(games);
-        },
-        reject: (error) => {
+          // A plugin that never settles is consuming its process; stop it so a
+          // stuck provider cannot accumulate runaway CPU or memory.
+          this.stop();
+          reject(new Error("plugin/enumerate-timeout"));
+        }, ENUMERATE_TIMEOUT_MS);
+
+        const cancel = () => {
           clearTimeout(timer);
-          signal?.removeEventListener("abort", cancel);
-          reject(error);
-        },
-      });
-      this.post({ type: "enumerate", requestId, providerId });
-    });
+          this.pending.delete(requestId);
+          this.stop();
+          reject(new Error("plugin/cancelled"));
+        };
+        signal?.addEventListener("abort", cancel, { once: true });
+
+        this.pending.set(requestId, {
+          resolve: (games) => {
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", cancel);
+            resolve(games as { games: unknown; skipped: unknown });
+          },
+          reject: (error) => {
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", cancel);
+            reject(error);
+          },
+        });
+        this.post({ type: "enumerate", requestId, providerId });
+      }
+    );
   }
 
   async invokeProviderAction(
@@ -306,6 +330,7 @@ export class PluginHostClient {
 
   stop() {
     this.generation += 1;
+    this.lifecycle.abort();
     const child = this.child;
     this.child = null;
     this.readyPromise = null;
