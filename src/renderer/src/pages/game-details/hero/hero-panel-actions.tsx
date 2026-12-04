@@ -30,6 +30,10 @@ import { useEpicManagedConnection } from "@renderer/hooks/use-epic-managed";
 import { useEpicGameUpdate } from "@renderer/hooks/use-epic-game-update";
 import { useCallback, useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  PROVIDER_DISABLED_MESSAGE,
+  isProviderDisabled,
+} from "@renderer/helpers/plugin-errors";
 import { useLocation, useNavigate } from "react-router-dom";
 import { gameDetailsContext } from "@renderer/context";
 import { logger } from "@renderer/logger";
@@ -51,14 +55,6 @@ import {
   getEpicMemberDownload,
   getOfficialStoreMembers,
 } from "@shared";
-
-const PROVIDER_DISABLED_MESSAGE =
-  "This store's provider plugin is disabled. Enable it under Settings → Plugins.";
-
-const isProviderDisabled = (error: unknown) =>
-  (error instanceof Error ? error.message : String(error)).includes(
-    "plugin/provider-disabled"
-  );
 
 export function HeroPanelActions() {
   const [toggleLibraryGameDisabled, setToggleLibraryGameDisabled] =

@@ -17,6 +17,10 @@ import { useGameOptionsModal } from "@renderer/context/game-options-modal/game-o
 import type { GameSettingsCategoryId } from "@renderer/pages/game-details/modals/game-options-modal/types";
 import type { GameContextMenuGame } from "./game-context-menu.types";
 import { applyLibraryGroupAction, isLibraryGameDownloading } from "@shared";
+import {
+  PROVIDER_DISABLED_MESSAGE,
+  isProviderDisabled,
+} from "@renderer/helpers/plugin-errors";
 
 export function useGameActions(requestedGame: GameContextMenuGame) {
   const { t } = useTranslation("game_details");
@@ -127,13 +131,8 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
         );
         if (result.kind === "message") showErrorToast(result.message);
       } catch (error) {
-        if (
-          error instanceof Error &&
-          error.message.includes("plugin/provider-disabled")
-        ) {
-          showErrorToast(
-            "This store's provider plugin is disabled. Enable it under Settings → Plugins."
-          );
+        if (isProviderDisabled(error)) {
+          showErrorToast(PROVIDER_DISABLED_MESSAGE);
           return;
         }
         await window.electron.openItchGame(game.objectId).catch(() => {

@@ -45,6 +45,10 @@ import {
 } from "@renderer/pages/settings/emulation/emulator-icons";
 import "./game-details.scss";
 import "./hero.scss";
+import {
+  PROVIDER_DISABLED_MESSAGE,
+  isProviderDisabled,
+} from "@renderer/helpers/plugin-errors";
 
 const processMediaElements = (document: Document) => {
   const $images = Array.from(document.querySelectorAll("img"));
@@ -504,9 +508,11 @@ export function GameDetailsContent() {
                   onClick={() =>
                     void window.electron
                       .openItchGame(game.objectId)
-                      .catch(() =>
+                      .catch((openError: unknown) =>
                         showErrorToast(
-                          "Install the itch.io desktop app to open this game."
+                          isProviderDisabled(openError)
+                            ? PROVIDER_DISABLED_MESSAGE
+                            : "Install the itch.io desktop app to open this game."
                         )
                       )
                   }

@@ -40,8 +40,10 @@ registerEvent(
     activeImport = controller;
 
     try {
+      const ownership = await pluginService.getProviderShopOwnership("itch");
+      if (ownership === "plugin-disabled")
+        throw new Error("plugin/itch-unavailable");
       const mode = await getItchMode();
-      if (mode === "unavailable") throw new Error("plugin/itch-unavailable");
       const storedKey = typedKey ? null : readStoredItchApiKey();
       const pluginKey =
         mode === "plugin" && !typedKey
@@ -202,8 +204,11 @@ registerEvent("openItchGame", async (event, objectId: unknown) => {
 
   if (!isItchObjectId(normalized)) throw new Error("Invalid itch.io game.");
 
+  const ownership = await pluginService.getProviderShopOwnership("itch");
+  if (ownership === "plugin-disabled")
+    throw new Error("plugin/provider-disabled");
+
   const mode = await getItchMode();
-  if (mode === "unavailable") throw new Error("plugin/provider-disabled");
   if (mode === "plugin") {
     try {
       const result = await pluginService.runProviderAction(
@@ -218,5 +223,5 @@ registerEvent("openItchGame", async (event, objectId: unknown) => {
     }
   }
 
-  await launchItchGame(normalized, { allowInstall: mode === "native" });
+  await launchItchGame(normalized, { allowInstall: ownership === "native" });
 });
