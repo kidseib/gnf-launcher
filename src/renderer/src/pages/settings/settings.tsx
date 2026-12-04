@@ -29,6 +29,7 @@ import { SettingsContextCompatibility } from "./settings-context-compatibility";
 import { SettingsContextBigPicture } from "./settings-context-big-picture";
 import { SettingsContextEmulation } from "./emulation/settings-context-emulation";
 import { SettingsPlugins } from "./settings-plugins";
+import { GnfBrand } from "./gnf-brand";
 
 export default function Settings() {
   const { t } = useTranslation("settings");
@@ -173,6 +174,9 @@ export default function Settings() {
             <section className="settings__container">
               <div className="settings__content">
                 <aside className="settings__sidebar">
+                  <div className="settings__brand">
+                    <GnfBrand compact />
+                  </div>
                   {categories.map((category, index) => {
                     const prevGroup =
                       index > 0

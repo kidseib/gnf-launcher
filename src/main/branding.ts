@@ -61,8 +61,8 @@ export const BRAND = {
   version: {
     /** Product line; Hydra upstream is tracked separately. */
     line: "GNF",
-    /** First branded beta; keep package.json in sync. */
-    target: "1.0.0-beta.1",
+    /** Current branded beta line; keep package.json in sync. */
+    target: "1.0.0-beta.2",
     /** Hydra base this fork was cut from (not the GNF version). */
     upstreamBase: "4.4.2",
   },

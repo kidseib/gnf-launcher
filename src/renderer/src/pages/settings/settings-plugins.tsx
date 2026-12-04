@@ -16,6 +16,7 @@ import type {
   PluginSettingDefinition,
   PluginSettingValue,
 } from "@types";
+import { GnfBrand } from "./gnf-brand";
 import "./settings-plugins.scss";
 
 const describeError = (error: unknown) => {
@@ -487,6 +488,7 @@ export function SettingsPlugins() {
     <div className="settings-plugins">
       <section className="settings-plugins__intro">
         <div>
+          <GnfBrand />
           <h3>Plugins</h3>
           <p>
             Plugins run in a separate GNF process and receive only the
@@ -793,8 +795,8 @@ export function SettingsPlugins() {
           <strong>No plugins installed</strong>
           <p>
             Install a signed <code>.gnfplugin</code> package to add a provider
-            without replacing GNF. The package format and SDK are documented
-            in <code>docs/PLUGINS.md</code>.
+            without replacing GNF. The package format and SDK are documented in{" "}
+            <code>docs/PLUGINS.md</code>.
           </p>
         </div>
       ) : (

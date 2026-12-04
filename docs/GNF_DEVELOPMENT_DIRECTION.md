@@ -1,0 +1,123 @@
+# GNF development direction
+
+This is the direction of record for the GNF line. It supersedes older M0–M7
+ordering where the two disagree. `docs/CHECKPOINTS.md` remains the release
+ledger and `docs/BACKLOG.md` the ordered queue.
+
+## Vision
+
+GNF (GamesNotFound) is an independent, extensible gaming launcher built on
+Hydra's foundation. It combines Hydra's downloading capabilities, Playnite's
+extensibility and a distinctive premium gaming interface.
+
+Non-negotiables: custom sources, integrated downloads, torrents, achievements,
+accounts, themes, official Hydra Cloud and upstream compatibility stay. No
+mandatory subscription and no new hardcoded custom integrations. GNF Sync stays an
+optional future plugin built on Ludusavi/Rclone/Syncthing. No Neo rewrite.
+
+## Release lines
+
+| Line                      | Version               | Channel     | Purpose                          |
+| ------------------------- | --------------------- | ----------- | -------------------------------- |
+| GNF beta                  | `1.0.0-beta.2`        | `beta`      | current product line             |
+| Legacy bridge             | `4.4.2-mi.N`          | `mi-stable` | keeps `4.4.2-mi.*` users updated |
+| Stable (future)           | `1.0.0`               | `latest`    | after the beta line              |
+
+The bridge is published from its own branch and frozen once legacy users can
+update; it is not the branch new product work lands on. The beta line keeps the
+GNF identity: `appId` `gg.hydra.moreintegrations`, `GNF Launcher`,
+`GNFLauncher` profile with in-place adoption.
+
+## M1 — true plugin architecture
+
+Goal: itch.io and RecompLauncher become genuinely independent signed plugins
+distributed through `gnf-extensions`, Integrations reflects installed and enabled
+plugins beside the upstream integrations, and disabling or uninstalling a provider
+plugin stops its actions, background work and integration UI without deleting
+user data.
+
+Done:
+
+- Plugin host, manifest/SDK v2, Ed25519 signing, publisher pinning, trusted
+  repositories, rollback, crash-loop safe mode, credential vault, capability
+  broker (`docs/PLUGINS.md`).
+- The itch provider ships as a real package (`resources/plugins/itch-provider`)
+  with provider actions, opt-in background refresh and `integration:itch`
+  library access; the native itch path remains the fallback.
+- Settings → Integrations now reads the installed plugin list: a store whose only
+  owner is a disabled plugin renders a disabled card with a link to Plugins
+  instead of the native controls, and every enabled plugin provider is listed
+  under *Plugin providers*. Uninstalling the plugin hands the store back to the
+  upstream integration (`getShopIntegrationOwnership`).
+
+Not done:
+
+- RecompLauncher is still a native read-only importer (`docs/INTEGRATIONS.md`);
+  its `.rlplugin` packages are not GNF plugins and it publishes no external
+  catalog/install API. Extracting it needs a host-side library snapshot API,
+  migration of existing records and removal only after parity.
+- The itch package is bundled with the app, not yet published in
+  `gnf-extensions`; the published example catalogue package remains the
+  evidence for the external signed gate.
+- Fully plugin-owned HTML panels, native modules and arbitrary plugin timers.
+
+## M2 — a distinct GNF experience
+
+Goal: a recognisable design system rather than a Hydra recolor — navigation,
+layouts, cards, typography, controls, dialogs, notifications and loading
+states. Plugins becomes a polished marketplace, Integrations modular.
+
+Done:
+
+- Brand system and generated app icon/installer assets (`brand/README.md`);
+  `GNF Launcher` product identity and update epoch.
+- In-app lockup (`GnfBrand`) in the Settings rail and the Plugins marketplace
+  header.
+
+Not done:
+
+- A full typography/layout system; the rest of the app still uses Hydra's shell
+  and primitives. This is the largest open design gap and needs a display server
+  to review visually.
+
+## M3 — download source experience
+
+Goal: bulk import of source URLs from TXT files, multiline paste and TXT export,
+with blanks/comments ignored, deduplication, per-line validation and results,
+retry for failures, bounded concurrency, existing sources preserved and
+downloads responsive.
+
+Done: Settings → Download sources → *Import list* parses pasted text or a TXT
+file offline, reports every line (ready, duplicate, already present, invalid),
+imports three at a time through the existing registration service, keeps a
+per-line result list, retries failures and exports the current list as TXT that
+the importer reads back.
+
+## Test feedback status
+
+| Area                                                                  | Status                                                                 |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| upgrade, library, settings, catalog, downloads, sources, plugin install, repository discovery, itch.io, RecompLauncher | works (reported by the product test, not re-run in this workspace)        |
+| branding                                                              | open — only the settings/marketplace surfaces carry the GNF lockup so far |
+| disabling itch leaves its native integration visible                   | fixed by the plugin-aware Integrations gate; unit-tested, not GUI-tested  |
+| official Hydra Cloud                                                  | untested — no account/network in this workspace                          |
+
+## Gates for `v1.0.0-beta.2`
+
+1. Typecheck, unit tests, seams, format and build pass.
+2. itch plugin package is published in `gnf-extensions` and installs from the
+   repository gate, or the bundled package states why it stays bundled.
+3. Integrations matches plugin state; disabling hides controls without losing
+   data (unit tests + manual check on a desktop build).
+4. Bulk source import/export round-trips and is exercised against a live source.
+5. Branding covers more than Settings (navigation, page headers, first-run).
+6. Windows and Linux artifacts are checksum-verified; installer click-through is
+   done on a real desktop before the release is called verified.
+
+## Honest limits
+
+- No display server in this workspace: no GUI click-through, no visual review of
+  new styling, no packaged-app smoke run.
+- Windows builds are unsigned.
+- The legacy bridge end-to-end updater run from a real `4.4.2-mi.19` build is
+  still the only unverified migration step.

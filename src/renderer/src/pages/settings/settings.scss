@@ -34,6 +34,11 @@
     flex-shrink: 0;
   }
 
+  &__brand {
+    padding-bottom: globals.$spacing-unit;
+    border-bottom: 1px solid globals.$border-color;
+  }
+
   &__sidebar-button {
     width: 100%;
     display: flex;

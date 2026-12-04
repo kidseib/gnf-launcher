@@ -407,4 +407,5 @@ export const generateAchievementCustomNotificationTest = (
   };
 };
 export * from "./emulator-systems";
+export * from "./plugins/integrations";
 export * from "./plugins/itch";

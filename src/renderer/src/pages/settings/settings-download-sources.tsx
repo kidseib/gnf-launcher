@@ -14,8 +14,10 @@ import {
   PlusCircleIcon,
   SyncIcon,
   TrashIcon,
+  UploadIcon,
 } from "@primer/octicons-react";
 import { AddDownloadSourceModal } from "./add-download-source-modal";
+import { BulkDownloadSourcesModal } from "./bulk-download-sources-modal";
 import { useAppDispatch, useToast } from "@renderer/hooks";
 import { useFormat } from "@renderer/hooks/use-format";
 import { DownloadSourceStatus } from "@shared";
@@ -33,6 +35,8 @@ export function SettingsDownloadSources() {
     setShowConfirmationDeleteAllSourcesModal,
   ] = useState(false);
   const [showAddDownloadSourceModal, setShowAddDownloadSourceModal] =
+    useState(false);
+  const [showBulkDownloadSourcesModal, setShowBulkDownloadSourcesModal] =
     useState(false);
   const [downloadSources, setDownloadSources] = useState<DownloadSource[]>([]);
   const [hasLoadedDownloadSources, setHasLoadedDownloadSources] =
@@ -195,6 +199,12 @@ export function SettingsDownloadSources() {
         onClose={handleModalClose}
         onAddDownloadSource={handleAddDownloadSource}
       />
+      <BulkDownloadSourcesModal
+        visible={showBulkDownloadSourcesModal}
+        sources={downloadSources}
+        onClose={() => setShowBulkDownloadSourcesModal(false)}
+        onImported={() => void handleAddDownloadSource()}
+      />
       <ConfirmationModal
         cancelButtonLabel={t("cancel_button_confirmation_delete_all_sources")}
         confirmButtonLabel={t("confirm_button_confirmation_delete_all_sources")}
@@ -237,6 +247,16 @@ export function SettingsDownloadSources() {
           >
             <TrashIcon />
             {t("button_delete_all_sources")}
+          </Button>
+
+          <Button
+            type="button"
+            theme="outline"
+            onClick={() => setShowBulkDownloadSourcesModal(true)}
+            disabled={isSyncingDownloadSources || isRemovingDownloadSource}
+          >
+            <UploadIcon />
+            Import list
           </Button>
 
           <Button
