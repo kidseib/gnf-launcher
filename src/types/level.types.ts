@@ -106,6 +106,8 @@ export interface Game extends LibraryCatalogueMetadata {
   automaticCloudSync?: boolean;
   /** Opt-in free save synchronization through the user's own folder. */
   freeSaveSyncEnabled?: boolean;
+  /** Restore a newer snapshot from another PC before launching the game. */
+  freeSaveSyncPullBeforeLaunch?: boolean;
   freeSaveSyncLastAt?: Date | null;
   hasManuallyUpdatedPlaytime?: boolean;
   newDownloadOptionsCount?: number;

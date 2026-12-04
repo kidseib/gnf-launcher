@@ -18,6 +18,7 @@ interface SaveSyncSectionProps {
     objectId: string;
     title: string;
     freeSaveSyncEnabled?: boolean;
+    freeSaveSyncPullBeforeLaunch?: boolean;
   };
 }
 
@@ -188,6 +189,19 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       overview?.enabled
         ? "Automatic save sync disabled"
         : "Automatic save sync enabled"
+    );
+
+  const togglePullBeforeLaunch = () =>
+    run(
+      () =>
+        window.electron.setFreeSaveSyncPullBeforeLaunch(
+          game.shop,
+          game.objectId,
+          !(overview?.pullBeforeLaunch ?? false)
+        ),
+      overview?.pullBeforeLaunch
+        ? "Pre-launch pull disabled"
+        : "Pre-launch pull enabled"
     );
 
   if (isLoading) {
@@ -408,6 +422,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             Automatic sync for this game
             <small>
               Creates a snapshot and keeps it in your folder. Off by default.
+              While on, Hydra Cloud automatic sync is paused for this game.
             </small>
           </span>
         </label>
@@ -426,6 +441,22 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           {isBusy ? "Working…" : "Back up now"}
         </button>
       </section>
+
+      <label className="save-sync__toggle save-sync__toggle--standalone">
+        <input
+          type="checkbox"
+          checked={overview?.pullBeforeLaunch ?? false}
+          disabled={isBusy || !overview?.enabled || !overview.folderConfigured}
+          onChange={() => void togglePullBeforeLaunch()}
+        />
+        <span>
+          Pull a newer snapshot before launch
+          <small>
+            When another PC saved more recently, restore that snapshot before
+            the game starts. A safety snapshot is kept first; off by default.
+          </small>
+        </span>
+      </label>
 
       {overview?.gameRunning && (
         <p className="save-sync__warning">

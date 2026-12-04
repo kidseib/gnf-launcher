@@ -298,6 +298,8 @@ const getOverview = async (
     machineId
   );
 
+  const enabled = game?.freeSaveSyncEnabled === true;
+
   return {
     folderPath: folder,
     folderConfigured: Boolean(selectedFolder),
@@ -307,7 +309,8 @@ const getOverview = async (
       folderSuggestions,
       selectedFolder
     ),
-    enabled: game?.freeSaveSyncEnabled === true,
+    enabled,
+    pullBeforeLaunch: enabled && game?.freeSaveSyncPullBeforeLaunch === true,
     ludusaviName,
     customSavePath: source?.customSavePath ?? null,
     lastBackupAt: game?.freeSaveSyncLastAt
@@ -316,8 +319,11 @@ const getOverview = async (
     newerBackup,
     backups,
     gameRunning: isGameRunning(objectId, shop),
-    nativeCloudWarning:
-      shop === "steam" || shop === "epic"
+    nativeCloudWarning: enabled
+      ? shop === "steam" || shop === "epic"
+        ? "Hydra Cloud automatic sync is paused for this game while GNF Sync is on. Your Steam or Epic client may still sync it; keep only one automatic save system enabled there. Manual Hydra Cloud actions stay available."
+        : "Hydra Cloud automatic sync is paused for this game while GNF Sync is on. Manual Hydra Cloud actions stay available."
+      : shop === "steam" || shop === "epic"
         ? "Your Steam or Epic client may also sync this game. Keep only one save system enabled for it."
         : null,
   };
@@ -380,7 +386,49 @@ const setEnabled = async (
 ) => {
   await updateGameRecord(levelKeys.game(shop, objectId), {
     freeSaveSyncEnabled: enabled,
+    ...(enabled ? {} : { freeSaveSyncPullBeforeLaunch: false }),
   });
+};
+
+const setPullBeforeLaunch = async (
+  shop: GameShop,
+  objectId: string,
+  pullBeforeLaunch: boolean
+) => {
+  await updateGameRecord(levelKeys.game(shop, objectId), {
+    freeSaveSyncPullBeforeLaunch: pullBeforeLaunch,
+  });
+};
+
+/**
+ * Restores a newer snapshot from another PC before a launch. This only runs
+ * when the user opted in for this game; the normal restore path keeps a
+ * safety snapshot and refuses to overwrite a running game.
+ */
+export const runFreeSaveSyncBeforeLaunch = async (game: {
+  shop: GameShop;
+  objectId: string;
+}) => {
+  const record = await gamesSublevel.get(
+    levelKeys.game(game.shop, game.objectId)
+  );
+  if (!record?.freeSaveSyncEnabled || !record.freeSaveSyncPullBeforeLaunch) {
+    return;
+  }
+
+  const overview = await getOverview(game.shop, game.objectId);
+  if (!overview.newerBackup || overview.gameRunning) return;
+
+  try {
+    await restoreBackup(game.shop, game.objectId, overview.newerBackup.id);
+    logger.info("Free save sync pulled a newer snapshot before launch", {
+      shop: game.shop,
+      objectId: game.objectId,
+      backupId: overview.newerBackup.id,
+    });
+  } catch (error) {
+    logger.warn("Free save sync pre-launch pull failed", error);
+  }
 };
 
 /**
@@ -408,6 +456,7 @@ export const FreeSaveSync = {
   selectSuggestedFolder,
   setCustomSavePath,
   setEnabled,
+  setPullBeforeLaunch,
   createBackup,
   restoreBackup,
   deleteBackup,

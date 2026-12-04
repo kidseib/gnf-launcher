@@ -81,6 +81,10 @@ export const canRunAutomaticCloudSaveSync = async (
   if (!game || !isCloudSaveV2Eligible(shop, game.platform, objectId)) {
     return false;
   }
+  // GNF Sync is an explicit per-game save-manager choice. Do not race the
+  // original Hydra Cloud automatic path against it; manual Hydra Cloud actions
+  // remain available from the game's Cloud Save tab.
+  if (game.freeSaveSyncEnabled === true) return false;
   if (shop === "steam" || shop === "epic") return Boolean(game.executablePath);
   const discProvider = getDiscCloudSaveEmulatorProvider(shop, game.platform);
   if (discProvider && !hasCloudSaveDisc(game)) return false;

@@ -169,6 +169,21 @@ const setFreeSaveSyncEnabled = async (
   return FreeSaveSync.getOverview(shop, objectId);
 };
 
+const setFreeSaveSyncPullBeforeLaunch = async (
+  event: Electron.IpcMainInvokeEvent,
+  shop: GameShop,
+  objectId: string,
+  pullBeforeLaunch: boolean
+) => {
+  assertGameIdentity(event, shop, objectId);
+  await FreeSaveSync.setPullBeforeLaunch(
+    shop,
+    objectId,
+    pullBeforeLaunch === true
+  );
+  return FreeSaveSync.getOverview(shop, objectId);
+};
+
 registerEvent("getFreeSaveSyncOverview", getFreeSaveSyncOverview, {
   jsonSafeResult: true,
 });
@@ -201,3 +216,8 @@ registerEvent("deleteFreeSaveSyncBackup", deleteFreeSaveSyncBackup, {
 registerEvent("setFreeSaveSyncEnabled", setFreeSaveSyncEnabled, {
   jsonSafeResult: true,
 });
+registerEvent(
+  "setFreeSaveSyncPullBeforeLaunch",
+  setFreeSaveSyncPullBeforeLaunch,
+  { jsonSafeResult: true }
+);

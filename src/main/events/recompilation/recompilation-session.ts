@@ -27,6 +27,7 @@ import { createGame, trackGamePlaytime } from "@main/services/library-sync";
 import { getHydraPlaytimeRevision } from "@main/services/library-sync/library-write-queue";
 import { persistGamePlaytime } from "@main/services/process-watcher";
 import { logger } from "@main/services/logger";
+import { runFreeSaveSyncBeforeLaunch } from "@main/services/free-save-sync";
 import { killWindowsProcessTree } from "@main/helpers/kill-windows-process-tree";
 import { WindowManager } from "@main/services/window-manager";
 import { isRecompilationCloudSaveEnabled } from "./recompilation-features";
@@ -64,6 +65,13 @@ const baseKeyOf = (ref: RecompilationRef) => levelKeys.game(SHOP, ref.objectId);
 export const prepareRecompilationCloudSave = async (
   ref: RecompilationRef
 ): Promise<boolean> => {
+  await runFreeSaveSyncBeforeLaunch({
+    shop: SHOP,
+    objectId: ref.objectId,
+  }).catch((error) => {
+    logger.warn("Free save sync pre-launch pull failed", error);
+  });
+
   if (!(await isRecompilationCloudSaveEnabled())) return true;
 
   const objectId = cloudSaveObjectId(ref);

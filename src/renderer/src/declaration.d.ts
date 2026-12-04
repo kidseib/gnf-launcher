@@ -252,6 +252,11 @@ declare global {
       objectId: string,
       enabled: boolean
     ) => Promise<FreeSaveSyncOverview>;
+    setFreeSaveSyncPullBeforeLaunch: (
+      shop: GameShop,
+      objectId: string,
+      pullBeforeLaunch: boolean
+    ) => Promise<FreeSaveSyncOverview>;
     getCloudSaveOverview: (
       objectId: string,
       shop: GameShop

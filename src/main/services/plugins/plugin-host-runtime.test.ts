@@ -258,7 +258,22 @@ test("runs the shipped RecompLauncher provider through its capability bridge", a
     providerId: "gg.gamesnotfound.recomplauncher.library",
   });
   await new Promise<void>((resolve) => setImmediate(resolve));
-  const bridge = host.messages.find((message) => message.type === "invoke");
+  const settingsBridge = host.messages.find(
+    (message) => message.type === "invoke" && message.method === "settings.get"
+  );
+  assert.ok(settingsBridge);
+  host.send({
+    type: "invoke-result",
+    requestId: settingsBridge.requestId,
+    ok: true,
+    result: { libraryPath: "" },
+  });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const bridge = host.messages.find(
+    (message) =>
+      message.type === "invoke" &&
+      message.method === "integration.recomplauncher.library"
+  );
   assert.equal(bridge?.method, "integration.recomplauncher.library");
   assert.ok(bridge);
   host.send({

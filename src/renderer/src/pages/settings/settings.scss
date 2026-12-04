@@ -34,7 +34,7 @@
     background:
       radial-gradient(
         ellipse at 0% 0%,
-        rgba(123, 44, 255, 0.12),
+        color-mix(in srgb, var(--gnf-purple) 12%, transparent),
         transparent 48%
       ),
       rgba(7, 8, 24, 0.3);
@@ -65,7 +65,7 @@
       background-color var(--gnf-duration) ease;
 
     &:hover {
-      border-color: rgba(177, 173, 247, 0.1);
+      border-color: var(--gnf-line);
       background: rgba(233, 242, 255, 0.05);
       color: var(--gnf-ice);
     }
@@ -76,11 +76,11 @@
     }
 
     &--active {
-      border-color: rgba(173, 144, 255, 0.17);
+      border-color: color-mix(in srgb, var(--gnf-purple) 22%, transparent);
       background: linear-gradient(
         90deg,
-        rgba(123, 44, 255, 0.24),
-        rgba(11, 107, 255, 0.05)
+        color-mix(in srgb, var(--gnf-purple) 24%, transparent),
+        color-mix(in srgb, var(--gnf-blue) 5%, transparent)
       );
       color: var(--gnf-ice);
 

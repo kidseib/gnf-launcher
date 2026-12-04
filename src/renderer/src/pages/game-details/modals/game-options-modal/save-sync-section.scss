@@ -332,6 +332,13 @@
     background: rgba(9, 10, 28, 0.34);
   }
 
+  &__toggle--standalone {
+    padding: 11px 15px;
+    border: 1px solid var(--gnf-line, rgba(177, 173, 247, 0.2));
+    border-radius: 11px;
+    background: rgba(9, 10, 28, 0.2);
+  }
+
   &__toggle {
     display: flex;
     align-items: flex-start;

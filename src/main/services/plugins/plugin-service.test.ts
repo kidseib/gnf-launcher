@@ -11,7 +11,10 @@ import path from "node:path";
 import test from "node:test";
 import ts from "typescript";
 
-import { getShopIntegrationOwnership } from "../../../shared/plugins/integrations.ts";
+import {
+  getPluginProviderCredential,
+  getShopIntegrationOwnership,
+} from "../../../shared/plugins/integrations.ts";
 import {
   comparePluginVersions,
   parsePluginManifest,
@@ -207,6 +210,7 @@ const loadPluginService = (): new (
       parsePluginManifest,
     },
     "../../../shared/plugins/integrations.js": {
+      getPluginProviderCredential,
       getShopIntegrationOwnership,
     },
     "./provider-actions.js": {

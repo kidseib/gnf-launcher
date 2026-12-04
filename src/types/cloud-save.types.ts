@@ -420,6 +420,8 @@ export interface FreeSaveSyncOverview {
   /** Detected provider of the selected folder, when it is a known sync folder. */
   folderProvider: FreeSaveSyncFolderProvider | null;
   enabled: boolean;
+  /** Whether a newer snapshot is restored before the game starts. */
+  pullBeforeLaunch: boolean;
   /** Human/name key used by Ludusavi for automatic manifest lookup. */
   ludusaviName: string;
   /** Explicit save file or folder bound by the user, if any. */

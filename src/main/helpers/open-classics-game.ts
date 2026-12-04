@@ -22,6 +22,7 @@ import { launchRecompilationDisc } from "./launch-recompilation-disc";
 import { launchClassicsGame } from "./launch-classics-game";
 import { launchGame } from "./launch-game";
 import { launchRetroArchGame } from "./launch-retroarch-game";
+import { runFreeSaveSyncBeforeLaunch } from "@main/services/free-save-sync";
 import { platformToRetroArchPlatform } from "./platform-to-retroarch-platform";
 import { platformToSystem } from "./platform-to-system";
 
@@ -237,6 +238,9 @@ export const openClassicsGame = async (
   }
 
   const prepareCloudSaveBeforeLaunch = async () => {
+    await runFreeSaveSyncBeforeLaunch({ shop, objectId }).catch((error) => {
+      logger.warn("Free save sync pre-launch pull failed", error);
+    });
     if (!(await canRunAutomaticCloudSaveSync(objectId, shop))) return true;
     const context = await getCloudSaveGameContext(objectId, shop).catch(
       () => null
