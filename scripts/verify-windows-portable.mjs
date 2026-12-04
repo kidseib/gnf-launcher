@@ -189,14 +189,14 @@ const writeOldFile = (filePath, contents) => {
 
 const checkProfileAdoption = async () => {
   resetSandboxProfile();
+  const databaseMarker = `gnf-beta3-${process.pid}`;
   writeOldFile(
     path.join(adoptedProfile, "hydra-db", "CURRENT"),
-    "MANIFEST-000001\n"
+    `${databaseMarker}\n`
   );
-  const marker = `gnf-beta3-${process.pid}`;
   writeOldFile(
     path.join(adoptedProfile, "settings.json"),
-    `{"language":"en","gnfVerifyMarker":"${marker}"}\n`
+    '{"language":"en"}\n'
   );
 
   const child = launch(["--hidden"]);
@@ -209,13 +209,13 @@ const checkProfileAdoption = async () => {
       throw new Error("the original per-user profile was moved or deleted");
     }
 
-    const copiedSettings = fs.readFileSync(
-      path.join(portableData, "settings.json"),
+    const copiedCurrent = fs.readFileSync(
+      path.join(portableData, "hydra-db", "CURRENT"),
       "utf8"
     );
-    if (!copiedSettings.includes(marker)) {
+    if (copiedCurrent !== `${databaseMarker}\n`) {
       throw new Error(
-        "the copied profile does not contain the source settings"
+        "the copied profile does not contain the source database"
       );
     }
 
