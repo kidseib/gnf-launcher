@@ -199,6 +199,14 @@ registerEvent("openItchGame", async (event, objectId: unknown) => {
 
   if (!isItchObjectId(normalized)) throw new Error("Invalid itch.io game.");
 
+  // Disabling the provider plugin stops its integration; the native installer
+  // here must not silently take over the store the user turned off.
+  if (
+    (await pluginService.getProviderShopOwnership("itch")) === "plugin-disabled"
+  ) {
+    throw new Error("plugin/provider-disabled");
+  }
+
   const plugin = await getActiveItchPlugin().catch(() => null);
   if (plugin) {
     const provider = plugin.provider;

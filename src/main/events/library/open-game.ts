@@ -8,7 +8,6 @@ import {
 } from "../epic/managed-ipc-contract";
 import { assertTrustedEpicSender } from "../epic/assert-trusted-sender";
 import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
-import { getShopIntegrationOwnership } from "../../../shared/plugins/integrations.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 
 const STORE_ACTIONS = ["launch", "install", "uninstall"] as const;
@@ -31,7 +30,7 @@ const openGame = async (
     // silently take the native path the user turned off. Uninstalling it still
     // hands the store back to the native path.
     if (
-      getShopIntegrationOwnership(await pluginService.list(), "itch") ===
+      (await pluginService.getProviderShopOwnership("itch")) ===
       "plugin-disabled"
     ) {
       throw new Error("plugin/provider-disabled");
@@ -89,6 +88,13 @@ registerEvent(
       !STORE_ACTIONS.includes(action as (typeof STORE_ACTIONS)[number])
     ) {
       throw new Error("plugin/provider-action-invalid-request");
+    }
+
+    if (
+      (await pluginService.getProviderShopOwnership("itch")) ===
+      "plugin-disabled"
+    ) {
+      throw new Error("plugin/provider-disabled");
     }
 
     const provider = await pluginService.findActiveProviderForShop(

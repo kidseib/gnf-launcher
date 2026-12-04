@@ -1,4 +1,4 @@
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
@@ -70,17 +70,15 @@ function DisabledPluginIntegration({
         </Button>
       }
     >
-      <div className="settings-integration-card__content-copy">
-        <p>
-          {ownerName} is installed but disabled. Enable it under Settings →
-          Plugins to import, launch and install again.
-        </p>
-        <small className="settings-integration-card__meta">
-          Play and install stay unavailable until the plugin is enabled. Your
-          library, favourites, collections, artwork, hidden games and playtime
-          are kept while it is disabled.
-        </small>
-      </div>
+      <p>
+        {ownerName} is installed but disabled. Enable it under Settings →
+        Plugins to import, launch and install again.
+      </p>
+      <small className="settings-integration-card__meta">
+        Play and install stay unavailable until the plugin is enabled. Your
+        library, favourites, collections, artwork, hidden games and playtime are
+        kept while it is disabled.
+      </small>
     </SettingsIntegrationCard>
   );
 }
@@ -88,7 +86,7 @@ function DisabledPluginIntegration({
 export function SettingsContextIntegrations() {
   const { t } = useTranslation("settings");
   const { setCurrentCategoryId } = useContext(settingsContext);
-  const { plugins } = useInstalledPlugins();
+  const { plugins, loaded } = useInstalledPlugins();
 
   const providers = useMemo(
     () => listPluginIntegrationProviders(plugins),
@@ -103,11 +101,13 @@ export function SettingsContextIntegrations() {
   );
 
   const openPlugins = () => setCurrentCategoryId("plugins");
+  const itchPluginActive =
+    getShopIntegrationOwnership(plugins, "itch") === "plugin";
 
   const ownershipFor = (shop: GameShop): ShopIntegrationOwnership =>
     getShopIntegrationOwnership(plugins, shop);
 
-  const nativeCard = (shop: GameShop, title: string, card: React.ReactNode) => {
+  const nativeCard = (shop: GameShop, title: string, card: ReactNode) => {
     if (ownershipFor(shop) !== "plugin-disabled") return card;
 
     const owner = plugins.find(
@@ -130,11 +130,21 @@ export function SettingsContextIntegrations() {
   return (
     <div className="settings-context-panel">
       <div className="settings-context-panel__group">
-        {nativeCard("steam", "Steam", <SettingsSteam />)}
-        {nativeCard("epic", "Epic Games", <SettingsEpic />)}
-        {nativeCard("itch", "itch.io", <SettingsItch />)}
-        <SettingsRecompLauncher />
-        <SettingsRetroAchievements />
+        {loaded ? (
+          <>
+            {nativeCard("steam", "Steam", <SettingsSteam />)}
+            {nativeCard("epic", "Epic Games", <SettingsEpic />)}
+            {nativeCard(
+              "itch",
+              "itch.io",
+              <SettingsItch pluginActive={itchPluginActive} />
+            )}
+            <SettingsRecompLauncher />
+            <SettingsRetroAchievements />
+          </>
+        ) : (
+          <p>Loading integrations…</p>
+        )}
       </div>
 
       {providerCards.length > 0 && (
@@ -159,12 +169,10 @@ export function SettingsContextIntegrations() {
                   </Button>
                 }
               >
-                <div className="settings-integration-card__content-copy">
-                  <p>{providerDetail(provider)}</p>
-                  <small className="settings-integration-card__meta">
-                    {provider.pluginName} {provider.pluginVersion}
-                  </small>
-                </div>
+                <p>{providerDetail(provider)}</p>
+                <small className="settings-integration-card__meta">
+                  {provider.pluginName} {provider.pluginVersion}
+                </small>
               </SettingsIntegrationCard>
             ))}
           </div>

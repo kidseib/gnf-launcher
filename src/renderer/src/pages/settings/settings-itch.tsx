@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, TextField } from "@renderer/components";
-import { useInstalledPlugins, useLibrary } from "@renderer/hooks";
-import { ITCH_PLUGIN_ID } from "@shared";
+import { useLibrary } from "@renderer/hooks";
 import type { ItchImportProgress } from "@types";
 
 const describeProgress = (progress: ItchImportProgress): string => {
@@ -27,7 +26,9 @@ const describeError = (error: unknown) => {
   return message.replace(/^Error invoking remote method '[^']+': Error: /, "");
 };
 
-export function SettingsItch() {
+export function SettingsItch({
+  pluginActive,
+}: Readonly<{ pluginActive: boolean }>) {
   const { updateLibrary } = useLibrary();
   const [key, setKey] = useState("");
   const [remember, setRemember] = useState(true);
@@ -36,11 +37,6 @@ export function SettingsItch() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<ItchImportProgress | null>(null);
-  const { plugins } = useInstalledPlugins();
-  const pluginActive = plugins.some(
-    (plugin) => plugin.manifest.id === ITCH_PLUGIN_ID && plugin.enabled
-  );
-
   useEffect(() => {
     void window.electron
       .hasStoredItchApiKey()

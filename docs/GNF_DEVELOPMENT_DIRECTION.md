@@ -50,9 +50,12 @@ Done:
   providers without a native card are listed under _Plugin providers_, and
   uninstalling the plugin hands the store back to the upstream integration
   (`getShopIntegrationOwnership`).
-- Launch/install honours the same ownership: `openGame` reports
-  `plugin/provider-disabled` while the owning plugin is disabled instead of
-  silently taking the native path.
+- Launch/install honours the same ownership from the registry only: `openGame`
+  and the game-details Play/Install buttons report `plugin/provider-disabled`
+  while the owning plugin is disabled instead of silently taking the native
+  path, and the itch installer event refuses the same fallback. The hero shows
+  a plain “enable it under Settings → Plugins” message, not the Epic launch
+  error.
 
 Not done:
 

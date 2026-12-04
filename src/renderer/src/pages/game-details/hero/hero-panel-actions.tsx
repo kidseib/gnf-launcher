@@ -52,6 +52,14 @@ import {
   getOfficialStoreMembers,
 } from "@shared";
 
+const PROVIDER_DISABLED_MESSAGE =
+  "This store's provider plugin is disabled. Enable it under Settings → Plugins.";
+
+const isProviderDisabled = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).includes(
+    "plugin/provider-disabled"
+  );
+
 export function HeroPanelActions() {
   const [toggleLibraryGameDisabled, setToggleLibraryGameDisabled] =
     useState(false);
@@ -367,13 +375,22 @@ export function HeroPanelActions() {
         if (result.kind === "launch" || result.kind === "external") return;
         if (result.kind === "message") showErrorToast(result.message);
       } catch (error) {
-        // A disabled or otherwise unavailable provider must not strand a
-        // user who only wants to open the itch app's install flow.
-        await window.electron.openItchGame(game.objectId).catch(() => {
+        // A disabled owner stops the integration; do not fall through to the
+        // native installer the user just turned off.
+        if (isProviderDisabled(error)) {
+          showErrorToast(PROVIDER_DISABLED_MESSAGE);
+          return;
+        }
+
+        // A broken or otherwise unavailable provider must not strand a user
+        // who only wants to open the itch app's install flow.
+        await window.electron.openItchGame(game.objectId).catch((openError) => {
           showErrorToast(
-            error instanceof Error
-              ? error.message
-              : "Install the itch.io desktop app to open this game."
+            isProviderDisabled(openError)
+              ? PROVIDER_DISABLED_MESSAGE
+              : error instanceof Error
+                ? error.message
+                : "Install the itch.io desktop app to open this game."
           );
         });
       }
@@ -411,6 +428,10 @@ export function HeroPanelActions() {
       );
     } catch (error) {
       if (generation !== launchGeneration.current) return;
+      if (isProviderDisabled(error)) {
+        showErrorToast(PROVIDER_DISABLED_MESSAGE);
+        return;
+      }
       const code =
         member.shop === "epic" ? getEpicLaunchError(error) : undefined;
       if (code === "save-conflict") {

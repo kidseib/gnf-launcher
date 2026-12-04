@@ -1068,6 +1068,28 @@ export class PluginService {
    * but a user-installed provider of the same shop can be used when the
    * bundled one is disabled.
    */
+  /**
+   * Who owns a store, read from the plugin registry only. Launch/install runs
+   * on the game-open path, so it must not pay for every plugin's settings and
+   * background state just to learn whether the owner is disabled.
+   */
+  async getProviderShopOwnership(
+    shop: PluginProviderManifest["shop"]
+  ): Promise<"native" | "plugin" | "plugin-disabled"> {
+    await this.initialize();
+    const plugins = await this.store.list();
+    const owners = plugins.filter((plugin) =>
+      (plugin.manifest.providers ?? []).some(
+        (provider) => provider.shop === shop
+      )
+    );
+
+    if (owners.length === 0) return "native";
+    return owners.some((plugin) => plugin.enabled)
+      ? "plugin"
+      : "plugin-disabled";
+  }
+
   async findActiveProviderForShop(
     shop: PluginProviderManifest["shop"],
     action?: PluginProviderAction,
