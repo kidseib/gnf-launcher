@@ -9,6 +9,7 @@ import {
 } from "electron";
 import updater from "electron-updater";
 import i18n from "i18next";
+import os from "node:os";
 import path from "node:path";
 import url from "node:url";
 import { electronApp, optimizer } from "@electron-toolkit/utils";
@@ -36,6 +37,25 @@ import {
 import { isWaylandSession } from "./services/linux-game-capture-session";
 import { recompilationGameSessions } from "./services/game-running-state";
 import { refreshPortableShortcutLauncher } from "./helpers/shortcut-launch";
+import {
+  getAppUserModelId,
+  getHydraExecutablePath,
+} from "./helpers/hydra-executable-path";
+import {
+  findDeepLinkArgument,
+  resolveProtocolHandlerTarget,
+  stripArgumentQuotes,
+  type ProtocolHandlerResolution,
+} from "./helpers/protocol-registration";
+import {
+  isPortableBuild,
+  portableProfileImport,
+  profilePath,
+} from "./constants";
+import {
+  removeProfileRunningMarker,
+  writeProfileRunningMarker,
+} from "./profile-migration";
 import { lookupCachedPlatform } from "./events/library/get-library";
 import { migrateItchLibraryOnStartup } from "./services/itch";
 import { loadState } from "./main";
@@ -81,6 +101,13 @@ autoUpdater.logger = logger;
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) app.quit();
 
+if (gotTheLock) {
+  // A desktop instance leaves this marker in its profile, so the first portable
+  // launch can tell that copying the LevelDB right now would tear it.
+  writeProfileRunningMarker(profilePath);
+  app.on("will-quit", () => removeProfileRunningMarker(profilePath));
+}
+
 if (process.platform === "linux") {
   app.commandLine.appendSwitch("ozone-platform-hint", "auto");
   if (isWaylandSession()) {
@@ -113,19 +140,85 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-if (process.defaultApp) {
-  if (process.argv.length >= 2) {
+// A portable launch runs from an extracted copy in a random temporary
+// folder. Registering `process.execPath` persisted that folder as the deep
+// link handler, so `hydralauncher://` links (themes, sources, profiles,
+// Steam sign-in, game shortcuts) tried to launch a deleted executable after
+// the next Windows logon. Register the launcher the user actually runs.
+// `os.tmpdir()` follows %TEMP% on Windows, but the extraction can also
+// come from %TMP%/%TMPDIR%: check all of them, not just the first.
+const temporaryRoots = [
+  os.tmpdir(),
+  process.env.TEMP,
+  process.env.TMP,
+  process.env.TMPDIR,
+];
+
+const registerProtocolHandler = ():
+  | ProtocolHandlerResolution
+  | { target: null; reason: "system-registration" | "development" } => {
+  if (process.platform !== "win32") {
+    app.setAsDefaultProtocolClient(PROTOCOL);
+    return { target: null, reason: "system-registration" };
+  }
+
+  if (process.defaultApp && process.argv.length >= 2) {
     app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [
       path.resolve(process.argv[1]),
     ]);
+    return { target: null, reason: "development" };
   }
-} else {
-  app.setAsDefaultProtocolClient(PROTOCOL);
-}
+
+  const resolved = resolveProtocolHandlerTarget({
+    execPath: process.execPath,
+    stableExecutablePath: getHydraExecutablePath(),
+    temporaryRoots,
+  });
+
+  if (resolved.target) {
+    app.setAsDefaultProtocolClient(
+      PROTOCOL,
+      resolved.target.executablePath,
+      resolved.target.args ?? []
+    );
+  } else {
+    // A stale handler pointing into the temporary extraction is worse than no
+    // handler: it would launch a deleted executable after the next logon.
+    app.removeAsDefaultProtocolClient(PROTOCOL, process.execPath);
+  }
+
+  return resolved;
+};
+
+const protocolRegistration = registerProtocolHandler();
 
 const initializeApp = async () => {
   refreshPortableShortcutLauncher();
-  electronApp.setAppUserModelId(BRAND.appId);
+  // Portable builds have no installer shortcut: group by the portable exe so a
+  // pinned shortcut and the running window are the same taskbar entry.
+  electronApp.setAppUserModelId(
+    getAppUserModelId({
+      isPortable: isPortableBuild,
+      appId: BRAND.appId,
+      stableExecutablePath: isPortableBuild
+        ? getHydraExecutablePath()
+        : undefined,
+    })
+  );
+
+  logger.info("Deep link handler registration", {
+    protocol: PROTOCOL,
+    reason: protocolRegistration.reason,
+    executablePath: protocolRegistration.target?.executablePath,
+    temporaryRoots,
+  });
+
+  if (
+    portableProfileImport.status === "imported" ||
+    portableProfileImport.status === "pending"
+  ) {
+    logger.info("Portable profile migration", portableProfileImport);
+  }
 
   logger.info("Crash dumps directory", app.getPath("crashDumps"));
 
@@ -251,9 +344,7 @@ const initializeApp = async () => {
   if (language) i18n.changeLanguage(language);
 
   // Check if starting from a "run" deep link - don't show main window in that case
-  const deepLinkArg = process.argv.find((arg) =>
-    arg.startsWith("hydralauncher://")
-  );
+  const deepLinkArg = findDeepLinkArgument(process.argv);
   const forceBigPicture = process.argv.includes("--big-picture");
 
   await loadSocialWindowsBounds();
@@ -433,9 +524,7 @@ const handleDeepLinkPath = (uri?: string) => {
 };
 
 app.on("second-instance", (_event, commandLine) => {
-  const deepLink = commandLine.find((arg) =>
-    arg.startsWith("hydralauncher://")
-  );
+  const deepLink = findDeepLinkArgument(commandLine);
   const forceBigPicture = commandLine.includes("--big-picture");
 
   // Check if this is a "run" deep link - don't show main window in that case
@@ -457,7 +546,7 @@ app.on("second-instance", (_event, commandLine) => {
 });
 
 app.on("open-url", (_event, url) => {
-  handleDeepLinkPath(url);
+  handleDeepLinkPath(stripArgumentQuotes(url));
 });
 
 // Quit when all windows are closed, except on macOS. There, it's common

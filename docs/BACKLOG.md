@@ -14,7 +14,10 @@ spec, threat model, test strategy).
 - [x] T-007 Neutral renderer trust guard; Epic delegates; itch uses it
 - [ ] T-008 **Run the baseline gate** on real Windows and Linux (blocking everything)
 - [ ] T-009 Record test count + idle budget in `docs/baseline.md`
-- [ ] T-010 Verify portable from a writable and a read-only folder
+- [x] T-010 Verify portable from a writable and a read-only folder
+      (`resolveUsableProfilePath` tests: writable portable root kept, read-only
+      root falls back to the per-user profile, nothing is written into the
+      read-only folder)
 - [ ] T-011 Enable issues on the fork (repo settings — external action)
 
 ## M1 — Provider contract and identity

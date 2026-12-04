@@ -38,6 +38,16 @@ const seams = [
     description: "own update feed registration",
   },
   {
+    file: "src/main/helpers/protocol-registration.ts",
+    marker: "resolveProtocolHandlerTarget",
+    description: "stable deep link registration for portable builds",
+  },
+  {
+    file: "src/main/profile-migration.ts",
+    marker: "importProfileIntoPortableRoot",
+    description: "self-contained portable profile import",
+  },
+  {
     file: "src/main/services/update-manager.ts",
     marker: "decideUpdate",
     description: "fork update policy gate",

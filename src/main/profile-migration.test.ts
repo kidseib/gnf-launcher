@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   PROFILE_MARKER_FILE,
   ensureWritableDirectory,
+  resolveUsableProfilePath,
   getSkippedProfileEntries,
   hasHydraDatabase,
   markProfileAdopted,
@@ -156,4 +157,77 @@ test("documents which profile entries are never auto-copied", () => {
   const skipped = getSkippedProfileEntries();
   assert.ok(skipped.includes("Backups"));
   assert.ok(skipped.includes("Screenshots"));
+});
+
+const readOnlyOnPosix = process.platform !== "win32";
+const isRoot = process.getuid?.() === 0;
+
+test("keeps a writable portable folder as the profile", () => {
+  withTempDir((root) => {
+    const portable = path.join(root, "GNF-Portable-Data");
+
+    const result = resolveUsableProfilePath({
+      selection: { path: portable, source: "portable" },
+      appDataPath: path.join(root, "appdata"),
+      brandFolderName: "GNFLauncher",
+    });
+
+    assert.equal(result.path, portable);
+    assert.equal(result.fallbackReason, undefined);
+    assert.equal(fs.existsSync(portable), true);
+  });
+});
+
+test(
+  "falls back to the per-user profile when the portable folder is read-only",
+  { skip: !readOnlyOnPosix || isRoot },
+  () => {
+    withTempDir((root) => {
+      const portable = path.join(root, "GNF-Portable-Data");
+      const appData = path.join(root, "appdata");
+      fs.mkdirSync(portable, { recursive: true });
+      fs.chmodSync(portable, 0o500);
+
+      const result = resolveUsableProfilePath({
+        selection: { path: portable, source: "portable" },
+        appDataPath: appData,
+        brandFolderName: "GNFLauncher",
+      });
+
+      assert.equal(result.path, path.join(appData, "GNFLauncher"));
+      assert.ok(result.fallbackReason);
+      assert.equal(fs.existsSync(result.path), true);
+      assert.equal(fs.existsSync(path.join(portable, ".write-probe-1")), false);
+    });
+  }
+);
+
+test("defers to the per-user profile while a pending import waits", () => {
+  withTempDir((root) => {
+    const portable = path.join(root, "GNF-Portable-Data");
+    const appData = path.join(root, "appdata");
+
+    const result = resolveUsableProfilePath({
+      selection: { path: portable, source: "portable" },
+      appDataPath: appData,
+      brandFolderName: "GNFLauncher",
+      preferPerUser: true,
+    });
+
+    assert.equal(result.path, path.join(appData, "GNFLauncher"));
+    assert.equal(result.fallbackReason, "pending-import");
+    // The portable folder stays absent, so the next launch can still import.
+    assert.equal(fs.existsSync(portable), false);
+  });
+});
+
+test("reports no path when nothing is writable", () => {
+  withTempDir((root) => {
+    const result = resolveUsableProfilePath({
+      selection: { path: root, source: "explicit-override" },
+      brandFolderName: "GNFLauncher",
+    });
+
+    assert.equal(result.path, root);
+  });
 });

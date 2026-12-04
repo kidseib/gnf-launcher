@@ -85,7 +85,43 @@ advertising the GNF beta to existing users.
 ## Portable builds
 
 - Data lives in `GNF-Portable-Data` beside the executable (or AppImage). An
-  existing `Hydra-Portable-Data` is adopted in place.
+  existing `Hydra-Portable-Data` is adopted in place, so upgrading an earlier
+  portable build keeps its library.
+- **Self-contained mode is optional, not forced.** A portable folder is used
+  when one exists (or when the user creates it); a read-only folder (mounted
+  AppImage, `Program Files`, read-only USB) falls back to the per-user profile
+  and logs why. Administrator rights are never required.
+- **One-time import from the per-user profile.** On the first portable launch,
+  if `GNF-Portable-Data` does not exist yet and `%APPDATA%` holds a GNF (or
+  adopted legacy) profile, that profile is **copied** beside the executable:
+  library, settings, themes and playtime. Downloaded game files stay in the old
+  profile (they are large and re-downloadable). The original directory is
+  never moved or deleted, caches and logs are skipped, the copy is written to a
+  staging folder and renamed into place, and a failure leaves no partial
+  profile. A source profile with a `SingletonLock`, a live `.gnf-running.json`
+  marker or one written in the last five minutes belongs to a running instance,
+  so that launch **runs from the per-user profile** (`pending`) and retries
+  later instead of creating an empty portable folder that would block the import
+  forever. Downloaded files stay in the old profile; imported caches and logs
+  are skipped.
+  `GNF_PORTABLE_NO_IMPORT=1` keeps a portable install deliberately fresh.
+- **Deep links (`hydralauncher://`) point at the launcher, never at the
+  extraction.** The portable target runs from a random temporary folder
+  (`%TEMP%\<random>` or the local `TEMP` drive) that is removed after exit.
+  Registration uses `PORTABLE_EXECUTABLE_FILE` (`APPIMAGE`/snap on Linux), checks
+  every temporary root (`%TEMP%`, `%TMP%`, `%TMPDIR%`) and never registers a
+  temporary path; a stale temporary handler left by an earlier build is removed
+  instead of being kept. Development keeps registering Electron with the app
+  entry. The URL is unquoted before parsing, so a Windows cold
+  start and a link sent to an already running instance both work for themes,
+  download sources, profiles, game shortcuts and Steam sign-in callbacks.
+- **Shortcuts and taskbar icons.** Game, Start Menu and downloaded-game
+  shortcuts target the portable executable (never the temporary extraction), so
+  a pinned or shortcut-launched install starts the stable file and shows the GNF
+  icon instead of a missing temporary one. In portable mode the taskbar
+  identity is the portable executable path, so a pinned shortcut and the running
+  window share one entry; the icon comes from the executable (`build/icon.ico`
+  is verified in CI for both the portable and unpacked builds).
 - Updates are **not** self-installed: replace the file. The updater is disabled
   for portable/AppImage builds (`isPortableBuild`).
 - A portable profile inside a cloud-sync folder (OneDrive/Dropbox/Drive) is a

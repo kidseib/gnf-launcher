@@ -43,7 +43,10 @@ import { listArchiveFiles } from "./archive-entry";
 import { GameExecutables } from "./game-executables";
 import { logger } from "./logger";
 import { platformToRetroArchPlatform, platformToSystem } from "@main/helpers";
-import { getWindowsVbsPath } from "@main/helpers/shortcut-launch";
+import {
+  getHydraExecutablePath,
+  getWindowsVbsPath,
+} from "@main/helpers/shortcut-launch";
 import { deleteArchiveFile } from "@main/events/library/delete-archive";
 import { publishExtractionCompleteNotification } from "./notifications";
 import { SystemPath } from "./system-path";
@@ -1208,13 +1211,17 @@ export class GameFilesManager {
 
     const windowVbsPath = getWindowsVbsPath();
 
+    // A portable build runs from a temporary extraction. A shortcut that
+    // pointed there would break (and lose its icon) after the next logon.
+    const executablePath = getHydraExecutablePath();
+
     const nativeShortcutCreated = createDesktopShortcut({
       windows: {
-        filePath: process.execPath,
+        filePath: executablePath,
         arguments: deepLink,
         name: shortcutName,
         outputPath,
-        icon: iconPath ?? process.execPath,
+        icon: iconPath ?? executablePath,
         VBScriptPath: windowVbsPath,
       },
     });
@@ -1223,10 +1230,12 @@ export class GameFilesManager {
       return true;
     }
 
+    // The portable executable carries the GNF icon; a temporary extraction
+    // would leave the .url shortcut without one after the next logon.
     return this.createUrlShortcut(
       urlPath,
       deepLink,
-      iconPath ?? process.execPath
+      iconPath ?? getHydraExecutablePath()
     );
   }
 
@@ -1293,7 +1302,7 @@ export class GameFilesManager {
         const windowVbsPath = getWindowsVbsPath();
 
         const options = {
-          filePath: process.execPath,
+          filePath: getHydraExecutablePath(),
           arguments: shortcutArguments,
           name: shortcutName,
           outputPath: SystemPath.getPath("desktop"),

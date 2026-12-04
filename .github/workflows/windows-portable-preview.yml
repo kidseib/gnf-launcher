@@ -57,6 +57,34 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant()
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
 
+      - name: Verify portable deep-link registration
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem dist/*-portable.exe -File)[0].FullName
+          $key = "HKCU:\Software\Classes\hydralauncher\shell\open\command"
+          New-Item -Path $key -Force | Out-Null
+          $staleExe = Join-Path $env:TEMP "gnf-stale\GNF Launcher.exe"
+          Set-Item -Path $key -Value ('"' + $staleExe + '" "%1"')
+          $app = Start-Process -FilePath $exe -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(120)
+            $command = $null
+            while ((Get-Date) -lt $deadline) {
+              $command = (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).'(default)'
+              if ($command -and $command -notlike "*\Temp\*" -and $command -like "*$exe*") { break }
+              Start-Sleep -Seconds 3
+            }
+            if (-not $command) { throw "No deep link handler was registered" }
+            if ($command -like "*\Temp\*") { throw "A temporary extraction was registered: $command" }
+            if ($command -notlike "*$exe*") { throw "The portable launcher was not registered: $command" }
+            Write-Host "Portable deep link handler: $command"
+          } finally {
+            taskkill /PID $app.Id /T /F 2>$null
+            Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
+              try { if ($_.Path -like "$env:TEMP\*") { Stop-Process -Id $_.Id -Force } } catch {}
+            }
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: hydra-windows-x64-portable
@@ -86,4 +114,4 @@ jobs:
           gh release create "$RELEASE_TAG" ./*-portable.exe SHA256SUMS.txt \
             --verify-tag --prerelease --latest=false \
             --title "Hydra More Integrations — Windows portable preview" \
-            --notes "Windows x64 portable preview with itch.io library import. Run the executable from a writable directory. The profile and default downloads live in Hydra-Portable-Data beside it. Live account testing is pending."
+            --notes "Windows x64 portable preview with itch.io library import. GNF-Portable-Data lives beside the executable; a read-only folder falls back to the per-user profile. Deep links registered by an earlier portable launch are repaired on the next launch. Live account testing is pending."

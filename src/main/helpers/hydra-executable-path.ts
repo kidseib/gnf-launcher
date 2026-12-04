@@ -18,3 +18,19 @@ export const getHydraExecutablePath = () =>
   process.env.PORTABLE_EXECUTABLE_FILE ||
   getSnapExecutablePath() ||
   process.execPath;
+
+/**
+ * A shortcut created beside a portable exe has no explicit AppUserModelID, so
+ * Windows groups it by its target path. Using that same path as the running
+ * window's identity keeps a pinned portable launcher to one taskbar entry
+ * instead of a second one next to the running window.
+ */
+export const getAppUserModelId = ({
+  isPortable,
+  appId,
+  stableExecutablePath,
+}: {
+  isPortable: boolean;
+  appId: string;
+  stableExecutablePath?: string;
+}) => (isPortable && stableExecutablePath ? stableExecutablePath : appId);

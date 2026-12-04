@@ -5,7 +5,9 @@ import { SystemPath } from "./services/system-path";
 import { BRAND } from "./branding";
 import {
   ensureWritableDirectory,
+  importProfileIntoPortableRoot,
   markProfileAdopted,
+  resolveUsableProfilePath,
   selectProfileRoot,
 } from "./profile-migration";
 import { SERVICE_CONFIG } from "./services/service-config";
@@ -54,6 +56,23 @@ const developmentUserDataPath = !app.isPackaged
   ? import.meta.env.MAIN_VITE_USER_DATA_PATH
   : undefined;
 
+/**
+ * Optional self-contained portable mode. A portable build beside an existing
+ * per-user profile imports that profile once, next to the executable, so the
+ * library, settings, themes and playtime survive the switch. The import is
+ * a copy (the per-user profile is never moved or deleted), it refuses a
+ * profile that looks like it is still in use, and `GNF_PORTABLE_NO_IMPORT=1`
+ * keeps a portable install completely fresh on purpose.
+ */
+const portableProfileImport = importProfileIntoPortableRoot({
+  portableRoot: portableRootCandidate,
+  appDataPath: getAppDataPath(),
+  folderNames: [BRAND.userDataFolderName, ...BRAND.legacyUserDataFolderNames],
+  disabled: process.env.GNF_PORTABLE_NO_IMPORT === "1",
+});
+
+export { portableProfileImport };
+
 const profileSelection = selectProfileRoot({
   appDataPath: getAppDataPath(),
   portableRoot: portableRootCandidate,
@@ -68,30 +87,26 @@ const profileSelection = selectProfileRoot({
     "separate",
 });
 
-const resolveUsableProfilePath = (): string | undefined => {
-  if (!profileSelection.path) return undefined;
+// A read-only location (mounted AppImage, Program Files, read-only USB) must
+// degrade to a per-user profile instead of throwing before any window exists.
+// While an existing per-user profile still has to be imported, this session
+// runs from it and the portable folder is not created yet, so the import is
+// retried on a later launch instead of permanently blocking itself.
+const usableProfile = resolveUsableProfilePath({
+  selection: profileSelection,
+  appDataPath: getAppDataPath(),
+  brandFolderName: BRAND.userDataFolderName,
+  preferPerUser: portableProfileImport.status === "pending",
+});
 
-  const writable = ensureWritableDirectory(profileSelection.path);
-  if (writable.ok) return writable.path;
-
-  // A read-only location (mounted AppImage, Program Files, read-only USB)
-  // must degrade to a per-user profile instead of throwing before any window
-  // exists — that used to kill the app with no UI at all.
-  const appDataPath = getAppDataPath();
-  if (!appDataPath) return undefined;
-
-  const fallbackPath = path.join(appDataPath, BRAND.userDataFolderName);
-  const fallback = ensureWritableDirectory(fallbackPath);
-
+if (usableProfile.fallbackReason) {
   // eslint-disable-next-line no-console
   console.error(
-    `[profile] ${profileSelection.path} is not writable (${writable.error}); using ${fallbackPath}`
+    `[profile] ${profileSelection.path} not used (${usableProfile.fallbackReason}); using ${usableProfile.path ?? "the default profile"}`
   );
+}
 
-  return fallback.ok ? fallback.path : undefined;
-};
-
-const userDataPath = resolveUsableProfilePath();
+const userDataPath = usableProfile.path;
 
 /** Data directory beside the executable, only when it is actually in use. */
 export const portableRoot =

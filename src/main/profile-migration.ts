@@ -30,6 +30,8 @@ const SKIPPED_PROFILE_ENTRIES = new Set([
   "Code Cache",
   "DawnGraphiteCache",
   "DawnWebGPUCache",
+  "Downloads",
+  "downloads",
 ]);
 
 export type ProfileSource =
@@ -222,3 +224,298 @@ export const markProfileAdopted = (
 export const getSkippedProfileEntries = (): string[] => [
   ...SKIPPED_PROFILE_ENTRIES,
 ];
+
+export interface UsableProfileResult {
+  path?: string;
+  /** Why the selected folder was replaced (read-only volume, permissions). */
+  fallbackReason?: string;
+}
+
+/**
+ * Proves the profile folder is writable before the app writes anything.
+ * A read-only location (mounted AppImage, Program Files, read-only USB) falls
+ * back to the per-user folder instead of crashing before a window exists, and
+ * never requires administrator rights.
+ */
+export const resolveUsableProfilePath = ({
+  selection,
+  appDataPath,
+  brandFolderName,
+  preferPerUser = false,
+}: {
+  selection: ProfileSelection;
+  appDataPath?: string;
+  brandFolderName: string;
+  /**
+   * Set while an existing per-user profile still has to be imported: this
+   * session runs from the per-user profile, and the portable folder is not
+   * created yet, so the next launch can still import into it.
+   */
+  preferPerUser?: boolean;
+}): UsableProfileResult => {
+  if (!preferPerUser && selection.path) {
+    const writable = ensureWritableDirectory(selection.path);
+    if (writable.ok) return { path: writable.path };
+    if (!appDataPath) return { fallbackReason: writable.error };
+  }
+
+  if (!appDataPath) return {};
+
+  const fallback = ensureWritableDirectory(
+    path.join(appDataPath, brandFolderName)
+  );
+
+  return fallback.ok
+    ? {
+        path: fallback.path,
+        fallbackReason: preferPerUser ? "pending-import" : "read-only",
+      }
+    : { fallbackReason: "read-only" };
+};
+
+/** A profile written within this window may belong to a running instance. */
+const ACTIVE_PROFILE_WINDOW_MS = 5 * 60_000;
+
+export type PortableProfileImportStatus =
+  | "imported"
+  | "skipped"
+  /** Retry next launch instead of creating an empty portable profile. */
+  | "pending"
+  | "not-portable";
+
+export interface PortableProfileImportResult {
+  status: PortableProfileImportStatus;
+  target?: string;
+  source?: string;
+  reason?: string;
+}
+
+export const PROFILE_RUNNING_MARKER_FILE = ".gnf-running.json";
+
+interface ProfileRunningMarker {
+  pid: number;
+  startedAt: string;
+}
+
+/** A marker older than this is stale even if its pid was reused. */
+const RUNNING_MARKER_MAX_AGE_MS = 8 * 60 * 60_000;
+
+const isProcessAlive = (pid: number): boolean => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // Another user's process exists but cannot be signalled (Windows EPERM).
+    return (error as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+};
+
+/** Marks a profile as in use, so a portable first launch can detect it. */
+export const writeProfileRunningMarker = (directory?: string) => {
+  if (!directory) return;
+
+  const marker: ProfileRunningMarker = {
+    pid: process.pid,
+    startedAt: new Date().toISOString(),
+  };
+
+  try {
+    fs.writeFileSync(
+      path.join(directory, PROFILE_RUNNING_MARKER_FILE),
+      `${JSON.stringify(marker)}\n`,
+      { encoding: "utf8", mode: 0o600 }
+    );
+  } catch {
+    // A read-only profile still starts; only the portable import check is lost.
+  }
+};
+
+export const removeProfileRunningMarker = (directory?: string) => {
+  if (!directory) return;
+
+  try {
+    fs.rmSync(path.join(directory, PROFILE_RUNNING_MARKER_FILE), {
+      force: true,
+    });
+  } catch {
+    // The marker of a crashed instance is ignored by its pid check anyway.
+  }
+};
+
+export const isProfileInUse = (directory: string): boolean => {
+  try {
+    const parsed = JSON.parse(
+      fs.readFileSync(path.join(directory, PROFILE_RUNNING_MARKER_FILE), "utf8")
+    ) as Partial<ProfileRunningMarker>;
+
+    if (typeof parsed?.pid !== "number") return false;
+
+    const startedAt = Date.parse(parsed.startedAt ?? "");
+    if (
+      Number.isFinite(startedAt) &&
+      Date.now() - startedAt > RUNNING_MARKER_MAX_AGE_MS
+    ) {
+      return false;
+    }
+
+    return isProcessAlive(parsed.pid);
+  } catch {
+    return false;
+  }
+};
+
+const hasSingletonLock = (directory: string): boolean => {
+  try {
+    return fs.existsSync(path.join(directory, "SingletonLock"));
+  } catch {
+    return false;
+  }
+};
+
+const latestProfileChange = (directory: string): number => {
+  const databasePath = path.join(directory, "hydra-db");
+  let latest = 0;
+
+  try {
+    latest = fs.statSync(databasePath).mtimeMs;
+    for (const entry of fs.readdirSync(databasePath)) {
+      try {
+        latest = Math.max(
+          latest,
+          fs.statSync(path.join(databasePath, entry)).mtimeMs
+        );
+      } catch {
+        // A file that disappears while scanning is not an error here.
+      }
+    }
+  } catch {
+    return 0;
+  }
+
+  return latest;
+};
+
+const copyProfileEntries = (source: string, target: string) => {
+  fs.cpSync(source, target, {
+    recursive: true,
+    preserveTimestamps: true,
+    force: false,
+    errorOnExist: true,
+    // Caches and logs are not user data and can be several hundred MiB.
+    filter: (sourcePath) => {
+      const relative = path.relative(source, sourcePath);
+      if (!relative) return true;
+
+      return !SKIPPED_PROFILE_ENTRIES.has(relative.split(path.sep)[0]);
+    },
+  });
+};
+
+/**
+ * Optional self-contained portable mode: the first launch of a portable build
+ * beside an existing per-user profile imports that profile next to the
+ * executable, so settings, library, themes and playtime are kept
+ * (downloaded files stay in the old folder: they are large and can be
+ * downloaded again).
+ *
+ * The import is a copy, never a move: the original directory is left exactly
+ * as it was. It only runs when the portable folder does not exist yet and no
+ * other file claims it, the source profile is not locked (a running instance
+ * holds `SingletonLock`) and was last written more than five minutes ago (a
+ * fresh profile can belong to a running instance, and copying a live LevelDB
+ * can tear it). Otherwise the result is `pending` and the session runs from
+ * the per-user profile, so the next launch retries instead of creating an
+ * empty portable folder that would block the import forever. The copy is
+ * written to a staging folder and renamed into place, so a failure leaves no
+ * half-imported profile.
+ */
+export const importProfileIntoPortableRoot = ({
+  portableRoot,
+  appDataPath,
+  folderNames,
+  now = Date.now(),
+  activeWindowMs = ACTIVE_PROFILE_WINDOW_MS,
+  copy = copyProfileEntries,
+  disabled = false,
+}: {
+  portableRoot?: string;
+  appDataPath?: string;
+  folderNames: readonly string[];
+  now?: number;
+  activeWindowMs?: number;
+  copy?: (source: string, target: string) => void;
+  disabled?: boolean;
+}): PortableProfileImportResult => {
+  if (!portableRoot) return { status: "not-portable" };
+  if (disabled) {
+    return { status: "skipped", target: portableRoot, reason: "disabled" };
+  }
+
+  if (fs.existsSync(portableRoot)) {
+    return {
+      status: "skipped",
+      target: portableRoot,
+      reason: hasHydraDatabase(portableRoot)
+        ? "portable-profile-exists"
+        : "portable-folder-not-empty",
+    };
+  }
+
+  if (!appDataPath) {
+    return { status: "skipped", target: portableRoot, reason: "no-app-data" };
+  }
+
+  const source = folderNames
+    .map((folderName) => path.join(appDataPath, folderName))
+    .find((candidate) => hasHydraDatabase(candidate));
+
+  if (!source) {
+    return {
+      status: "skipped",
+      target: portableRoot,
+      reason: "no-existing-profile",
+    };
+  }
+
+  const latestChange = latestProfileChange(source);
+  if (
+    hasSingletonLock(source) ||
+    isProfileInUse(source) ||
+    (latestChange > 0 && now - latestChange < activeWindowMs)
+  ) {
+    return {
+      status: "pending",
+      target: portableRoot,
+      source,
+      reason: "profile-looks-active",
+    };
+  }
+
+  const staging = `${portableRoot}.import-${process.pid}`;
+
+  try {
+    fs.rmSync(staging, { recursive: true, force: true });
+    copy(source, staging);
+
+    if (!hasHydraDatabase(staging)) {
+      throw new Error("portable-import-incomplete");
+    }
+
+    fs.renameSync(staging, portableRoot);
+
+    return { status: "imported", source, target: portableRoot };
+  } catch (error) {
+    fs.rmSync(staging, { recursive: true, force: true });
+
+    // No partial profile was written, so retry next launch from the per-user
+    // profile instead of creating an empty portable folder now.
+    return {
+      status: "pending",
+      target: portableRoot,
+      source,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+};
