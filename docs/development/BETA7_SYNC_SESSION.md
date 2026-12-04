@@ -82,3 +82,18 @@ sandbox deletion cannot lose unpublished work.
   plugin values. The UI toggle and the save hook can no longer disagree.
 - Tests: 88 pass across plugin, save-sync and shared-plugin suites, including
   a reload test for preserved provider settings.
+
+### Checkpoint 6 — conflict guard, safety pruning, real lifecycle test
+
+- Overview now reports `localChangedSinceBackup`, computed from the snapshot
+  manifest, so a provider can detect local progress that is not in a snapshot.
+- The sync provider refuses automatic pulls when local saves changed, even
+  under `conflictPolicy: "pull"`; `keep-local` first writes a safety copy.
+- Snapshot pruning skips `safety: true` copies, so restore recovery points are
+  never deleted automatically.
+- Added a signed-package lifecycle test: install → schema → per-game settings
+  → disable → enable → uninstall, asserting settings are preserved.
+- Manifest was validated with the launcher's SDK 4 parser (`sdkVersion: 4`,
+  `saveProvider`, `perGameSettings` all accepted).
+- Verification: full suite **3162 tests / 3140 pass / 0 fail / 22 skipped**;
+  extensions **20/20**; node and web typecheck clean; Prettier clean.

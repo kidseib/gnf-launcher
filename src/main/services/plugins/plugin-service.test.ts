@@ -60,6 +60,14 @@ interface PluginServiceLike {
   ): Promise<InstalledPlugin>;
   setAllowUnsigned(value: boolean): Promise<void>;
   setEnabled(pluginId: string, enabled: boolean): Promise<void>;
+  getActiveSaveProviderSchema(): Promise<
+    { key: string; type: string }[] | undefined
+  >;
+  setGameSaveSettings(
+    shop: string,
+    objectId: string,
+    settings: Record<string, string | boolean>
+  ): Promise<Record<string, string | boolean>>;
   getManagedIntegration(pluginId: string, providerId: string): Promise<string>;
   listTrustedPluginKeys(): Promise<string[]>;
   addTrustedPluginKey(keyId: string, publicKey: string): Promise<string[]>;
@@ -201,7 +209,10 @@ const loadPluginService = (): new (
     },
     "@main/services/free-save-sync": {
       FreeSaveSync: {
-        getRuntimeState: async () => ({ mode: "legacy", providerActive: false }),
+        getRuntimeState: async () => ({
+          mode: "legacy",
+          providerActive: false,
+        }),
         getOverview: async () => ({ backups: [], newerBackup: null }),
         createBackup: async () => ({}),
         restoreBackup: async () => ({}),
@@ -222,12 +233,17 @@ const loadPluginService = (): new (
         setRuntimeActive: () => undefined,
         activatePlugin: async () => ({}),
         deactivatePlugin: async () => ({}),
+        getProviderSettings: async () => ({}),
+        setProviderSettings: async (value: unknown) => {
+          saveSyncConfigCalls.providerSettings.push(value);
+        },
       }),
     },
     "../../../shared/plugins/itch.js": { ITCH_PLUGIN_ID },
     "../../../shared/plugins/recomplauncher.js": { RECOMP_PLUGIN_ID },
     "../../../shared/plugins/settings.js": {
-      normalizePluginSettings: (definitions: unknown) => definitions,
+      normalizePluginSettings: (definitions: unknown, values?: unknown) =>
+        values ?? definitions,
       resolvePluginSettings: () => ({}),
     },
     "../../../shared/plugins/manifest.js": {
@@ -317,6 +333,67 @@ const loadPluginService = (): new (
   return exports.PluginService as new (
     options: PluginServiceOptionsLike
   ) => PluginServiceLike;
+};
+
+const saveSyncConfigCalls: { providerSettings: unknown[] } = {
+  providerSettings: [],
+};
+
+const createSaveProviderArchive = async (
+  root: string,
+  version: string,
+  privateKey: ReturnType<typeof generateKeyPairSync>["privateKey"]
+) => {
+  const directory = await fsp.mkdtemp(path.join(root, "sync-package-"));
+  await fsp.writeFile(
+    path.join(directory, "manifest.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      id: "gg.gamesnotfound.sync",
+      name: "GNF Sync",
+      version,
+      sdkVersion: 4,
+      entry: "index.js",
+      permissions: ["saves:manage", "saves:hooks", "ui:settings-panel"],
+      saveProvider: {
+        id: "gg.gamesnotfound.sync.provider",
+        name: "GNF Sync",
+        backend: "folder",
+        hooks: ["pre-launch-pull", "post-exit-backup"],
+        perGameSettings: [
+          { key: "enabled", label: "Sync", type: "boolean", default: false },
+          {
+            key: "conflictPolicy",
+            label: "Conflict",
+            type: "select",
+            default: "ask",
+            options: [
+              { value: "ask", label: "Ask" },
+              { value: "pull", label: "Pull" },
+            ],
+          },
+        ],
+      },
+    })
+  );
+  await fsp.writeFile(path.join(directory, "index.js"), "module.exports = {};");
+  const digest = await computePluginDigest(directory);
+  await fsp.writeFile(
+    path.join(directory, "signature.json"),
+    JSON.stringify({
+      algorithm: "ed25519",
+      keyId: "repository-test",
+      signature: sign(null, Buffer.from(digest, "hex"), privateKey).toString(
+        "base64"
+      ),
+    })
+  );
+  const archive = path.join(root, `sync-${version}.hydraplugin`);
+  execFileSync(sevenZipBinary, ["a", "-tzip", "-mx=0", archive, "."], {
+    cwd: directory,
+    stdio: "ignore",
+  });
+  return archive;
 };
 
 const createPackage = async (root: string, version: string) => {
@@ -733,6 +810,57 @@ test("installs from a real HTTP repository with approval, update rollback and cl
     assert.equal((await repositories.listRepositories()).length, 0);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("installs, enables, disables and uninstalls a save provider", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-save-plugin-"));
+  const storeDirectory = path.join(root, "plugins");
+  try {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    await fsp.mkdir(storeDirectory, { recursive: true });
+    const store = new PluginStore(storeDirectory, writeRegistry);
+    const PluginService = loadPluginService();
+    const service = new PluginService({
+      baseDirectory: storeDirectory,
+      hostPath: "unused",
+      store,
+    });
+    await service.setAllowUnsigned(true);
+    await service.addTrustedPluginKey(
+      "repository-test",
+      publicKey.export({ type: "spki", format: "pem" }).toString()
+    );
+    saveSyncConfigCalls.providerSettings.length = 0;
+
+    const archive = await createSaveProviderArchive(root, "1.0.0", privateKey);
+    const installed = await service.installFromPath(archive, {
+      requireVerified: true,
+    });
+    assert.equal(installed.manifest.saveProvider?.backend, "folder");
+
+    const schema = await service.getActiveSaveProviderSchema();
+    assert.deepEqual(
+      schema?.map((definition) => definition.key),
+      ["enabled", "conflictPolicy"]
+    );
+    const saved = await service.setGameSaveSettings("steam", "123", {
+      enabled: true,
+      conflictPolicy: "pull",
+    });
+    assert.deepEqual(saved, { enabled: true, conflictPolicy: "pull" });
+
+    await service.setEnabled("gg.gamesnotfound.sync", false);
+    assert.equal(await service.getActiveSaveProviderSchema(), undefined);
+
+    await service.setEnabled("gg.gamesnotfound.sync", true);
+    assert.ok(await service.getActiveSaveProviderSchema());
+
+    await service.uninstall("gg.gamesnotfound.sync");
+    assert.equal(saveSyncConfigCalls.providerSettings.length, 1);
+    assert.deepEqual(await service.list(), []);
+  } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }
 });
