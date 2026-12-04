@@ -95,9 +95,9 @@ install a signed package.
   `install`, `update` and `uninstall`. SDK 1 providers cannot declare
   actions.
 - `jobs` opts an install, update or uninstall action into a persistent
-  installation job. Every job action must also appear in `actions`. Without
-  `jobs`, the action runs as a short declarative call exactly as in SDK 2; an
-  external result still opens the store's own installer.
+  installation job. Every job action must also appear in `actions`, and `jobs`
+  requires SDK 3. Without `jobs`, the action runs as a short declarative call
+  exactly as in SDK 2; an external result still opens the store's own installer.
 - `supportsPause` allows pause/resume for install and update jobs. It has no
   effect on actions that are not jobs.
 - `refreshIntervalMinutes` is optional, between 15 minutes and 7 days, and
@@ -236,12 +236,13 @@ async install(context) {
 
 Jobs persist across restarts. A job that was running or paused when the
 launcher stopped is shown as `interrupted` with its real destination and byte
-progress, and is never silently resumed. Disabling, updating, rolling back or
+progress, and is never silently resumed; Downloads offers Retry, which starts
+the same action again in that destination. Disabling, updating, rolling back or
 uninstalling the plugin interrupts its jobs the same way. Cancellation is
 cooperative: Hydra marks the job `cancelling`, and the provider must return
 `{ kind: "cancelled" }`; a provider that does not answer within 30 seconds is
 stopped. Jobs appear in Downloads with pause/resume when enabled by the
-manifest, destination, progress, speed, ETA and cancel.
+manifest, destination, progress, speed, ETA, cancel, Retry and Dismiss.
 
 `hydra.integrations.itch.library()` is available to a provider that declares
 `integration:itch`; it returns the host's itch library snapshot for a plugin that

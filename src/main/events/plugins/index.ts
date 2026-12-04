@@ -399,6 +399,14 @@ const cancelPluginProviderJob = (
   return pluginService.cancelProviderJob(jobId);
 };
 
+const retryPluginProviderJob = (
+  event: Electron.IpcMainInvokeEvent,
+  jobId: string
+) => {
+  assertPluginRequest(event);
+  return pluginService.retryProviderJob(jobId);
+};
+
 const dismissPluginProviderJob = async (
   event: Electron.IpcMainInvokeEvent,
   jobId: string
@@ -443,6 +451,9 @@ registerEvent("pausePluginProviderJob", pausePluginProviderJob, {
   jsonSafeResult: true,
 });
 registerEvent("dismissPluginProviderJob", dismissPluginProviderJob, {
+  jsonSafeResult: true,
+});
+registerEvent("retryPluginProviderJob", retryPluginProviderJob, {
   jsonSafeResult: true,
 });
 registerEvent("resumePluginProviderJob", resumePluginProviderJob, {

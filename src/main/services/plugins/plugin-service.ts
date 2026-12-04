@@ -1070,21 +1070,47 @@ export class PluginService {
         if (provider.shop !== shop) continue;
         const prefix = providerLibraryPrefix(plugin.manifest, provider);
         if (!objectId.startsWith(prefix)) continue;
-        if (
-          !provider.jobs?.includes("install") &&
-          !provider.jobs?.includes("update")
-        ) {
-          continue;
-        }
+        if (!provider.actions?.length) continue;
         return {
           pluginId: plugin.manifest.id,
           providerId: provider.id,
-          actions: [...(provider.actions ?? [])],
+          actions: [...provider.actions],
+          jobs: [...(provider.jobs ?? [])],
           supportsPause: provider.supportsPause === true,
         };
       }
     }
     return null;
+  }
+
+  async retryProviderJob(jobId: string): Promise<PluginProviderActionResult> {
+    const job = await this.providerJobs.get(jobId);
+    if (!job || job.status !== "interrupted") {
+      throw new Error("plugin/provider-job-not-interrupted");
+    }
+    if (!job.canPause && job.action === "uninstall") {
+      throw new Error("plugin/provider-job-not-retryable");
+    }
+    const target = await this.findProviderForGame(job.shop, job.objectId);
+    if (
+      !target ||
+      target.pluginId !== job.pluginId ||
+      target.providerId !== job.providerId ||
+      !target.jobs.includes(job.action)
+    ) {
+      throw new Error("plugin/provider-job-target-unavailable");
+    }
+    const result = await this.runProviderAction(
+      job.pluginId,
+      job.providerId,
+      job.action,
+      job.objectId,
+      { destination: job.destination }
+    );
+    if (result.kind === "installed" || result.kind === "uninstalled") {
+      await this.providerJobs.dismiss(job.id);
+    }
+    return result;
   }
 
   async cancelProviderJob(jobId: string): Promise<PluginProviderJob> {

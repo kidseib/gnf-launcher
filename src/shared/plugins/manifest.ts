@@ -173,7 +173,8 @@ const validateSetting = (value: unknown): PluginSettingDefinition => {
 
 const validateProvider = (
   value: unknown,
-  pluginId: string
+  pluginId: string,
+  sdkVersion: number
 ): PluginProviderManifest => {
   if (!isRecord(value)) throw new Error("plugin/manifest-invalid:providers");
   if (typeof value.id !== "string" || !PLUGIN_ID_PATTERN.test(value.id)) {
@@ -261,6 +262,9 @@ const validateProvider = (
 
   let jobs: PluginProviderJobAction[] | undefined;
   if (value.jobs !== undefined) {
+    if (sdkVersion < 3) {
+      throw new Error("plugin/manifest-invalid:provider-jobs-sdk");
+    }
     if (!Array.isArray(value.jobs) || value.jobs.length === 0) {
       throw new Error("plugin/manifest-invalid:provider-jobs");
     }
@@ -377,7 +381,11 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
 
   const providers = Array.isArray(value.providers)
     ? value.providers.map((provider) =>
-        validateProvider(provider, value.id as string)
+        validateProvider(
+          provider,
+          value.id as string,
+          value.sdkVersion as number
+        )
       )
     : [];
   if (

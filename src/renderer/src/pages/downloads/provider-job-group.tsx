@@ -1,5 +1,4 @@
 import {
-  CheckCircleIcon,
   ClockIcon,
   DownloadIcon,
   PauseIcon,
@@ -73,7 +72,7 @@ export function ProviderJobGroup({
   onDismiss: (jobId: string) => void;
 }>) {
   const { t } = useTranslation("downloads");
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const visible = useMemo(
     () =>
       jobs.filter(
@@ -85,10 +84,17 @@ export function ProviderJobGroup({
     [jobs]
   );
 
-  const act = useCallback((promise: Promise<unknown>) => {
-    setActionError(null);
+  const act = useCallback((jobId: string, promise: Promise<unknown>) => {
+    setActionErrors((previous) => {
+      const next = { ...previous };
+      delete next[jobId];
+      return next;
+    });
     void promise.catch((error: unknown) =>
-      setActionError(error instanceof Error ? error.message : String(error))
+      setActionErrors((previous) => ({
+        ...previous,
+        [jobId]: error instanceof Error ? error.message : String(error),
+      }))
     );
   }, []);
 
@@ -100,11 +106,6 @@ export function ProviderJobGroup({
         <h2>{t("provider_jobs_title")}</h2>
         <span className="provider-job-group__count">{visible.length}</span>
       </header>
-      {actionError && (
-        <p className="provider-job-group__error" role="alert">
-          {actionError}
-        </p>
-      )}
       <div className="provider-job-group__list">
         {visible.map((job) => {
           const active = ACTIVE.has(job.status);
@@ -132,8 +133,6 @@ export function ProviderJobGroup({
                   <XCircleIcon size={20} />
                 ) : job.status === "running" ? (
                   <DownloadIcon size={20} />
-                ) : job.status === "completed" ? (
-                  <CheckCircleIcon size={20} />
                 ) : isPaused ? (
                   <PauseIcon size={20} />
                 ) : (
@@ -196,6 +195,7 @@ export function ProviderJobGroup({
                     className="provider-job-group__button"
                     onClick={() =>
                       act(
+                        job.id,
                         isPaused
                           ? window.electron.resumePluginProviderJob(job.id)
                           : window.electron.pausePluginProviderJob(job.id)
@@ -215,11 +215,28 @@ export function ProviderJobGroup({
                     theme="outline"
                     className="provider-job-group__button"
                     onClick={() =>
-                      act(window.electron.cancelPluginProviderJob(job.id))
+                      act(
+                        job.id,
+                        window.electron.cancelPluginProviderJob(job.id)
+                      )
                     }
                   >
                     <XCircleIcon size={14} />
                     {t("cancel")}
+                  </Button>
+                )}
+                {job.status === "interrupted" && (
+                  <Button
+                    theme="outline"
+                    className="provider-job-group__button"
+                    onClick={() =>
+                      act(
+                        job.id,
+                        window.electron.retryPluginProviderJob(job.id)
+                      )
+                    }
+                  >
+                    {t("provider_job_retry")}
                   </Button>
                 )}
                 {job.status === "failed" || job.status === "interrupted" ? (
@@ -231,6 +248,11 @@ export function ProviderJobGroup({
                     {t("provider_job_dismiss")}
                   </Button>
                 ) : null}
+                {actionErrors[job.id] && (
+                  <p className="provider-job-group__error" role="alert">
+                    {actionErrors[job.id]}
+                  </p>
+                )}
                 {isCancelling && (
                   <span className="provider-job-group__waiting">
                     <ClockIcon size={14} />

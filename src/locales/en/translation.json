@@ -1247,6 +1247,7 @@
     "provider_job_eta": "{{time}} left",
     "provider_job_files": "{{count}} files",
     "provider_job_dismiss": "Dismiss",
+    "provider_job_retry": "Retry",
     "provider_job_waiting_provider": "Waiting for provider",
     "queued": "Queued",
     "generated_zip_pause_title": "Pause generated ZIP download?",

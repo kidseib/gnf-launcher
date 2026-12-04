@@ -128,6 +128,10 @@ test("accepts only declared persistent job actions", () => {
   undeclared.providers[0].jobs = ["uninstall"];
   assert.throws(() => parsePluginManifest(undeclared), /provider-jobs/);
 
+  const sdkTwo = JSON.parse(JSON.stringify(base));
+  sdkTwo.sdkVersion = 2;
+  assert.throws(() => parsePluginManifest(sdkTwo), /provider-jobs-sdk/);
+
   const duplicate = JSON.parse(JSON.stringify(base));
   duplicate.providers[0].jobs = ["install", "install"];
   assert.throws(() => parsePluginManifest(duplicate), /provider-jobs/);

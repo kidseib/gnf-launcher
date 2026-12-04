@@ -419,6 +419,30 @@ export function HeroPanelActions() {
       return;
     }
 
+    if (
+      game.shop === "custom" &&
+      game.executablePath &&
+      providerInstallTarget?.actions.includes("launch")
+    ) {
+      try {
+        const result = await window.electron.runPluginProviderAction(
+          providerInstallTarget.pluginId,
+          providerInstallTarget.providerId,
+          "launch",
+          game.objectId
+        );
+        if (result.kind === "launch" || result.kind === "external") return;
+        if (result.kind === "message") showErrorToast(result.message);
+      } catch (error) {
+        if (isProviderDisabled(error)) {
+          showErrorToast(PROVIDER_DISABLED_MESSAGE);
+          return;
+        }
+        // Fall back to the native executable path rather than stranding the
+        // player when a provider launch fails for another reason.
+      }
+    }
+
     if (game.executablePath) {
       await launchMember(game);
       return;
@@ -791,7 +815,7 @@ export function HeroPanelActions() {
     if (
       game?.shop === "custom" &&
       !game.executablePath &&
-      providerInstallTarget?.actions.includes("install")
+      providerInstallTarget?.jobs.includes("install")
     ) {
       return (
         <Button

@@ -78,6 +78,7 @@ export interface PluginProviderInstallTarget {
   pluginId: string;
   providerId: string;
   actions: PluginProviderAction[];
+  jobs: PluginProviderJobAction[];
   supportsPause: boolean;
 }
 

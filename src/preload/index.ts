@@ -1417,6 +1417,11 @@ contextBridge.exposeInMainWorld("electron", {
     ) as Promise<PluginProviderJobSummary>,
   dismissPluginProviderJob: (jobId: string) =>
     ipcRenderer.invoke("dismissPluginProviderJob", jobId) as Promise<boolean>,
+  retryPluginProviderJob: (jobId: string) =>
+    ipcRenderer.invoke(
+      "retryPluginProviderJob",
+      jobId
+    ) as Promise<PluginProviderActionResult>,
   onPluginProviderJobUpdated: (
     callback: (job: PluginProviderJobSummary) => void
   ) => {

@@ -576,6 +576,9 @@ declare global {
       jobId: string
     ) => Promise<PluginProviderJobSummary>;
     dismissPluginProviderJob: (jobId: string) => Promise<boolean>;
+    retryPluginProviderJob: (
+      jobId: string
+    ) => Promise<PluginProviderActionResult>;
     onPluginProviderJobUpdated: (
       callback: (job: PluginProviderJobSummary) => void
     ) => () => void;
