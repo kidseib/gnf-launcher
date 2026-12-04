@@ -239,7 +239,11 @@ export class PluginHostClient {
     this.child?.postMessage(message);
   }
 
-  async enumerate(providerId: string, signal?: AbortSignal) {
+  async enumerate(
+    providerId: string,
+    signal?: AbortSignal,
+    mode: "library" | "catalogue" = "library"
+  ) {
     if (this.fatalError) throw new Error(this.fatalError);
     if (signal?.aborted) throw new Error("plugin/cancelled");
     await this.start();
@@ -280,7 +284,12 @@ export class PluginHostClient {
             reject(error);
           },
         });
-        this.post({ type: "enumerate", requestId, providerId });
+        this.post({
+          type: "enumerate",
+          requestId,
+          providerId,
+          mode: mode === "catalogue" ? "catalogue" : "library",
+        });
       }
     );
   }

@@ -43,7 +43,7 @@
 
 - SDK 3 adds declarative catalogue and credential fields for custom providers, trusted IPC for read-only browse and library import, owner-scoped cancellation, validated progress, and optional encrypted credential storage and deletion. New custom provider identities are scoped to the package and provider. SDK 1 and 2 retain their IDs and manifest compatibility. Imported owned titles can lack an executable. User-linked executables are preserved on subsequent custom imports.
 - GOG lives in the Extensions repository with independent fixture tests and a signing recipe. It uses a current session supplied by an authorized client, filters the paginated Galaxy library to GOG releases, and retrieves metadata from GOG's Product API. The launcher controls its catalogue UI from the manifest. Launching manually linked executables uses the existing library path.
-- Interactive GOG sign-in, refresh tokens, automatic installed detection, native downloads, installation, updates, and a Downloads job adapter are open. The staged package has no install or launch action of its own. The real GOG endpoint accepted a public metadata lookup and rejected a synthetic token with HTTP 401. Real-account enumeration and downloads still need live verification.
+- Interactive GOG sign-in, refresh tokens, native downloads, installation, updates, and a Downloads job adapter are open. The staged package now declares launch, but has no install or job action. The real GOG endpoint accepted a public metadata lookup and rejected a synthetic token with HTTP 401. Real-account enumeration and downloads still need live verification.
 - The GOG package is staged for the official Ed25519 signer. SDK 2 launchers can reject a mixed-version index. Publish GOG to a separate SDK 3 index, then add it for compatible launcher releases.
 
 ## Installation job checkpoint (unreleased)
@@ -56,21 +56,26 @@
 
 ## Provider library checkpoint (unreleased)
 
-- `gnf-extensions` source `recomplauncher-catalogue` reads the live public
-  `recomplauncher.com/pc-catalog-web.json` catalogue through a declared host.
-  Only `recomplauncher-<id>` entries present in the Hydra library are marked
-  installed; catalogue entries do not create library state. Artwork is limited to
-  RecompLauncher's own HTTPS hosts. Fixture tests cover pagination-free catalogue
-  parsing, installed detection, skipped invalid entries and malformed feeds.
+- The RecompLauncher package keeps one SDK 3 package/provider identity at
+  `gg.gamesnotfound.recomplauncher` / `...recomplauncher.library`. Its single
+  `enumerate({mode})` serves installed imports in `library` mode and the live
+  public `recomplauncher.com/pc-catalog-web.json` catalogue in `catalogue`
+  mode. Installed markers come from the existing RecompLauncher integration
+  library; catalogue entries never create library state. Artwork is limited to
+  RecompLauncher's own HTTPS hosts. A declared launch action launches only a
+  user-linked executable. Fixture tests cover both modes, installed detection,
+  skipped invalid entries, malformed feeds and launch results.
 - GOG now reads the Hydra library to mark owned catalogue entries as installed
   and exposes a declared `launch` action. It launches only an executable path the
   user linked; it still does not claim native download, install or update.
+- The plugin host passes `library` or `catalogue` enumeration mode to the
+  provider; SDK 3 can use the same identity for imports and browse results.
 - The plugin HTTP response limit is 4 MiB (from 2 MiB) so the complete
   RecompLauncher catalogue can be read within one bounded request. The request
   limit remains 1 MiB and URLs remain HTTPS-only.
-- Local verification: 8 extension tests pass; `yarn typecheck` (node+web)
-  exits 0; 16 focused plugin job/service tests pass. The real catalogue was
-  downloaded (2.89 MB) to confirm the new bound, but no live provider account,
+- Local verification: 11 extension tests pass; `yarn typecheck` (node+web)
+  exits 0; 19 focused plugin host/service/job tests pass. The real catalogue was
+  downloaded (2.89 MB, 2,722 catalogue games parsed) to confirm the new bound, but no live provider account,
   GUI click-through or packaged runtime was available.
 
 ## Verification and preview

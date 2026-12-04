@@ -1362,7 +1362,11 @@ export class PluginService {
       this.operationProgress.set(pluginId, options.onProgress);
     let enumeration: Awaited<ReturnType<PluginHostClient["enumerate"]>>;
     try {
-      enumeration = await host.enumerate(providerId, options.signal);
+      enumeration = await host.enumerate(
+        providerId,
+        options.signal,
+        browse ? "catalogue" : "library"
+      );
     } catch (error) {
       await this.recordHostFailure(pluginId, error);
       throw error;

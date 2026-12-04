@@ -213,6 +213,12 @@ export interface PluginProviderGame {
 }
 
 /** Providers may return a game array or identify items skipped during discovery. */
+/** How the host is asking a provider to enumerate its catalogue. */
+export interface PluginProviderEnumerationContext {
+  /** `library` is an owned import; `catalogue` is read-only discovery. */
+  mode: "library" | "catalogue";
+}
+
 export interface PluginProviderEnumeration {
   games: PluginProviderGame[];
   skipped?: number;

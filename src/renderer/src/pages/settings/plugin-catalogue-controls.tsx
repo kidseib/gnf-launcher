@@ -144,7 +144,7 @@ export function PluginCatalogueControls({
             disabled={busy}
             onClick={() => void run("browse")}
           >
-            Browse owned games
+            Browse catalogue
           </Button>
         )}
         <Button
@@ -153,7 +153,7 @@ export function PluginCatalogueControls({
           disabled={busy}
           onClick={() => void run("import")}
         >
-          Import owned games
+          Import library
         </Button>
         {operation && (
           <Button

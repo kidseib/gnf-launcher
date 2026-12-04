@@ -122,7 +122,8 @@ available, plus JSON, standard JavaScript built-ins and `console`.
 ```js
 hydra.registerProvider({
   id: "org.example.catalogue",
-  async enumerate() {
+  async enumerate({ mode }) {
+    // mode is "library" for imports and "catalogue" for read-only browsing.
     const response = await hydra.http.fetch(
       "https://example.org/catalogue.json",
       { method: "GET" }
@@ -138,8 +139,10 @@ hydra.registerProvider({
 });
 ```
 
-`enumerate()` receives no host object. It must return an array of objects with
-a non-empty `objectId` and `title`; the remaining fields are optional:
+`enumerate()` receives `{ mode }`, where `mode` is `library` for an owned
+import or `catalogue` for read-only discovery. It receives no host object. It
+must return an array of objects with a non-empty `objectId` and `title`; the
+remaining fields are optional:
 `iconUrl`, `coverImageUrl`, `executablePath`, `installFolder`,
 `installedSizeInBytes`, `installRecordId`, `updateAvailable`.
 
@@ -495,10 +498,11 @@ and Ed25519 signature before release.
 
 ## SDK 3 owned catalogues
 
-A custom provider can declare `catalogue: true`. Its existing `enumerate()`
-handler supplies the owned games for both read-only browsing and explicit
-library import. Use stable local IDs. The launcher scopes SDK 3 custom library
-IDs to the package and provider, and passes the local ID back to provider actions.
+A custom provider can declare `catalogue: true`. The same package and provider
+pipeline serves installed imports (`mode: "library"`) and read-only discovery
+(`mode: "catalogue"`) without a second provider identity. Use stable local IDs.
+The launcher scopes SDK 3 custom library IDs to the package and provider, and
+passes the local ID back to provider actions.
 
 With `credentials:own`, a provider can declare
 `credential: { key, label, help? }`. Integrations offers a masked session field and

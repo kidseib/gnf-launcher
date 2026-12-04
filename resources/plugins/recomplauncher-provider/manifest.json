@@ -2,18 +2,25 @@
   "schemaVersion": 1,
   "id": "gg.gamesnotfound.recomplauncher",
   "name": "RecompLauncher",
-  "version": "1.0.0",
-  "sdkVersion": 2,
-  "description": "Imports installed recompilations from the RecompLauncher data folder into your GNF library.",
+  "version": "1.0.2",
+  "sdkVersion": 3,
+  "description": "Browse the public PC recompilation catalogue, import installed games and launch them from GNF.",
   "author": "GNF Launcher",
   "homepage": "https://github.com/kidseib/gnf-extensions",
   "entry": "index.js",
-  "permissions": ["library:import:custom", "integration:recomplauncher"],
+  "permissions": [
+    "library:import:custom",
+    "provider:launch:custom",
+    "integration:recomplauncher",
+    "network:https:recomplauncher.com"
+  ],
   "providers": [
     {
       "id": "gg.gamesnotfound.recomplauncher.library",
       "name": "RecompLauncher",
-      "shop": "custom"
+      "shop": "custom",
+      "catalogue": true,
+      "actions": ["launch"]
     }
   ]
 }

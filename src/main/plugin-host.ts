@@ -6,6 +6,7 @@ import { parsePluginManifest } from "../shared/plugins/manifest.js";
 import { createPluginBootstrap } from "./services/plugins/plugin-bootstrap.js";
 import type {
   PluginProviderEnumeration,
+  PluginProviderEnumerationContext,
   PluginProviderGame,
 } from "../shared/plugins/types.js";
 
@@ -103,7 +104,9 @@ const nativeLog = (level: string, message: string) => {
 type ProviderActionCallback = (context: unknown) => Promise<unknown>;
 type ProviderDefinition = {
   id: string;
-  enumerate: () => Promise<PluginProviderGame[] | PluginProviderEnumeration>;
+  enumerate: (
+    context?: PluginProviderEnumerationContext
+  ) => Promise<PluginProviderGame[] | PluginProviderEnumeration>;
   refresh?: ProviderActionCallback;
   launch?: ProviderActionCallback;
   install?: ProviderActionCallback;
@@ -172,7 +175,12 @@ parentPort.on("message", (event) => {
         result?: unknown;
         error?: string;
       }
-    | { type: "enumerate"; requestId: string; providerId: string }
+    | {
+        type: "enumerate";
+        requestId: string;
+        providerId: string;
+        mode?: "library" | "catalogue";
+      }
     | {
         type: "provider-action";
         requestId: string;
@@ -270,7 +278,11 @@ parentPort.on("message", (event) => {
     }
 
     Promise.resolve()
-      .then(() => provider.enumerate())
+      .then(() =>
+        provider.enumerate({
+          mode: message.mode === "catalogue" ? "catalogue" : "library",
+        })
+      )
       .then((result) => {
         const games = Array.isArray(result) ? result : result?.games;
         const skipped = Array.isArray(result) ? 0 : (result?.skipped ?? 0);

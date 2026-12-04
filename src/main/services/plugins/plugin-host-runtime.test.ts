@@ -187,6 +187,62 @@ test("runs provider actions through the plugin host harness", async () => {
   }
 });
 
+test("passes catalogue mode to a provider enumeration", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-plugin-mode-"));
+  try {
+    await fsp.writeFile(
+      path.join(root, "manifest.json"),
+      JSON.stringify(
+        parsePluginManifest({
+          schemaVersion: 1,
+          id: "org.example.mode",
+          name: "Mode",
+          version: "1.0.0",
+          sdkVersion: 3,
+          entry: "index.js",
+          permissions: ["library:import:custom"],
+          providers: [
+            {
+              id: "org.example.mode.provider",
+              name: "Mode",
+              shop: "custom",
+              catalogue: true,
+            },
+          ],
+        })
+      )
+    );
+    await fsp.writeFile(
+      path.join(root, "index.js"),
+      `hydra.registerProvider({
+        id: "org.example.mode.provider",
+        async enumerate(context) {
+          return { games: [{ objectId: "mode", title: context.mode }], skipped: 0 };
+        }
+      });`
+    );
+
+    const host = await runHost(root);
+    host.send({
+      type: "enumerate",
+      requestId: "mode-enum",
+      providerId: "org.example.mode.provider",
+      mode: "catalogue",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const result = host.messages.find(
+      (message) => message.type === "enumerate-result"
+    );
+    assert.equal(result?.ok, true);
+    assert.equal(
+      (result?.games as Array<{ title?: string }>)[0]?.title,
+      "catalogue"
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("runs the shipped RecompLauncher provider through its capability bridge", async () => {
   const host = await runHost(
     path.resolve("resources/plugins/recomplauncher-provider")

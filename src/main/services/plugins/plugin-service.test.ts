@@ -1091,10 +1091,13 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
     );
     await service.installFromPath(directory);
     const controller = new AbortController();
+    let browseMode: string | undefined;
     service.hosts.set(pluginId, {
       signal: controller.signal,
       stop: () => controller.abort(),
-      enumerate: async () => ({
+      enumerate: async (_providerId, _signal, mode) => {
+        browseMode = mode;
+        return {
         games: [
           {
             objectId: "game-one",
@@ -1103,7 +1106,8 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
           },
         ],
         skipped: 1,
-      }),
+        };
+      },
     });
     assert.deepEqual(
       await service.findProviderForGame(
@@ -1124,6 +1128,7 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
     );
 
     const catalogue = await service.browseProvider(pluginId, providerId);
+    assert.equal(browseMode, "catalogue");
     assert.deepEqual(catalogue, {
       games: [
         {
