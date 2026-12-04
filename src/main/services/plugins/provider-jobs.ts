@@ -15,7 +15,6 @@ import type {
 } from "../../../shared/plugins/types.js";
 
 const MAX_JOBS = 200;
-const MAX_ACTIVE_JOBS = 5;
 const PROGRESS_PERSIST_DELAY_MS = 5_000;
 const SPEED_SAMPLE_MIN_MS = 250;
 const ETA_MAX_SECONDS = 30 * 24 * 60 * 60;
@@ -211,13 +210,6 @@ export class ProviderJobService {
     }
     if (!path.isAbsolute(destination) || destination.includes("\0")) {
       throw new Error("plugin/provider-job-invalid:destination");
-    }
-
-    const active = this.sortedJobs().filter((job) =>
-      ACTIVE_STATUSES.has(job.status)
-    );
-    if (active.length >= MAX_ACTIVE_JOBS) {
-      throw new Error("plugin/provider-job-limit");
     }
 
     const timestamp = this.timestamp();
@@ -533,8 +525,14 @@ export class ProviderJobService {
       .then(async () => {
         await fsp.mkdir(path.dirname(this.storagePath), { recursive: true });
         await fsp.writeFile(temporary, serialized, "utf8");
-        await fsp.rm(this.storagePath, { force: true });
-        await fsp.rename(temporary, this.storagePath);
+        try {
+          // Prefer the atomic replace. Some Windows filesystems refuse it
+          // over an existing file, so fall back to a copy only then.
+          await fsp.rename(temporary, this.storagePath);
+        } catch {
+          await fsp.copyFile(temporary, this.storagePath);
+          await fsp.rm(temporary, { force: true });
+        }
       })
       .catch(() => {
         // Job status must survive a transient disk error next time it changes.

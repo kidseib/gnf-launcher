@@ -7,7 +7,7 @@ import {
   SyncIcon,
   XCircleIcon,
 } from "@primer/octicons-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { PluginProviderJobSummary } from "@types";
@@ -73,7 +73,7 @@ export function ProviderJobGroup({
   onDismiss: (jobId: string) => void;
 }>) {
   const { t } = useTranslation("downloads");
-  const [now, setNow] = useState(Date.now());
+  const [actionError, setActionError] = useState<string | null>(null);
   const visible = useMemo(
     () =>
       jobs.filter(
@@ -85,14 +85,11 @@ export function ProviderJobGroup({
     [jobs]
   );
 
-  useEffect(() => {
-    if (visible.length === 0) return;
-    const timer = setInterval(() => setNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, [visible.length]);
-
   const act = useCallback((promise: Promise<unknown>) => {
-    void promise.catch(() => undefined);
+    setActionError(null);
+    void promise.catch((error: unknown) =>
+      setActionError(error instanceof Error ? error.message : String(error))
+    );
   }, []);
 
   if (visible.length === 0) return null;
@@ -103,6 +100,11 @@ export function ProviderJobGroup({
         <h2>{t("provider_jobs_title")}</h2>
         <span className="provider-job-group__count">{visible.length}</span>
       </header>
+      {actionError && (
+        <p className="provider-job-group__error" role="alert">
+          {actionError}
+        </p>
+      )}
       <div className="provider-job-group__list">
         {visible.map((job) => {
           const active = ACTIVE.has(job.status);
@@ -235,11 +237,11 @@ export function ProviderJobGroup({
                     {t("provider_job_waiting_provider")}
                   </span>
                 )}
-                <span className="provider-job-group__updated" data-now={now}>
-                  {job.fileCount > 0
-                    ? t("provider_job_files", { count: job.fileCount })
-                    : ""}
-                </span>
+                {job.fileCount > 0 && (
+                  <span className="provider-job-group__files">
+                    {t("provider_job_files", { count: job.fileCount })}
+                  </span>
+                )}
               </div>
             </article>
           );

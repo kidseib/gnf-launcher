@@ -68,6 +68,15 @@ interface PluginServiceLike {
   getProviderShopOwnership(
     shop: Parameters<typeof getShopIntegrationOwnership>[1]
   ): Promise<"native" | "plugin" | "plugin-disabled">;
+  findProviderForGame(
+    shop: "custom",
+    objectId: string
+  ): Promise<{
+    pluginId: string;
+    providerId: string;
+    actions: string[];
+    supportsPause: boolean;
+  } | null>;
   listRepositories(): Promise<{ url: string }[]>;
   removeRepository(url: string): Promise<{ url: string }[]>;
   browseProvider(
@@ -1061,13 +1070,19 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
       JSON.stringify({
         ...manifest,
         sdkVersion: 3,
-        permissions: [...manifest.permissions, "credentials:own"],
+        permissions: [
+          ...manifest.permissions,
+          "credentials:own",
+          "provider:install:custom",
+        ],
         providers: [
           {
             id: providerId,
             name: "Test",
             shop: "custom",
             catalogue: true,
+            actions: ["install"],
+            supportsPause: true,
             credential: { key: "session", label: "Account session" },
           },
         ],
@@ -1089,6 +1104,23 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
         skipped: 1,
       }),
     });
+    assert.deepEqual(
+      await service.findProviderForGame(
+        "custom",
+        `${pluginId}_${providerId}_game-one`
+      ),
+      {
+        pluginId,
+        providerId,
+        actions: ["install"],
+        supportsPause: true,
+      }
+    );
+    assert.equal(
+      await service.findProviderForGame("custom", "another-game"),
+      null
+    );
+
     const catalogue = await service.browseProvider(pluginId, providerId);
     assert.deepEqual(catalogue, {
       games: [

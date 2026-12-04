@@ -364,6 +364,28 @@ const runPluginProviderAction = async (
   );
 };
 
+const getPluginProviderInstallTarget = (
+  event: Electron.IpcMainInvokeEvent,
+  shop: string,
+  objectId: string
+) => {
+  assertPluginRequest(event);
+  if (
+    typeof shop !== "string" ||
+    shop.length === 0 ||
+    shop.length > 40 ||
+    typeof objectId !== "string" ||
+    objectId.length === 0 ||
+    objectId.length > 200
+  ) {
+    return null;
+  }
+  return pluginService.findProviderForGame(
+    shop as Parameters<typeof pluginService.findProviderForGame>[0],
+    objectId
+  );
+};
+
 const listPluginProviderJobs = (event: Electron.IpcMainInvokeEvent) => {
   assertPluginRequest(event);
   return pluginService.getProviderJobService().list();
@@ -406,6 +428,11 @@ registerEvent("getPlugins", listPlugins);
 registerEvent("runPluginProviderAction", runPluginProviderAction, {
   jsonSafeResult: true,
 });
+registerEvent(
+  "getPluginProviderInstallTarget",
+  getPluginProviderInstallTarget,
+  { jsonSafeResult: true }
+);
 registerEvent("listPluginProviderJobs", listPluginProviderJobs, {
   jsonSafeResult: true,
 });

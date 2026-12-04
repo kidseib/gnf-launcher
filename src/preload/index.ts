@@ -12,6 +12,7 @@ import type {
   PluginProviderImportResult,
   PluginProviderCatalogue,
   PluginProviderCredentialInput,
+  PluginProviderInstallTarget,
   PluginProviderJobSummary,
   PluginProviderProgress,
   PluginRepositorySource,
@@ -1389,6 +1390,12 @@ contextBridge.exposeInMainWorld("electron", {
       objectId,
       destination
     ) as Promise<PluginProviderActionResult>,
+  getPluginProviderInstallTarget: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "getPluginProviderInstallTarget",
+      shop,
+      objectId
+    ) as Promise<PluginProviderInstallTarget | null>,
   listPluginProviderJobs: () =>
     ipcRenderer.invoke("listPluginProviderJobs") as Promise<
       PluginProviderJobSummary[]

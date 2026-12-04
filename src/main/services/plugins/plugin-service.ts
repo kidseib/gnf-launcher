@@ -35,6 +35,7 @@ import type {
   PluginProviderImportResult,
   PluginProviderCatalogue,
   PluginProviderCredentialInput,
+  PluginProviderInstallTarget,
   PluginProviderJob,
   PluginProviderJobAction,
   PluginProviderProgress,
@@ -382,6 +383,7 @@ export class PluginService {
         if (plugin.enabled) {
           await this.store.setEnabled(plugin.manifest.id, false);
           this.stopHost(plugin.manifest.id);
+          await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
           logger.warn(
             `[plugins] disabled ${plugin.manifest.id}: official publisher required`,
             error
@@ -394,6 +396,7 @@ export class PluginService {
         if (plugin.enabled) {
           await this.store.setEnabled(plugin.manifest.id, false);
           this.stopHost(plugin.manifest.id);
+          await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
           logger.warn(
             `[plugins] disabled ${plugin.manifest.id}: publisher binding is missing`
           );
@@ -406,6 +409,7 @@ export class PluginService {
       if (plugin.enabled && !trustedKeys[keyId]) {
         await this.store.setEnabled(plugin.manifest.id, false);
         this.stopHost(plugin.manifest.id);
+        await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
         logger.warn(
           `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} is not trusted`
         );
@@ -481,6 +485,7 @@ export class PluginService {
         };
         await this.writeBundledSeeds(seeds);
         this.stopHost(manifest.id);
+        await this.providerJobs.markPluginJobsInterrupted(manifest.id);
         logger.info(
           `[plugins] installed bundled ${"package"} ${manifest.id} ${manifest.version}`
         );
@@ -776,6 +781,7 @@ export class PluginService {
     // A running host may have read settings at startup. Restart it lazily so
     // the next provider import observes the new values.
     this.stopHost(pluginId);
+    await this.providerJobs.markPluginJobsInterrupted(pluginId);
     return values;
   }
 
@@ -850,6 +856,7 @@ export class PluginService {
       ) {
         await this.store.setEnabled(plugin.manifest.id, false);
         this.stopHost(plugin.manifest.id);
+        await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
         logger.warn(
           `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} was removed`
         );
@@ -971,6 +978,7 @@ export class PluginService {
       // The package files were replaced. Never let the next import reuse a
       // host that still has the old code and manifest permissions in memory.
       this.stopHost(installed.manifest.id);
+      await this.providerJobs.markPluginJobsInterrupted(installed.manifest.id);
       return installed;
     } finally {
       if (temporaryDirectory) {
@@ -1049,6 +1057,36 @@ export class PluginService {
     return this.providerJobs;
   }
 
+  /** Finds the enabled provider that owns a custom-catalogue game. */
+  async findProviderForGame(
+    shop: PluginProviderManifest["shop"],
+    objectId: string
+  ): Promise<PluginProviderInstallTarget | null> {
+    await this.initialize();
+    const installed = await this.store.list();
+    for (const plugin of installed) {
+      if (!plugin.enabled) continue;
+      for (const provider of plugin.manifest.providers ?? []) {
+        if (provider.shop !== shop) continue;
+        const prefix = providerLibraryPrefix(plugin.manifest, provider);
+        if (!objectId.startsWith(prefix)) continue;
+        if (
+          !this.providerHasAction(provider, "install") &&
+          !this.providerHasAction(provider, "update")
+        ) {
+          continue;
+        }
+        return {
+          pluginId: plugin.manifest.id,
+          providerId: provider.id,
+          actions: [...(provider.actions ?? [])],
+          supportsPause: provider.supportsPause === true,
+        };
+      }
+    }
+    return null;
+  }
+
   async cancelProviderJob(jobId: string): Promise<PluginProviderJob> {
     const job = await this.providerJobs.cancel(jobId);
     if (job.status === "cancelling") {
@@ -1095,6 +1133,7 @@ export class PluginService {
 
   async rollback(pluginId: string): Promise<InstalledPlugin> {
     this.stopHost(pluginId);
+    await this.providerJobs.markPluginJobsInterrupted(pluginId);
     const plugin = await this.store.rollback(pluginId);
     // A deliberate rollback must not be undone by the bundled seed on the
     // next launch. Pin the version the user chose.
@@ -1241,6 +1280,7 @@ export class PluginService {
       if (!keyId || !trustedKeys[keyId]) {
         await this.store.setEnabled(pluginId, false);
         this.stopHost(pluginId);
+        await this.providerJobs.markPluginJobsInterrupted(pluginId);
         throw new Error(
           keyId
             ? "plugin/publisher-key-revoked"
@@ -1510,14 +1550,32 @@ export class PluginService {
     }
 
     host.signal.throwIfAborted();
-    const result = normalizeProviderActionResult(rawResult, provider.shop);
+    let result: PluginProviderActionResult;
+    try {
+      result = normalizeProviderActionResult(rawResult, provider.shop);
+    } catch (error) {
+      if (job) {
+        await this.providerJobs.fail(
+          job.id,
+          error instanceof Error ? error.message : String(error)
+        );
+      }
+      throw error;
+    }
 
     if (result.kind === "installed") {
       if (!job || job.action === "uninstall") {
+        if (job) {
+          await this.providerJobs.fail(
+            job.id,
+            "The provider returned an unexpected installed result."
+          );
+        }
         throw new Error("plugin/provider-action-unexpected-result");
       }
       if (
         result.manifest.installFolder &&
+        path.normalize(result.manifest.installFolder) !== job.destination &&
         !isPathInside(result.manifest.installFolder, job.destination)
       ) {
         await this.providerJobs.fail(
@@ -1538,7 +1596,15 @@ export class PluginService {
         throw new Error("plugin/provider-action-executable-outside-install");
       }
 
-      await this.providerJobs.complete(job.id, result.manifest);
+      try {
+        await this.providerJobs.complete(job.id, result.manifest);
+      } catch (error) {
+        await this.providerJobs.fail(
+          job.id,
+          error instanceof Error ? error.message : String(error)
+        );
+        throw error;
+      }
       const next = { ...game };
       next.installFolderPath = installFolder;
       next.executablePath = result.manifest.executablePath ?? undefined;
@@ -1656,6 +1722,7 @@ export class PluginService {
     this.hostFailureCounts.delete(pluginId);
     this.stopHost(pluginId);
     await this.store.setEnabled(pluginId, false).catch(() => {});
+    await this.providerJobs.markPluginJobsInterrupted(pluginId);
     logger.warn(
       `[plugins] ${pluginId} was disabled after ${failures} consecutive host failures (${message})`
     );

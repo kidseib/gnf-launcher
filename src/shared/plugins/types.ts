@@ -71,6 +71,14 @@ export interface PluginProviderManifest {
 
 export type PluginSettingValue = string | boolean;
 
+/** The active provider that can install a custom-catalogue game. */
+export interface PluginProviderInstallTarget {
+  pluginId: string;
+  providerId: string;
+  actions: PluginProviderAction[];
+  supportsPause: boolean;
+}
+
 export interface PluginSettingOption {
   value: string;
   label: string;

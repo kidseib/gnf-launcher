@@ -15,6 +15,7 @@ import type {
   PluginProviderImportResult,
   PluginProviderCatalogue,
   PluginProviderCredentialInput,
+  PluginProviderInstallTarget,
   PluginProviderJobSummary,
   PluginProviderProgress,
   PluginProviderActionResult,
@@ -560,6 +561,10 @@ declare global {
       objectId: string,
       destination?: string
     ) => Promise<PluginProviderActionResult>;
+    getPluginProviderInstallTarget: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<PluginProviderInstallTarget | null>;
     listPluginProviderJobs: () => Promise<PluginProviderJobSummary[]>;
     cancelPluginProviderJob: (
       jobId: string

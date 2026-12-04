@@ -167,8 +167,9 @@
     font-size: globals.$small-font-size;
   }
 
-  &__updated {
-    display: none;
+  &__files {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: globals.$small-font-size;
   }
 
   @media (max-width: 900px) {

@@ -10,7 +10,7 @@ import {
   PlusCircleIcon,
 } from "@primer/octicons-react";
 import { Button, ConfirmationModal, Modal } from "@renderer/components";
-import type { LibraryGame } from "@types";
+import type { LibraryGame, PluginProviderInstallTarget } from "@types";
 import {
   canRetryEpicLaunchWithLocalSaves,
   getEpicLaunchError,
@@ -106,6 +106,30 @@ export function HeroPanelActions() {
   const location = useLocation();
 
   const [showDiscSelectionModal, setShowDiscSelectionModal] = useState(false);
+  const [providerInstallTarget, setProviderInstallTarget] =
+    useState<PluginProviderInstallTarget | null>(null);
+  const [isProviderInstalling, setIsProviderInstalling] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (game?.shop !== "custom" || !game.objectId) {
+      setProviderInstallTarget(null);
+      return;
+    }
+
+    window.electron
+      .getPluginProviderInstallTarget(game.shop, game.objectId)
+      .then((target) => {
+        if (!cancelled) setProviderInstallTarget(target);
+      })
+      .catch(() => {
+        if (!cancelled) setProviderInstallTarget(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [game?.shop, game?.objectId]);
 
   useEffect(() => {
     const state = (location.state as Record<string, unknown> | null) ?? {};
@@ -346,6 +370,45 @@ export function HeroPanelActions() {
       // non-fatal; still try to launch
     }
     await launchClassicsWithErrorHandling(discPath);
+  };
+
+  const installFromProvider = async () => {
+    if (!game || !providerInstallTarget) return;
+    if (!providerInstallTarget.actions.includes("install")) return;
+
+    const selection = await window.electron.showOpenDialog({
+      title: t("provider_install_choose_destination"),
+      properties: ["openDirectory", "createDirectory"],
+    });
+    if (selection.canceled || !selection.filePaths[0]) return;
+
+    setIsProviderInstalling(true);
+    try {
+      const result = await window.electron.runPluginProviderAction(
+        providerInstallTarget.pluginId,
+        providerInstallTarget.providerId,
+        "install",
+        game.objectId,
+        selection.filePaths[0]
+      );
+      if (result.kind === "installed" || result.kind === "uninstalled") {
+        updateGame();
+        updateLibrary();
+        showSuccessToast(t("provider_install_complete"));
+      } else if (result.kind === "failed" || result.kind === "message") {
+        showErrorToast(result.message);
+      }
+    } catch (error) {
+      showErrorToast(
+        isProviderDisabled(error)
+          ? PROVIDER_DISABLED_MESSAGE
+          : error instanceof Error
+            ? error.message
+            : t("provider_install_failed")
+      );
+    } finally {
+      setIsProviderInstalling(false);
+    }
   };
 
   const openGame = async () => {
@@ -722,6 +785,26 @@ export function HeroPanelActions() {
             {t("epic_play_without_update")}
           </Button>
         </>
+      );
+    }
+
+    if (
+      game?.shop === "custom" &&
+      !game.executablePath &&
+      providerInstallTarget?.actions.includes("install")
+    ) {
+      return (
+        <Button
+          onClick={() => void installFromProvider()}
+          theme="outline"
+          disabled={deleting || isGameDownloading || isProviderInstalling}
+          className="hero-panel-actions__action"
+        >
+          <DownloadIcon />
+          {isProviderInstalling
+            ? t("installing", { ns: "downloads" })
+            : t("install")}
+        </Button>
       );
     }
 

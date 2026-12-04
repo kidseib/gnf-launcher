@@ -25,6 +25,7 @@ export type {
   PluginProviderJobManifest,
   PluginProviderJobStatus,
   PluginProviderJobSummary,
+  PluginProviderInstallTarget,
 } from "../shared/plugins/types";
 export * from "./download-contract";
 

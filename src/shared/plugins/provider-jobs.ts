@@ -6,6 +6,7 @@ import type {
 
 const MAX_JOB_FILES = 20_000;
 const MAX_PATH_LENGTH = 4_096;
+const MAX_MANIFEST_PATH_BYTES = 8 * 1024 * 1024;
 const MAX_PHASE_LENGTH = 120;
 const MAX_SAFE_BYTES = Number.MAX_SAFE_INTEGER;
 
@@ -89,10 +90,16 @@ export const normalizeProviderJobManifest = (
   }
 
   const seen = new Set<string>();
+  const encoder = new TextEncoder();
+  let pathBytes = 0;
   const files = raw.files.map((entry) => {
     const file = normalizeFile(entry);
     if (seen.has(file.path)) {
       throw new Error("plugin/provider-job-invalid:duplicate-file");
+    }
+    pathBytes += encoder.encode(file.path).byteLength;
+    if (pathBytes > MAX_MANIFEST_PATH_BYTES) {
+      throw new Error("plugin/provider-job-invalid:manifest-too-large");
     }
     seen.add(file.path);
     return file;
