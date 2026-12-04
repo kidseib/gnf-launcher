@@ -29,7 +29,7 @@ spec, threat model, test strategy).
 
 - [x] T-038 Plugin-aware Integrations: a store whose only owner is a disabled
       plugin shows a disabled card (no native controls) with a Plugins link;
-      enabled plugin providers are listed under *Plugin providers*; uninstalling
+      enabled plugin providers are listed under _Plugin providers_; uninstalling
       hands the store back to the upstream integration
       (`getShopIntegrationOwnership` + tests)
 

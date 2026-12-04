@@ -17,11 +17,11 @@ optional future plugin built on Ludusavi/Rclone/Syncthing. No Neo rewrite.
 
 ## Release lines
 
-| Line                      | Version               | Channel     | Purpose                          |
-| ------------------------- | --------------------- | ----------- | -------------------------------- |
-| GNF beta                  | `1.0.0-beta.2`        | `beta`      | current product line             |
-| Legacy bridge             | `4.4.2-mi.N`          | `mi-stable` | keeps `4.4.2-mi.*` users updated |
-| Stable (future)           | `1.0.0`               | `latest`    | after the beta line              |
+| Line            | Version        | Channel     | Purpose                          |
+| --------------- | -------------- | ----------- | -------------------------------- |
+| GNF beta        | `1.0.0-beta.2` | `beta`      | current product line             |
+| Legacy bridge   | `4.4.2-mi.N`   | `mi-stable` | keeps `4.4.2-mi.*` users updated |
+| Stable (future) | `1.0.0`        | `latest`    | after the beta line              |
 
 The bridge is published from its own branch and frozen once legacy users can
 update; it is not the branch new product work lands on. The beta line keeps the
@@ -47,7 +47,7 @@ Done:
 - Settings → Integrations now reads the installed plugin list: a store whose only
   owner is a disabled plugin renders a disabled card with a link to Plugins
   instead of the native controls, and every enabled plugin provider is listed
-  under *Plugin providers*. Uninstalling the plugin hands the store back to the
+  under _Plugin providers_. Uninstalling the plugin hands the store back to the
   upstream integration (`getShopIntegrationOwnership`).
 
 Not done:
@@ -87,7 +87,7 @@ with blanks/comments ignored, deduplication, per-line validation and results,
 retry for failures, bounded concurrency, existing sources preserved and
 downloads responsive.
 
-Done: Settings → Download sources → *Import list* parses pasted text or a TXT
+Done: Settings → Download sources → _Import list_ parses pasted text or a TXT
 file offline, reports every line (ready, duplicate, already present, invalid),
 imports three at a time through the existing registration service, keeps a
 per-line result list, retries failures and exports the current list as TXT that
@@ -95,12 +95,12 @@ the importer reads back.
 
 ## Test feedback status
 
-| Area                                                                  | Status                                                                 |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Area                                                                                                                   | Status                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | upgrade, library, settings, catalog, downloads, sources, plugin install, repository discovery, itch.io, RecompLauncher | works (reported by the product test, not re-run in this workspace)        |
-| branding                                                              | open — only the settings/marketplace surfaces carry the GNF lockup so far |
-| disabling itch leaves its native integration visible                   | fixed by the plugin-aware Integrations gate; unit-tested, not GUI-tested  |
-| official Hydra Cloud                                                  | untested — no account/network in this workspace                          |
+| branding                                                                                                               | open — only the settings/marketplace surfaces carry the GNF lockup so far |
+| disabling itch leaves its native integration visible                                                                   | fixed by the plugin-aware Integrations gate; unit-tested, not GUI-tested  |
+| official Hydra Cloud                                                                                                   | untested — no account/network in this workspace                           |
 
 ## Gates for `v1.0.0-beta.2`
 
