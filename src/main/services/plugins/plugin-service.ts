@@ -295,6 +295,21 @@ export class PluginService {
     );
   }
 
+  private assertManagedPublisher(
+    pluginId: string,
+    keyId: string | null,
+    trustedKeys: Record<string, string>
+  ) {
+    const publisher = this.defaultPublisher;
+    if (!publisher || !isManagedProviderPackage(pluginId)) return;
+    if (
+      keyId !== publisher.keyId ||
+      trustedKeys[keyId] !== validateTrustedPluginKey(publisher.publicKeyPem)
+    ) {
+      throw new Error("plugin/managed-publisher-required");
+    }
+  }
+
   /**
    * One reconciliation path owns publisher trust for every verified install.
    * It recovers `publisherKeyId` for packages installed before mi.15 and
@@ -310,8 +325,25 @@ export class PluginService {
     for (const plugin of plugins) {
       // A package shipped with Hydra is trusted by the app distribution and has
       // no external publisher key to reconcile.
+      if (plugin.trust === "bundled") continue;
+      const keyId =
+        plugin.trust === "verified"
+          ? await this.publisherKeyIdFor(plugin)
+          : null;
+      try {
+        this.assertManagedPublisher(plugin.manifest.id, keyId, trustedKeys);
+      } catch (error) {
+        if (plugin.enabled) {
+          await this.store.setEnabled(plugin.manifest.id, false);
+          this.stopHost(plugin.manifest.id);
+          logger.warn(
+            `[plugins] disabled ${plugin.manifest.id}: official publisher required`,
+            error
+          );
+        }
+        continue;
+      }
       if (plugin.trust !== "verified") continue;
-      const keyId = await this.publisherKeyIdFor(plugin);
       if (!keyId) {
         if (plugin.enabled) {
           await this.store.setEnabled(plugin.manifest.id, false);
@@ -873,13 +905,7 @@ export class PluginService {
         throw new Error("plugin/unsigned-not-allowed");
       }
       if (trust !== "verified") publisherKeyId = null;
-      if (
-        this.defaultPublisher &&
-        isManagedProviderPackage(manifest.id) &&
-        publisherKeyId !== this.defaultPublisher.keyId
-      ) {
-        throw new Error("plugin/managed-publisher-required");
-      }
+      this.assertManagedPublisher(manifest.id, publisherKeyId, trustedKeys);
 
       // A verified publisher owns its plugin id. A different key must not be
       // able to take over an existing install through an update or a repository
@@ -977,13 +1003,16 @@ export class PluginService {
     if (enabled) {
       const plugin = await this.store.get(pluginId);
       if (!plugin) throw new Error("plugin/not-installed");
-      if (plugin.trust === "verified") {
+      if (plugin.trust !== "bundled") {
         const keyId =
-          plugin.publisherKeyId ??
-          (await readPluginSignatureKeyId(plugin.directory));
-        if (!keyId) throw new Error("plugin/publisher-key-missing");
+          plugin.trust === "verified"
+            ? await this.publisherKeyIdFor(plugin)
+            : null;
         const trustedKeys = await readTrustedPluginKeys(this.trustedKeysPath);
-        if (!trustedKeys[keyId]) {
+        this.assertManagedPublisher(pluginId, keyId, trustedKeys);
+        if (plugin.trust === "verified" && !keyId)
+          throw new Error("plugin/publisher-key-missing");
+        if (keyId && !trustedKeys[keyId]) {
           throw new Error("plugin/publisher-key-revoked");
         }
       }

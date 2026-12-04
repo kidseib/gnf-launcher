@@ -917,3 +917,45 @@ test("stops a running host when a plugin update replaces its package", async () 
     await fsp.rm(root, { recursive: true, force: true });
   }
 });
+
+test("an old unsigned package cannot claim a managed provider identity after upgrade", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "gnf-managed-publisher-")
+  );
+  try {
+    const PluginService = loadPluginService();
+    const options = {
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    };
+    const oldService = new PluginService(options);
+    await oldService.setAllowUnsigned(true);
+    const directory = await createPackage(root, "1.0.0");
+    const manifestPath = path.join(directory, "manifest.json");
+    const manifest = JSON.parse(await fsp.readFile(manifestPath, "utf8"));
+    await fsp.writeFile(
+      manifestPath,
+      JSON.stringify({ ...manifest, id: ITCH_PLUGIN_ID })
+    );
+    const oldPlugin = await oldService.installFromPath(directory);
+    assert.equal(oldPlugin.enabled, true);
+
+    const officialKey = generateKeyPairSync("ed25519").publicKey;
+    const newService = new PluginService({
+      ...options,
+      defaultPublisher: {
+        keyId: "test-publisher",
+        publicKeyPem: officialKey
+          .export({ format: "pem", type: "spki" })
+          .toString(),
+      },
+    });
+    assert.equal((await newService.list())[0]?.enabled, false);
+    await assert.rejects(
+      newService.setEnabled(ITCH_PLUGIN_ID, true),
+      /plugin\/managed-publisher-required/
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
