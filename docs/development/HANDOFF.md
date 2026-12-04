@@ -25,7 +25,7 @@ not recreated.
 | `v1.0.0-beta.3` tag | `23fef0ad2`                                           | Earlier published prerelease                   |
 | `v1.0.0-beta.2` tag | `427ae292e`                                           | Earlier published prerelease                   |
 | `v1.0.0-beta.1` tag | `333dc8af6`                                           | First GNF prerelease                           |
-| Extensions `main`   | `b6173b4`                                             | Signed index/packages current                  |
+| Extensions `main`   | `a84ca32`                                             | Signed packages unchanged; docs corrected      |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
@@ -57,10 +57,13 @@ The two old worktree registrations without a live directory were pruned. The
 `/tmp/at427` worktree was removed after its only untracked content was verified
 as reproducible `node_modules`. No stash existed in either repository.
 
-A recovery bundle was kept at `exports/gnf-launcher-maintenance-2026-12-04.bundle`
-or the closest existing verified bundle; the previous full bundle and the provider
-increment bundle under `recovery/` remain recovery material. The canonical
-source of truth is the remote `main`, `development` and `archive/*` refs.
+A targeted recovery bundle was created at
+`exports/gnf-launcher-maintenance-2026-12-04.bundle` with `main`, `development`
+and all `archive/*` tags; it is verified with `git bundle verify`. The extension
+repository is backed up in `exports/gnf-extensions-main-2026-12-04.bundle`. The
+previous full bundle and the provider increment bundle under `recovery/` remain
+recovery material. The canonical source of truth is the remote `main`,
+`development` and `archive/*` refs.
 
 ## Release mapping
 
@@ -82,13 +85,38 @@ tag, asset or manifest. Do not delete a referenced download.
 
 - Before maintenance: **2.0 GB** (about 1.7 GB launcher, 226 MB exports,
   3.7 MB root screenshots, 664 KB extensions).
-- Generated dependency/build output was removed only after validation; the exact
-  after size and remaining files are reported in the maintenance result.
+- Validation peak: **4.7 GB** while the temporary clean clone and its
+  dependencies existed; this was transient and is not part of the handoff.
+- After cleanup: **971 MB** total. Launcher **740 MB** (source plus Git history),
+  exports **226 MB** (verified recovery material), extensions **664 KB**,
+  root evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/` **64 KB**.
+  `hydra/node_modules`, `hydra/out` and the validation clone are removed.
 - One active checkout per repository. The launcher is one worktree; the
   extensions repository is one checkout. The root `serve/` and `recovery/`
   directories are recovery inputs, not active checkouts.
 - Temporary deploy keys used for the maintenance push were deleted after the
   final verified push. `.gnf-secrets/` is never read, committed or printed.
+
+## Maintenance verification
+
+- Current workspace: `yarn typecheck` exit 0, `yarn check:seams` 20/20,
+  `yarn build` exit 0, `yarn format-check` clean, `git diff --check` clean.
+- Clean clone of `a19d2ea95`: typecheck exit 0, seams 20/20, build exit 0,
+  formatting clean, and targeted release/config tests **27/27 pass**.
+- Clean-clone `yarn install --frozen-lockfile` linked dependencies and compiled
+  the Rust addon. Its final postinstall check could not load Electron because
+  this VM has no `libglib-2.0.so.0`/GUI libraries. That is an environment
+  limitation, not a source failure; packaging/GUI were not re-run here.
+- The last complete suite before maintenance was **3142 tests / 3126 pass / 0
+  fail / 16 skipped**. The maintenance full-suite attempt exceeded the five-minute
+  command cap with no failing assertion observed; it is not recorded as a pass.
+- Upstream `1582ab849`: `git merge-tree` against `development` is **clean**
+  (126 ahead, 8 behind). No upstream merge was performed.
+- New and old release URLs and assets return 200 through the rename; both
+  `beta.yml` and `beta-linux.yml` use relative asset paths.
+- Extensions: Node tests **11/11 pass**; all four signed packages verify against
+  the publisher key and their index SHA-256. The signed package artifacts and
+  versions were not changed.
 
 ## Next step
 
@@ -107,8 +135,9 @@ branch. Before changing code:
 
 ## Open blockers
 
-- No Electron display server in this workspace: packaged GUI click-through, live
-  store sign-in and live provider installs are not verified here.
+- No Electron display server or GUI libraries in this workspace: packaged GUI
+  click-through, live store sign-in and live provider installs are not verified
+  here. A clean-clone postinstall cannot run Electron's native-addon load check.
 - GOG interactive sign-in/download/install, RecompLauncher catalogue/install,
   two-PC Save Sync and the optional GNF Sync plugin remain partial/planned.
 - Windows builds are unsigned.
