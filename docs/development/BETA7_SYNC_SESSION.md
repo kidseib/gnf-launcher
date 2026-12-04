@@ -27,3 +27,20 @@ sandbox deletion cannot lose unpublished work.
   plugin mode, and exposes `shouldKeepHydraAutomaticSyncPaused` for the
   retirement guard.
 - Typecheck clean; 27 targeted tests pass.
+
+### Checkpoint 2 — capability bridge, lifecycle, real-file tests
+
+- `hydra.saves` bridge in `plugin-bootstrap.ts`: status, overview, list,
+  backup/restore/delete, per-game enable/pull, per-game settings, folder
+  suggestions and folder selection.
+- `plugin-service.ts`: `refreshSaveSyncActivation()` chooses exactly one save
+  provider (GNF Sync wins), activates/deactivates the config store, migrates
+  legacy state once, and runs on initialize/install/uninstall/enable/rollback.
+  `assertSaveCapability` enforces SDK 4, `saves:manage` and active ownership.
+- `automatic-sync.ts` now uses `shouldKeepHydraAutomaticSyncPaused`, so a
+  disabled or removed plugin keeps Hydra Cloud paused instead of silently
+  resuming.
+- Tests: `saves-manifest.test.ts` (8), `save-sync/engine.test.ts` (3, real
+  files across two isolated profiles), `save-sync/config.test.ts` (3,
+  migration + retirement). 58 save-sync/plugin tests pass; node + web
+  typecheck clean.

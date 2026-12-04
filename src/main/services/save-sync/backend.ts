@@ -3,7 +3,7 @@ import {
   getFreeSaveSyncFolderPath,
   isFreeSaveSyncFolderAvailable,
   prepareFreeSaveSyncFolder,
-} from "../free-save-sync-layout";
+} from "../free-save-sync-layout.js";
 
 /**
  * A backend owns where snapshots live, not how save files are captured. The

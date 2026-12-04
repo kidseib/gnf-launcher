@@ -20,16 +20,16 @@ import {
   findFolderSuggestionProvider,
 } from "./free-save-sync-folders";
 import { getFreeSaveSyncMachineId } from "./free-save-sync-remote";
-import { folderSaveSyncBackend } from "./save-sync/backend";
+import { folderSaveSyncBackend } from "./save-sync/backend.js";
 import {
   getSaveSyncConfigStore,
   saveSyncGameKey,
   SAVE_SYNC_PLUGIN_ID,
   type SaveSyncGameConfig,
   type SaveSyncPluginConfig,
-} from "./save-sync/config";
-import { createSaveSyncEngine, type SaveSyncTransfer } from "./save-sync/engine";
-import { SnapshotStore } from "./save-sync/snapshot-store";
+} from "./save-sync/config.js";
+import { createSaveSyncEngine, type SaveSyncTransfer } from "./save-sync/engine.js";
+import { SnapshotStore } from "./save-sync/snapshot-store.js";
 import type {
   FreeSaveSyncBackup,
   FreeSaveSyncOverview,
@@ -43,7 +43,11 @@ const getPreferences = () =>
     valueEncoding: "json",
   });
 
-const getConfigStore = () => getSaveSyncConfigStore();
+const getConfigStore = () => {
+  const userData = SystemPath.getPath("userData");
+  if (!userData) throw new Error("save-sync/user-data-unavailable");
+  return getSaveSyncConfigStore(userData);
+};
 
 const getSaveSyncMachineIdSafe = async (): Promise<string | null> => {
   const userData = SystemPath.getPath("userData");
@@ -470,6 +474,24 @@ const setPullBeforeLaunch = async (
   });
 };
 
+const getFolderSuggestions = async () => {
+  const selectedFolder = await getSelectedFolder();
+  const suggestions = discoverFreeSaveSyncFolders({
+    platform: process.platform,
+    homeDir: os.homedir(),
+    env: process.env,
+  });
+  return {
+    suggestions,
+    selectedProvider: findFolderSuggestionProvider(
+      suggestions,
+      selectedFolder
+    ),
+    folderConfigured: Boolean(selectedFolder),
+    folderAvailable: folderSaveSyncBackend.isAvailable(selectedFolder),
+  };
+};
+
 const getGameSettings = async (
   shop: GameShop,
   objectId: string
@@ -637,6 +659,7 @@ export const FreeSaveSync = {
   deleteBackup,
   getGameSettings,
   setGameSettings,
+  getFolderSuggestions,
   getRuntimeState: getSaveSyncRuntimeState,
 };
 

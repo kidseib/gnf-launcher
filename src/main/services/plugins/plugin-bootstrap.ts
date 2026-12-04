@@ -76,6 +76,29 @@ const BOOTSTRAP = String.raw`
     library: Object.freeze({
       list: () => call("library.list", {}),
     }),
+    saves: Object.freeze({
+      status: () => call("saves.status", {}),
+      overview: (game) => call("saves.overview", game || {}),
+      listBackups: (game) => call("saves.list", game || {}),
+      createBackup: (game, label) =>
+        call("saves.backup", { game, label: label ?? null }),
+      restoreBackup: (game, backupId) =>
+        call("saves.restore", { game, backupId }),
+      deleteBackup: (game, backupId) =>
+        call("saves.delete", { game, backupId }),
+      setGameEnabled: (game, enabled) =>
+        call("saves.setGameEnabled", { game, enabled: enabled === true }),
+      setGamePullBeforeLaunch: (game, value) =>
+        call("saves.setGamePullBeforeLaunch", { game, value: value === true }),
+      gameSettings: Object.freeze({
+        get: (game) => call("saves.gameSettings.get", game || {}),
+        set: (game, settings) =>
+          call("saves.gameSettings.set", { game, settings }),
+      }),
+      folderSuggestions: () => call("saves.folderSuggestions", {}),
+      selectFolder: (folderPath) =>
+        call("saves.selectFolder", { folderPath }),
+    }),
     integrations: Object.freeze({
       recomplauncher: Object.freeze({
         library: (params) =>

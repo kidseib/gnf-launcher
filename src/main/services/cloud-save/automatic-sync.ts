@@ -14,7 +14,7 @@ import {
 import { getEmulatorDiscIdentityStatus } from "./emulator-disc-identity.js";
 
 import { HydraApi } from "../hydra-api";
-import { isFreeSaveSyncReadyForGame } from "../free-save-sync";
+import { shouldKeepHydraAutomaticSyncPaused } from "../free-save-sync";
 import { isGameRunning } from "../game-running-state";
 import { logger } from "../logger";
 import { WindowManager } from "../window-manager";
@@ -86,7 +86,7 @@ export const canRunAutomaticCloudSaveSync = async (
   // original Hydra Cloud automatic path against it while its folder is usable;
   // if the folder is missing, keep Hydra automatic sync as the safe fallback.
   // Manual Hydra Cloud actions remain available from the Cloud Save tab.
-  if (await isFreeSaveSyncReadyForGame(game)) return false;
+  if (await shouldKeepHydraAutomaticSyncPaused(game)) return false;
   if (shop === "steam" || shop === "epic") return Boolean(game.executablePath);
   const discProvider = getDiscCloudSaveEmulatorProvider(shop, game.platform);
   if (discProvider && !hasCloudSaveDisc(game)) return false;
@@ -370,7 +370,7 @@ export const runAutomaticCloudSavePostExit = async (
   const game = await getCloudSaveGameRecord(shop, objectId).catch(
     () => undefined
   );
-  if (game && (await isFreeSaveSyncReadyForGame(game))) {
+  if (game && (await shouldKeepHydraAutomaticSyncPaused(game))) {
     logger.info("[Cloud Save] Post-exit upload skipped for GNF Sync", {
       shop,
       objectId,

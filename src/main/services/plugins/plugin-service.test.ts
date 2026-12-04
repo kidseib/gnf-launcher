@@ -199,6 +199,30 @@ const loadPluginService = (): new (
     "@main/services/providers/provider-contract": {
       importProviderGames: async () => ({}),
     },
+    "@main/services/free-save-sync": {
+      FreeSaveSync: {
+        getRuntimeState: async () => ({ mode: "legacy", providerActive: false }),
+        getOverview: async () => ({ backups: [], newerBackup: null }),
+        createBackup: async () => ({}),
+        restoreBackup: async () => ({}),
+        deleteBackup: async () => undefined,
+        setEnabled: async () => undefined,
+        setPullBeforeLaunch: async () => undefined,
+        getGameSettings: async () => ({}),
+        setGameSettings: async () => undefined,
+        getFolderSuggestions: async () => ({ suggestions: [] }),
+      },
+      migrateLegacySaveSyncConfig: async () => undefined,
+    },
+    "@main/services/save-sync/config": {
+      SAVE_SYNC_PLUGIN_ID: "gg.gamesnotfound.sync",
+      getSaveSyncConfigStore: () => ({
+        read: async () => ({ mode: "legacy", legacyRetiredAt: null }),
+        setRuntimeActive: () => undefined,
+        activatePlugin: async () => ({}),
+        deactivatePlugin: async () => ({}),
+      }),
+    },
     "../../../shared/plugins/itch.js": { ITCH_PLUGIN_ID },
     "../../../shared/plugins/recomplauncher.js": { RECOMP_PLUGIN_ID },
     "../../../shared/plugins/settings.js": {

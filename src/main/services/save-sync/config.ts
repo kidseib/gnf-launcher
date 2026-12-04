@@ -6,7 +6,6 @@ import type {
   PluginSaveBackend,
   PluginSettingValue,
 } from "../../../shared/plugins/types";
-import { SystemPath } from "../system-path";
 
 /** The optional, independently installable GNF Sync plugin. */
 export const SAVE_SYNC_PLUGIN_ID = "gg.gamesnotfound.sync";
@@ -267,19 +266,24 @@ export class SaveSyncConfigStore {
   }
 }
 
-let defaultStore: SaveSyncConfigStore | null = null;
+const stores = new Map<string, SaveSyncConfigStore>();
 
-export const getSaveSyncConfigStore = (): SaveSyncConfigStore => {
-  if (defaultStore) return defaultStore;
-  const userData = SystemPath.getPath("userData");
-  if (!userData) throw new Error("save-sync/user-data-unavailable");
-  defaultStore = new SaveSyncConfigStore(userData);
-  return defaultStore;
+/** One store per profile directory; callers pass the launcher userData path. */
+export const getSaveSyncConfigStore = (
+  baseDirectory: string
+): SaveSyncConfigStore => {
+  const existing = stores.get(baseDirectory);
+  if (existing) return existing;
+  const store = new SaveSyncConfigStore(baseDirectory);
+  stores.set(baseDirectory, store);
+  return store;
 };
 
-/** Test seam: replaces the process-wide store. */
+/** Test seam: replaces the cached store for a profile directory. */
 export const setSaveSyncConfigStoreForTests = (
+  baseDirectory: string,
   store: SaveSyncConfigStore | null
 ) => {
-  defaultStore = store;
+  if (store) stores.set(baseDirectory, store);
+  else stores.delete(baseDirectory);
 };

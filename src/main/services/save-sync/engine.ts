@@ -1,8 +1,8 @@
 import os from "node:os";
 
 import type { FreeSaveSyncBackup, GameShop } from "@types";
-import { findNewerRemoteBackup } from "../free-save-sync-remote";
-import type { SnapshotIdentity, SnapshotMetadata, SnapshotStore } from "./snapshot-store";
+import { findNewerRemoteBackup } from "../free-save-sync-remote.js";
+import type { SnapshotIdentity, SnapshotMetadata, SnapshotStore } from "./snapshot-store.js";
 
 /**
  * Captures and applies save files for one game. The production transfer is

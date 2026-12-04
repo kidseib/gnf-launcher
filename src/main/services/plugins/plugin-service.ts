@@ -50,6 +50,14 @@ import type {
 
 import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
 import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.js";
+import {
+  FreeSaveSync,
+  migrateLegacySaveSyncConfig,
+} from "@main/services/free-save-sync";
+import {
+  getSaveSyncConfigStore,
+  SAVE_SYNC_PLUGIN_ID,
+} from "@main/services/save-sync/config";
 
 import { PluginHostClient } from "./plugin-host-client.js";
 import { PluginRepositoryService } from "./plugin-repository.js";
@@ -108,7 +116,15 @@ interface CapabilityRequest {
   value?: unknown;
   apiKey?: unknown;
   libraryPath?: unknown;
+  game?: unknown;
+  backupId?: unknown;
+  label?: unknown;
+  enabled?: unknown;
+  settings?: unknown;
+  folderPath?: unknown;
 }
+
+const SAVE_SYNC_SHOPS = ["steam", "epic", "itch", "custom", "launchbox"] as const;
 
 const isSafeHttpUrl = (raw: unknown): URL => {
   if (typeof raw !== "string" || raw.length > 2048) {
@@ -255,6 +271,7 @@ export class PluginService {
   private readonly providerJobs: ProviderJobService;
   private hosts = new Map<string, PluginHostClient>();
   private hostFailureCounts = new Map<string, number>();
+  private activeSaveProviderPluginId: string | null = null;
   private activeImports = new Set<string>();
   private importCredentials = new Map<string, { key: string; value: string }>();
   private initialization?: Promise<void>;
@@ -294,6 +311,7 @@ export class PluginService {
       await this.store.cleanupStaging();
       await this.seedDefaultPublisher();
       await this.reconcilePublisherBindings();
+      await this.refreshSaveSyncActivation();
     })().catch((error) => {
       this.initialization = undefined;
       throw error;
@@ -1010,6 +1028,7 @@ export class PluginService {
       // host that still has the old code and manifest permissions in memory.
       this.stopHost(installed.manifest.id);
       await this.providerJobs.markPluginJobsInterrupted(installed.manifest.id);
+      await this.refreshSaveSyncActivation();
       return installed;
     } finally {
       if (temporaryDirectory) {
@@ -1039,6 +1058,7 @@ export class PluginService {
     this.stopHost(pluginId);
     await this.providerJobs.markPluginJobsInterrupted(pluginId);
     await this.store.uninstall(pluginId);
+    await this.refreshSaveSyncActivation();
     // Managed packages may be reinstalled by the same verified publisher.
     if (isManagedProviderPackage(pluginId)) return;
     // Credentials and schema settings belong to the plugin, not to the game
@@ -1186,6 +1206,7 @@ export class PluginService {
       this.stopHost(pluginId);
       await this.providerJobs.markPluginJobsInterrupted(pluginId);
     }
+    await this.refreshSaveSyncActivation();
   }
 
   async rollback(pluginId: string): Promise<InstalledPlugin> {
@@ -1198,6 +1219,7 @@ export class PluginService {
       plugin.manifest.id,
       plugin.manifest.version
     ).catch(() => {});
+    await this.refreshSaveSyncActivation();
     return plugin;
   }
 
@@ -1858,6 +1880,79 @@ export class PluginService {
     await this.providerJobs.flush();
   }
 
+  /**
+   * Exactly one save provider may own automatic save management. The GNF Sync
+   * plugin wins when present; any other declaration stays installed but
+   * inactive, so two managers can never run at once. Activation retires the
+   * legacy launcher path; deactivation keeps it retired.
+   */
+  private async refreshSaveSyncActivation(): Promise<void> {
+    const installed = await this.store.list();
+    const candidates = installed.filter(
+      (plugin) => plugin.enabled && plugin.manifest.saveProvider
+    );
+    const chosen =
+      candidates.find(
+        (plugin) => plugin.manifest.id === SAVE_SYNC_PLUGIN_ID
+      ) ??
+      candidates[0] ??
+      null;
+    const configStore = getSaveSyncConfigStore(SystemPath.getPath("userData"));
+
+    if (!chosen) {
+      this.activeSaveProviderPluginId = null;
+      configStore.setRuntimeActive(null);
+      const config = await configStore.read();
+      if (config.mode === "plugin") await configStore.deactivatePlugin();
+      return;
+    }
+
+    await configStore.activatePlugin(
+      chosen.manifest.id,
+      chosen.manifest.saveProvider!.backend
+    );
+    configStore.setRuntimeActive(chosen.manifest.id);
+    this.activeSaveProviderPluginId = chosen.manifest.id;
+    await migrateLegacySaveSyncConfig().catch((error) => {
+      logger.warn("[plugins] GNF Sync legacy migration failed", error);
+    });
+  }
+
+  private parseSaveGame(raw: unknown): {
+    shop: (typeof SAVE_SYNC_SHOPS)[number];
+    objectId: string;
+  } {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      throw new Error("plugin/saves-invalid-game");
+    }
+    const { shop, objectId } = raw as { shop?: unknown; objectId?: unknown };
+    if (
+      typeof shop !== "string" ||
+      !SAVE_SYNC_SHOPS.includes(shop as (typeof SAVE_SYNC_SHOPS)[number]) ||
+      typeof objectId !== "string" ||
+      objectId.length === 0 ||
+      objectId.length > 500
+    ) {
+      throw new Error("plugin/saves-invalid-game");
+    }
+    return {
+      shop: shop as (typeof SAVE_SYNC_SHOPS)[number],
+      objectId,
+    };
+  }
+
+  private assertSaveCapability(manifest: PluginManifest): void {
+    if (manifest.sdkVersion < 4 || !manifest.saveProvider) {
+      throw new Error("plugin/capability-not-allowed");
+    }
+    if (!this.hasPermission(manifest, "saves:manage")) {
+      throw new Error("plugin/permission-denied");
+    }
+    if (this.activeSaveProviderPluginId !== manifest.id) {
+      throw new Error("plugin/save-provider-inactive");
+    }
+  }
+
   private hasPermission(
     manifest: PluginManifest,
     permission: PluginPermission
@@ -1960,6 +2055,119 @@ export class PluginService {
           params,
           signal
         );
+      case "saves.status": {
+        this.assertSaveCapability(manifest);
+        return {
+          ...(await FreeSaveSync.getRuntimeState()),
+          providerId: manifest.saveProvider!.id,
+          backend: manifest.saveProvider!.backend,
+          hooks: manifest.saveProvider!.hooks ?? [],
+          perGameSettings: manifest.saveProvider!.perGameSettings ?? [],
+        };
+      }
+      case "saves.overview": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        return FreeSaveSync.getOverview(game.shop, game.objectId);
+      }
+      case "saves.list": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        const overview = await FreeSaveSync.getOverview(
+          game.shop,
+          game.objectId
+        );
+        return {
+          backups: overview.backups,
+          newerBackup: overview.newerBackup,
+          lastBackupAt: overview.lastBackupAt,
+        };
+      }
+      case "saves.backup": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        const label =
+          typeof params.label === "string" ? params.label : null;
+        return FreeSaveSync.createBackup(game.shop, game.objectId, label);
+      }
+      case "saves.restore": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        if (typeof params.backupId !== "string") {
+          throw new Error("plugin/saves-invalid-backup");
+        }
+        return FreeSaveSync.restoreBackup(
+          game.shop,
+          game.objectId,
+          params.backupId
+        );
+      }
+      case "saves.delete": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        if (typeof params.backupId !== "string") {
+          throw new Error("plugin/saves-invalid-backup");
+        }
+        await FreeSaveSync.deleteBackup(
+          game.shop,
+          game.objectId,
+          params.backupId
+        );
+        return { ok: true };
+      }
+      case "saves.setGameEnabled": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        await FreeSaveSync.setEnabled(
+          game.shop,
+          game.objectId,
+          params.enabled === true
+        );
+        return FreeSaveSync.getOverview(game.shop, game.objectId);
+      }
+      case "saves.setGamePullBeforeLaunch": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        await FreeSaveSync.setPullBeforeLaunch(
+          game.shop,
+          game.objectId,
+          params.value === true
+        );
+        return FreeSaveSync.getOverview(game.shop, game.objectId);
+      }
+      case "saves.gameSettings.get": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        return FreeSaveSync.getGameSettings(game.shop, game.objectId);
+      }
+      case "saves.gameSettings.set": {
+        this.assertSaveCapability(manifest);
+        const game = this.parseSaveGame(params.game);
+        const definitions = manifest.saveProvider!.perGameSettings ?? [];
+        if (definitions.length === 0) throw new Error("plugin/no-settings");
+        const values = normalizePluginSettings(definitions, params.settings);
+        await FreeSaveSync.setGameSettings(
+          game.shop,
+          game.objectId,
+          values
+        );
+        return values;
+      }
+      case "saves.folderSuggestions":
+        this.assertSaveCapability(manifest);
+        return FreeSaveSync.getFolderSuggestions();
+      case "saves.selectFolder": {
+        this.assertSaveCapability(manifest);
+        if (
+          typeof params.folderPath !== "string" ||
+          params.folderPath.length === 0 ||
+          params.folderPath.length > 4096
+        ) {
+          throw new Error("plugin/saves-invalid-folder");
+        }
+        await FreeSaveSync.selectFolder(params.folderPath);
+        return FreeSaveSync.getFolderSuggestions();
+      }
       default:
         throw new Error("plugin/capability-not-allowed");
     }

@@ -5,7 +5,7 @@ import type { FreeSaveSyncBackup, GameShop } from "@types";
 import {
   getFreeSaveSyncGameRoot,
   validateBackupId,
-} from "../free-save-sync-layout";
+} from "../free-save-sync-layout.js";
 
 export interface SnapshotMetadata extends FreeSaveSyncBackup {
   version: 1;
