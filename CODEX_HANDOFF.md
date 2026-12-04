@@ -46,6 +46,13 @@
 - Interactive GOG sign-in, refresh tokens, automatic installed detection, native downloads, installation, updates, and a Downloads job adapter are open. The staged package has no install or launch action of its own. The real GOG endpoint accepted a public metadata lookup and rejected a synthetic token with HTTP 401. Real-account enumeration and downloads still need live verification.
 - The GOG package is staged for the official Ed25519 signer. SDK 2 launchers can reject a mixed-version index. Publish GOG to a separate SDK 3 index, then add it for compatible launcher releases.
 
+## Installation job checkpoint (unreleased)
+
+- `6b9674955` on `gnf/1.0.0-beta.3` adds the SDK 3 persistent installation-job contract: install/update/uninstall jobs with stable IDs, real byte progress, host-computed speed/ETA, cancellation, opt-in pause/resume, destination selection, a validated installed-file manifest, restart recovery as `interrupted`, disable recovery, and a Downloads section with destination, progress and controls. Job actions no longer inherit the host's short action timeout. A provider that never answers cancellation is stopped after a 30-second grace period.
+- Local verification: `typecheck` (node+web) exit 0; 21 focused provider-action/job/manifest/bootstrap/runtime tests pass; 10 `plugin-service` tests pass; Prettier clean on every touched file. **No GUI click-through or packaged runtime check** (no display server). The job service tests use temporary storage; no live provider returned a real installed manifest.
+- Manual checks still required: start, pause, resume and cancel a job from a provider package; restart mid-install and confirm the same destination/bytes are shown as interrupted; disable the plugin mid-job; confirm the installed-file manifest and the launched executable on Windows and Linux. The GOG package still has no install action, interactive sign-in, refresh flow or native downloader, so it cannot exercise this contract yet.
+- Still open from the roadmap: GOG interactive authentication/refresh, native GOG download/install/update, automatic installed detection, the GNF Sync extraction, Amazon Games via Nile, RecompLauncher catalogue expansion and the remaining visual refresh surfaces.
+
 ## Verification and preview
 
 - Targeted launcher suite: 83 passed. GOG provider fixtures: 4 passed. Build configuration and custom seam checks passed. Chromium fixture IPC covered plugin disable and removal, catalogue pagination, import, progress, cancellation and credential clearing. [GOG catalogue fixture](docs/screenshots/gog-owned-catalogue-fixture.png)
