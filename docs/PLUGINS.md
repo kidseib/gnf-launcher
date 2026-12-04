@@ -317,6 +317,15 @@ update does not silently add them back. The published
 package is a complete signed example that installs, updates, disables and
 removes without rebuilding GNF.
 
+The stable `index.json` only lists packages that beta.1 clients can parse. The
+officially signed itch.io `1.0.1`, RecompLauncher `1.0.1` and GOG `0.1.0`
+providers are listed in
+[`index-beta.2.json`](https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index-beta.2.json)
+with `minHydraVersion: 1.0.0-beta.2`; add it as a second repository while
+beta.2 rolls out. Promoting those entries into the stable index waits until
+beta.2 is the supported public build, because older launchers reject unknown
+permissions and SDK 3 when they parse the whole index.
+
 Compatibility bounds in the index are GNF versions. Because the product line
 restarted at `1.0.0-beta.1`, an entry must not copy Hydra `4.x` bounds; set
 `minHydraVersion` to `1.0.0-beta.1` or later, or omit the bounds.
