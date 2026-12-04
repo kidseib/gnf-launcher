@@ -1,0 +1,19 @@
+.qa-save-sync-page {
+  min-height: 100vh;
+  padding: 48px;
+  overflow-y: auto;
+  background: var(--gnf-content-bg);
+}
+
+.qa-save-sync-panel {
+  width: min(880px, 100%);
+  margin: 0 auto;
+  padding: 28px;
+  border: 1px solid var(--gnf-line);
+  border-radius: 20px;
+  background: rgba(9, 10, 28, 0.78);
+  box-shadow:
+    inset 0 1px rgba(233, 242, 255, 0.06),
+    0 24px 60px rgba(3, 4, 16, 0.38);
+  backdrop-filter: blur(18px);
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GNF visual QA</title>
+  </head>
+  <body>
+    <script>
+      // Keep renderer boot errors readable from the QA browser session.
+      window.addEventListener("error", (event) => {
+        window.localStorage.setItem(
+          "gnf-qa-error",
+          `${event.message}\n${event.error?.stack ?? ""}`
+        );
+      });
+      window.addEventListener("unhandledrejection", (event) => {
+        window.localStorage.setItem(
+          "gnf-qa-error",
+          `Unhandled rejection: ${event.reason?.message ?? event.reason}\n${event.reason?.stack ?? ""}`
+        );
+      });
+    </script>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
