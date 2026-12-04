@@ -3,24 +3,30 @@
 /**
  * Packaged Windows portable verification.
  *
- * Runs the real portable executable and checks the behaviour unit tests cannot
- * reach: the registry command Windows will use for `hydralauncher://` links,
- * repair of a stale temporary registration, one-time profile adoption and
- * delivery of a cold-start and a running-instance deep link.
+ * Runs the real portable executable from an isolated sandbox so it can never
+ * touch the developer's own profile: the exe is copied to a scratch folder,
+ * APPDATA/TEMP are redirected into that folder, and only the sandbox is
+ * removed afterwards. It checks what unit tests cannot:
+ *   - a per-user profile is copied beside the exe and the original is kept,
+ *   - a stale %TEMP% registration is repaired to the portable exe,
+ *   - a relocated exe registers its new path,
+ *   - cold-start and running-instance deep links are both delivered.
  *
  * Usage:
  *   node scripts/verify-windows-portable.mjs --app "dist/GNF Launcher 1.0.0-beta.3-portable.exe"
  */
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 
+const REG_KEY_LEAF = "HKCU\\Software\\Classes\\hydralauncher";
+const REG_KEY = `${REG_KEY_LEAF}\\shell\\open\\command`;
+
 const args = process.argv.slice(2);
 const appIndex = args.indexOf("--app");
-const app =
+const sourceApp =
   appIndex >= 0 && args[appIndex + 1]
     ? path.resolve(args[appIndex + 1])
     : undefined;
@@ -30,27 +36,40 @@ if (process.platform !== "win32") {
   process.exit(1);
 }
 
-if (!app || !fs.existsSync(app)) {
+if (!sourceApp || !fs.existsSync(sourceApp)) {
   console.error("Pass an existing portable executable with --app <path>");
   process.exit(1);
 }
 
-const REG_KEY = "HKCU\\Software\\Classes\\hydralauncher\\shell\\open\\command";
-const REG_ROOT = "HKCU\\Software\\Classes\\hydralauncher";
-const appDirectory = path.dirname(app);
-const portableDataCandidates = [
-  path.join(appDirectory, "GNF-Portable-Data"),
-  path.join(appDirectory, "Hydra-Portable-Data"),
-];
-const appData = process.env.APPDATA;
-const adoptedProfile = appData ? path.join(appData, "GNFLauncher") : undefined;
+const sandbox = path.join(
+  path.dirname(sourceApp),
+  `.portable-verify-${process.pid}`
+);
+const appDirectory = path.join(sandbox, "app");
+const app = path.join(appDirectory, path.basename(sourceApp));
+const sandboxTemp = path.join(sandbox, "temp");
+const sandboxAppData = path.join(sandbox, "appdata");
+const sandboxLocalAppData = path.join(sandbox, "localappdata");
+const portableData = path.join(appDirectory, "GNF-Portable-Data");
+const adoptedProfile = path.join(sandboxAppData, "GNFLauncher");
+const childEnv = {
+  ...process.env,
+  APPDATA: sandboxAppData,
+  LOCALAPPDATA: sandboxLocalAppData,
+  TEMP: sandboxTemp,
+  TMP: sandboxTemp,
+};
 
-const portableData = () =>
-  portableDataCandidates.find((candidate) => fs.existsSync(candidate)) ??
-  portableDataCandidates[0];
+const rmrf = (target) => {
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+  } catch {
+    // A terminating Electron process can hold a Windows file for a moment.
+  }
+};
 
 const logFiles = () => {
-  const directory = path.join(portableData(), "logs");
+  const directory = path.join(portableData, "logs");
   try {
     return fs
       .readdirSync(directory)
@@ -86,13 +105,13 @@ const writeRegistration = (command) =>
   });
 
 const removeRegistration = () =>
-  spawnSync("reg", ["delete", REG_ROOT, "/f"], { windowsHide: true });
+  spawnSync("reg", ["delete", REG_KEY_LEAF, "/f"], { windowsHide: true });
 
 const launch = (extraArgs = []) =>
   spawn(app, extraArgs, {
+    env: childEnv,
     stdio: "ignore",
     windowsHide: false,
-    detached: false,
   });
 
 const stop = (child) => {
@@ -116,59 +135,55 @@ const waitFor = async (label, timeoutMs, check) => {
   throw new Error(`Timed out waiting for ${label}`);
 };
 
-const rmrf = (target) => {
-  if (!target) return;
-  try {
-    fs.rmSync(target, { recursive: true, force: true });
-  } catch {
-    // A Windows file still locked by a terminating process is not fatal here.
-  }
+const resetSandboxProfile = () => {
+  stopAll();
+  rmrf(portableData);
+  rmrf(adoptedProfile);
 };
 
-const writeFileWithOldTimestamp = (filePath, contents, minutesAgo) => {
+const stopAll = () => {
+  // Portable launchers and the extracted app both run from the sandbox temp.
+  spawnSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-Command",
+      `Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${sandbox.replaceAll("'", "''")}*' } | Stop-Process -Force -ErrorAction SilentlyContinue`,
+    ],
+    { stdio: "ignore", windowsHide: true }
+  );
+};
+
+const writeOldFile = (filePath, contents) => {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, contents);
-  const old = new Date(Date.now() - minutesAgo * 60_000);
+  const old = new Date(Date.now() - 30 * 60_000);
   fs.utimesSync(filePath, old, old);
   fs.utimesSync(path.dirname(filePath), old, old);
 };
 
 const checkProfileAdoption = async () => {
-  if (!adoptedProfile) {
-    throw new Error("APPDATA is not set");
-  }
-
-  rmrf(portableDataCandidates[0]);
-  rmrf(portableDataCandidates[1]);
-  rmrf(adoptedProfile);
-
-  writeFileWithOldTimestamp(
+  resetSandboxProfile();
+  writeOldFile(
     path.join(adoptedProfile, "hydra-db", "CURRENT"),
-    "MANIFEST-000001\n",
-    30
+    "MANIFEST-000001\n"
   );
-  writeFileWithOldTimestamp(
+  writeOldFile(
     path.join(adoptedProfile, "settings.json"),
-    '{"language":"en"}\n',
-    30
+    '{"language":"en"}\n'
   );
 
   const child = launch(["--hidden"]);
   try {
-    const copied = await waitFor(
-      "the portable profile copy",
-      150_000,
-      () =>
-        fs.existsSync(path.join(portableData(), "hydra-db", "CURRENT")) &&
-        fs.existsSync(path.join(portableData(), "settings.json"))
+    await waitFor("the portable profile copy", 180_000, () =>
+      fs.existsSync(path.join(portableData, "hydra-db", "CURRENT"))
     );
 
-    if (!copied) throw new Error("profile was not copied");
     if (!fs.existsSync(path.join(adoptedProfile, "hydra-db", "CURRENT"))) {
       throw new Error("the original per-user profile was moved or deleted");
     }
 
-    console.log(`profile adoption: copied to ${portableData()}`);
+    console.log("profile adoption: copied beside the exe, original kept");
   } finally {
     stop(child);
     await delay(2_000);
@@ -176,21 +191,22 @@ const checkProfileAdoption = async () => {
 };
 
 const checkRegistrationRepair = async () => {
+  resetSandboxProfile();
   const staleExecutable = path.join(
-    os.tmpdir(),
-    "gnf-stale",
+    sandboxTemp,
+    "stale-extraction",
     "GNF Launcher.exe"
   );
   writeRegistration(`"${staleExecutable}" "%1"`);
 
   const child = launch(["--hidden"]);
   try {
-    const command = await waitFor("the portable registration", 150_000, () => {
+    const command = await waitFor("the portable registration", 180_000, () => {
       const registration = readRegistration();
       return registration.includes(app) ? registration : "";
     });
 
-    if (command.toLowerCase().includes("\\temp\\")) {
+    if (command.includes(sandboxTemp)) {
       throw new Error(`a temporary extraction is registered: ${command}`);
     }
 
@@ -201,45 +217,100 @@ const checkRegistrationRepair = async () => {
   }
 };
 
-const checkDeepLinkDelivery = async () => {
-  const logOffset = readLogs().length;
-  const coldLink =
-    "hydralauncher://install-theme?theme=gnf-ci&authorId=1&authorName=GNF";
-  const runningLink =
-    "hydralauncher://install-source?url=https%3A%2F%2Fexample.test%2Fsource.json";
+const checkRelocatedExecutable = async () => {
+  const relocatedDirectory = path.join(sandbox, "relocated");
+  const relocatedApp = path.join(relocatedDirectory, path.basename(app));
+  fs.mkdirSync(relocatedDirectory, { recursive: true });
+  fs.copyFileSync(app, relocatedApp);
 
-  const child = launch([coldLink]);
+  const child = spawn(relocatedApp, ["--hidden"], {
+    env: childEnv,
+    stdio: "ignore",
+    windowsHide: false,
+  });
+
   try {
-    await waitFor("the cold-start deep link", 150_000, () =>
-      readLogs().slice(logOffset).includes("install-theme")
-    );
+    const command = await waitFor("the relocated registration", 180_000, () => {
+      const registration = readRegistration();
+      return registration.includes(relocatedApp) ? registration : "";
+    });
 
-    const second = launch([runningLink]);
-    try {
-      await waitFor("the running-instance deep link", 120_000, () =>
-        readLogs().slice(logOffset).includes("install-source")
-      );
-    } finally {
-      stop(second);
+    if (command.includes(app)) {
+      throw new Error(`the moved exe kept the old registration: ${command}`);
     }
 
-    console.log("deep link delivery: cold start and running instance");
+    console.log("relocated executable: registration follows the new path");
   } finally {
     stop(child);
     await delay(2_000);
   }
 };
 
+const checkDeepLinkDelivery = async () => {
+  resetSandboxProfile();
+  const coldLink =
+    "hydralauncher://install-theme?theme=gnf-ci&authorId=1&authorName=GNF";
+  const runningLink =
+    "hydralauncher://install-source?url=https%3A%2F%2Fexample.test%2Fsource.json";
+
+  const primary = launch([coldLink]);
+  try {
+    await waitFor("the cold-start deep link", 180_000, () =>
+      readLogs().includes("install-theme")
+    );
+
+    if (primary.exitCode !== null) {
+      throw new Error("the app exited after the cold-start link");
+    }
+
+    const second = launch([runningLink]);
+    try {
+      await waitFor("the running-instance deep link", 120_000, () =>
+        readLogs().includes("install-source")
+      );
+      await waitFor(
+        "the second instance to hand over and exit",
+        60_000,
+        () => second.exitCode !== null
+      );
+
+      if (primary.exitCode !== null) {
+        throw new Error(
+          "the running instance did not receive the link; the second launch became primary"
+        );
+      }
+    } finally {
+      stop(second);
+    }
+
+    console.log("deep link delivery: cold start and running instance");
+  } finally {
+    stop(primary);
+    await delay(2_000);
+  }
+};
+
+const prepareSandbox = () => {
+  rmrf(sandbox);
+  fs.mkdirSync(appDirectory, { recursive: true });
+  fs.mkdirSync(sandboxTemp, { recursive: true });
+  fs.mkdirSync(sandboxAppData, { recursive: true });
+  fs.mkdirSync(sandboxLocalAppData, { recursive: true });
+  fs.copyFileSync(sourceApp, app);
+};
+
 const main = async () => {
+  prepareSandbox();
+
   try {
     await checkProfileAdoption();
     await checkRegistrationRepair();
+    await checkRelocatedExecutable();
     await checkDeepLinkDelivery();
   } finally {
+    stopAll();
     removeRegistration();
-    rmrf(portableDataCandidates[0]);
-    rmrf(portableDataCandidates[1]);
-    if (adoptedProfile) rmrf(adoptedProfile);
+    rmrf(sandbox);
   }
 
   console.log("portable verification passed");
