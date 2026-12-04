@@ -186,6 +186,24 @@ const validateProviderGames = (
       title: game.title.trim(),
       iconUrl: optionalUrl(game.iconUrl, "icon"),
       coverImageUrl: optionalUrl(game.coverImageUrl, "cover"),
+      description:
+        typeof game.description === "string" && game.description.trim()
+          ? game.description.trim().slice(0, 2_000)
+          : null,
+      developers: Array.isArray(game.developers)
+        ? game.developers
+            .filter((value): value is string => typeof value === "string")
+            .map((value) => value.trim().slice(0, 200))
+            .filter((value) => value.length > 0)
+            .slice(0, 20)
+        : [],
+      tags: Array.isArray(game.tags)
+        ? game.tags
+            .filter((value): value is string => typeof value === "string")
+            .map((value) => value.trim().slice(0, 48))
+            .filter((value) => value.length > 0)
+            .slice(0, 20)
+        : [],
       executablePath:
         typeof game.executablePath === "string" && game.executablePath.trim()
           ? game.executablePath.trim()
@@ -211,6 +229,12 @@ const validateProviderGames = (
             ? false
             : undefined,
       updateAvailable: game.updateAvailable === true,
+      legacyObjectId:
+        typeof game.legacyObjectId === "string" &&
+        /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(game.legacyObjectId.trim()) &&
+        game.legacyObjectId.trim() !== `${prefix}${game.objectId.trim()}`
+          ? game.legacyObjectId.trim()
+          : null,
     };
   });
 };
@@ -1237,12 +1261,27 @@ export class PluginService {
       await this.rememberProviderCredential(plugin.manifest, options);
       return {
         skipped,
-        games: games.map(({ objectId, title, coverImageUrl, installed }) => ({
-          objectId,
-          title,
-          coverImageUrl,
-          ...(installed === undefined ? {} : { installed }),
-        })),
+        games: games.map(
+          ({
+            objectId,
+            title,
+            coverImageUrl,
+            iconUrl,
+            description,
+            developers,
+            tags,
+            installed,
+          }) => ({
+            objectId,
+            title,
+            coverImageUrl,
+            ...(iconUrl ? { iconUrl } : {}),
+            ...(description ? { description } : {}),
+            ...(developers?.length ? { developers } : {}),
+            ...(tags?.length ? { tags } : {}),
+            ...(installed === undefined ? {} : { installed }),
+          })
+        ),
       };
     });
   }

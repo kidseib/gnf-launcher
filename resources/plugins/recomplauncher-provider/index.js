@@ -23,7 +23,8 @@ function artwork(value) {
   if (typeof value !== "string" || value.length === 0) return null;
   try {
     const url = new URL(value, CATALOG_ORIGIN);
-    if (url.protocol !== "https:" || !artworkHosts.has(url.hostname)) return null;
+    if (url.protocol !== "https:" || !artworkHosts.has(url.hostname))
+      return null;
     return url.toString();
   } catch {
     return null;
@@ -34,6 +35,7 @@ function installationFields(game) {
   if (!game) return {};
   return {
     installed: true,
+    legacyObjectId: game.objectId,
     executablePath: text(game.executablePath, 4096),
     installFolder: text(game.installFolder, 4096),
     installedSizeInBytes:
@@ -63,6 +65,7 @@ async function installedGames() {
     }
     games.push({
       objectId: game.objectId,
+      legacyObjectId: game.objectId,
       title: text(game.title, 200),
       executablePath: text(game.executablePath, 4096),
       installFolder: text(game.installFolder, 4096),
@@ -98,9 +101,7 @@ async function catalogueGames(installed, skippedInstalled) {
   const apps = await readCatalog();
   const games = [];
   let skipped = skippedInstalled;
-  const installedById = new Map(
-    installed.map((game) => [game.objectId, game]),
-  );
+  const installedById = new Map(installed.map((game) => [game.objectId, game]));
   await hydra.provider.reportProgress({
     phase: "metadata",
     processed: 0,

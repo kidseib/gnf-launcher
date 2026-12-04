@@ -286,6 +286,7 @@ test("runs the shipped RecompLauncher provider through its capability bridge", a
   assert.deepEqual(JSON.parse(JSON.stringify(result.games)), [
     {
       objectId: "recomplauncher-test",
+      legacyObjectId: "recomplauncher-test",
       title: "Test",
       executablePath: "/games/test/game",
       installFolder: "/games/test",

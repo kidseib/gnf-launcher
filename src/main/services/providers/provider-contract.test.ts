@@ -136,6 +136,57 @@ test("a legacy custom:itch record is adopted under the canonical key", async () 
   assert.equal(store.get("itch:123")?.shop, "itch");
 });
 
+test("an SDK 3 custom provider adopts its pre-scope library record", async () => {
+  const legacy = makeGame({
+    shop: "custom",
+    objectId: "recomplauncher-zelda64recomp",
+    title: "Zelda 64: Recompiled",
+    playTimeInMilliseconds: 9_000,
+  });
+  const store = new Map<string, Game>([
+    ["custom:recomplauncher-zelda64recomp", legacy],
+  ]);
+  const deleted: string[] = [];
+
+  const result = await importProviderGames({
+    providerId: "recomplauncher",
+    games: [
+      {
+        shop: "custom",
+        objectId:
+          "gg.gamesnotfound.recomplauncher_gg.gamesnotfound.recomplauncher.library_recomplauncher-zelda64recomp",
+        legacyObjectId: "recomplauncher-zelda64recomp",
+        title: "Zelda 64: Recompiled",
+        executablePath: "/games/z64/zelda64recomp",
+        installed: true,
+      },
+    ],
+    store: {
+      existingEntries: async () => Array.from(store.entries()),
+      put: async (key, game) => {
+        store.set(key, game);
+      },
+      del: async (key) => {
+        deleted.push(key);
+        store.delete(key);
+      },
+    },
+  });
+
+  assert.equal(result.added, 0);
+  assert.equal(result.updated, 1);
+  assert.deepEqual(Array.from(store.keys()), [
+    "custom:gg.gamesnotfound.recomplauncher_gg.gamesnotfound.recomplauncher.library_recomplauncher-zelda64recomp",
+  ]);
+  assert.deepEqual(deleted, ["custom:recomplauncher-zelda64recomp"]);
+  assert.equal(
+    store.get(
+      "custom:gg.gamesnotfound.recomplauncher_gg.gamesnotfound.recomplauncher.library_recomplauncher-zelda64recomp"
+    )?.playTimeInMilliseconds,
+    9_000
+  );
+});
+
 test("a removed game is not resurrected by resync", () => {
   const removed = makeGame({
     shop: "itch",

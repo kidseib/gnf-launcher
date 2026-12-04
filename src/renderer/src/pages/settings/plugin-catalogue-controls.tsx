@@ -189,7 +189,14 @@ export function PluginCatalogueControls({
           </p>
           <ul className="plugin-catalogue-controls__games">
             {games?.map((game) => (
-              <li key={game.objectId}>{game.title}</li>
+              <li key={game.objectId}>
+                {game.title}
+                {game.installed && " · installed"}
+                {game.description && <p>{game.description}</p>}
+                {game.tags && game.tags.length > 0 && (
+                  <p>{game.tags.join(" · ")}</p>
+                )}
+              </li>
             ))}
           </ul>
           {catalogue.games.length > PAGE_SIZE && (

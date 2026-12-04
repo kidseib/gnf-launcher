@@ -67,16 +67,22 @@
   skipped invalid entries, malformed feeds and launch results.
 - GOG now reads the Hydra library to mark owned catalogue entries as installed
   and exposes a declared `launch` action. It launches only an executable path the
-  user linked; it still does not claim native download, install or update.
+  user linked; it still does not claim native download, install or update. Both
+  GOG 0.2.0 and RecompLauncher 1.0.2 are now seeded under `resources/plugins`
+  for new and bundled installs.
 - The plugin host passes `library` or `catalogue` enumeration mode to the
   provider; SDK 3 can use the same identity for imports and browse results.
+- A provider can return `legacyObjectId` for a record created before it adopted
+  its scoped SDK 3 identity. Import updates that record in place and moves it
+  to the scoped key, preserving favourites, collections, artwork and playtime.
 - The plugin HTTP response limit is 4 MiB (from 2 MiB) so the complete
   RecompLauncher catalogue can be read within one bounded request. The request
   limit remains 1 MiB and URLs remain HTTPS-only.
 - Local verification: 11 extension tests pass; `yarn typecheck` (node+web)
-  exits 0; 19 focused plugin host/service/job tests pass. The real catalogue was
-  downloaded (2.89 MB, 2,722 catalogue games parsed) to confirm the new bound, but no live provider account,
-  GUI click-through or packaged runtime was available.
+  exits 0; 30 focused provider-contract/plugin host/service tests pass. The real
+  catalogue was downloaded (2.89 MB, 2,722 catalogue games parsed) to confirm the
+  new bound, but no live provider account, GUI click-through or packaged runtime
+  was available.
 
 ## Verification and preview
 

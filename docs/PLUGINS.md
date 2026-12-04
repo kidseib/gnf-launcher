@@ -144,7 +144,11 @@ import or `catalogue` for read-only discovery. It receives no host object. It
 must return an array of objects with a non-empty `objectId` and `title`; the
 remaining fields are optional:
 `iconUrl`, `coverImageUrl`, `executablePath`, `installFolder`,
-`installedSizeInBytes`, `installRecordId`, `updateAvailable`.
+`installedSizeInBytes`, `installRecordId`, `updateAvailable`,
+`legacyObjectId`. A provider that gained an SDK 3 scoped identity can set
+`legacyObjectId` to its old local id; the next import updates that record in
+place, moves it to the scoped key and keeps favourites, artwork, collections
+and playtime.
 
 Imported games go through the same provider contract as built-in providers:
 records are merged by `objectId`, previously removed records are **not**

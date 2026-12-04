@@ -1098,14 +1098,14 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
       enumerate: async (_providerId, _signal, mode) => {
         browseMode = mode;
         return {
-        games: [
-          {
-            objectId: "game-one",
-            title: "Owned Game",
-            executablePath: "/path/not-to-expose",
-          },
-        ],
-        skipped: 1,
+          games: [
+            {
+              objectId: "game-one",
+              title: "Owned Game",
+              executablePath: "/path/not-to-expose",
+            },
+          ],
+          skipped: 1,
         };
       },
     });

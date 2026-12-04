@@ -63,6 +63,9 @@ export interface ProviderGame {
   title: string;
   iconUrl?: string | null;
   coverImageUrl?: string | null;
+  description?: string | null;
+  developers?: string[];
+  tags?: string[];
   /** Resolved launch executable, when the provider can find one. */
   executablePath?: string | null;
   /** Install folder, when the game is installed through the provider. */
@@ -72,6 +75,8 @@ export interface ProviderGame {
   installRecordId?: string | null;
   /** Explicit install fact, when the provider can report it. */
   installed?: boolean;
+  /** Local id used before this provider adopted its scoped identity. */
+  legacyObjectId?: string | null;
   /** True when the provider reports an available update for an install. */
   updateAvailable?: boolean;
   /** Wall-clock time of the last provider-side change, when known. */
@@ -208,7 +213,12 @@ export const planProviderImport = (
       continue;
     }
 
-    const existing = existingByIdentity.get(identity);
+    const legacyIdentity = game.legacyObjectId
+      ? providerIdentityKey(game.shop, game.legacyObjectId)
+      : null;
+    const existing =
+      existingByIdentity.get(identity) ??
+      (legacyIdentity ? existingByIdentity.get(legacyIdentity) : undefined);
 
     // Removing an entry is a local library decision. A later provider resync
     // must not resurrect it; only an explicit user add may clear isDeleted.

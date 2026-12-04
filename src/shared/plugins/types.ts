@@ -203,12 +203,17 @@ export interface PluginProviderGame {
   title: string;
   iconUrl?: string | null;
   coverImageUrl?: string | null;
+  description?: string | null;
+  developers?: string[];
+  tags?: string[];
   executablePath?: string | null;
   installFolder?: string | null;
   installedSizeInBytes?: number | null;
   installRecordId?: string | null;
   /** Explicit install fact; without it a cave still decides install state. */
   installed?: boolean;
+  /** Local id used before an SDK 3 custom provider gained its scoped identity. */
+  legacyObjectId?: string | null;
   updateAvailable?: boolean;
 }
 
@@ -312,7 +317,14 @@ export interface PluginProviderJobContext {
 export interface PluginProviderCatalogue {
   games: Pick<
     PluginProviderGame,
-    "objectId" | "title" | "coverImageUrl" | "installed"
+    | "objectId"
+    | "title"
+    | "coverImageUrl"
+    | "iconUrl"
+    | "description"
+    | "developers"
+    | "tags"
+    | "installed"
   >[];
   skipped: number;
 }
