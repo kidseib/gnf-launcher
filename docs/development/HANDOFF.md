@@ -17,15 +17,16 @@ not recreated.
 
 ## Current refs
 
-| Ref                 | Commit                                        | Meaning                                        |
-| ------------------- | --------------------------------------------- | ---------------------------------------------- |
-| `main`              | `b9b1a1937`                                   | Validated beta.6 source promoted without force |
-| `development`       | `a19d2ea95` plus the documentation follow-ups | Active development branch                      |
-| `v1.0.0-beta.6` tag | `011abed7a`                                   | Published current prerelease                   |
-| `v1.0.0-beta.3` tag | `23fef0ad2`                                   | Earlier published prerelease                   |
-| `v1.0.0-beta.2` tag | `427ae292e`                                   | Earlier published prerelease                   |
-| `v1.0.0-beta.1` tag | `333dc8af6`                                   | First GNF prerelease                           |
-| Extensions `main`   | `23e2632`                                     | Signed packages unchanged; docs corrected      |
+| Ref                          | Commit                       | Meaning                                             |
+| ---------------------------- | ---------------------------- | --------------------------------------------------- |
+| `main`                       | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
+| `development`                | `maintenance-2026-12-04` tag | Active development branch at this handoff           |
+| `maintenance-2026-12-04` tag | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag          | `011abed7a`                  | Published current prerelease                        |
+| `v1.0.0-beta.3` tag          | `23fef0ad2`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag          | `427ae292e`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag          | `333dc8af6`                  | First GNF prerelease                                |
+| Extensions `main`            | `23e2632`                    | Signed packages unchanged; docs corrected           |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
@@ -63,17 +64,17 @@ In `gnf-extensions`, both older Codex branch heads were verified as ancestors of
 `archive/gnf-extensions-codex-store-sdk` → `2681540`. Only `main` remains as an
 extension branch.
 
-Recovery material is split rather than duplicated: the existing 175 MB
-`exports/hydra-more-integrations-4.4.2-mi.1.bundle` supplies history through
-`94179dcab`, and the 78 MB
-`exports/gnf-launcher-incremental-2026-12-04.bundle` adds `main` and
-`development` after that base. Both verify, and fetching them in order into an
-empty repository reconstructs both heads. `exports/gnf-launcher-refs-2026-12-04.txt`
-records every active branch and `archive/*` tag (annotated tag object and commit).
+A complete targeted recovery bundle is at
+`exports/gnf-launcher-maintenance-2026-12-04.bundle`. It carries `main`,
+`development`, the `maintenance-2026-12-04` checkpoint tag and all 14
+`archive/*` tags with their annotated tag objects. `git bundle verify` reports
+that it records complete history. `exports/gnf-launcher-refs-2026-12-04.txt`
+records the exact branch, tag-object and commit IDs for auditing the bundle.
 The extension repository is backed up in
 `exports/gnf-extensions-main-2026-12-04.bundle`. The provider increment
-bundle under `recovery/` remains recovery material. The canonical source of
-truth is the remote `main`, `development` and `archive/*` refs.
+bundle under `recovery/` remains recovery material. The complete bundle is
+deliberately retained: the split alternative left six archive commits only on
+GitHub. The canonical source of truth remains the remote refs.
 
 ## Release mapping
 
@@ -97,13 +98,13 @@ tag, asset or manifest. Do not delete a referenced download.
   3.7 MB root screenshots, 664 KB extensions).
 - Validation peak: **4.7 GB** while the temporary clean clone and its
   dependencies existed; this was transient and is not part of the handoff.
-- After cleanup: **1.05 GB** total. Launcher **741 MB** (source plus Git
-  history), exports **303 MB** (175 MB baseline recovery bundle, 78 MB current
-  delta, source archive, CI logs and the extension bundle), extensions **744 KB**,
-  root evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/` **64 KB**.
-  `hydra/node_modules`, `hydra/out` and the validation clone are removed.
-  The split recovery bundle avoids duplicating full history while preserving
-  the baseline and the current branch heads; the refs manifest covers tags.
+- After cleanup: **1.5 GB** total. Launcher **741 MB** (source plus Git
+  history), exports **739 MB** (the 513 MB complete recovery bundle, the 175 MB
+  baseline bundle, source archive, CI logs and the extension bundle), extensions
+  **768 KB**, root evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/`
+  **64 KB**. `hydra/node_modules`, `hydra/out` and the validation clone are
+  removed. The complete bundle restores every archived line locally instead of
+  depending on GitHub retaining the archive tags.
 - One active checkout per repository. The launcher is one worktree; the
   extensions repository is one checkout. The root `serve/` and `recovery/`
   directories are recovery inputs, not active checkouts.
