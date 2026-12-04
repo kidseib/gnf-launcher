@@ -1,12 +1,17 @@
 import type { GameShop } from "../../types/game.types.js";
 import {
   PLUGIN_PROVIDER_ACTIONS,
+  PLUGIN_SAVE_BACKENDS,
+  PLUGIN_SAVE_HOOKS,
   supportsPluginSdk,
   type PluginManifest,
   type PluginPermission,
   type PluginProviderAction,
   type PluginProviderJobAction,
   type PluginProviderManifest,
+  type PluginSaveBackend,
+  type PluginSaveHook,
+  type PluginSaveProviderManifest,
   type PluginSettingDefinition,
   type PluginSettingOption,
 } from "./types.js";
@@ -53,6 +58,7 @@ export const isPluginPermission = (
   if (value === "library:read" || value === "credentials:own") return true;
   if (value === "ui:settings-panel") return true;
   if (value === "background:refresh") return true;
+  if (value === "saves:manage" || value === "saves:hooks") return true;
   if (value === "integration:itch" || value === "integration:recomplauncher")
     return true;
   if (value.startsWith("provider:")) {
@@ -324,6 +330,82 @@ const validateProvider = (
   };
 };
 
+const validateSaveProvider = (
+  value: unknown,
+  sdkVersion: number
+): PluginSaveProviderManifest => {
+  if (!isRecord(value)) throw new Error("plugin/manifest-invalid:save-provider");
+  if (sdkVersion < 4) {
+    throw new Error("plugin/manifest-invalid:save-provider-sdk");
+  }
+  const allowedKeys = [
+    "id",
+    "name",
+    "backend",
+    "hooks",
+    "perGameSettings",
+  ];
+  if (Object.keys(value).some((key) => !allowedKeys.includes(key))) {
+    throw new Error("plugin/manifest-invalid:save-provider-field");
+  }
+  if (typeof value.id !== "string" || !PLUGIN_ID_PATTERN.test(value.id)) {
+    throw new Error("plugin/manifest-invalid:save-provider-id");
+  }
+  if (typeof value.name !== "string" || value.name.trim().length === 0) {
+    throw new Error("plugin/manifest-invalid:save-provider-name");
+  }
+  if (
+    typeof value.backend !== "string" ||
+    !PLUGIN_SAVE_BACKENDS.includes(value.backend as PluginSaveBackend)
+  ) {
+    throw new Error("plugin/manifest-invalid:save-provider-backend");
+  }
+
+  let hooks: PluginSaveHook[] | undefined;
+  if (value.hooks !== undefined) {
+    if (!Array.isArray(value.hooks) || value.hooks.length === 0) {
+      throw new Error("plugin/manifest-invalid:save-provider-hooks");
+    }
+    const seen = new Set<string>();
+    hooks = value.hooks.map((hook) => {
+      if (
+        typeof hook !== "string" ||
+        !PLUGIN_SAVE_HOOKS.includes(hook as PluginSaveHook) ||
+        seen.has(hook)
+      ) {
+        throw new Error("plugin/manifest-invalid:save-provider-hooks");
+      }
+      seen.add(hook);
+      return hook as PluginSaveHook;
+    });
+  }
+
+  let perGameSettings: PluginSettingDefinition[] | undefined;
+  if (value.perGameSettings !== undefined) {
+    if (!Array.isArray(value.perGameSettings)) {
+      throw new Error("plugin/manifest-invalid:save-provider-game-settings");
+    }
+    perGameSettings = value.perGameSettings.map(validateSetting);
+    if (perGameSettings.length > 12) {
+      throw new Error("plugin/manifest-invalid:save-provider-game-settings");
+    }
+    if (
+      new Set(perGameSettings.map((setting) => setting.key)).size !==
+      perGameSettings.length
+    ) {
+      throw new Error("plugin/manifest-invalid:save-provider-game-settings");
+    }
+  }
+
+  return {
+    id: value.id,
+    name: value.name.trim(),
+    backend: value.backend as PluginSaveBackend,
+    ...(hooks ? { hooks } : {}),
+    ...(perGameSettings ? { perGameSettings } : {}),
+  };
+};
+
 /**
  * Validates a package manifest. Unknown top-level keys are rejected so a
  * manifest cannot smuggle future capabilities a current host would ignore.
@@ -343,6 +425,7 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
     "entry",
     "permissions",
     "providers",
+    "saveProvider",
     "settings",
   ];
   if (Object.keys(value).some((key) => !allowedKeys.includes(key))) {
@@ -437,6 +520,28 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
     }
   }
 
+  const saveProvider =
+    value.saveProvider === undefined
+      ? undefined
+      : validateSaveProvider(value.saveProvider, value.sdkVersion as number);
+  if (saveProvider) {
+    if (!permissions.includes("saves:manage")) {
+      throw new Error("plugin/manifest-invalid:save-provider-permission");
+    }
+    if (
+      (saveProvider.hooks?.length ?? 0) > 0 &&
+      !permissions.includes("saves:hooks")
+    ) {
+      throw new Error("plugin/manifest-invalid:save-provider-hooks-permission");
+    }
+    if (
+      (saveProvider.perGameSettings?.length ?? 0) > 0 &&
+      !permissions.includes("ui:settings-panel")
+    ) {
+      throw new Error("plugin/manifest-invalid:save-provider-setting-permission");
+    }
+  }
+
   if (value.settings !== undefined && !Array.isArray(value.settings)) {
     throw new Error("plugin/manifest-invalid:settings");
   }
@@ -467,6 +572,7 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
     entry: value.entry,
     permissions,
     ...(providers.length > 0 ? { providers } : {}),
+    ...(saveProvider ? { saveProvider } : {}),
     ...(settings.length > 0 ? { settings } : {}),
   };
 };

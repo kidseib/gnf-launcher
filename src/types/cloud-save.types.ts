@@ -434,6 +434,12 @@ export interface FreeSaveSyncOverview {
   backups: FreeSaveSyncBackup[];
   gameRunning: boolean;
   nativeCloudWarning: string | null;
+  /** True when the optional GNF Sync plugin owns save sync. */
+  managedByPlugin?: boolean;
+  /** Whether the GNF Sync save provider is currently active. */
+  pluginActive?: boolean;
+  /** True once the legacy launcher-managed path has been retired. */
+  legacyRetired?: boolean;
 }
 
 export type CloudSaveAutomaticSyncMode = "disabled" | "legacy" | "v2";

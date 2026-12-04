@@ -1,0 +1,285 @@
+import fsp from "node:fs/promises";
+import path from "node:path";
+
+import type { GameShop } from "@types";
+import type {
+  PluginSaveBackend,
+  PluginSettingValue,
+} from "../../../shared/plugins/types";
+import { SystemPath } from "../system-path";
+
+/** The optional, independently installable GNF Sync plugin. */
+export const SAVE_SYNC_PLUGIN_ID = "gg.gamesnotfound.sync";
+export const SAVE_SYNC_PROVIDER_ID = "gg.gamesnotfound.sync.provider";
+
+/**
+ * `legacy` keeps the pre-plugin in-launcher behaviour. Once the plugin is
+ * installed and activated the mode becomes `plugin` and stays there: removing
+ * the plugin must not silently resurrect the retired launcher-managed sync.
+ */
+export type SaveSyncMode = "legacy" | "plugin" | "disabled";
+
+export interface SaveSyncGameConfig {
+  enabled?: boolean;
+  pullBeforeLaunch?: boolean;
+  settings?: Record<string, PluginSettingValue>;
+}
+
+export interface SaveSyncPluginConfig {
+  version: 1;
+  mode: SaveSyncMode;
+  pluginId: string | null;
+  backend: PluginSaveBackend;
+  folderPath: string | null;
+  games: Record<string, SaveSyncGameConfig>;
+  /** When legacy launcher settings were copied into this config. */
+  legacyMigratedAt: string | null;
+  /** Set the first time the plugin activates; never cleared by uninstall. */
+  legacyRetiredAt: string | null;
+  updatedAt: string;
+}
+
+export const saveSyncGameKey = (shop: GameShop, objectId: string) =>
+  `${shop}:${objectId}`;
+
+const emptyConfig = (): SaveSyncPluginConfig => ({
+  version: 1,
+  mode: "legacy",
+  pluginId: null,
+  backend: "folder",
+  folderPath: null,
+  games: {},
+  legacyMigratedAt: null,
+  legacyRetiredAt: null,
+  updatedAt: new Date().toISOString(),
+});
+
+const normalize = (value: unknown): SaveSyncPluginConfig => {
+  const base = emptyConfig();
+  if (!value || typeof value !== "object" || Array.isArray(value)) return base;
+  const source = value as Partial<SaveSyncPluginConfig>;
+  const games: Record<string, SaveSyncGameConfig> = {};
+  if (source.games && typeof source.games === "object") {
+    for (const [key, entry] of Object.entries(source.games)) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      games[key] = {
+        ...(typeof entry.enabled === "boolean"
+          ? { enabled: entry.enabled }
+          : {}),
+        ...(typeof entry.pullBeforeLaunch === "boolean"
+          ? { pullBeforeLaunch: entry.pullBeforeLaunch }
+          : {}),
+        ...(entry.settings && typeof entry.settings === "object"
+          ? { settings: entry.settings as Record<string, PluginSettingValue> }
+          : {}),
+      };
+    }
+  }
+  return {
+    version: 1,
+    mode:
+      source.mode === "plugin" || source.mode === "disabled"
+        ? source.mode
+        : "legacy",
+    pluginId:
+      typeof source.pluginId === "string" ? source.pluginId : null,
+    backend: source.backend === "folder" ? "folder" : "folder",
+    folderPath:
+      typeof source.folderPath === "string" ? source.folderPath : null,
+    games,
+    legacyMigratedAt:
+      typeof source.legacyMigratedAt === "string"
+        ? source.legacyMigratedAt
+        : null,
+    legacyRetiredAt:
+      typeof source.legacyRetiredAt === "string"
+        ? source.legacyRetiredAt
+        : null,
+    updatedAt:
+      typeof source.updatedAt === "string"
+        ? source.updatedAt
+        : base.updatedAt,
+  };
+};
+
+/**
+ * Persists GNF Sync plugin ownership separately from plugin storage so the
+ * engine can read it without importing the plugin service. The active provider
+ * is runtime state: a restart must re-activate through the plugin lifecycle.
+ */
+export class SaveSyncConfigStore {
+  private cache: SaveSyncPluginConfig | null = null;
+  private activePluginId: string | null = null;
+  private writeChain: Promise<void> = Promise.resolve();
+
+  constructor(private readonly baseDirectory: string) {}
+
+  private get filePath() {
+    return path.join(this.baseDirectory, "save-sync", "config.json");
+  }
+
+  async read(): Promise<SaveSyncPluginConfig> {
+    if (this.cache) return this.cache;
+    try {
+      const parsed = JSON.parse(await fsp.readFile(this.filePath, "utf8"));
+      this.cache = normalize(parsed);
+    } catch {
+      this.cache = emptyConfig();
+    }
+    return this.cache;
+  }
+
+  private async persist(next: SaveSyncPluginConfig) {
+    this.cache = next;
+    this.writeChain = this.writeChain.then(async () => {
+      await fsp.mkdir(path.dirname(this.filePath), { recursive: true });
+      const temporary = `${this.filePath}.${process.pid}.tmp`;
+      await fsp.writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, {
+        mode: 0o600,
+      });
+      await fsp.rename(temporary, this.filePath);
+    });
+    await this.writeChain;
+  }
+
+  async update(
+    patch: Partial<SaveSyncPluginConfig>
+  ): Promise<SaveSyncPluginConfig> {
+    const current = await this.read();
+    const next = normalize({
+      ...current,
+      ...patch,
+      games: patch.games ?? current.games,
+      updatedAt: new Date().toISOString(),
+    });
+    await this.persist(next);
+    return next;
+  }
+
+  /** Marks the plugin as the owner and retires the legacy launcher path. */
+  async activatePlugin(
+    pluginId: string,
+    backend: PluginSaveBackend = "folder"
+  ): Promise<SaveSyncPluginConfig> {
+    const current = await this.read();
+    const now = new Date().toISOString();
+    const next = await this.update({
+      mode: "plugin",
+      pluginId,
+      backend,
+      legacyRetiredAt: current.legacyRetiredAt ?? now,
+    });
+    this.activePluginId = pluginId;
+    return next;
+  }
+
+  /**
+   * Stops the engine but keeps `mode: "plugin"`. The retirement guard means a
+   * removed or disabled plugin does not fall back to legacy auto-sync.
+   */
+  async deactivatePlugin(): Promise<SaveSyncPluginConfig> {
+    this.activePluginId = null;
+    const current = await this.read();
+    return this.update({ pluginId: null, mode: current.mode });
+  }
+
+  /** Runtime activation; persisted mode is not enough after a restart. */
+  setRuntimeActive(pluginId: string | null) {
+    this.activePluginId = pluginId;
+  }
+
+  isProviderActive(): boolean {
+    return this.activePluginId === SAVE_SYNC_PLUGIN_ID;
+  }
+
+  async isLegacyRetired(): Promise<boolean> {
+    const config = await this.read();
+    return config.mode === "plugin" && config.legacyRetiredAt !== null;
+  }
+
+  async setFolder(folderPath: string | null) {
+    return this.update({ folderPath });
+  }
+
+  async getGame(
+    shop: GameShop,
+    objectId: string
+  ): Promise<SaveSyncGameConfig | null> {
+    const config = await this.read();
+    return config.games[saveSyncGameKey(shop, objectId)] ?? null;
+  }
+
+  async setGame(
+    shop: GameShop,
+    objectId: string,
+    patch: SaveSyncGameConfig
+  ) {
+    const config = await this.read();
+    const key = saveSyncGameKey(shop, objectId);
+    const current = config.games[key] ?? {};
+    return this.update({
+      games: {
+        ...config.games,
+        [key]: {
+          ...current,
+          ...patch,
+          ...(patch.settings
+            ? { settings: { ...current.settings, ...patch.settings } }
+            : {}),
+        },
+      },
+    });
+  }
+
+  /**
+   * Copies legacy launcher state without deleting it. Existing plugin values
+   * win, so a second run or a later reinstall never overwrites user changes.
+   */
+  async migrateLegacy(input: {
+    folderPath?: string | null;
+    games?: Array<{
+      shop: GameShop;
+      objectId: string;
+      enabled?: boolean;
+      pullBeforeLaunch?: boolean;
+    }>;
+  }): Promise<SaveSyncPluginConfig> {
+    const current = await this.read();
+    if (current.legacyMigratedAt) return current;
+
+    const games = { ...current.games };
+    for (const game of input.games ?? []) {
+      const key = saveSyncGameKey(game.shop, game.objectId);
+      if (games[key]) continue;
+      games[key] = {
+        ...(typeof game.enabled === "boolean" ? { enabled: game.enabled } : {}),
+        ...(typeof game.pullBeforeLaunch === "boolean"
+          ? { pullBeforeLaunch: game.pullBeforeLaunch }
+          : {}),
+      };
+    }
+
+    return this.update({
+      folderPath: current.folderPath ?? input.folderPath ?? null,
+      games,
+      legacyMigratedAt: new Date().toISOString(),
+    });
+  }
+}
+
+let defaultStore: SaveSyncConfigStore | null = null;
+
+export const getSaveSyncConfigStore = (): SaveSyncConfigStore => {
+  if (defaultStore) return defaultStore;
+  const userData = SystemPath.getPath("userData");
+  if (!userData) throw new Error("save-sync/user-data-unavailable");
+  defaultStore = new SaveSyncConfigStore(userData);
+  return defaultStore;
+};
+
+/** Test seam: replaces the process-wide store. */
+export const setSaveSyncConfigStoreForTests = (
+  store: SaveSyncConfigStore | null
+) => {
+  defaultStore = store;
+};

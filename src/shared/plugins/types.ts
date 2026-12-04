@@ -1,6 +1,6 @@
 import type { GameShop } from "../../types/game.types.js";
 
-export const PLUGIN_SDK_VERSION = 3;
+export const PLUGIN_SDK_VERSION = 4;
 export const supportsPluginSdk = (version: unknown): version is number =>
   typeof version === "number" &&
   Number.isInteger(version) &&
@@ -50,7 +50,35 @@ export type PluginPermission =
   | `provider:${PluginProviderAction}:${GameShop}`
   | "background:refresh"
   | "integration:itch"
-  | "integration:recomplauncher";
+  | "integration:recomplauncher"
+  | "saves:manage"
+  | "saves:hooks";
+
+/** Storage backends a save provider may declare. Folder is the built-in one. */
+export const PLUGIN_SAVE_BACKENDS = ["folder"] as const;
+export type PluginSaveBackend = (typeof PLUGIN_SAVE_BACKENDS)[number];
+
+/** Lifecycle hooks the host runs for an active save provider. */
+export const PLUGIN_SAVE_HOOKS = [
+  "pre-launch-pull",
+  "post-exit-backup",
+] as const;
+export type PluginSaveHook = (typeof PLUGIN_SAVE_HOOKS)[number];
+
+/**
+ * SDK 4 save-provider declaration. The plugin owns policy and settings; the
+ * main process owns the snapshot engine, so plugin code never receives a
+ * filesystem handle. A manifest may declare at most one save provider.
+ */
+export interface PluginSaveProviderManifest {
+  id: string;
+  name: string;
+  backend: PluginSaveBackend;
+  /** Optional lifecycle hooks; each also requires `saves:hooks`. */
+  hooks?: PluginSaveHook[];
+  /** Manifest-driven per-game controls rendered in the game save panel. */
+  perGameSettings?: PluginSettingDefinition[];
+}
 
 export interface PluginProviderManifest {
   /** Stable provider id used by the plugin host. */
@@ -113,6 +141,8 @@ export interface PluginManifest {
   entry: string;
   permissions: PluginPermission[];
   providers?: PluginProviderManifest[];
+  /** SDK 4 optional save provider. Requires `saves:manage`. */
+  saveProvider?: PluginSaveProviderManifest;
   settings?: PluginSettingDefinition[];
 }
 
