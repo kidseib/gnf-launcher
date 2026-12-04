@@ -436,7 +436,7 @@ const api: Record<string, any> = {
   platform: "linux",
   hasNativeWindowDecorations: false,
   isWayland: false,
-  getVersion: async () => "1.0.0-beta.4",
+  getVersion: async () => "1.0.0-beta.5",
   isStaging: async () => false,
   isMainWindowMaximized: async () => false,
   getMe: async () => user,
