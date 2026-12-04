@@ -62,8 +62,7 @@ const profileSelection = selectProfileRoot({
   legacyFolderNames: BRAND.legacyUserDataFolderNames,
   // New names win; the MI_* names stay supported so existing shortcuts,
   // portable launchers and documented setups keep working after the rename.
-  profileDirOverride:
-    process.env.GNF_PROFILE_DIR ?? process.env.MI_PROFILE_DIR,
+  profileDirOverride: process.env.GNF_PROFILE_DIR ?? process.env.MI_PROFILE_DIR,
   separateProfileMode:
     (process.env.GNF_PROFILE_MODE ?? process.env.MI_PROFILE_MODE) ===
     "separate",

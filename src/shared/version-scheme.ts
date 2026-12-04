@@ -182,8 +182,7 @@ export const compareProductVersions = (
       : a.major - b.major ||
           a.minor - b.minor ||
           a.patch - b.patch ||
-          (a as LegacyForkVersion).revision -
-            (b as LegacyForkVersion).revision;
+          (a as LegacyForkVersion).revision - (b as LegacyForkVersion).revision;
   }
   return a.line === "gnf" ? 1 : -1;
 };

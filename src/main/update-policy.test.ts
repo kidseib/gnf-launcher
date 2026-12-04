@@ -8,9 +8,7 @@ import {
   shouldAllowPrerelease,
 } from "./update-policy.js";
 
-const decide = (
-  overrides: Partial<Parameters<typeof decideUpdate>[0]> = {}
-) =>
+const decide = (overrides: Partial<Parameters<typeof decideUpdate>[0]> = {}) =>
   decideUpdate({
     currentVersion: "1.0.0-beta.1",
     candidateVersion: "1.0.0-beta.2",
@@ -77,7 +75,8 @@ test("orders GNF releases above their own prereleases", () => {
     "prompt"
   );
   assert.equal(
-    decide({ currentVersion: "1.0.0", candidateVersion: "1.0.0-beta.2" }).reason,
+    decide({ currentVersion: "1.0.0", candidateVersion: "1.0.0-beta.2" })
+      .reason,
     "not-newer"
   );
 });
