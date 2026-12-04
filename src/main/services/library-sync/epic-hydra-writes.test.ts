@@ -238,6 +238,7 @@ function fixture() {
         },
         "./free-save-sync": {
           isFreeSaveSyncReadyForGame: async () => false,
+          shouldKeepHydraAutomaticSyncPaused: async () => false,
           runFreeSaveSyncOnGameClose: async () => {},
         },
         "./linux-game-capture-session": {
