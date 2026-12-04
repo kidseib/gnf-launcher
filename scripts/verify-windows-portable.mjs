@@ -80,16 +80,26 @@ const logFiles = () => {
   }
 };
 
-const readLogs = () =>
-  logFiles()
-    .map((file) => {
-      try {
-        return fs.readFileSync(file, "utf8");
-      } catch {
-        return "";
-      }
-    })
-    .join("\n");
+const readLogsAt = (profile) => {
+  const directory = path.join(profile, "logs");
+  try {
+    return fs
+      .readdirSync(directory)
+      .filter((entry) => entry.endsWith(".txt"))
+      .map((entry) => {
+        try {
+          return fs.readFileSync(path.join(directory, entry), "utf8");
+        } catch {
+          return "";
+        }
+      })
+      .join("\n");
+  } catch {
+    return "";
+  }
+};
+
+const readLogs = () => readLogsAt(portableData);
 
 const readRegistration = () => {
   const result = spawnSync("reg", ["query", REG_KEY, "/ve"], {
@@ -111,6 +121,14 @@ const writeRegistration = (command) =>
 
 const removeRegistration = () =>
   spawnSync("reg", ["delete", REG_KEY_LEAF, "/f"], { windowsHide: true });
+
+const exportRegistration = (backupPath) =>
+  spawnSync("reg", ["export", REG_KEY_LEAF, backupPath, "/y"], {
+    windowsHide: true,
+  }).status === 0;
+
+const importRegistration = (backupPath) =>
+  spawnSync("reg", ["import", backupPath], { windowsHide: true }).status === 0;
 
 const launchAt = (executable, extraArgs = []) =>
   spawn(executable, extraArgs, {
@@ -216,7 +234,9 @@ const checkActiveProfileIsNotImported = async () => {
 
   const child = launch(["--hidden"]);
   try {
-    await delay(25_000);
+    await waitFor("the active-profile import decision", 120_000, () =>
+      readLogsAt(adoptedProfile).includes("profile-looks-active")
+    );
 
     if (child.exitCode !== null) {
       throw new Error("the app exited during the active-profile check");
@@ -340,9 +360,16 @@ const prepareSandbox = () => {
 
 const main = async () => {
   prepareSandbox();
-  const originalRegistration = readRegistrationCommand();
+  const registrationBackup = path.join(sandbox, "registration.reg");
+  const hasExistingRegistration = readRegistrationCommand().length > 0;
 
   try {
+    if (hasExistingRegistration && !exportRegistration(registrationBackup)) {
+      throw new Error(
+        "could not back up the existing hydralauncher registration"
+      );
+    }
+
     await checkProfileAdoption();
     await checkActiveProfileIsNotImported();
     await checkRegistrationRepair();
@@ -350,8 +377,11 @@ const main = async () => {
     await checkDeepLinkDelivery();
   } finally {
     stopAll();
-    if (originalRegistration) {
-      writeRegistration(originalRegistration);
+    if (hasExistingRegistration) {
+      if (!importRegistration(registrationBackup)) {
+        console.error("could not restore the original registration");
+        process.exitCode = 1;
+      }
     } else {
       removeRegistration();
     }
