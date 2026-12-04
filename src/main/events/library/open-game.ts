@@ -8,6 +8,7 @@ import {
 } from "../epic/managed-ipc-contract";
 import { assertTrustedEpicSender } from "../epic/assert-trusted-sender";
 import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
+import { getShopIntegrationOwnership } from "../../../shared/plugins/integrations.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 
 const STORE_ACTIONS = ["launch", "install", "uninstall"] as const;
@@ -26,6 +27,16 @@ const openGame = async (
     objectId = parseEpicManagedObjectId(objectId);
   }
   if (shop === "itch") {
+    // Disabling the provider plugin stops its integration, so Play must not
+    // silently take the native path the user turned off. Uninstalling it still
+    // hands the store back to the native path.
+    if (
+      getShopIntegrationOwnership(await pluginService.list(), "itch") ===
+      "plugin-disabled"
+    ) {
+      throw new Error("plugin/provider-disabled");
+    }
+
     const action = executablePath ? "launch" : "install";
     const provider = await pluginService.findActiveProviderForShop(
       "itch",

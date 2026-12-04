@@ -44,11 +44,15 @@ Done:
 - The itch provider ships as a real package (`resources/plugins/itch-provider`)
   with provider actions, opt-in background refresh and `integration:itch`
   library access; the native itch path remains the fallback.
-- Settings → Integrations now reads the installed plugin list: a store whose only
-  owner is a disabled plugin renders a disabled card with a link to Plugins
-  instead of the native controls, and every enabled plugin provider is listed
-  under _Plugin providers_. Uninstalling the plugin hands the store back to the
-  upstream integration (`getShopIntegrationOwnership`).
+- Settings → Integrations now reads the installed plugin list through one
+  renderer hook: a store whose only owner is a disabled plugin renders a
+  disabled card with a link to Plugins instead of the native controls, plugin
+  providers without a native card are listed under _Plugin providers_, and
+  uninstalling the plugin hands the store back to the upstream integration
+  (`getShopIntegrationOwnership`).
+- Launch/install honours the same ownership: `openGame` reports
+  `plugin/provider-disabled` while the owning plugin is disabled instead of
+  silently taking the native path.
 
 Not done:
 
@@ -99,7 +103,7 @@ the importer reads back.
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | upgrade, library, settings, catalog, downloads, sources, plugin install, repository discovery, itch.io, RecompLauncher | works (reported by the product test, not re-run in this workspace)        |
 | branding                                                                                                               | open — only the settings/marketplace surfaces carry the GNF lockup so far |
-| disabling itch leaves its native integration visible                                                                   | fixed by the plugin-aware Integrations gate; unit-tested, not GUI-tested  |
+| disabling itch leaves its native integration visible                                                                   | fixed at the card and launch levels; unit-tested, not GUI-tested          |
 | official Hydra Cloud                                                                                                   | untested — no account/network in this workspace                           |
 
 ## Gates for `v1.0.0-beta.2`
@@ -118,6 +122,8 @@ the importer reads back.
 
 - No display server in this workspace: no GUI click-through, no visual review of
   new styling, no packaged-app smoke run.
+- The `plugin/provider-disabled` launch error travels the existing IPC error
+  path; the game-details Play button was not tried with a disabled plugin.
 - Windows builds are unsigned.
 - The legacy bridge end-to-end updater run from a real `4.4.2-mi.19` build is
   still the only unverified migration step.

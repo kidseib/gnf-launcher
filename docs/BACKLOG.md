@@ -24,14 +24,14 @@ spec, threat model, test strategy).
 - [ ] T-022 Sync scheduler, backoff, offline queue, error taxonomy
 - [x] T-023 Import progress + cancellation
 - [ ] T-024 Typed preload bridge for provider/plugin namespaces (flag-guarded) — itch methods typed, plugin namespace pending
+- [x] T-038 Plugin-aware Integrations: a store whose only owner is a disabled
+      plugin shows a disabled card (no native controls) with a Plugins link,
+      `openGame` reports `plugin/provider-disabled` instead of silently taking
+      the native path, enabled plugin providers are listed under _Plugin
+      providers_, and uninstalling hands the store back to the upstream
+      integration (`getShopIntegrationOwnership` + tests)
 
 ## M2 — Plugin platform
-
-- [x] T-038 Plugin-aware Integrations: a store whose only owner is a disabled
-      plugin shows a disabled card (no native controls) with a Plugins link;
-      enabled plugin providers are listed under _Plugin providers_; uninstalling
-      hands the store back to the upstream integration
-      (`getShopIntegrationOwnership` + tests)
 
 - [x] T-030 Plugin host (`utilityProcess`) + capability broker
 - [x] T-031 Manifest schema + Ed25519 verification + deterministic unzip

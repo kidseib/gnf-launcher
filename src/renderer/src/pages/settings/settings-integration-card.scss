@@ -90,6 +90,13 @@
     gap: calc(globals.$spacing-unit * 1.5);
   }
 
+  &__content-copy {
+    display: flex;
+    flex-direction: column;
+    gap: calc(globals.$spacing-unit * 0.75);
+    min-width: 0;
+  }
+
   &__description,
   &__message {
     margin: 0;

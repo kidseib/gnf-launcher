@@ -1,13 +1,15 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
+import { useInstalledPlugins } from "@renderer/hooks";
 import {
   getShopIntegrationOwnership,
   listPluginIntegrationProviders,
   type PluginIntegrationProvider,
+  type ShopIntegrationOwnership,
 } from "@shared";
-import type { InstalledPlugin } from "@types";
+import type { GameShop } from "@types";
 import { Puzzle } from "lucide-react";
 import { SettingsDebrid } from "./settings-debrid";
 import { SettingsRetroAchievements } from "./settings-retroachievements";
@@ -17,13 +19,8 @@ import { SettingsItch } from "./settings-itch";
 import { SettingsRecompLauncher } from "./settings-recomplauncher";
 import { SettingsIntegrationCard } from "./settings-integration-card";
 
-const loadInstalledPlugins = async (): Promise<InstalledPlugin[]> => {
-  try {
-    return await window.electron.getPlugins();
-  } catch {
-    return [];
-  }
-};
+/** Stores that already have an upstream card on this page. */
+const NATIVE_INTEGRATION_SHOPS = new Set<GameShop>(["steam", "epic", "itch"]);
 
 const providerStatusTone = (
   provider: PluginIntegrationProvider
@@ -53,12 +50,17 @@ const providerDetail = (provider: PluginIntegrationProvider) => {
 };
 
 function DisabledPluginIntegration({
+  title,
   ownerName,
   onOpenPlugins,
-}: Readonly<{ ownerName: string; onOpenPlugins: () => void }>) {
+}: Readonly<{
+  title: string;
+  ownerName: string;
+  onOpenPlugins: () => void;
+}>) {
   return (
     <SettingsIntegrationCard
-      title="itch.io"
+      title={title}
       logo={<Puzzle size={20} />}
       status="Plugin disabled"
       statusTone="warning"
@@ -70,13 +72,13 @@ function DisabledPluginIntegration({
     >
       <div className="settings-integration-card__content-copy">
         <p>
-          {ownerName} is installed but disabled, so the itch.io integration is
-          off. Enable the plugin to import, launch and install again from the
-          Integrations page.
+          {ownerName} is installed but disabled. Enable it under Settings →
+          Plugins to import, launch and install again.
         </p>
         <small className="settings-integration-card__meta">
-          Your library, favourites, collections, artwork, hidden games and
-          playtime are kept while it is disabled.
+          Play and install stay unavailable until the plugin is enabled. Your
+          library, favourites, collections, artwork, hidden games and playtime
+          are kept while it is disabled.
         </small>
       </div>
     </SettingsIntegrationCard>
@@ -86,67 +88,65 @@ function DisabledPluginIntegration({
 export function SettingsContextIntegrations() {
   const { t } = useTranslation("settings");
   const { setCurrentCategoryId } = useContext(settingsContext);
-  const [plugins, setPlugins] = useState<InstalledPlugin[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const refresh = () => {
-      void loadInstalledPlugins().then((installed) => {
-        if (!cancelled) setPlugins(installed);
-      });
-    };
-
-    refresh();
-    const unsubscribe = window.electron.onPluginsUpdated(refresh);
-
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, []);
+  const { plugins } = useInstalledPlugins();
 
   const providers = useMemo(
     () => listPluginIntegrationProviders(plugins),
     [plugins]
   );
-  const itchOwnership = getShopIntegrationOwnership(plugins, "itch");
-  const itchDisabledOwner = plugins.find(
-    (plugin) =>
-      !plugin.enabled &&
-      (plugin.manifest.providers ?? []).some(
-        (provider) => provider.shop === "itch"
-      )
+  const providerCards = useMemo(
+    () =>
+      providers.filter(
+        (provider) => !NATIVE_INTEGRATION_SHOPS.has(provider.shop)
+      ),
+    [providers]
   );
+
   const openPlugins = () => setCurrentCategoryId("plugins");
+
+  const ownershipFor = (shop: GameShop): ShopIntegrationOwnership =>
+    getShopIntegrationOwnership(plugins, shop);
+
+  const nativeCard = (shop: GameShop, title: string, card: React.ReactNode) => {
+    if (ownershipFor(shop) !== "plugin-disabled") return card;
+
+    const owner = plugins.find(
+      (plugin) =>
+        !plugin.enabled &&
+        (plugin.manifest.providers ?? []).some(
+          (provider) => provider.shop === shop
+        )
+    );
+
+    return (
+      <DisabledPluginIntegration
+        title={title}
+        ownerName={owner?.manifest.name ?? "The provider plugin"}
+        onOpenPlugins={openPlugins}
+      />
+    );
+  };
 
   return (
     <div className="settings-context-panel">
       <div className="settings-context-panel__group">
-        <SettingsSteam />
-        <SettingsEpic />
-        {itchOwnership === "plugin-disabled" ? (
-          <DisabledPluginIntegration
-            ownerName={itchDisabledOwner?.manifest.name ?? "The itch.io plugin"}
-            onOpenPlugins={openPlugins}
-          />
-        ) : (
-          <SettingsItch />
-        )}
+        {nativeCard("steam", "Steam", <SettingsSteam />)}
+        {nativeCard("epic", "Epic Games", <SettingsEpic />)}
+        {nativeCard("itch", "itch.io", <SettingsItch />)}
         <SettingsRecompLauncher />
         <SettingsRetroAchievements />
       </div>
 
-      {providers.length > 0 && (
+      {providerCards.length > 0 && (
         <>
           <hr className="settings-context-panel__divider" />
           <div className="settings-context-panel__group">
             <h3>Plugin providers</h3>
             <p>
-              Provided by the plugins you installed. A provider only runs while
-              its plugin is enabled; manage it under Plugins.
+              Stores provided by the plugins you installed. A provider only runs
+              while its plugin is enabled; manage it under Plugins.
             </p>
-            {providers.map((provider) => (
+            {providerCards.map((provider) => (
               <SettingsIntegrationCard
                 key={`${provider.pluginId}:${provider.providerId}`}
                 title={provider.providerName}

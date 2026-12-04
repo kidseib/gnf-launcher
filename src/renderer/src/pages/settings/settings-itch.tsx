@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, TextField } from "@renderer/components";
-import { useLibrary } from "@renderer/hooks";
+import { useInstalledPlugins, useLibrary } from "@renderer/hooks";
 import { ITCH_PLUGIN_ID } from "@shared";
 import type { ItchImportProgress } from "@types";
 
@@ -36,23 +36,16 @@ export function SettingsItch() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<ItchImportProgress | null>(null);
-  const [pluginActive, setPluginActive] = useState(false);
+  const { plugins } = useInstalledPlugins();
+  const pluginActive = plugins.some(
+    (plugin) => plugin.manifest.id === ITCH_PLUGIN_ID && plugin.enabled
+  );
 
   useEffect(() => {
     void window.electron
       .hasStoredItchApiKey()
       .then(setHasStoredKey)
       .catch(() => setHasStoredKey(false));
-    void window.electron
-      .getPlugins()
-      .then((plugins) =>
-        setPluginActive(
-          plugins.some(
-            (plugin) => plugin.manifest.id === ITCH_PLUGIN_ID && plugin.enabled
-          )
-        )
-      )
-      .catch(() => setPluginActive(false));
   }, []);
 
   useEffect(() => {

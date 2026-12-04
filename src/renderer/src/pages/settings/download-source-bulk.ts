@@ -41,6 +41,62 @@ export interface BulkSourceImportResult {
   message: string | null;
 }
 
+export interface BulkSourceCounts {
+  ready: number;
+  duplicate: number;
+  alreadyExists: number;
+  invalid: number;
+}
+
+/** One pass for the summary instead of four filters in the view. */
+export const countBulkSourceEntries = (
+  entries: readonly BulkSourceEntry[]
+): BulkSourceCounts => {
+  const counts: BulkSourceCounts = {
+    ready: 0,
+    duplicate: 0,
+    alreadyExists: 0,
+    invalid: 0,
+  };
+
+  for (const entry of entries) {
+    switch (entry.problem) {
+      case null:
+        counts.ready += 1;
+        break;
+      case "duplicate":
+        counts.duplicate += 1;
+        break;
+      case "already-exists":
+        counts.alreadyExists += 1;
+        break;
+      case "invalid-url":
+      case "unsupported-protocol":
+        counts.invalid += 1;
+        break;
+    }
+  }
+
+  return counts;
+};
+
+/**
+ * A retry replaces the row for its line; results are never appended twice, so a
+ * successful retry clears the failure instead of leaving a stale row behind.
+ */
+export const mergeBulkImportResults = (
+  current: readonly BulkSourceImportResult[],
+  next: readonly BulkSourceImportResult[]
+): BulkSourceImportResult[] => {
+  const byLine = new Map<number, BulkSourceImportResult>();
+
+  for (const result of [...current, ...next]) {
+    byLine.set(result.line, result);
+  }
+
+  return [...byLine.values()].sort((left, right) => left.line - right.line);
+};
+
 const isComment = (value: string) =>
   value.startsWith("#") || value.startsWith("//");
 
