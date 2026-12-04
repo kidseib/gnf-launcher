@@ -126,7 +126,13 @@ interface CapabilityRequest {
   folderPath?: unknown;
 }
 
-const SAVE_SYNC_SHOPS = ["steam", "epic", "itch", "custom", "launchbox"] as const;
+const SAVE_SYNC_SHOPS = [
+  "steam",
+  "epic",
+  "itch",
+  "custom",
+  "launchbox",
+] as const;
 
 const isSafeHttpUrl = (raw: unknown): URL => {
   if (typeof raw !== "string" || raw.length > 2048) {
@@ -1902,9 +1908,7 @@ export class PluginService {
       (plugin) => plugin.enabled && plugin.manifest.saveProvider
     );
     const chosen =
-      candidates.find(
-        (plugin) => plugin.manifest.id === SAVE_SYNC_PLUGIN_ID
-      ) ??
+      candidates.find((plugin) => plugin.manifest.id === SAVE_SYNC_PLUGIN_ID) ??
       candidates[0] ??
       null;
     const configStore = getSaveSyncConfigStore(SystemPath.getPath("userData"));
@@ -2174,8 +2178,7 @@ export class PluginService {
       case "saves.backup": {
         this.assertSaveCapability(manifest);
         const game = this.parseSaveGame(params.game);
-        const label =
-          typeof params.label === "string" ? params.label : null;
+        const label = typeof params.label === "string" ? params.label : null;
         return FreeSaveSync.createBackup(game.shop, game.objectId, label);
       }
       case "saves.restore": {
@@ -2234,11 +2237,7 @@ export class PluginService {
         const definitions = manifest.saveProvider!.perGameSettings ?? [];
         if (definitions.length === 0) throw new Error("plugin/no-settings");
         const values = normalizePluginSettings(definitions, params.settings);
-        await FreeSaveSync.setGameSettings(
-          game.shop,
-          game.objectId,
-          values
-        );
+        await FreeSaveSync.setGameSettings(game.shop, game.objectId, values);
         return values;
       }
       case "saves.folderSuggestions":

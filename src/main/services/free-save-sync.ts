@@ -28,7 +28,10 @@ import {
   type SaveSyncGameConfig,
   type SaveSyncPluginConfig,
 } from "./save-sync/config.js";
-import { createSaveSyncEngine, type SaveSyncTransfer } from "./save-sync/engine.js";
+import {
+  createSaveSyncEngine,
+  type SaveSyncTransfer,
+} from "./save-sync/engine.js";
 import { SnapshotStore } from "./save-sync/snapshot-store.js";
 import type {
   FreeSaveSyncBackup,
@@ -542,10 +545,7 @@ const getFolderSuggestions = async () => {
   });
   return {
     suggestions,
-    selectedProvider: findFolderSuggestionProvider(
-      suggestions,
-      selectedFolder
-    ),
+    selectedProvider: findFolderSuggestionProvider(suggestions, selectedFolder),
     folderConfigured: Boolean(selectedFolder),
     folderAvailable: folderSaveSyncBackend.isAvailable(selectedFolder),
   };

@@ -94,8 +94,7 @@ const normalize = (value: unknown): SaveSyncPluginConfig => {
       source.mode === "plugin" || source.mode === "disabled"
         ? source.mode
         : "legacy",
-    pluginId:
-      typeof source.pluginId === "string" ? source.pluginId : null,
+    pluginId: typeof source.pluginId === "string" ? source.pluginId : null,
     backend: source.backend === "folder" ? "folder" : "folder",
     folderPath:
       typeof source.folderPath === "string" ? source.folderPath : null,
@@ -110,9 +109,7 @@ const normalize = (value: unknown): SaveSyncPluginConfig => {
         ? source.legacyRetiredAt
         : null,
     updatedAt:
-      typeof source.updatedAt === "string"
-        ? source.updatedAt
-        : base.updatedAt,
+      typeof source.updatedAt === "string" ? source.updatedAt : base.updatedAt,
   };
 };
 
@@ -233,11 +230,7 @@ export class SaveSyncConfigStore {
     return config.games[saveSyncGameKey(shop, objectId)] ?? null;
   }
 
-  async setGame(
-    shop: GameShop,
-    objectId: string,
-    patch: SaveSyncGameConfig
-  ) {
+  async setGame(shop: GameShop, objectId: string, patch: SaveSyncGameConfig) {
     const config = await this.read();
     const key = saveSyncGameKey(shop, objectId);
     const current = config.games[key] ?? {};

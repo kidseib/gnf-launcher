@@ -20,7 +20,12 @@ test("migrates legacy settings once without overwriting plugin values", async ()
     await store.migrateLegacy({
       folderPath: "/legacy/sync",
       games: [
-        { shop: "steam", objectId: "123", enabled: true, pullBeforeLaunch: true },
+        {
+          shop: "steam",
+          objectId: "123",
+          enabled: true,
+          pullBeforeLaunch: true,
+        },
         { shop: "epic", objectId: "456", enabled: true },
       ],
     });
