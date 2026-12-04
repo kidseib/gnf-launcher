@@ -411,3 +411,23 @@ distribution; it is not evidence for the external signed-plugin gate. Tests in
 install, update rollback, publisher seeding and repository seeding. The live
 GNF Extensions package is additionally verified against its published SHA-256
 and Ed25519 signature before release.
+
+## SDK 3 owned catalogues
+
+A custom provider can declare `catalogue: true`. Its existing `enumerate()`
+handler supplies the owned games for both read-only browsing and explicit
+library import. Use stable local IDs. The launcher scopes SDK 3 custom library
+IDs to the package and provider, and passes the local ID back to provider actions.
+
+With `credentials:own`, a provider can declare
+`credential: { key, label, help? }`. Integrations offers a masked session field and
+an opt-in encrypted save after a successful operation. The renderer receives no
+stored secret. `hydra.credentials.get(key)` reads the operation credential first,
+then the vault. An SDK 3 provider can call
+`hydra.provider.reportProgress({ phase, processed, total })`, where `phase` is
+`enumerating` or `metadata` and `total` may be null. Report counts that have
+actually been processed. Cancellation terminates the active provider host and
+aborts its requests. Browsing does not create or edit library entries.
+
+The current launcher accepts SDK 1, 2 and 3. Stage SDK 3 packages in a separate
+compatible index until released older clients can tolerate unfamiliar entries.

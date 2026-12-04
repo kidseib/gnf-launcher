@@ -23,3 +23,42 @@
 2. On a real profile, import RecompLauncher through the existing selected data folder and itch.io through its saved key and a fresh one-shot key. Exercise disable during import, uninstall, restart, reinstall and rollback. Check game IDs, artwork, favourites, collections, hidden state and playtime, and launch an already installed game with the plugin disabled. Smoke-test Hydra Cloud, torrents, achievements, Library and bulk sources. Live itch accounts, RecompLauncher installations and Hydra Cloud were unavailable on this host.
 3. On the authorized signing machine, run `scripts/package-provider.sh` in the Extensions repo for each source directory. Publish archives and SHA-256 with the matching index entries only after compatibility checks. A RecompLauncher permission in the current live index can break older clients that validate all permissions when parsing. Stage it in an index for compatible clients or address older-client handling first. The official private key was unavailable here, so both package sources are staged and the live index is untouched.
 4. Continue the UI refresh after live migration validation. This checkpoint covers shared chrome, Extensions and Integrations styling, with Library, Catalog, Downloads and Sources still using their existing page designs.
+
+# Store SDK checkpoint
+
+| Repository                 | Branch                  | Checkpoint                                               |
+| -------------------------- | ----------------------- | -------------------------------------------------------- |
+| Launcher                   | `codex/gnf-store-sdk`   | `59682ce016ae6b5b2ce46934e64344d133e011a4`               |
+| Freebuff merge             | `gnf/1.0.0-beta.2`      | `81ecf52b5de982e381461251570fd851f3b8724d` via `fa1b157` |
+| Extensions                 | `codex-gnf-store-sdk`   | `2681540`                                                |
+| Previous portable rollback | `codex/gnf-provider-ui` | `cdb0def`                                                |
+
+## User-reported defects
+
+- `6ed1d07` uses the shared GNF identity in both custom title bars. Windows packaging selects the GNF ICO explicitly, ships it beside the app resources, and sets the packaged main window's taskbar identity. The portable workflow checks both PE executable icons and the resource hash.
+- Windows redistributable checks use shared asynchronous probes with serial polling. `0a4e33b` removes synchronous path probes from Linux Proton discovery, including Flatpak tool discovery. The original freeze was reported on a user machine and still needs a before/after check there.
+- Integrations uses the installed-plugin feed. Disabled entries show their status. Uninstalled entries disappear. The existing itch.io and RecompLauncher bridge panels remain available for their installed packages while their native controls move to shared SDK operations.
+
+## SDK 3 and GOG
+
+- SDK 3 adds declarative catalogue and credential fields for custom providers, trusted IPC for read-only browse and library import, owner-scoped cancellation, validated progress, and optional encrypted credential storage and deletion. New custom provider identities are scoped to the package and provider. SDK 1 and 2 retain their IDs and manifest compatibility. Imported owned titles can lack an executable. User-linked executables are preserved on subsequent custom imports.
+- GOG lives in the Extensions repository with independent fixture tests and a signing recipe. It uses a current session supplied by an authorized client, filters the paginated Galaxy library to GOG releases, and retrieves metadata from GOG's Product API. The launcher controls its catalogue UI from the manifest. Launching manually linked executables uses the existing library path.
+- Interactive GOG sign-in, refresh tokens, automatic installed detection, native downloads, installation, updates, and a Downloads job adapter are open. The staged package has no install or launch action of its own. The real GOG endpoint accepted a public metadata lookup and rejected a synthetic token with HTTP 401. Real-account enumeration and downloads still need live verification.
+- The GOG package is staged for the official Ed25519 signer. SDK 2 launchers can reject a mixed-version index. Publish GOG to a separate SDK 3 index, then add it for compatible launcher releases.
+
+## Verification and preview
+
+- Targeted launcher suite: 83 passed. GOG provider fixtures: 4 passed. Build configuration and custom seam checks passed.
+- [Fork CI](https://github.com/kidseib/hydra-more-integrations/actions/runs/47264116253) and [Windows portable build](https://github.com/kidseib/hydra-more-integrations/actions/runs/47264073984) were dispatched for `59682ce`. For a repeat build, run `yarn install --frozen-lockfile`, `yarn typecheck`, and `yarn build:win:portable`.
+- Manually verify the Windows taskbar and Explorer icons, Compatibility responsiveness, plugin removal after restart, theme Store/editor, a custom CSS theme, signed-in GOG, and the existing Hydra Cloud and torrent flows.
+
+## Continuation
+
+1. **Store jobs.** Add a provider task adapter to the existing download orchestrator. Define stable, persisted job identities and resolve short-lived URLs at execution or resume, with byte counts from the transfer. Scope installation to a user-approved destination, persist a manifest of installed files, and test disable, cancellation, update and rollback. Adapt gogdl as an explicitly versioned system dependency, review its distribution terms, and keep ownership validation in the GOG plugin.
+2. **Amazon Games via Nile.** Validate Nile login and owned-game enumeration with a real account. Map the output through the same owned catalogue, job and launch contracts. Stage it as an independent package after the GOG job contract is proven. Apply the same acceptance tests to additional stores before listing them.
+3. **RecompLauncher.** Identify a supported catalogue source separately from installed-game discovery. Replace legacy settings cards after the SDK can represent credential help, folder selection and provider status. Use the job adapter for user-approved installation and updates.
+4. **Unified views.** Share provider game identities across library, catalogues and Downloads. Make action availability depend on actual provider capabilities and enabled state. Preserve native Steam, Epic and Classics behavior and existing Hydra Cloud and theme compatibility.
+5. **GNF Sync.** Start with existing Ludusavi manifests and local backups. Use the established save-sync code with Rclone or Syncthing as opt-in transport. Preserve official Hydra Cloud, surface conflicts, and verify recovery across two profiles before making automatic restore available.
+6. **GNF visuals.** Extend approved colors and layout to Library, Catalogue, Downloads and Sources. Only offer real installed or published integrations in the marketplace.
+7. **Signing and releases.** Sign publisher packages on the authorized signing machine with `scripts/package-provider.sh` in the Extensions repository. Test the on-disk update and rollback paths, publish manifest-matched SHA-256 values and use a compatible index.
+8. **Repository rename.** The connected GitHub integration's rename request returned HTTP 403 even though it reported repository administration permission. A signed-in owner can use GitHub **Settings → General → Repository name** to rename it to `gnf-launcher`. Verify the fork parent, branches, tags, release assets and old updater routes through GitHub's redirect. Then update origin, package/release metadata, seam checks, links and feed configuration. Keep the old repository name reserved so existing clients can follow the redirect.
