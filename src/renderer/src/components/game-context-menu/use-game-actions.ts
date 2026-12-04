@@ -127,7 +127,7 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
         const result = await window.electron.runStoreProviderAction(
           "itch",
           game.objectId,
-          game.executablePath ? "launch" : "install"
+          "install"
         );
         if (result.kind === "message") showErrorToast(result.message);
       } catch (error) {
@@ -135,7 +135,11 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
           showErrorToast(PROVIDER_DISABLED_MESSAGE);
           return;
         }
-        await window.electron.openItchGame(game.objectId).catch(() => {
+        await window.electron.openItchGame(game.objectId).catch((openError) => {
+          if (isProviderDisabled(openError)) {
+            showErrorToast(PROVIDER_DISABLED_MESSAGE);
+            return;
+          }
           showErrorToast(
             error instanceof Error
               ? error.message
@@ -173,6 +177,10 @@ export function useGameActions(requestedGame: GameContextMenuGame) {
         game.launchOptions
       );
     } catch (error) {
+      if (isProviderDisabled(error)) {
+        showErrorToast(PROVIDER_DISABLED_MESSAGE);
+        return;
+      }
       showErrorToast("Failed to start game");
       logger.error("Failed to start game", error);
     }

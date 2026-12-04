@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { describe, it, type TestContext } from "node:test";
@@ -20,6 +21,12 @@ import {
 import { getOfficialStoreMembers } from "../../../../shared/official-store-options.js";
 import { applyLibraryGroupAction } from "../../../../shared/library-group-actions.js";
 import { selectLibraryPresentationIndex } from "../../features/library-presentation.js";
+
+const pluginErrors = {
+  PROVIDER_DISABLED_MESSAGE: "provider disabled",
+  isProviderDisabled: (error: unknown) =>
+    /plugin\/(?:provider-)?disabled/.test(String(error)),
+};
 
 const requireModule = createRequire(import.meta.url);
 const directory = "src/renderer/src/components/game-context-menu";
@@ -270,6 +277,7 @@ async function fixture(
     "react-i18next": translation,
     "react-router-dom": router,
     "@renderer/helpers": helpers,
+    "@renderer/helpers/plugin-errors": pluginErrors,
     "@renderer/logger": { logger: { error: () => {} } },
     "@renderer/context/game-options-modal/game-options-modal.context": {
       useGameOptionsModal: () => ({
@@ -346,6 +354,7 @@ async function fixture(
       }),
     },
     "@renderer/helpers": helpers,
+    "@renderer/helpers/plugin-errors": pluginErrors,
     "@renderer/pages/game-details/modals/remove-from-library-modal": {
       RemoveGameFromLibraryModal: stubComponent,
     },

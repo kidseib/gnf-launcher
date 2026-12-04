@@ -163,8 +163,9 @@ registerEvent(
 
 registerEvent("hasStoredItchApiKey", async (event) => {
   assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
+  const ownership = await pluginService.getProviderShopOwnership("itch");
+  if (ownership === "plugin-disabled") return false;
   const mode = await getItchMode();
-  if (mode === "unavailable") return false;
   if (hasStoredItchApiKey()) return true;
   if (mode !== "plugin") return false;
   return Boolean(
