@@ -57,33 +57,11 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $exe.FullName).Hash.ToLowerInvariant()
           "$hash  $($exe.Name)" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
 
-      - name: Verify portable deep-link registration
+      - name: Verify packaged portable behaviour
         shell: pwsh
         run: |
           $exe = (Get-ChildItem dist/*-portable.exe -File)[0].FullName
-          $key = "HKCU:\Software\Classes\hydralauncher\shell\open\command"
-          New-Item -Path $key -Force | Out-Null
-          $staleExe = Join-Path $env:TEMP "gnf-stale\GNF Launcher.exe"
-          Set-Item -Path $key -Value ('"' + $staleExe + '" "%1"')
-          $app = Start-Process -FilePath $exe -PassThru
-          try {
-            $deadline = (Get-Date).AddSeconds(120)
-            $command = $null
-            while ((Get-Date) -lt $deadline) {
-              $command = (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).'(default)'
-              if ($command -and $command -notlike "*\Temp\*" -and $command -like "*$exe*") { break }
-              Start-Sleep -Seconds 3
-            }
-            if (-not $command) { throw "No deep link handler was registered" }
-            if ($command -like "*\Temp\*") { throw "A temporary extraction was registered: $command" }
-            if ($command -notlike "*$exe*") { throw "The portable launcher was not registered: $command" }
-            Write-Host "Portable deep link handler: $command"
-          } finally {
-            taskkill /PID $app.Id /T /F 2>$null
-            Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
-              try { if ($_.Path -like "$env:TEMP\*") { Stop-Process -Id $_.Id -Force } } catch {}
-            }
-          }
+          node scripts/verify-windows-portable.mjs --app "$exe"
 
       - uses: actions/upload-artifact@v4
         with:

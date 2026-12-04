@@ -457,6 +457,9 @@ const handleDeepLinkPath = (uri?: string) => {
   try {
     const url = new URL(uri);
 
+    // Host only: theme/source URLs can carry tokens, so never log the query.
+    logger.info("Deep link handled", { host: url.host });
+
     if (url.host === "screenshot") {
       ScreenshotInputService.trigger("deeplink");
       return;
