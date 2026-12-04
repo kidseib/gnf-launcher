@@ -87,10 +87,13 @@ tag, asset or manifest. Do not delete a referenced download.
   3.7 MB root screenshots, 664 KB extensions).
 - Validation peak: **4.7 GB** while the temporary clean clone and its
   dependencies existed; this was transient and is not part of the handoff.
-- After cleanup: **971 MB** total. Launcher **740 MB** (source plus Git history),
-  exports **226 MB** (verified recovery material), extensions **664 KB**,
-  root evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/` **64 KB**.
-  `hydra/node_modules`, `hydra/out` and the validation clone are removed.
+- After cleanup: **1.5 GB** total. Launcher **740 MB** (source plus Git history),
+  exports **739 MB** (verified recovery material, including the 513 MB complete
+  bundle and the earlier 175 MB bundle), extensions **664 KB**, root
+  evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/` **64 KB**.
+  `hydra/node_modules`, `hydra/out` and the validation clone are removed. The
+  large bundle is deliberate: it carries every active branch and archive tag
+  with a complete history check rather than relying only on GitHub refs.
 - One active checkout per repository. The launcher is one worktree; the
   extensions repository is one checkout. The root `serve/` and `recovery/`
   directories are recovery inputs, not active checkouts.
