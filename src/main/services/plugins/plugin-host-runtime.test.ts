@@ -18,6 +18,8 @@ interface HostMessage {
   providers?: string[];
   ok?: boolean;
   games?: unknown;
+  method?: string;
+  skipped?: unknown;
   result?: unknown;
   error?: string;
 }
@@ -183,4 +185,55 @@ test("runs provider actions through the plugin host harness", async () => {
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }
+});
+
+test("runs the shipped RecompLauncher provider through its capability bridge", async () => {
+  const host = await runHost(
+    path.resolve("resources/plugins/recomplauncher-provider")
+  );
+  assert.deepEqual(
+    host.messages.find((message) => message.type === "ready")?.providers,
+    ["gg.gamesnotfound.recomplauncher.library"]
+  );
+
+  host.send({
+    type: "enumerate",
+    requestId: "recomp-enumeration",
+    providerId: "gg.gamesnotfound.recomplauncher.library",
+  });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const bridge = host.messages.find((message) => message.type === "invoke");
+  assert.equal(bridge?.method, "integration.recomplauncher.library");
+  assert.ok(bridge);
+  host.send({
+    type: "invoke-result",
+    requestId: bridge.requestId,
+    ok: true,
+    result: {
+      games: [
+        {
+          objectId: "recomplauncher-test",
+          title: "Test",
+          executablePath: "/games/test/game",
+          installFolder: "/games/test",
+        },
+      ],
+      skipped: 1,
+    },
+  });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const result = host.messages.find(
+    (message) => message.type === "enumerate-result"
+  );
+  assert.equal(result?.ok, true);
+  assert.equal(result.skipped, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.games)), [
+    {
+      objectId: "recomplauncher-test",
+      title: "Test",
+      executablePath: "/games/test/game",
+      installFolder: "/games/test",
+      installed: true,
+    },
+  ]);
 });

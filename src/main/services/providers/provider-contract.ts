@@ -362,11 +362,13 @@ export const importProviderGames = async (options: {
   games: readonly ProviderGame[];
   store: ProviderImportStore;
   now?: Date;
+  signal?: AbortSignal;
 }): Promise<ProviderImportResult> => {
   const existing = await options.store.existingEntries();
   const plan = planProviderImport(options.providerId, existing, options.games);
 
   for (const action of plan.actions) {
+    throwIfProviderCancelled(options.providerId, options.signal);
     const canonicalKey = providerIdentityKey(
       action.game.shop,
       action.game.objectId

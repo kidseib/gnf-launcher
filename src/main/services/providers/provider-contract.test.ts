@@ -391,3 +391,27 @@ test("an existing library source is exposed through the contract unchanged", asy
     ["enumerating", "finalizing"]
   );
 });
+
+test("stopping a provider during the merge prevents subsequent writes", async () => {
+  const controller = new AbortController();
+  const written: string[] = [];
+  await assert.rejects(
+    importProviderGames({
+      providerId: "recomp-test",
+      games: [
+        { shop: "custom", objectId: "recomp-1", title: "First" },
+        { shop: "custom", objectId: "recomp-2", title: "Second" },
+      ],
+      signal: controller.signal,
+      store: {
+        existingEntries: async () => [],
+        put: async (key) => {
+          written.push(key);
+          controller.abort();
+        },
+      },
+    }),
+    ProviderCancelledError
+  );
+  assert.deepEqual(written, ["custom:recomp-1"]);
+});

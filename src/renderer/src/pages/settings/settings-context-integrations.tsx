@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
 import {
-  getShopIntegrationOwnership,
+  ITCH_PLUGIN_ID,
+  RECOMP_PLUGIN_ID,
+  ITCH_PROVIDER_ID,
+  RECOMP_PROVIDER_ID,
   listPluginIntegrationProviders,
   type PluginIntegrationProvider,
 } from "@shared";
@@ -52,15 +55,24 @@ const providerDetail = (provider: PluginIntegrationProvider) => {
   return details.join(" · ");
 };
 
-function DisabledPluginIntegration({
-  ownerName,
+function ManagedIntegration({
+  title,
+  provider,
   onOpenPlugins,
-}: Readonly<{ ownerName: string; onOpenPlugins: () => void }>) {
+  children,
+}: Readonly<{
+  title: string;
+  provider?: PluginIntegrationProvider;
+  onOpenPlugins: () => void;
+  children: React.ReactNode;
+}>) {
+  if (provider?.enabled) return children;
+
   return (
     <SettingsIntegrationCard
-      title="itch.io"
-      logo={<Puzzle size={20} />}
-      status="Plugin disabled"
+      title={title}
+      logo={<Puzzle size={20} aria-hidden />}
+      status={provider ? "Plugin disabled" : "Plugin unavailable"}
       statusTone="warning"
       actions={
         <Button type="button" theme="outline" onClick={onOpenPlugins}>
@@ -68,17 +80,10 @@ function DisabledPluginIntegration({
         </Button>
       }
     >
-      <div className="settings-integration-card__content-copy">
-        <p>
-          {ownerName} is installed but disabled, so the itch.io integration is
-          off. Enable the plugin to import, launch and install again from the
-          Integrations page.
-        </p>
-        <small className="settings-integration-card__meta">
-          Your library, favourites, collections, artwork, hidden games and
-          playtime are kept while it is disabled.
-        </small>
-      </div>
+      <p>
+        {provider ? "Enable" : "Install"} the plugin to import games. Previously
+        imported games stay in your library.
+      </p>
     </SettingsIntegrationCard>
   );
 }
@@ -110,13 +115,18 @@ export function SettingsContextIntegrations() {
     () => listPluginIntegrationProviders(plugins),
     [plugins]
   );
-  const itchOwnership = getShopIntegrationOwnership(plugins, "itch");
-  const itchDisabledOwner = plugins.find(
-    (plugin) =>
-      !plugin.enabled &&
-      (plugin.manifest.providers ?? []).some(
-        (provider) => provider.shop === "itch"
-      )
+  const itch = providers.find(
+    (provider) =>
+      provider.pluginId === ITCH_PLUGIN_ID &&
+      provider.providerId === ITCH_PROVIDER_ID
+  );
+  const recomp = providers.find(
+    (provider) =>
+      provider.pluginId === RECOMP_PLUGIN_ID &&
+      provider.providerId === RECOMP_PROVIDER_ID
+  );
+  const otherProviders = providers.filter(
+    (provider) => provider !== itch && provider !== recomp
   );
   const openPlugins = () => setCurrentCategoryId("plugins");
 
@@ -125,28 +135,29 @@ export function SettingsContextIntegrations() {
       <div className="settings-context-panel__group">
         <SettingsSteam />
         <SettingsEpic />
-        {itchOwnership === "plugin-disabled" ? (
-          <DisabledPluginIntegration
-            ownerName={itchDisabledOwner?.manifest.name ?? "The itch.io plugin"}
-            onOpenPlugins={openPlugins}
-          />
-        ) : (
+        <ManagedIntegration
+          title="itch.io"
+          provider={itch}
+          onOpenPlugins={openPlugins}
+        >
           <SettingsItch />
-        )}
-        <SettingsRecompLauncher />
+        </ManagedIntegration>
+        <ManagedIntegration
+          title="RecompLauncher"
+          provider={recomp}
+          onOpenPlugins={openPlugins}
+        >
+          <SettingsRecompLauncher />
+        </ManagedIntegration>
         <SettingsRetroAchievements />
       </div>
 
-      {providers.length > 0 && (
+      {otherProviders.length > 0 && (
         <>
           <hr className="settings-context-panel__divider" />
           <div className="settings-context-panel__group">
             <h3>Plugin providers</h3>
-            <p>
-              Provided by the plugins you installed. A provider only runs while
-              its plugin is enabled; manage it under Plugins.
-            </p>
-            {providers.map((provider) => (
+            {otherProviders.map((provider) => (
               <SettingsIntegrationCard
                 key={`${provider.pluginId}:${provider.providerId}`}
                 title={provider.providerName}

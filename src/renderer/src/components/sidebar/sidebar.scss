@@ -1,15 +1,26 @@
 @use "../../scss/globals.scss";
+@use "../../scss/gnf.scss";
 
 .sidebar {
-  background-color: globals.$dark-background-color;
+  background: linear-gradient(168deg, #181031 0%, #0f1022 36%, #0e0e17 85%);
   color: globals.$muted-color;
   flex-direction: column;
   display: flex;
   transition: opacity ease 0.2s;
-  border-right: solid 1px globals.$border-color;
+  border-right: 1px solid var(--gnf-line);
   position: relative;
   overflow: hidden;
   padding-top: globals.$spacing-unit;
+
+  &__brand {
+    @include gnf.focus-ring;
+    display: block;
+    margin: 4px 16px 12px;
+    width: calc(100% - 32px);
+    text-align: start;
+    border-radius: 8px;
+    cursor: pointer;
+  }
 
   &--resizing {
     opacity: globals.$active-opacity;
@@ -90,14 +101,20 @@
     text-wrap: nowrap;
     display: flex;
     color: globals.$muted-color;
-    border-radius: 4px;
+    border-radius: 6px;
 
     &:hover {
       background-color: rgba(255, 255, 255, 0.15);
     }
 
     &--active {
-      background-color: rgba(255, 255, 255, 0.1);
+      color: var(--gnf-ice);
+      background: linear-gradient(
+        100deg,
+        rgba(123, 44, 255, 0.3),
+        rgba(11, 107, 255, 0.1)
+      );
+      box-shadow: inset 3px 0 #a379ff;
     }
 
     &--muted {
@@ -127,6 +144,12 @@
   }
 
   &__menu-item-button {
+    &:focus-visible {
+      outline: 2px solid var(--gnf-focus);
+      outline-offset: -2px;
+      border-radius: 6px;
+    }
+
     color: inherit;
     display: flex;
     align-items: center;

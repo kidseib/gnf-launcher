@@ -37,6 +37,9 @@ import type {
   PluginSettingValue,
 } from "../../../shared/plugins/types.js";
 
+import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
+import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.js";
+
 import { PluginHostClient } from "./plugin-host-client.js";
 import { PluginRepositoryService } from "./plugin-repository.js";
 import {
@@ -64,6 +67,9 @@ const BUNDLED_SEEDS_FILE = "bundled-plugins.json";
 const PUBLISHER_SEEDS_FILE = "seeded-publisher-keys.json";
 const REFRESH_SWEEP_INTERVAL_MS = 60_000;
 const REFRESH_START_DELAY_MS = 20_000;
+
+const isManagedProviderPackage = (pluginId: string) =>
+  pluginId === ITCH_PLUGIN_ID || pluginId === RECOMP_PLUGIN_ID;
 
 interface PluginServiceOptions {
   baseDirectory?: string;
@@ -179,7 +185,9 @@ export class PluginService {
   private readonly defaultPublisher: PluginServiceOptions["defaultPublisher"];
   private hosts = new Map<string, PluginHostClient>();
   private hostFailureCounts = new Map<string, number>();
-  private initialized = false;
+  private activeImports = new Set<string>();
+  private importCredentials = new Map<string, { key: string; value: string }>();
+  private initialization?: Promise<void>;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshSweepRunning = false;
 
@@ -203,12 +211,16 @@ export class PluginService {
       });
   }
 
-  async initialize() {
-    if (this.initialized) return;
-    this.initialized = true;
-    await this.store.cleanupStaging();
-    await this.seedDefaultPublisher();
-    await this.reconcilePublisherBindings();
+  initialize(): Promise<void> {
+    this.initialization ??= (async () => {
+      await this.store.cleanupStaging();
+      await this.seedDefaultPublisher();
+      await this.reconcilePublisherBindings();
+    })().catch((error) => {
+      this.initialization = undefined;
+      throw error;
+    });
+    return this.initialization;
   }
 
   private get publisherSeedsPath() {
@@ -469,8 +481,13 @@ export class PluginService {
 
   private async markBundledRemoved(pluginId: string) {
     const seeds = await this.readBundledSeeds();
-    if (!seeds[pluginId]) return;
-    seeds[pluginId] = { ...seeds[pluginId]!, removed: true };
+    const existing = seeds[pluginId];
+    if (!existing && !isManagedProviderPackage(pluginId)) return;
+    seeds[pluginId] = {
+      version: existing?.version ?? "0.0.0",
+      pinned: existing?.pinned ?? false,
+      removed: true,
+    };
     await this.writeBundledSeeds(seeds);
   }
 
@@ -479,6 +496,20 @@ export class PluginService {
     if (!seeds[pluginId]) return;
     seeds[pluginId] = { version, removed: false, pinned: true };
     await this.writeBundledSeeds(seeds);
+  }
+
+  async getManagedIntegration(pluginId: string, providerId: string) {
+    await this.initialize();
+    const plugin = await this.store.get(pluginId);
+    if (plugin) {
+      const declared = plugin.manifest.providers?.some(
+        (provider) => provider.id === providerId
+      );
+      return plugin.enabled && declared ? "plugin" : "unavailable";
+    }
+    return (await this.readBundledSeeds())[pluginId]?.removed
+      ? "unavailable"
+      : "native";
   }
 
   async getCredential(pluginId: string, key: string): Promise<string | null> {
@@ -627,13 +658,11 @@ export class PluginService {
 
           try {
             await this.importProvider(plugin.manifest.id, provider.id);
-            await this.writeRefreshState(plugin.manifest.id, provider.id, {
-              lastRefreshAt: new Date().toISOString(),
-              lastError: null,
-            });
           } catch (error) {
             const message =
               error instanceof Error ? error.message : String(error);
+            if (message === "plugin/import-in-progress") continue;
+            if (!(await this.store.get(plugin.manifest.id))?.enabled) continue;
             await this.writeRefreshState(plugin.manifest.id, provider.id, {
               lastRefreshAt: state.lastRefreshAt ?? new Date().toISOString(),
               lastError: message.slice(0, 500),
@@ -710,6 +739,13 @@ export class PluginService {
       throw new Error("plugin/trusted-key-id-invalid");
     }
     const normalized = validateTrustedPluginKey(publicKey);
+    if (
+      this.defaultPublisher?.keyId === keyId &&
+      normalized !==
+        validateTrustedPluginKey(this.defaultPublisher.publicKeyPem)
+    ) {
+      throw new Error("plugin/managed-publisher-required");
+    }
     const keys = await readTrustedPluginKeys(this.trustedKeysPath);
     keys[keyId] = normalized;
     await this.writeTrustedPluginKeys(keys);
@@ -837,6 +873,13 @@ export class PluginService {
         throw new Error("plugin/unsigned-not-allowed");
       }
       if (trust !== "verified") publisherKeyId = null;
+      if (
+        this.defaultPublisher &&
+        isManagedProviderPackage(manifest.id) &&
+        publisherKeyId !== this.defaultPublisher.keyId
+      ) {
+        throw new Error("plugin/managed-publisher-required");
+      }
 
       // A verified publisher owns its plugin id. A different key must not be
       // able to take over an existing install through an update or a repository
@@ -880,9 +923,12 @@ export class PluginService {
   }
 
   async uninstall(pluginId: string) {
+    await this.markBundledRemoved(pluginId);
+    await this.store.setEnabled(pluginId, false);
     this.stopHost(pluginId);
     await this.store.uninstall(pluginId);
-    await this.markBundledRemoved(pluginId).catch(() => {});
+    // Managed packages may be reinstalled by the same verified publisher.
+    if (isManagedProviderPackage(pluginId)) return;
     // Credentials and schema settings belong to the plugin, not to the game
     // library. Remove them with the code so a reinstall starts clean.
     await Promise.all([
@@ -941,10 +987,9 @@ export class PluginService {
           throw new Error("plugin/publisher-key-revoked");
         }
       }
-    } else {
-      this.stopHost(pluginId);
     }
     await this.store.setEnabled(pluginId, enabled);
+    if (!enabled) this.stopHost(pluginId);
   }
 
   async rollback(pluginId: string): Promise<InstalledPlugin> {
@@ -966,6 +1011,25 @@ export class PluginService {
       credential?: { key: string; value: string; persist?: boolean };
       signal?: AbortSignal;
     } = {}
+  ): Promise<PluginProviderImportResult> {
+    if (this.activeImports.has(pluginId))
+      throw new Error("plugin/import-in-progress");
+    this.activeImports.add(pluginId);
+    try {
+      return await this.performProviderImport(pluginId, providerId, options);
+    } finally {
+      this.importCredentials.delete(pluginId);
+      this.activeImports.delete(pluginId);
+    }
+  }
+
+  private async performProviderImport(
+    pluginId: string,
+    providerId: string,
+    options: {
+      credential?: { key: string; value: string; persist?: boolean };
+      signal?: AbortSignal;
+    }
   ): Promise<PluginProviderImportResult> {
     if (options.signal?.aborted) throw new Error("plugin/cancelled");
     await this.initialize();
@@ -997,40 +1061,53 @@ export class PluginService {
       throw new Error("plugin/permission-denied");
     }
 
+    const latest = await this.store.get(pluginId);
+    if (!latest?.enabled || latest.digest !== plugin.digest) {
+      throw new Error("plugin/provider-unavailable");
+    }
+    if (options.signal?.aborted) throw new Error("plugin/cancelled");
     if (options.credential) {
-      await this.writeCredential(
-        plugin.manifest,
-        options.credential.key,
-        options.credential.value
-      );
+      if (!this.hasPermission(plugin.manifest, "credentials:own")) {
+        throw new Error("plugin/permission-denied");
+      }
+      if (options.credential.persist)
+        this.assertCredentialAccess(plugin.manifest);
+      this.importCredentials.set(pluginId, options.credential);
     }
 
     const host = this.getHost(plugin);
-    let rawGames: unknown;
+    const assertActive = () => {
+      if (options.signal?.aborted || host.signal.aborted) {
+        throw new Error("plugin/cancelled");
+      }
+    };
+    let enumeration: Awaited<ReturnType<PluginHostClient["enumerate"]>>;
     try {
-      try {
-        rawGames = await host.enumerate(providerId, options.signal);
-      } catch (error) {
-        await this.recordHostFailure(pluginId, error);
-        throw error;
-      }
+      enumeration = await host.enumerate(providerId, options.signal);
+    } catch (error) {
+      await this.recordHostFailure(pluginId, error);
+      throw error;
     } finally {
-      if (options.credential && options.credential.persist !== true) {
-        await this.removeCredential(
-          plugin.manifest,
-          options.credential.key
-        ).catch(() => {});
-      }
+      this.importCredentials.delete(pluginId);
     }
-    if (options.signal?.aborted) throw new Error("plugin/cancelled");
-    const games = validateProviderGames(rawGames, provider.shop);
-    if (options.signal?.aborted) throw new Error("plugin/cancelled");
+    assertActive();
+    const games = validateProviderGames(enumeration.games, provider.shop);
+    const skipped =
+      typeof enumeration.skipped === "number" &&
+      Number.isSafeInteger(enumeration.skipped) &&
+      enumeration.skipped >= 0
+        ? enumeration.skipped
+        : 0;
     const existing = (await gamesSublevel.iterator().all()) as Array<
       [string, Game]
     >;
+    assertActive();
     const result = await importProviderGames({
       providerId: provider.id,
       games,
+      signal: options.signal
+        ? AbortSignal.any([host.signal, options.signal])
+        : host.signal,
       store: {
         existingEntries: async () => existing,
         put: async (key, game) => {
@@ -1042,6 +1119,14 @@ export class PluginService {
       },
     });
 
+    assertActive();
+    if (options.credential?.persist) {
+      await this.writeCredential(
+        plugin.manifest,
+        options.credential.key,
+        options.credential.value
+      );
+    }
     if (provider.refreshIntervalMinutes !== undefined) {
       await this.writeRefreshState(pluginId, provider.id, {
         lastRefreshAt: new Date().toISOString(),
@@ -1052,6 +1137,7 @@ export class PluginService {
     return {
       pluginId,
       ...result,
+      skipped: result.skipped + skipped,
       installed: games.filter((game) => Boolean(game.installFolder)).length,
     };
   }
@@ -1149,6 +1235,10 @@ export class PluginService {
     );
     if (!game || game.isDeleted) throw new Error("plugin/game-not-found");
 
+    const latest = await this.store.get(pluginId);
+    if (!latest?.enabled || latest.digest !== plugin.digest) {
+      throw new Error("plugin/provider-unavailable");
+    }
     const host = this.getHost(plugin);
     let rawResult: unknown;
     try {
@@ -1165,6 +1255,7 @@ export class PluginService {
       throw error;
     }
 
+    host.signal.throwIfAborted();
     const result = normalizeProviderActionResult(rawResult, provider.shop);
 
     switch (result.kind) {
@@ -1178,6 +1269,7 @@ export class PluginService {
           result.executablePath ?? undefined
         );
         const { launchGame } = await import("@main/helpers");
+        host.signal.throwIfAborted();
         await launchGame({
           shop: provider.shop,
           objectId: game.objectId,
@@ -1248,8 +1340,8 @@ export class PluginService {
         else if (level === "warn") logger.warn(text);
         else logger.info(text);
       },
-      invoke: (method, params) =>
-        this.invokeCapability(plugin.manifest, method, params),
+      invoke: (method, params, signal) =>
+        this.invokeCapability(plugin.manifest, method, params, signal),
     });
     this.hosts.set(plugin.manifest.id, host);
     return host;
@@ -1278,15 +1370,17 @@ export class PluginService {
   private async invokeCapability(
     manifest: PluginManifest,
     method: string,
-    rawParams: unknown
+    rawParams: unknown,
+    signal: AbortSignal
   ): Promise<unknown> {
+    signal.throwIfAborted();
     const params = (
       rawParams && typeof rawParams === "object" ? rawParams : {}
     ) as CapabilityRequest;
 
     switch (method) {
       case "http.fetch":
-        return this.fetchForPlugin(manifest, params);
+        return this.fetchForPlugin(manifest, params, signal);
       case "settings.get":
         return this.readPluginSettings(manifest);
       case "storage.get":
@@ -1295,8 +1389,11 @@ export class PluginService {
         return this.writePluginStorage(manifest.id, params.key, params.value);
       case "storage.delete":
         return this.deletePluginStorage(manifest.id, params.key);
-      case "credentials.get":
+      case "credentials.get": {
+        const temporary = this.importCredentials.get(manifest.id);
+        if (temporary && temporary.key === params.key) return temporary.value;
         return this.readCredential(manifest, params.key);
+      }
       case "credentials.set":
         return this.writeCredential(manifest, params.key, params.value);
       case "credentials.delete":
@@ -1304,7 +1401,9 @@ export class PluginService {
       case "library.list":
         return this.listLibraryForPlugin(manifest);
       case "integration.itch.library":
-        return this.readItchLibraryForPlugin(manifest, params);
+        return this.readItchLibraryForPlugin(manifest, params, signal);
+      case "integration.recomplauncher.library":
+        return this.readRecompLauncherLibraryForPlugin(manifest, signal);
       default:
         throw new Error("plugin/capability-not-allowed");
     }
@@ -1312,7 +1411,8 @@ export class PluginService {
 
   private async fetchForPlugin(
     manifest: PluginManifest,
-    params: CapabilityRequest
+    params: CapabilityRequest,
+    signal: AbortSignal
   ) {
     const url = isSafeHttpUrl(params.url);
     if (
@@ -1372,7 +1472,7 @@ export class PluginService {
         headers,
         body,
         redirect: "error",
-        signal: controller.signal,
+        signal: AbortSignal.any([controller.signal, signal]),
       });
       const contentLength = Number(response.headers.get("content-length"));
       if (
@@ -1550,7 +1650,8 @@ export class PluginService {
 
   private async readItchLibraryForPlugin(
     manifest: PluginManifest,
-    params: CapabilityRequest
+    params: CapabilityRequest,
+    signal: AbortSignal
   ) {
     this.assertItchIntegration(manifest);
     if (
@@ -1564,7 +1665,26 @@ export class PluginService {
     const { collectItchLibrarySnapshot } = await import("@main/services/itch");
     return collectItchLibrarySnapshot({
       apiKey: params.apiKey.trim(),
+      signal,
     });
+  }
+
+  private async readRecompLauncherLibraryForPlugin(
+    manifest: PluginManifest,
+    signal: AbortSignal
+  ) {
+    if (!this.hasPermission(manifest, "integration:recomplauncher")) {
+      throw new Error("plugin/permission-denied");
+    }
+    const { getRecompLauncherLibraryPath, collectRecompLauncherGames } =
+      await import("@main/services/recomplauncher");
+    const libraryPath = await getRecompLauncherLibraryPath();
+    signal.throwIfAborted();
+    const { games, skipped } = await collectRecompLauncherGames(
+      { libraryPath },
+      signal
+    );
+    return { games, skipped };
   }
 
   private async listLibraryForPlugin(manifest: PluginManifest) {

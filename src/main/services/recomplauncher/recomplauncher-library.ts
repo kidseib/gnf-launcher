@@ -165,12 +165,14 @@ const objectIdFor = (id: string) =>
  * broken Hydra entry that cannot launch.
  */
 export const toRecompLauncherProviderGames = async (
-  library: RecompLauncherLibrary
+  library: RecompLauncherLibrary,
+  signal?: AbortSignal
 ): Promise<{ games: ProviderGame[]; skipped: number }> => {
   const games: ProviderGame[] = [];
   let skipped = 0;
 
   for (const entry of Object.values(library.installed)) {
+    signal?.throwIfAborted();
     const objectId = objectIdFor(entry.id);
     if (!objectId || !(await existingDirectory(entry.path))) {
       skipped += 1;

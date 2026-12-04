@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Button, TextField } from "@renderer/components";
 import { useLibrary } from "@renderer/hooks";
-import { ITCH_PLUGIN_ID } from "@shared";
+import { SettingsIntegrationCard } from "./settings-integration-card";
+import { Gamepad2 } from "lucide-react";
 import type { ItchImportProgress } from "@types";
 
 const describeProgress = (progress: ItchImportProgress): string => {
@@ -36,23 +37,12 @@ export function SettingsItch() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState<ItchImportProgress | null>(null);
-  const [pluginActive, setPluginActive] = useState(false);
 
   useEffect(() => {
     void window.electron
       .hasStoredItchApiKey()
       .then(setHasStoredKey)
       .catch(() => setHasStoredKey(false));
-    void window.electron
-      .getPlugins()
-      .then((plugins) =>
-        setPluginActive(
-          plugins.some(
-            (plugin) => plugin.manifest.id === ITCH_PLUGIN_ID && plugin.enabled
-          )
-        )
-      )
-      .catch(() => setPluginActive(false));
   }, []);
 
   useEffect(() => {
@@ -93,33 +83,28 @@ export function SettingsItch() {
   };
 
   const clearKey = async () => {
-    await window.electron.clearStoredItchApiKey();
-    setHasStoredKey(false);
-    setStatus("Saved itch.io API key removed.");
+    setError("");
+    try {
+      await window.electron.clearStoredItchApiKey();
+      setHasStoredKey(false);
+      setStatus("Saved itch.io API key removed.");
+    } catch (clearError) {
+      setError(describeError(clearError));
+    }
   };
 
   return (
-    <section>
-      <h3>itch.io</h3>
+    <SettingsIntegrationCard
+      title="itch.io"
+      logo={<Gamepad2 aria-hidden />}
+      status={hasStoredKey ? "API key saved" : "API key required"}
+      statusTone={hasStoredKey ? "success" : "neutral"}
+    >
       <p>
-        Paste an itch.io API key once. Hydra finds an existing Butler or
-        installs the official stable build automatically, imports your owned
-        games and detects installed copies. You do not need to download Butler
-        or locate its executable yourself.
+        Import games you own and detect installed copies through the official
+        itch.io Butler tool. Create a key under{" "}
+        <strong>Settings → API keys</strong> on itch.io.
       </p>
-      <p>
-        Create a key on itch.io under <strong>Settings → API keys</strong>. It
-        is used only for the import you start here. You do not need to create an
-        itch.io app password or install anything by hand.
-      </p>
-      {pluginActive && (
-        <p role="status">
-          <strong>Built-in itch provider active.</strong> Imports run through
-          the plugin at <strong>Settings → Plugins</strong>, where you can
-          disable it or roll back to Hydra&apos;s native provider. Your library,
-          favourites, collections, artwork, hidden games and playtime are kept.
-        </p>
-      )}
       <Button
         type="button"
         onClick={() =>
@@ -195,6 +180,6 @@ export function SettingsItch() {
           {error}
         </p>
       )}
-    </section>
+    </SettingsIntegrationCard>
   );
 }

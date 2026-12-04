@@ -1,4 +1,7 @@
 @use "./scss/globals.scss";
+@use "./scss/gnf.scss";
+
+@include gnf.tokens;
 
 * {
   box-sizing: border-box;
@@ -129,11 +132,13 @@ progress[value] {
     flex-direction: column;
     position: relative;
     height: 100%;
-    background: linear-gradient(
-      0deg,
-      globals.$dark-background-color 50%,
-      globals.$background-color 100%
-    );
+    background:
+      radial-gradient(
+        ellipse at 88% -30%,
+        rgba(72, 42, 149, 0.24),
+        transparent 66%
+      ),
+      linear-gradient(165deg, var(--gnf-midnight), #10101a 53%, #0d0d15);
   }
 }
 

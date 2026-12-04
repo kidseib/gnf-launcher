@@ -7,7 +7,10 @@ import {
   parseEpicManagedObjectId,
 } from "../epic/managed-ipc-contract";
 import { assertTrustedEpicSender } from "../epic/assert-trusted-sender";
-import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
+import {
+  ITCH_PLUGIN_ID,
+  ITCH_PROVIDER_ID,
+} from "../../../shared/plugins/itch.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 
 const STORE_ACTIONS = ["launch", "install", "uninstall"] as const;
@@ -26,24 +29,23 @@ const openGame = async (
     objectId = parseEpicManagedObjectId(objectId);
   }
   if (shop === "itch") {
+    assertTrustedRendererSender(event, { errorMessage: "itch-ipc-untrusted" });
     const action = executablePath ? "launch" : "install";
-    const provider = await pluginService.findActiveProviderForShop(
-      "itch",
-      action,
-      ITCH_PLUGIN_ID
+    const mode = await pluginService.getManagedIntegration(
+      ITCH_PLUGIN_ID,
+      ITCH_PROVIDER_ID
     );
-    if (provider) {
+    if (mode === "plugin") {
       try {
         const result = await pluginService.runProviderAction(
-          provider.plugin.manifest.id,
-          provider.provider.id,
+          ITCH_PLUGIN_ID,
+          ITCH_PROVIDER_ID,
           action,
           objectId
         );
         if (result.kind === "launch" || result.kind === "external") return;
       } catch {
-        // A broken or disabled provider must never make an installed game
-        // unlaunchable. Fall back to Hydra's native itch path.
+        // Launch an existing executable through the regular library path.
       }
     }
   }
@@ -80,16 +82,9 @@ registerEvent(
       throw new Error("plugin/provider-action-invalid-request");
     }
 
-    const provider = await pluginService.findActiveProviderForShop(
-      "itch",
-      action as (typeof STORE_ACTIONS)[number],
-      ITCH_PLUGIN_ID
-    );
-    if (!provider) throw new Error("plugin/provider-action-unavailable");
-
     return pluginService.runProviderAction(
-      provider.plugin.manifest.id,
-      provider.provider.id,
+      ITCH_PLUGIN_ID,
+      ITCH_PROVIDER_ID,
       action as (typeof STORE_ACTIONS)[number],
       objectId
     );

@@ -52,7 +52,8 @@ export const isPluginPermission = (
   if (value === "library:read" || value === "credentials:own") return true;
   if (value === "ui:settings-panel") return true;
   if (value === "background:refresh") return true;
-  if (value === "integration:itch") return true;
+  if (value === "integration:itch" || value === "integration:recomplauncher")
+    return true;
   if (value.startsWith("provider:")) {
     const [action, shop, ...extra] = value.split(":").slice(1);
     return (

@@ -148,7 +148,9 @@ export const collectItchLibrarySnapshot = async (options: {
   apiKey: string;
   signal?: AbortSignal;
 }): Promise<ItchLibrarySnapshot> => {
-  const butlerExecutable = await ensureButlerExecutable();
+  options.signal?.throwIfAborted();
+  const butlerExecutable = await ensureButlerExecutable(options.signal);
+  options.signal?.throwIfAborted();
   return withButlerSession(
     { butlerExecutable, signal: options.signal },
     async (api) => {
@@ -195,6 +197,7 @@ export const collectItchLibrarySnapshot = async (options: {
 
       const executables: Record<string, string | null> = {};
       for (const cave of caves) {
+        options.signal?.throwIfAborted();
         const game = games.get(cave.gameId);
         if (!game || executables[String(cave.gameId)] !== undefined) continue;
         executables[String(cave.gameId)] = await resolveItchExecutable({
@@ -228,7 +231,10 @@ export const normalizeItchObjectId = (value: string): string =>
  * playtime, cloud saves and the game launcher window behave exactly as they do
  * for every other shop. A game that is not installed falls back to the itch app.
  */
-export const launchItchGame = async (objectId: string): Promise<boolean> => {
+export const launchItchGame = async (
+  objectId: string,
+  { allowInstall = true } = {}
+): Promise<boolean> => {
   const gameKey = levelKeys.game("itch", objectId);
   const game = await gamesSublevel.get(gameKey);
 
@@ -243,6 +249,11 @@ export const launchItchGame = async (objectId: string): Promise<boolean> => {
     return true;
   }
 
+  if (!allowInstall) {
+    throw new Error(
+      "Enable the itch.io plugin in Settings → Plugins to install this game."
+    );
+  }
   await shell.openExternal(
     `itch://install?game_id=${encodeURIComponent(objectId)}&launch`
   );

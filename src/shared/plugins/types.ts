@@ -27,7 +27,8 @@ export type PluginPermission =
   | "ui:settings-panel"
   | `provider:${PluginProviderAction}:${GameShop}`
   | "background:refresh"
-  | "integration:itch";
+  | "integration:itch"
+  | "integration:recomplauncher";
 
 export interface PluginProviderManifest {
   /** Stable provider id used by the plugin host. */
@@ -170,6 +171,12 @@ export interface PluginProviderGame {
   /** Explicit install fact; without it a cave still decides install state. */
   installed?: boolean;
   updateAvailable?: boolean;
+}
+
+/** Providers may return a game array or identify items skipped during discovery. */
+export interface PluginProviderEnumeration {
+  games: PluginProviderGame[];
+  skipped?: number;
 }
 
 export interface PluginProviderImportResult {

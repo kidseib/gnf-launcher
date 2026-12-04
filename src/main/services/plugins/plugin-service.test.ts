@@ -15,6 +15,8 @@ import {
   comparePluginVersions,
   parsePluginManifest,
 } from "../../../shared/plugins/manifest.ts";
+import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.ts";
+import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.ts";
 import type { InstalledPlugin } from "../../../shared/plugins/types.js";
 import { PluginRepositoryService } from "./plugin-repository.ts";
 import {
@@ -51,6 +53,7 @@ interface PluginServiceLike {
   ): Promise<InstalledPlugin>;
   setAllowUnsigned(value: boolean): Promise<void>;
   setEnabled(pluginId: string, enabled: boolean): Promise<void>;
+  getManagedIntegration(pluginId: string, providerId: string): Promise<string>;
   listTrustedPluginKeys(): Promise<string[]>;
   addTrustedPluginKey(keyId: string, publicKey: string): Promise<string[]>;
   removeTrustedPluginKey(keyId: string): Promise<string[]>;
@@ -63,15 +66,17 @@ interface PluginServiceLike {
   hosts: Map<string, { stop: () => void }>;
 }
 
-const sevenZipBinary = path.join(
-  process.cwd(),
-  "binaries",
-  process.platform === "win32"
-    ? "7z.exe"
-    : process.platform === "darwin"
-      ? "7zz"
-      : "7zzs"
-);
+const sevenZipBinary =
+  process.env.GNF_TEST_7ZIP_BINARY ??
+  path.join(
+    process.cwd(),
+    "binaries",
+    process.platform === "win32"
+      ? "7z.exe"
+      : process.platform === "darwin"
+        ? "7zz"
+        : "7zzs"
+  );
 
 const sevenZipStub = {
   listEntries: async (filePath: string) => {
@@ -156,6 +161,8 @@ const loadPluginService = (): new (
     "@main/services/providers/provider-contract": {
       importProviderGames: async () => ({}),
     },
+    "../../../shared/plugins/itch.js": { ITCH_PLUGIN_ID },
+    "../../../shared/plugins/recomplauncher.js": { RECOMP_PLUGIN_ID },
     "../../../shared/plugins/settings.js": {
       normalizePluginSettings: (definitions: unknown) => definitions,
       resolvePluginSettings: () => ({}),
@@ -722,9 +729,7 @@ test("migrates a verified mi.14 install to its publisher key", async () => {
 });
 
 test("seeds the default publisher key once and respects removal", async () => {
-  const root = await fsp.mkdtemp(
-    path.join(os.tmpdir(), "gnf-publisher-seed-")
-  );
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-publisher-seed-"));
   try {
     const { publicKey } = generateKeyPairSync("ed25519");
     const options = {
@@ -732,7 +737,9 @@ test("seeds the default publisher key once and respects removal", async () => {
       hostPath: "unused",
       defaultPublisher: {
         keyId: "gg.gamesnotfound.test",
-        publicKeyPem: publicKey.export({ type: "spki", format: "pem" }).toString(),
+        publicKeyPem: publicKey
+          .export({ type: "spki", format: "pem" })
+          .toString(),
       },
     };
     const service = new (loadPluginService())(options);
@@ -812,15 +819,32 @@ test("seeds a bundled package once and respects an explicit removal", async () =
       hostPath: "unused",
     });
 
+    const id = "org.example.provider";
+    const providerId = `${id}.catalog`;
+    const mode = () => service.getManagedIntegration(id, providerId);
+    assert.equal(await mode(), "native");
     await service.seedBundledPlugins(sourceRoot);
     let plugins = await service.list();
     assert.equal(plugins.length, 1);
     assert.equal(plugins[0]?.trust, "bundled");
     assert.equal(plugins[0]?.enabled, true);
 
+    assert.equal(await mode(), "plugin");
+    await service.setEnabled(id, false);
+    assert.equal(await mode(), "unavailable");
+    await service.setEnabled(id, true);
+    assert.equal(await mode(), "plugin");
     await service.uninstall("org.example.provider");
     await service.seedBundledPlugins(sourceRoot);
     plugins = await service.list();
+    const restarted = new (loadPluginService())({
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    });
+    assert.equal(
+      await restarted.getManagedIntegration(id, providerId),
+      "unavailable"
+    );
     assert.equal(plugins.length, 0);
   } finally {
     await fsp.rm(root, { recursive: true, force: true });

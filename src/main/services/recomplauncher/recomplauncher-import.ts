@@ -14,13 +14,18 @@ import {
  * entries keep favourites, collections, artwork and playtime because the
  * provider importer merges by the stable `recomplauncher-<id>` identity.
  */
-export const importRecompLauncherLibrary = async (
-  options: RecompLauncherDiscoveryOptions = {}
-): Promise<RecompLauncherImportResult> => {
+export const collectRecompLauncherGames = async (
+  options: RecompLauncherDiscoveryOptions = {},
+  signal?: AbortSignal
+) => {
   const { library, path } = await readRecompLauncherLibrary(options);
   if (!library) throw new Error("recomplauncher/library-not-found");
 
-  const { games, skipped } = await toRecompLauncherProviderGames(library);
+  signal?.throwIfAborted();
+  const { games, skipped } = await toRecompLauncherProviderGames(
+    library,
+    signal
+  );
   if (games.length === 0) {
     throw new Error(
       skipped > 0
@@ -29,6 +34,13 @@ export const importRecompLauncherLibrary = async (
     );
   }
 
+  return { games, skipped, path };
+};
+
+export const importRecompLauncherLibrary = async (
+  options: RecompLauncherDiscoveryOptions = {}
+): Promise<RecompLauncherImportResult> => {
+  const { games, skipped, path } = await collectRecompLauncherGames(options);
   const result = await importProviderGames({
     providerId: "recomplauncher",
     games,

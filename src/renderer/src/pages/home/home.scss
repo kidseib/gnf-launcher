@@ -17,12 +17,16 @@
     gap: globals.$spacing-unit;
     justify-content: space-between;
     align-items: center;
-    padding: calc(globals.$spacing-unit * 3);
+    flex-wrap: wrap;
+    margin-inline: globals.$page-gutter;
+    border-block-end: 1px solid var(--gnf-line);
+    padding: 8px 0 16px;
   }
 
   &__buttons-list {
     display: flex;
     list-style: none;
+    flex-wrap: wrap;
     margin: 0;
     padding: 0;
     gap: globals.$spacing-unit;
@@ -89,6 +93,10 @@
 
   &__title {
     display: flex;
+    align-items: center;
+    color: var(--gnf-ice);
+    font-family: var(--gnf-display);
+    font-size: clamp(20px, 3cqi, 30px);
     gap: globals.$spacing-unit;
     padding: 0 calc(globals.$spacing-unit * 3);
   }

@@ -366,17 +366,20 @@ arbitrary plugin HTML. Signed repository indexes are not implemented; indexes
 are trusted by their HTTPS origin and explicit addition. There is no online
 revocation list: revocation is local by removing the key.
 
-The bundled itch provider is installed and seeded on the first start after this
-release. It reuses the same encrypted `itch-api-key` credential, keeps the
-library, artwork, favourites, hidden games, collections and playtime in Hydra,
-and falls back to the previous native path if the bundled package cannot start.
-Its `launch` action validates installed games and opens the itch install flow for
-a game that is not installed. It does not advertise uninstall: butler's uninstall
-needs the installed app's live cave database, which the short-lived provider
-session deliberately does not touch. Removing the bundled package, or rolling it back,
-does not delete the user's library. Background refresh is opt-in: the bundled
-manifest asks for a six-hour interval and the provider host is started only when
-that check is due.
+The launcher seeds the itch.io and RecompLauncher packages during migration.
+An official signed update replaces a seed under the same ID; an explicit
+uninstall stays removed across restarts. Disabling a managed package stops its
+host, new imports and integration actions. Existing installed games continue
+to launch from the regular library, and the managed packages retain their
+credentials and settings for reinstallation. Itch.io uses its existing
+encrypted key and the official Butler transport. RecompLauncher reads the same
+user-selected data folder, and both providers reuse their existing game IDs.
+
+RecompLauncher declares `integration:recomplauncher` for
+`hydra.integrations.recomplauncher.library()`. The bridge returns installed game
+records and a skipped count from the selected data folder. It grants no general
+filesystem or process access. An enumeration may return a game array as before,
+or `{ games, skipped }` to include entries skipped while discovering the source.
 
 ## Diagnostics
 

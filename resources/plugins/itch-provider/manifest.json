@@ -4,7 +4,7 @@
   "name": "itch.io library",
   "version": "1.0.0",
   "sdkVersion": 2,
-  "description": "Imports your owned itch.io games, detects Butler installs and keeps them refreshed. Uses Hydra's bundled Butler transport and your own itch.io API key.",
+  "description": "Imports your owned itch.io games, detects Butler installs and keeps them refreshed. Uses GNF's official Butler bridge and your own itch.io API key.",
   "author": "GNF Launcher",
   "homepage": "https://github.com/kidseib/hydra-more-integrations",
   "entry": "index.js",

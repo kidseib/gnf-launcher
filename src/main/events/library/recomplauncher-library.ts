@@ -1,4 +1,9 @@
 import { dialog } from "electron";
+import { pluginService } from "@main/services/plugins/plugin-service";
+import {
+  RECOMP_PLUGIN_ID,
+  RECOMP_PROVIDER_ID,
+} from "../../../shared/plugins/recomplauncher.js";
 
 import { registerEvent } from "../register-event";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
@@ -9,10 +14,22 @@ import {
   setRecompLauncherLibraryPath,
 } from "@main/services/recomplauncher";
 
+const getRecompMode = async () => {
+  const mode = await pluginService.getManagedIntegration(
+    RECOMP_PLUGIN_ID,
+    RECOMP_PROVIDER_ID
+  );
+  if (mode === "unavailable") {
+    throw new Error("Enable the RecompLauncher plugin in Settings → Plugins.");
+  }
+  return mode;
+};
+
 registerEvent("getRecompLauncherLibraryStatus", async (event) => {
   assertTrustedRendererSender(event, {
     errorMessage: "recomplauncher-ipc-untrusted",
   });
+  await getRecompMode();
   return getRecompLauncherLibraryStatus({
     libraryPath: await getRecompLauncherLibraryPath(),
   });
@@ -22,11 +39,13 @@ registerEvent("selectRecompLauncherLibraryPath", async (event) => {
   assertTrustedRendererSender(event, {
     errorMessage: "recomplauncher-ipc-untrusted",
   });
+  await getRecompMode();
   const result = await dialog.showOpenDialog({
     title: "Choose the RecompLauncher data folder",
     buttonLabel: "Use this folder",
     properties: ["openDirectory"],
   });
+  await getRecompMode();
   if (result.canceled || result.filePaths.length === 0) {
     return getRecompLauncherLibraryStatus({
       libraryPath: await getRecompLauncherLibraryPath(),
@@ -43,6 +62,7 @@ registerEvent("selectRecompLauncherLibraryPath", async (event) => {
     );
   }
 
+  await getRecompMode();
   await setRecompLauncherLibraryPath(selectedPath);
   return status;
 });
@@ -51,6 +71,7 @@ registerEvent("clearRecompLauncherLibraryPath", async (event) => {
   assertTrustedRendererSender(event, {
     errorMessage: "recomplauncher-ipc-untrusted",
   });
+  await getRecompMode();
   await setRecompLauncherLibraryPath(null);
   return getRecompLauncherLibraryStatus();
 });
@@ -61,6 +82,13 @@ registerEvent("importRecompLauncherLibrary", async (event) => {
   });
 
   try {
+    if ((await getRecompMode()) === "plugin") {
+      const result = await pluginService.importProvider(
+        RECOMP_PLUGIN_ID,
+        RECOMP_PROVIDER_ID
+      );
+      return { ...result, path: null };
+    }
     return await importRecompLauncherLibrary({
       libraryPath: await getRecompLauncherLibraryPath(),
     });

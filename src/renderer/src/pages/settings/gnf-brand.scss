@@ -1,10 +1,5 @@
 @use "../../scss/globals.scss";
 
-$gnf-purple: #7b2cff;
-$gnf-blue: #0b6bff;
-$gnf-pink: #ff2d9b;
-$gnf-ice: #e9f2ff;
-
 .gnf-brand {
   display: flex;
   align-items: center;
@@ -15,10 +10,10 @@ $gnf-ice: #e9f2ff;
     width: 30px;
     height: 30px;
     flex-shrink: 0;
-    color: $gnf-ice;
+    color: var(--gnf-ice);
     padding: 6px;
     border-radius: 9px;
-    background: linear-gradient(140deg, $gnf-purple, $gnf-blue 60%, $gnf-pink);
+    background: linear-gradient(145deg, #4820b5, #153a99 70%, #a51775);
     box-shadow: 0 0 0 1px rgba(233, 242, 255, 0.14) inset;
   }
 
@@ -34,15 +29,13 @@ $gnf-ice: #e9f2ff;
     font-weight: 700;
     letter-spacing: 0.04em;
     white-space: nowrap;
-    background: linear-gradient(100deg, $gnf-ice, $gnf-purple 55%, $gnf-pink);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: var(--gnf-ice);
+    font-family: var(--gnf-display);
   }
 
   &__tagline {
     font-size: globals.$tiny-font-size;
-    color: globals.$subtle-color;
+    color: #bcb7d8;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
