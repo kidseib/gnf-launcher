@@ -104,6 +104,17 @@ const runAutomaticCloudSaveOnOpen = async (game: Game) => {
 };
 
 const runAutomaticCloudSaveOnClose = async (game: Game) => {
+  // GNF Sync is the explicit save manager for this game. Skip every Hydra
+  // automatic cloud path, including the legacy upload, so it cannot race the
+  // post-exit snapshot.
+  if (game.freeSaveSyncEnabled === true) {
+    logger.info("[Cloud Save] Automatic close sync skipped for GNF Sync", {
+      shop: game.shop,
+      objectId: game.objectId,
+    });
+    return;
+  }
+
   const mode = await getCloudSaveAutomaticSyncMode(game.objectId, game.shop);
 
   if (shouldRunLegacyAutomaticCloudSave(mode)) {

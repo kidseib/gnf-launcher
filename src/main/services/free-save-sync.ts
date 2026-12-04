@@ -390,6 +390,38 @@ const setEnabled = async (
   });
 };
 
+const hasLocalSaveChangesSince = async ({
+  shop,
+  target,
+  winePrefix,
+  lastBackupAt,
+}: {
+  shop: GameShop;
+  target: string;
+  winePrefix: string | null;
+  lastBackupAt: Date | null;
+}): Promise<boolean> => {
+  if (!lastBackupAt) return false;
+
+  const preview = await Ludusavi.getBackupPreview(shop, target, winePrefix);
+  if (!preview) return true;
+
+  const saveFiles = Object.values(preview.games).flatMap((game) =>
+    Object.keys(game.files)
+  );
+  let newestMtime = 0;
+  await Promise.all(
+    saveFiles.map(async (filePath) => {
+      const stats = await fsp.stat(filePath).catch(() => null);
+      if (stats) newestMtime = Math.max(newestMtime, stats.mtimeMs);
+    })
+  );
+
+  // File timestamps can land a moment before the metadata write. A one-second
+  // tolerance avoids treating the just-completed backup as a local conflict.
+  return newestMtime > lastBackupAt.getTime() + 1000;
+};
+
 const setPullBeforeLaunch = async (
   shop: GameShop,
   objectId: string,
@@ -420,6 +452,27 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
   if (!overview.newerBackup || overview.gameRunning) return;
 
   try {
+    const source = await resolveSaveSource(record);
+    const winePrefix = Wine.getEffectivePrefixPath(
+      record.winePrefixPath,
+      game.objectId
+    );
+    const localChanged = await hasLocalSaveChangesSince({
+      shop: game.shop,
+      target: source.target,
+      winePrefix,
+      lastBackupAt: record.freeSaveSyncLastAt
+        ? new Date(record.freeSaveSyncLastAt)
+        : null,
+    });
+    if (localChanged) {
+      logger.warn(
+        "Free save sync pre-launch pull skipped because local saves changed",
+        { shop: game.shop, objectId: game.objectId }
+      );
+      return;
+    }
+
     await restoreBackup(game.shop, game.objectId, overview.newerBackup.id);
     logger.info("Free save sync pulled a newer snapshot before launch", {
       shop: game.shop,

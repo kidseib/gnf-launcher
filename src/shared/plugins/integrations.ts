@@ -57,7 +57,8 @@ export const getPluginProviderCredential = (
   if (provider.credential) return provider.credential;
   if (
     provider.shop === "itch" &&
-    manifest.permissions.includes("integration:itch")
+    manifest.permissions.includes("integration:itch") &&
+    manifest.permissions.includes("credentials:own")
   ) {
     return {
       key: ITCH_CREDENTIAL_KEY,

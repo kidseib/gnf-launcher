@@ -43,12 +43,16 @@ increments are:
   through the shared provider card. The signed itch 1.0.1 package keeps working
   through the declared `integration:itch` capability and the existing encrypted
   key, and the RecompLauncher 1.0.2 source reads `libraryPath` from its manifest
-  setting. The integration-card header reflows without overlap. Renderer QA at
+  setting. The integration-card header reflows without overlap and the Settings
+  rail becomes a horizontal scroller at 900 px and below. Renderer QA at
   800/1024/1440/2560 px is in `docs/screenshots/beta7-integrations-*.png`.
 - `c8bd72bb1` — Save Sync pre-launch pull. A per-game opt-in restores a newer
   snapshot from another PC after the existing safety snapshot, runs before
   standard, classic and Recompilation launches, and is exposed in the Save Sync
-  tab. Enabling GNF Sync now suppresses Hydra Cloud automatic sync for that game;
+  tab. The pull is skipped when local save files changed since the last snapshot,
+  so the newer snapshot stays available for a reviewed restore. Enabling GNF
+  Sync suppresses Hydra Cloud automatic sync through both the legacy and v2
+  paths, including Recompilation, and creates a Recompilation post-exit snapshot;
   manual Hydra Cloud actions remain. Steam/Epic client-side sync still needs the
   user's own attention and is called out in the UI.
 

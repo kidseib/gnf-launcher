@@ -148,6 +148,15 @@ test("the signed itch bridge exposes its key through the shared credential UI", 
   assert.equal(provider.credential?.label, "itch.io API key");
 });
 
+test("does not offer a plugin vault control without credential storage", () => {
+  const installed = itch(true, ["org.hydra.itch.provider"]);
+  installed.manifest.permissions = ["integration:itch"];
+
+  const [provider] = listPluginIntegrationProviders([installed]);
+
+  assert.equal(provider.credential, undefined);
+});
+
 test("a provider without actions or refresh keeps empty defaults", () => {
   const [provider] = listPluginIntegrationProviders([
     plugin("org.example", "Example", true, [

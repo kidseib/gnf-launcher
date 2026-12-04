@@ -362,6 +362,17 @@ export const runAutomaticCloudSavePostExit = async (
   objectId: string,
   shop: GameShop
 ): Promise<SyncGameCloudSaveResult | null> => {
+  const game = await getCloudSaveGameRecord(shop, objectId).catch(
+    () => undefined
+  );
+  if (game?.freeSaveSyncEnabled === true) {
+    logger.info("[Cloud Save] Post-exit upload skipped for GNF Sync", {
+      shop,
+      objectId,
+    });
+    return null;
+  }
+
   const guard = consumeCloudSaveLaunchGuard(objectId, shop);
   if (
     !canAccessCloudSaves(

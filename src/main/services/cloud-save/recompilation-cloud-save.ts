@@ -113,6 +113,9 @@ export const getRecompilationCloudSaveGame = async (
     remoteId: null,
     isDeleted: false,
     executablePath: state.executablePath,
+    freeSaveSyncEnabled: baseGame?.freeSaveSyncEnabled === true,
+    freeSaveSyncPullBeforeLaunch:
+      baseGame?.freeSaveSyncPullBeforeLaunch === true,
   } as Game;
 };
 

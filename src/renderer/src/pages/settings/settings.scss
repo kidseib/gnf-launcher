@@ -80,7 +80,7 @@
       background: linear-gradient(
         90deg,
         color-mix(in srgb, var(--gnf-purple) 24%, transparent),
-        color-mix(in srgb, var(--gnf-blue) 5%, transparent)
+        color-mix(in srgb, var(--gnf-sapphire) 5%, transparent)
       );
       color: var(--gnf-ice);
 
@@ -168,6 +168,64 @@
       font-family: var(--gnf-display);
       font-size: 17px;
       letter-spacing: -0.01em;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .settings {
+    &__container {
+      padding: 12px;
+    }
+
+    &__content {
+      flex-direction: column;
+    }
+
+    &__sidebar {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      flex-direction: row;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 9px;
+      border-right: 0;
+      border-bottom: 1px solid var(--gnf-line);
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    &__sidebar-group {
+      flex-direction: row;
+      align-items: center;
+      gap: 4px;
+      padding-top: 0;
+    }
+
+    &__sidebar-divider {
+      width: 1px;
+      height: 20px;
+      margin: 0 4px;
+    }
+
+    &__sidebar-group-label {
+      display: none;
+    }
+
+    &__sidebar-button {
+      width: auto;
+      min-height: 30px;
+      padding: 6px 9px;
+      font-size: 12px;
+    }
+
+    &__sidebar-button-label {
+      flex: 0 0 auto;
+    }
+
+    &__panel {
+      padding: 20px 16px 28px;
     }
   }
 }

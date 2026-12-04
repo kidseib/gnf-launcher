@@ -27,7 +27,10 @@ import { createGame, trackGamePlaytime } from "@main/services/library-sync";
 import { getHydraPlaytimeRevision } from "@main/services/library-sync/library-write-queue";
 import { persistGamePlaytime } from "@main/services/process-watcher";
 import { logger } from "@main/services/logger";
-import { runFreeSaveSyncBeforeLaunch } from "@main/services/free-save-sync";
+import {
+  runFreeSaveSyncBeforeLaunch,
+  runFreeSaveSyncOnGameClose,
+} from "@main/services/free-save-sync";
 import { killWindowsProcessTree } from "@main/helpers/kill-windows-process-tree";
 import { WindowManager } from "@main/services/window-manager";
 import { isRecompilationCloudSaveEnabled } from "./recompilation-features";
@@ -232,6 +235,15 @@ const finishSession = async (session: RecompilationSession) => {
   // backs up trophies.dat).
   await session.baseGameReady;
   await session.trophyWatcher?.finish();
+
+  const baseGame = await gamesSublevel
+    .get(baseKeyOf(session.ref))
+    .catch(() => undefined);
+  if (baseGame?.freeSaveSyncEnabled === true) {
+    await runFreeSaveSyncOnGameClose(baseGame).catch((error) => {
+      logger.error("Failed to snapshot recompilation saves after exit", error);
+    });
+  }
 
   const backup = hasCloudSaveLaunchGuard(objectId, SHOP)
     ? runAutomaticCloudSavePostExit(objectId, SHOP).catch((error) => {

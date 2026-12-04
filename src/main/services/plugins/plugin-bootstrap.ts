@@ -78,7 +78,8 @@ const BOOTSTRAP = String.raw`
     }),
     integrations: Object.freeze({
       recomplauncher: Object.freeze({
-        library: () => call("integration.recomplauncher.library", {}),
+        library: (params) =>
+          call("integration.recomplauncher.library", params || {}),
       }),
       itch: Object.freeze({
         library: (params) => call("integration.itch.library", params || {}),

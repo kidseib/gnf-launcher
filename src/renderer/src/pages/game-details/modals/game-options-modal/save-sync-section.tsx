@@ -453,7 +453,9 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           Pull a newer snapshot before launch
           <small>
             When another PC saved more recently, restore that snapshot before
-            the game starts. A safety snapshot is kept first; off by default.
+            the game starts. A safety snapshot is kept first, and the pull is
+            skipped if local saves changed since the last snapshot; off by
+            default.
           </small>
         </span>
       </label>
