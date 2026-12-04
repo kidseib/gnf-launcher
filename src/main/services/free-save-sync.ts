@@ -186,7 +186,20 @@ const getGameConfig = async (game: {
     };
   }
   const entry = config.games[saveSyncGameKey(game.shop, game.objectId)];
-  if (entry) return entry;
+  if (entry) {
+    const settings = entry.settings ?? {};
+    return {
+      ...entry,
+      enabled:
+        typeof settings.enabled === "boolean"
+          ? settings.enabled
+          : entry.enabled === true,
+      pullBeforeLaunch:
+        typeof settings.pullBeforeLaunch === "boolean"
+          ? settings.pullBeforeLaunch
+          : entry.pullBeforeLaunch === true,
+    };
+  }
   return {
     enabled: game.freeSaveSyncEnabled === true,
     pullBeforeLaunch: game.freeSaveSyncPullBeforeLaunch === true,
@@ -480,9 +493,15 @@ const setEnabled = async (
 ) => {
   const config = await getConfigStore().read();
   if (config.mode === "plugin") {
+    const entry = await getConfigStore().getGame(shop, objectId);
     await getConfigStore().setGame(shop, objectId, {
       enabled,
       ...(enabled ? {} : { pullBeforeLaunch: false }),
+      settings: {
+        ...(entry?.settings ?? {}),
+        enabled,
+        ...(enabled ? {} : { pullBeforeLaunch: false }),
+      },
     });
   }
   // Keep the legacy record in sync so a rollback to an older build still sees
@@ -500,7 +519,14 @@ const setPullBeforeLaunch = async (
 ) => {
   const config = await getConfigStore().read();
   if (config.mode === "plugin") {
-    await getConfigStore().setGame(shop, objectId, { pullBeforeLaunch });
+    const entry = await getConfigStore().getGame(shop, objectId);
+    await getConfigStore().setGame(shop, objectId, {
+      pullBeforeLaunch,
+      settings: {
+        ...(entry?.settings ?? {}),
+        pullBeforeLaunch,
+      },
+    });
   }
   await updateGameRecord(levelKeys.game(shop, objectId), {
     freeSaveSyncPullBeforeLaunch: pullBeforeLaunch,

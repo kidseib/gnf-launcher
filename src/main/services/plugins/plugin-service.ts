@@ -1057,6 +1057,13 @@ export class PluginService {
 
   async uninstall(pluginId: string) {
     await this.markBundledRemoved(pluginId);
+    const installed = await this.store.get(pluginId);
+    if (installed?.manifest.saveProvider) {
+      const settings = await this.readPluginSettings(installed.manifest);
+      await getSaveSyncConfigStore(
+        SystemPath.getPath("userData")
+      ).setProviderSettings(settings);
+    }
     await this.store.setEnabled(pluginId, false);
     this.stopHost(pluginId);
     await this.providerJobs.markPluginJobsInterrupted(pluginId);
@@ -1910,6 +1917,7 @@ export class PluginService {
       return;
     }
 
+    await this.restorePreservedSaveSettings(chosen);
     await configStore.activatePlugin(
       chosen.manifest.id,
       chosen.manifest.saveProvider!.backend
@@ -1919,6 +1927,28 @@ export class PluginService {
     await migrateLegacySaveSyncConfig().catch((error) => {
       logger.warn("[plugins] GNF Sync legacy migration failed", error);
     });
+  }
+
+  /**
+   * Restores settings saved before an uninstall. Only runs when the plugin has
+   * never stored settings itself, so a reinstall cannot overwrite new choices.
+   */
+  private async restorePreservedSaveSettings(
+    plugin: InstalledPlugin
+  ): Promise<void> {
+    const definitions = plugin.manifest.settings ?? [];
+    if (definitions.length === 0) return;
+    const preserved = await getSaveSyncConfigStore(
+      SystemPath.getPath("userData")
+    ).getProviderSettings();
+    if (Object.keys(preserved).length === 0) return;
+    const data = await this.readStorageFile(plugin.manifest.id);
+    if (data[PLUGIN_SETTINGS_STORAGE_KEY] !== undefined) return;
+    data[PLUGIN_SETTINGS_STORAGE_KEY] = normalizePluginSettings(
+      definitions,
+      preserved
+    );
+    await this.writeStorageFile(plugin.manifest.id, data);
   }
 
   /**

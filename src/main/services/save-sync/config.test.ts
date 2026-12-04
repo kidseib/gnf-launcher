@@ -84,3 +84,24 @@ test("activation preserves an existing retirement timestamp", async () => {
     await fsp.rm(base, { recursive: true, force: true });
   }
 });
+
+test("keeps provider settings across deactivation and reload", async () => {
+  const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-config-"));
+  try {
+    const store = new SaveSyncConfigStore(base);
+    await store.activatePlugin(SAVE_SYNC_PLUGIN_ID);
+    await store.setProviderSettings({ enabled: true, snapshotsToKeep: "50" });
+
+    await store.deactivatePlugin();
+    const reloaded = new SaveSyncConfigStore(base);
+    assert.deepEqual(await reloaded.getProviderSettings(), {
+      enabled: true,
+      snapshotsToKeep: "50",
+    });
+    const config = await reloaded.read();
+    assert.equal(config.mode, "plugin");
+    assert.equal(config.legacyRetiredAt !== null, true);
+  } finally {
+    await fsp.rm(base, { recursive: true, force: true });
+  }
+});

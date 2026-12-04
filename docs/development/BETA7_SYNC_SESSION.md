@@ -71,3 +71,14 @@ sandbox deletion cannot lose unpublished work.
 - Extension repo `kidseib/gnf-extensions` branch `beta7/gnf-sync-provider`
   (commit `cd0c3b6b`) adds `source/sync-provider` and 8 passing tests. It is
   staged only, not in any index, and still requires the publisher key.
+
+### Checkpoint 5 — uninstall keeps settings; toggles drive plugin policy
+
+- `SaveSyncPluginConfig.providerSettings` stores global GNF Sync settings
+  outside the plugin storage. Uninstall copies them there before removing the
+  plugin; activation restores them only when the plugin has no stored settings.
+- Per-game `enabled` / `pullBeforeLaunch` toggles now write both the legacy
+  fields and the manifest `settings` object, and `getGameConfig` prefers the
+  plugin values. The UI toggle and the save hook can no longer disagree.
+- Tests: 88 pass across plugin, save-sync and shared-plugin suites, including
+  a reload test for preserved provider settings.

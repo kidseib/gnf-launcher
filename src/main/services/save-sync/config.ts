@@ -31,6 +31,11 @@ export interface SaveSyncPluginConfig {
   backend: PluginSaveBackend;
   folderPath: string | null;
   games: Record<string, SaveSyncGameConfig>;
+  /**
+   * Global GNF Sync settings kept outside the plugin storage, so uninstalling
+   * the plugin does not discard the user's configuration.
+   */
+  providerSettings: Record<string, PluginSettingValue>;
   /** When legacy launcher settings were copied into this config. */
   legacyMigratedAt: string | null;
   /** Set the first time the plugin activates; never cleared by uninstall. */
@@ -48,6 +53,7 @@ const emptyConfig = (): SaveSyncPluginConfig => ({
   backend: "folder",
   folderPath: null,
   games: {},
+  providerSettings: {},
   legacyMigratedAt: null,
   legacyRetiredAt: null,
   updatedAt: new Date().toISOString(),
@@ -74,6 +80,14 @@ const normalize = (value: unknown): SaveSyncPluginConfig => {
       };
     }
   }
+  const providerSettings: Record<string, PluginSettingValue> = {};
+  if (source.providerSettings && typeof source.providerSettings === "object") {
+    for (const [key, entry] of Object.entries(source.providerSettings)) {
+      if (typeof entry === "string" || typeof entry === "boolean") {
+        providerSettings[key] = entry;
+      }
+    }
+  }
   return {
     version: 1,
     mode:
@@ -86,6 +100,7 @@ const normalize = (value: unknown): SaveSyncPluginConfig => {
     folderPath:
       typeof source.folderPath === "string" ? source.folderPath : null,
     games,
+    providerSettings,
     legacyMigratedAt:
       typeof source.legacyMigratedAt === "string"
         ? source.legacyMigratedAt
@@ -198,6 +213,16 @@ export class SaveSyncConfigStore {
 
   async setFolder(folderPath: string | null) {
     return this.update({ folderPath });
+  }
+
+  async getProviderSettings(): Promise<Record<string, PluginSettingValue>> {
+    return (await this.read()).providerSettings;
+  }
+
+  async setProviderSettings(
+    providerSettings: Record<string, PluginSettingValue>
+  ): Promise<SaveSyncPluginConfig> {
+    return this.update({ providerSettings });
   }
 
   async getGame(
