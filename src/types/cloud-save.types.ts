@@ -395,6 +395,8 @@ export interface FreeSaveSyncBackup {
   platform: string;
   /** Stable per-install id; older snapshots do not have one. */
   machineId?: string | null;
+  /** Safety copy made before a restore; never auto-pulled by another PC. */
+  safety?: boolean;
 }
 
 export type FreeSaveSyncFolderProvider =

@@ -14,6 +14,7 @@ const backup = (input: {
   createdAt: string;
   hostname: string;
   machineId?: string;
+  safety?: boolean;
 }) => ({
   ...input,
   label: "After playing",
@@ -65,6 +66,33 @@ test("offers only newer snapshots from another machine", () => {
   assert.equal(
     findNewerRemoteBackup(backups, null, "same-name", "this-machine")?.id,
     "new-remote"
+  );
+});
+
+test("never offers a safety snapshot as a newer remote state", () => {
+  const backups = [
+    backup({
+      id: "safety",
+      createdAt: "2026-12-02T13:00:00.000Z",
+      hostname: "laptop",
+      machineId: "other-machine",
+      safety: true,
+    }),
+    backup({
+      id: "normal",
+      createdAt: "2026-12-02T12:00:00.000Z",
+      hostname: "laptop",
+      machineId: "other-machine",
+    }),
+  ];
+
+  assert.equal(
+    findNewerRemoteBackup(backups, null, "desktop", "this-machine")?.id,
+    "normal"
+  );
+  assert.equal(
+    findNewerRemoteBackup([backups[0]!], null, "desktop", "this-machine"),
+    null
   );
 });
 

@@ -52,9 +52,12 @@ increments are:
   tab. The pull is skipped when local save files changed since the last snapshot,
   so the newer snapshot stays available for a reviewed restore. Enabling GNF
   Sync suppresses Hydra Cloud automatic sync through both the legacy and v2
-  paths, including Recompilation, and creates a Recompilation post-exit snapshot;
-  manual Hydra Cloud actions remain. Steam/Epic client-side sync still needs the
-  user's own attention and is called out in the UI.
+  paths, including the open upload and Recompilation, while its folder is
+  configured and available; if the folder disappears, Hydra resumes as the safe
+  fallback. It creates a Recompilation post-exit snapshot, and safety snapshots
+  are tagged so another PC never auto-pulls them. Manual Hydra Cloud actions
+  remain. Steam/Epic client-side sync still needs the user's own attention and is
+  called out in the UI.
 
 GNF Sync is **not yet an independently installable plugin**. The folder-backed
 engine and UI remain in the launcher; extraction, a two-profile recovery run and

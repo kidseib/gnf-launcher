@@ -237,6 +237,7 @@ function fixture() {
           onScreenshotGameClosed: () => {},
         },
         "./free-save-sync": {
+          isFreeSaveSyncReadyForGame: async () => false,
           runFreeSaveSyncOnGameClose: async () => {},
         },
         "./linux-game-capture-session": {

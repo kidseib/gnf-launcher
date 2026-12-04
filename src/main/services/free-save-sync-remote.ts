@@ -66,6 +66,7 @@ export const findNewerRemoteBackup = (
   machineId: string | null = null
 ): FreeSaveSyncBackup | null =>
   backups.find((backup) => {
+    if (backup.safety) return false;
     const fromAnotherMachine =
       machineId && backup.machineId
         ? backup.machineId !== machineId

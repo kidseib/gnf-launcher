@@ -43,6 +43,7 @@ interface BackupMetadata extends FreeSaveSyncBackup {
   hostname: string;
   platform: string;
   winePrefixPath: string | null;
+  safety?: boolean;
 }
 
 const getPreferences = () =>
@@ -61,6 +62,14 @@ const getConfiguredFolder = async (): Promise<string | null> => {
   const selected = preferences?.saveSyncFolderPath;
   if (!selected) return null;
   return getFreeSaveSyncFolderPath(selected);
+};
+
+export const isFreeSaveSyncReadyForGame = async (game: {
+  freeSaveSyncEnabled?: boolean;
+}): Promise<boolean> => {
+  if (game.freeSaveSyncEnabled !== true) return false;
+  const selectedFolder = (await getPreferences())?.saveSyncFolderPath;
+  return isFreeSaveSyncFolderAvailable(selectedFolder);
 };
 
 const ensureSyncFolder = async (folder: string) => {
@@ -119,6 +128,7 @@ const toSummary = (metadata: BackupMetadata): FreeSaveSyncBackup => ({
   hostname: metadata.hostname,
   platform: metadata.platform,
   machineId: metadata.machineId ?? null,
+  ...(metadata.safety ? { safety: true } : {}),
 });
 
 const listBackups = async (
@@ -160,7 +170,11 @@ const createBackup = async (
   shop: GameShop,
   objectId: string,
   label: string | null,
-  options: { quiet?: boolean; allowWhileRunning?: boolean } = {}
+  options: {
+    quiet?: boolean;
+    allowWhileRunning?: boolean;
+    safety?: boolean;
+  } = {}
 ): Promise<FreeSaveSyncBackup> => {
   const folder = await getConfiguredFolder();
   if (!folder) throw new Error("save-sync/folder-not-configured");
@@ -200,6 +214,7 @@ const createBackup = async (
       hostname: os.hostname(),
       platform: process.platform,
       machineId,
+      safety: options.safety === true,
       shop,
       objectId,
       title: game.title,
@@ -235,13 +250,14 @@ const restoreBackup = async (
 
   // Always keep the current state before overwriting anything. If the current
   // save set is empty (fresh install), there is nothing to protect.
-  await createBackup(shop, objectId, "Before restore", { quiet: true }).catch(
-    (error) => {
-      if (!(error instanceof Error) || !error.message.includes("no-saves")) {
-        throw error;
-      }
+  await createBackup(shop, objectId, "Before restore", {
+    quiet: true,
+    safety: true,
+  }).catch((error) => {
+    if (!(error instanceof Error) || !error.message.includes("no-saves")) {
+      throw error;
     }
-  );
+  });
 
   const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
   // Snapshot metadata records the source prefix for diagnostics. Restoring
@@ -299,11 +315,12 @@ const getOverview = async (
   );
 
   const enabled = game?.freeSaveSyncEnabled === true;
+  const folderAvailable = isFreeSaveSyncFolderAvailable(selectedFolder);
 
   return {
     folderPath: folder,
     folderConfigured: Boolean(selectedFolder),
-    folderAvailable: isFreeSaveSyncFolderAvailable(selectedFolder),
+    folderAvailable,
     folderSuggestions,
     folderProvider: findFolderSuggestionProvider(
       folderSuggestions,
@@ -320,9 +337,11 @@ const getOverview = async (
     backups,
     gameRunning: isGameRunning(objectId, shop),
     nativeCloudWarning: enabled
-      ? shop === "steam" || shop === "epic"
-        ? "Hydra Cloud automatic sync is paused for this game while GNF Sync is on. Your Steam or Epic client may still sync it; keep only one automatic save system enabled there. Manual Hydra Cloud actions stay available."
-        : "Hydra Cloud automatic sync is paused for this game while GNF Sync is on. Manual Hydra Cloud actions stay available."
+      ? !folderAvailable
+        ? "GNF Sync is on, but its folder is unavailable. Hydra Cloud automatic sync will resume until the folder is reconnected; restore from a snapshot when it is back."
+        : shop === "steam" || shop === "epic"
+          ? "Hydra Cloud automatic sync is paused for this game while GNF Sync is on. Your Steam or Epic client may still sync it; keep only one automatic save system enabled there. Manual Hydra Cloud actions stay available."
+          : "Hydra Cloud automatic sync is paused for this game while GNF Sync is on. Manual Hydra Cloud actions stay available."
       : shop === "steam" || shop === "epic"
         ? "Your Steam or Epic client may also sync this game. Keep only one save system enabled for it."
         : null,

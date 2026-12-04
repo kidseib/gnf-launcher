@@ -14,6 +14,7 @@ import {
 import { getEmulatorDiscIdentityStatus } from "./emulator-disc-identity.js";
 
 import { HydraApi } from "../hydra-api";
+import { isFreeSaveSyncReadyForGame } from "../free-save-sync";
 import { isGameRunning } from "../game-running-state";
 import { logger } from "../logger";
 import { WindowManager } from "../window-manager";
@@ -82,9 +83,10 @@ export const canRunAutomaticCloudSaveSync = async (
     return false;
   }
   // GNF Sync is an explicit per-game save-manager choice. Do not race the
-  // original Hydra Cloud automatic path against it; manual Hydra Cloud actions
-  // remain available from the game's Cloud Save tab.
-  if (game.freeSaveSyncEnabled === true) return false;
+  // original Hydra Cloud automatic path against it while its folder is usable;
+  // if the folder is missing, keep Hydra automatic sync as the safe fallback.
+  // Manual Hydra Cloud actions remain available from the Cloud Save tab.
+  if (await isFreeSaveSyncReadyForGame(game)) return false;
   if (shop === "steam" || shop === "epic") return Boolean(game.executablePath);
   const discProvider = getDiscCloudSaveEmulatorProvider(shop, game.platform);
   if (discProvider && !hasCloudSaveDisc(game)) return false;
@@ -362,18 +364,19 @@ export const runAutomaticCloudSavePostExit = async (
   objectId: string,
   shop: GameShop
 ): Promise<SyncGameCloudSaveResult | null> => {
+  // Consume the guard even when GNF Sync owns the save, so a later session
+  // cannot reuse a stale pre-launch decision.
+  const guard = consumeCloudSaveLaunchGuard(objectId, shop);
   const game = await getCloudSaveGameRecord(shop, objectId).catch(
     () => undefined
   );
-  if (game?.freeSaveSyncEnabled === true) {
+  if (game && (await isFreeSaveSyncReadyForGame(game))) {
     logger.info("[Cloud Save] Post-exit upload skipped for GNF Sync", {
       shop,
       objectId,
     });
     return null;
   }
-
-  const guard = consumeCloudSaveLaunchGuard(objectId, shop);
   if (
     !canAccessCloudSaves(
       HydraApi.isLoggedIn(),

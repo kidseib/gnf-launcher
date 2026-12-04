@@ -44,9 +44,11 @@ Status meanings:
 - Beta.7 Save Sync manager choice: an opt-in per-game pre-launch pull restores a
   newer snapshot after taking a safety snapshot, but skips when local save files
   changed since the last snapshot so the user can review it manually. Enabling
-  GNF Sync pauses every Hydra Cloud automatic path (legacy and v2) for that game,
-  including Recompilation; Steam/Epic client-side sync still needs the user's own
-  attention and is called out in the UI.
+  GNF Sync pauses every Hydra Cloud automatic path (legacy and v2) for that game
+  while its folder is configured and available, including Recompilation; if the
+  folder disappears, Hydra automatic sync resumes as the safe fallback. Steam/
+  Epic client-side sync still needs the user's own attention and is called out
+  in the UI. Safety snapshots are tagged and never offered as a remote state.
 - Beta.7 integration-card responsiveness: heading/actions reflow at the container
   breakpoint, the Settings rail becomes a horizontal scroller at 900 px and
   below, and renderer QA checks 800, 1024, 1440 and 2560 px without card or action
