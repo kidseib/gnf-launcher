@@ -27,11 +27,11 @@ spec, threat model, test strategy).
 
 ## M2 — Plugin platform
 
-- [ ] T-030 Plugin host (`utilityProcess`) + capability broker
-- [ ] T-031 Manifest schema + Ed25519 verification + deterministic unzip
-- [ ] T-032 Lifecycle: install/update/rollback/uninstall/crash-loop breaker
-- [ ] T-033 Credential vault (`safeStorage`, tickets, audit log)
-- [ ] T-034 Signed index client, trust tiers, revocation
+- [x] T-030 Plugin host (`utilityProcess`) + capability broker
+- [x] T-031 Manifest schema + Ed25519 verification + deterministic unzip
+- [x] T-032 Lifecycle: install/update/rollback/uninstall/crash-loop breaker
+- [x] T-033 Credential vault (`safeStorage`, tickets, audit log)
+- [x] T-034 Signed index client, trust tiers, revocation
 - [ ] T-035 Plugins UI (Discover/Installed/Configure/Developer/Diagnostics)
 - [ ] T-036 SDK package, `create-hydra-plugin`, templates, samples
 - [ ] T-037 Malicious-plugin corpus (11 tests, must fail closed)

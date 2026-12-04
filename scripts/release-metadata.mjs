@@ -47,7 +47,6 @@ export const getReleaseMetadata = (version) => {
     // release whose first prerelease is `mi-stable`, and requests
     // `mi-stable.yml` from that release.
     tag,
-    bridgeTag: isBridge ? BRIDGE_TAG : tag,
   };
 };
 
@@ -62,9 +61,9 @@ if (isMain) {
 
   if (tagIndex >= 0) {
     const tag = args[tagIndex + 1];
-    if (tag !== metadata.tag && tag !== metadata.bridgeTag) {
+    if (tag !== metadata.tag) {
       console.error(
-        `Tag ${tag ?? "(missing)"} does not match package ${metadata.version}; expected ${metadata.tag} or ${metadata.bridgeTag}`
+        `Tag ${tag ?? "(missing)"} does not match package ${metadata.version}; expected ${metadata.tag}`
       );
       process.exit(1);
     }

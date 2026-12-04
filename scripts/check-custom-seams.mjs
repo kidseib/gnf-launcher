@@ -116,33 +116,6 @@ for (const seam of seams) {
 }
 
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
-const builderConfig = readFileSync("electron-builder.yml", "utf8");
-const releaseMetadata = await import("./release-metadata.mjs").then((m) =>
-  m.getReleaseMetadata(packageJson.version)
-);
-// The legacy fork used `<upstream>-mi.<n>`, the bridge uses
-// `<upstream>-mi-stable.<n>`, and GNF uses an independent semantic version.
-// All stay valid while an in-flight release branch is repaired; anything else
-// (including a bare upstream version) fails.
-if (
-  !/^(?:\d+\.\d+\.\d+-mi\.\d+|\d+\.\d+\.\d+-mi-stable\.\d+|[0-3]\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.test(
-    packageJson.version ?? ""
-  )
-) {
-  failures.push(
-    `package.json: version "${packageJson.version}" does not follow the GNF semantic, legacy -mi, or bridge -mi-stable scheme`
-  );
-}
-
-const publishChannel = builderConfig.match(
-  /^publish:\n(?:  .*\n)*?  channel: (\S+)$/m
-)?.[1];
-if (publishChannel !== releaseMetadata.channel) {
-  failures.push(
-    `electron-builder.yml: publish.channel "${publishChannel ?? "(missing)"}" does not match the ${releaseMetadata.channel} channel for ${packageJson.version}`
-  );
-}
-
 if (failures.length > 0) {
   console.error("Custom seam check failed:\n");
   for (const failure of failures) console.error(`  - ${failure}`);

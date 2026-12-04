@@ -25,7 +25,7 @@
     "validate:config": "node scripts/validate-build-config.mjs && node scripts/check-release-channel.mjs",
     "check:services": "node scripts/check-service-api.mjs",
     "check:ota-bridge": "node scripts/check-ota-bridge.mjs",
-    "check:seams": "node scripts/check-custom-seams.mjs",
+    "check:seams": "node scripts/check-custom-seams.mjs && node scripts/check-release-channel.mjs",
     "build:native": "node ./scripts/build-native-addon.cjs",
     "prepare:legendary": "node ./scripts/prepare-legendary.cjs",
     "start": "electron-vite preview",

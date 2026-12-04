@@ -63,20 +63,23 @@ uploads `latest.yml`/`latest-linux.yml` instead of the beta files.
 
 ### Legacy bridge
 
-Installations still on `4.4.2-mi.*` look for `mi-stable.yml` and only accept
-`v4.*-mi.*` tags. Before publishing the first GNF beta, publish a bridge from a
+Installations still on `4.4.2-mi.N` carry the `mi-stable` channel, look for
+`mi-stable.yml`, and only select a release whose tag's first prerelease is
+`mi-stable`. Before publishing the first GNF beta, publish a bridge from a
 branch based on the GNF code with:
 
-1. `package.json` version `4.4.2-mi.20`.
-2. `publish.channel: mi` in `electron-builder.yml` (the bridge workflow's
-   channel).
-3. Tag `v4.4.2-mi.20`.
+1. `package.json` version `4.4.2-mi.20` (the version the old policy accepts).
+2. `publish.channel: mi-stable` in `electron-builder.yml`, so the release
+   carries `mi-stable.yml` and `mi-stable-linux.yml`.
+3. Tag `v4.4.2-mi-stable.20` (the tag selects the release; a plain
+   `v4.4.2-mi.20` tag is skipped by the old client).
 
-The bridge contains the GNF update policy, so its next check switches to the
-`beta` channel and offers `v1.0.0-beta.1`. `scripts/check-custom-seams.mjs`
-asserts that `publish.channel` matches the channel derived from
-`package.json`, so a future stable or beta cut cannot silently keep building
-`mi-stable.yml`. Always publish the bridge before
+The tag and advertised version intentionally differ: the tag's first
+prerelease selects the release, while the version inside `mi-stable.yml`
+passes the old `-mi.N` policy. `scripts/release-metadata.mjs` owns that
+mapping and `scripts/check-release-channel.mjs` asserts the channel. The
+bridge contains the GNF update policy, so its next check switches to the
+`beta` channel and offers `v1.0.0-beta.1`. Always publish the bridge before
 advertising the GNF beta to existing users.
 
 ## Portable builds
