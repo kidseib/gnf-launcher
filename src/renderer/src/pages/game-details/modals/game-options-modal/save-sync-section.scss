@@ -365,6 +365,17 @@
       color: var(--gnf-text-muted, #a0a0a0);
       font-size: 11px;
     }
+
+    select {
+      margin-left: auto;
+      min-width: 170px;
+      padding: 6px 9px;
+      border: 1px solid var(--gnf-line, rgba(177, 173, 247, 0.2));
+      border-radius: 8px;
+      background: rgba(9, 10, 28, 0.4);
+      color: var(--gnf-text, #e9f2ff);
+      font-size: 12px;
+    }
   }
 
   &__snapshots {

@@ -317,6 +317,17 @@ contextBridge.exposeInMainWorld("electron", {
       objectId,
       pullBeforeLaunch
     ) as Promise<FreeSaveSyncOverview>,
+  setFreeSaveSyncPluginSettings: (
+    shop: GameShop,
+    objectId: string,
+    settings: Record<string, string | boolean>
+  ) =>
+    ipcRenderer.invoke(
+      "setFreeSaveSyncPluginSettings",
+      shop,
+      objectId,
+      settings
+    ) as Promise<FreeSaveSyncOverview>,
   getCloudSaveOverview: (objectId: string, shop: GameShop) =>
     ipcRenderer.invoke(
       "getCloudSaveOverview",

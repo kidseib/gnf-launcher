@@ -210,6 +210,13 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
 
   return (
     <div className="save-sync">
+      {overview?.legacyRetired && !overview?.pluginActive && (
+        <p className="save-sync__warning">
+          <AlertIcon size={12} />
+          The GNF Sync plugin is not active. Automatic sync stays paused until
+          you install and enable it.
+        </p>
+      )}
       <section className="save-sync__hero">
         <div>
           <span className="save-sync__eyebrow">
@@ -459,6 +466,57 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           </small>
         </span>
       </label>
+
+      {(overview?.perGameSettings ?? [])
+        .filter(
+          (setting) =>
+            setting.type === "select" &&
+            setting.key !== "enabled" &&
+            setting.key !== "pullBeforeLaunch"
+        )
+        .map((setting) => {
+          const value = String(
+            overview?.gameSettings?.[setting.key] ??
+              setting.default ??
+              setting.options?.[0]?.value ??
+              ""
+          );
+          return (
+            <label
+              key={setting.key}
+              className="save-sync__toggle save-sync__toggle--standalone"
+            >
+              <span>
+                {setting.label}
+                {setting.description && <small>{setting.description}</small>}
+              </span>
+              <select
+                value={value}
+                disabled={isBusy || !overview?.enabled}
+                onChange={(event) =>
+                  void run(
+                    () =>
+                      window.electron.setFreeSaveSyncPluginSettings(
+                        game.shop,
+                        game.objectId,
+                        {
+                          ...(overview?.gameSettings ?? {}),
+                          [setting.key]: event.target.value,
+                        }
+                      ),
+                    "Save sync setting updated"
+                  )
+                }
+              >
+                {(setting.options ?? []).map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
 
       {overview?.gameRunning && (
         <p className="save-sync__warning">

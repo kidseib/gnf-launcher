@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { gamesSublevel, levelKeys } from "@main/level";
 import { BRAND } from "@main/branding";
-import type { Game } from "@types";
+import type { Game, GameShop } from "@types";
 import { logger } from "@main/services/logger";
 import { SystemPath } from "@main/services/system-path";
 import { WindowManager } from "@main/services/window-manager";
@@ -45,6 +45,7 @@ import type {
   PluginProviderManifest,
   PluginRepositoryInstallOptions,
   PluginRepositorySource,
+  PluginSettingDefinition,
   PluginSettingValue,
 } from "../../../shared/plugins/types.js";
 
@@ -1918,6 +1919,39 @@ export class PluginService {
     await migrateLegacySaveSyncConfig().catch((error) => {
       logger.warn("[plugins] GNF Sync legacy migration failed", error);
     });
+  }
+
+  /**
+   * Per-game control schema from the active provider. Undefined when no
+   * plugin owns saves, so the renderer keeps its built-in controls.
+   */
+  async getActiveSaveProviderSchema(): Promise<
+    PluginSettingDefinition[] | undefined
+  > {
+    await this.initialize();
+    const pluginId = this.activeSaveProviderPluginId;
+    if (!pluginId) return undefined;
+    const plugin = await this.store.get(pluginId);
+    if (!plugin?.enabled) return undefined;
+    const definitions = plugin.manifest.saveProvider?.perGameSettings ?? [];
+    return definitions.length > 0 ? definitions : undefined;
+  }
+
+  async setGameSaveSettings(
+    shop: GameShop,
+    objectId: string,
+    settings: Record<string, PluginSettingValue>
+  ): Promise<Record<string, PluginSettingValue>> {
+    await this.initialize();
+    const pluginId = this.activeSaveProviderPluginId;
+    if (!pluginId) throw new Error("save-sync/plugin-inactive");
+    const plugin = await this.store.get(pluginId);
+    if (!plugin?.enabled) throw new Error("save-sync/plugin-inactive");
+    const definitions = plugin.manifest.saveProvider?.perGameSettings ?? [];
+    if (definitions.length === 0) throw new Error("plugin/no-settings");
+    const values = normalizePluginSettings(definitions, settings);
+    await FreeSaveSync.setGameSettings(shop, objectId, values);
+    return values;
   }
 
   /**

@@ -1,6 +1,7 @@
 import { dialog, shell } from "electron";
 
 import { FreeSaveSync } from "@main/services/free-save-sync";
+import { pluginService } from "@main/services/plugins/plugin-service";
 import type { GameShop } from "@types";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
@@ -33,13 +34,20 @@ const assertGameIdentity = (
   }
 };
 
-const getFreeSaveSyncOverview = (
+const getFreeSaveSyncOverview = async (
   event: Electron.IpcMainInvokeEvent,
   shop: GameShop,
   objectId: string
 ) => {
   assertGameIdentity(event, shop, objectId);
-  return FreeSaveSync.getOverview(shop, objectId);
+  const overview = await FreeSaveSync.getOverview(shop, objectId);
+  const schema = await pluginService.getActiveSaveProviderSchema();
+  if (!schema) return overview;
+  return {
+    ...overview,
+    perGameSettings: schema,
+    gameSettings: await FreeSaveSync.getGameSettings(shop, objectId),
+  };
 };
 
 const selectFreeSaveSyncFolder = async (
@@ -219,5 +227,26 @@ registerEvent("setFreeSaveSyncEnabled", setFreeSaveSyncEnabled, {
 registerEvent(
   "setFreeSaveSyncPullBeforeLaunch",
   setFreeSaveSyncPullBeforeLaunch,
+  { jsonSafeResult: true }
+);
+registerEvent(
+  "setFreeSaveSyncPluginSettings",
+  async (
+    event: Electron.IpcMainInvokeEvent,
+    shop: GameShop,
+    objectId: string,
+    settings: unknown
+  ) => {
+    assertGameIdentity(event, shop, objectId);
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+      throw new Error("save-sync/invalid-settings");
+    }
+    await pluginService.setGameSaveSettings(
+      shop,
+      objectId,
+      settings as Record<string, string | boolean>
+    );
+    return getFreeSaveSyncOverview(event, shop, objectId);
+  },
   { jsonSafeResult: true }
 );

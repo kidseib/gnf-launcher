@@ -59,3 +59,15 @@ sandbox deletion cannot lose unpublished work.
   never falls back to a second manager.
 - Host runtime tests cover a successful hook and an undeclared hook. 61
   targeted tests pass; typecheck clean.
+
+### Checkpoint 4 — manifest-driven per-game settings in the save panel
+
+- `FreeSaveSyncOverview` carries `perGameSettings` and `gameSettings` when a
+  plugin owns saves; the IPC overview merges the active provider schema.
+- New `setFreeSaveSyncPluginSettings` IPC normalizes values against the
+  manifest before storing them, and the game save panel renders extra
+  manifest-declared selects (conflict policy) generically.
+- The panel warns when the legacy path is retired but no plugin is active.
+- Extension repo `kidseib/gnf-extensions` branch `beta7/gnf-sync-provider`
+  (commit `cd0c3b6b`) adds `source/sync-provider` and 8 passing tests. It is
+  staged only, not in any index, and still requires the publisher key.

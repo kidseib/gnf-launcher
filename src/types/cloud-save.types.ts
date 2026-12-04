@@ -1,4 +1,8 @@
 import type { GameShop } from "./game.types";
+import type {
+  PluginSettingDefinition,
+  PluginSettingValue,
+} from "../shared/plugins/types";
 
 export interface CloudSaveGameId {
   shop: GameShop;
@@ -440,6 +444,10 @@ export interface FreeSaveSyncOverview {
   pluginActive?: boolean;
   /** True once the legacy launcher-managed path has been retired. */
   legacyRetired?: boolean;
+  /** Per-game controls declared by the active save-provider plugin. */
+  perGameSettings?: PluginSettingDefinition[];
+  /** Stored values for `perGameSettings`. */
+  gameSettings?: Record<string, PluginSettingValue>;
 }
 
 export type CloudSaveAutomaticSyncMode = "disabled" | "legacy" | "v2";
