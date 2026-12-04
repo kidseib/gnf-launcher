@@ -16,15 +16,28 @@ test("GNF beta uses the beta channel and plain SemVer tag", () => {
 });
 
 test("legacy bridge keeps the old mi-stable channel and tag", () => {
-  assert.deepEqual(getReleaseMetadata("4.4.2-mi.20"), {
-    version: "4.4.2-mi.20",
+  assert.deepEqual(getReleaseMetadata("4.4.2-mi-stable.20"), {
+    version: "4.4.2-mi-stable.20",
+    isLegacy: true,
+    isPrerelease: true,
+    channel: "mi-stable",
+    windowsYml: "mi-stable.yml",
+    linuxYml: "mi-stable-linux.yml",
+    tag: "v4.4.2-mi-stable.20",
+    bridgeTag: "v4.4.2-mi-stable.20",
+  });
+});
+
+test("legacy mi.N versions still use their own mi channel", () => {
+  assert.deepEqual(getReleaseMetadata("4.4.2-mi.19"), {
+    version: "4.4.2-mi.19",
     isLegacy: true,
     isPrerelease: true,
     channel: "mi",
     windowsYml: "mi.yml",
     linuxYml: "mi-linux.yml",
-    tag: "v4.4.2-mi.20",
-    bridgeTag: "v4.4.2-mi.20",
+    tag: "v4.4.2-mi.19",
+    bridgeTag: "v4.4.2-mi.19",
   });
 });
 

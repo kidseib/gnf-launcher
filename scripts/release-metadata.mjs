@@ -11,11 +11,19 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const LEGACY_PATTERN = /^\d+\.\d+\.\d+-mi\.\d+$/;
+const BRIDGE_PATTERN = /^\d+\.\d+\.\d+-mi-stable\.\d+$/;
 
 export const getReleaseMetadata = (version) => {
-  const isLegacy = LEGACY_PATTERN.test(version);
+  const isBridge = BRIDGE_PATTERN.test(version);
+  const isLegacy = LEGACY_PATTERN.test(version) || isBridge;
   const isPrerelease = version.includes("-");
-  const channel = isLegacy ? "mi" : isPrerelease ? "beta" : "latest";
+  const channel = isBridge
+    ? "mi-stable"
+    : isLegacy
+      ? "mi"
+      : isPrerelease
+        ? "beta"
+        : "latest";
 
   const tag = `v${version}`;
   return {
@@ -25,9 +33,10 @@ export const getReleaseMetadata = (version) => {
     channel,
     windowsYml: `${channel}.yml`,
     linuxYml: `${channel}-linux.yml`,
-    // The tag must be valid SemVer so GitHubProvider can discover it. An
-    // mi.19 client derives `mi` from its own version, selects that prerelease
-    // and requests `mi.yml` from the same release.
+    // The tag must be valid SemVer so GitHubProvider can discover it. A
+    // `4.4.2-mi.19` client carries the `mi-stable` channel, selects a
+    // release whose first prerelease is `mi-stable`, and requests
+    // `mi-stable.yml` from that release.
     tag,
     bridgeTag: tag,
   };

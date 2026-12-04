@@ -116,16 +116,17 @@ for (const seam of seams) {
 }
 
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
-// The legacy fork used `<upstream>-mi.<n>`; GNF uses an independent semantic
-// version. Both stay valid so an in-flight release branch does not break the
-// seam gate, while anything else (including a bare upstream version) fails.
+// The legacy fork used `<upstream>-mi.<n>`, the bridge uses
+// `<upstream>-mi-stable.<n>`, and GNF uses an independent semantic version.
+// All stay valid while an in-flight release branch is repaired; anything else
+// (including a bare upstream version) fails.
 if (
-  !/^(?:\d+\.\d+\.\d+-mi\.\d+|[0-3]\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.test(
+  !/^(?:\d+\.\d+\.\d+-mi\.\d+|\d+\.\d+\.\d+-mi-stable\.\d+|[0-3]\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.test(
     packageJson.version ?? ""
   )
 ) {
   failures.push(
-    `package.json: version "${packageJson.version}" does not follow the GNF semantic or legacy -mi scheme`
+    `package.json: version "${packageJson.version}" does not follow the GNF semantic, legacy -mi, or bridge -mi-stable scheme`
   );
 }
 

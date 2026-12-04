@@ -149,6 +149,6 @@ publish:
   provider: github
   owner: kidseib
   repo: hydra-more-integrations
-  channel: mi
+  channel: mi-stable
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/
