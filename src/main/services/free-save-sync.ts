@@ -384,6 +384,20 @@ const getOverview = async (
   const newerBackup = engine
     ? await engine.findNewerRemote({ shop, objectId }, localLastBackupAt)
     : null;
+  const localChangedSinceBackup =
+    engine && source && localLastBackupAt !== null
+      ? await engine
+          .hasLocalChangesSince({
+            shop,
+            target: source.target,
+            winePrefix: Wine.getEffectivePrefixPath(
+              game?.winePrefixPath,
+              objectId
+            ),
+            lastBackupAt: new Date(localLastBackupAt),
+          })
+          .catch(() => false)
+      : false;
 
   const enabled = gameConfig.enabled === true;
   const folderAvailable = folderSaveSyncBackend.isAvailable(selectedFolder);
@@ -431,6 +445,7 @@ const getOverview = async (
     managedByPlugin: runtime.legacyRetired,
     pluginActive: runtime.providerActive,
     legacyRetired: runtime.legacyRetired,
+    localChangedSinceBackup,
   };
 };
 

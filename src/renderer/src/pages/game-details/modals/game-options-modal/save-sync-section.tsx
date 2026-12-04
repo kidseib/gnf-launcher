@@ -536,6 +536,13 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
               {new Date(overview.newerBackup.createdAt).toLocaleString()}.
               Review it in Snapshots, then restore when you are ready.
             </small>
+            {overview.localChangedSinceBackup && (
+              <small>
+                Local saves changed since your last snapshot. Back up now before
+                restoring, or the newer local progress stays only in this safety
+                copy.
+              </small>
+            )}
           </div>
           <button
             type="button"

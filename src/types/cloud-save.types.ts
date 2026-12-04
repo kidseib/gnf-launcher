@@ -444,6 +444,8 @@ export interface FreeSaveSyncOverview {
   pluginActive?: boolean;
   /** True once the legacy launcher-managed path has been retired. */
   legacyRetired?: boolean;
+  /** Local save files changed after the last snapshot was created. */
+  localChangedSinceBackup?: boolean;
   /** Per-game controls declared by the active save-provider plugin. */
   perGameSettings?: PluginSettingDefinition[];
   /** Stored values for `perGameSettings`. */
