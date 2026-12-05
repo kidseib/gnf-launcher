@@ -89,8 +89,6 @@ MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
         status: "active" as const,
       },
     ],
-    publisherKeyUrl:
-      "https://raw.githubusercontent.com/kidseib/gnf-extensions/main/keys/gg.gamesnotfound.extensions.pem",
   },
   links: {
     repository: "https://github.com/kidseib/gnf-launcher",

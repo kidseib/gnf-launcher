@@ -17,24 +17,57 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                       | Meaning                                                        |
-| ------------------------------------------------ | ---------------------------- | -------------------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force                 |
-| `development`                                    | `5bac5c8eb`                  | Beta.7 development; only active launcher branch                |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance            |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                                   |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                                   |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                                   |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                           |
-| Extensions `main`                                | `6315898`                    | Signed packages; GNF Sync source fixed for fresh-machine pulls |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive                       |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch                      |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive                        |
+| Ref                                              | Commit                       | Meaning                                              |
+| ------------------------------------------------ | ---------------------------- | ---------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force       |
+| `development`                                    | `5bac5c8eb`                  | Beta.7 development; only active launcher branch      |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance  |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                         |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                         |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                         |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                 |
+| Extensions `main`                                | `0e43fd0`                    | Signed packages plus key-id-aware signing tooling    |
+| `beta7-publisher-keyring`                        | `bda5a7538`                  | Beta.7 key ring, signing workflow and packed version |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive             |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch            |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive              |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. `main`,
 `development` and the Beta.7 work branch `gnf-sync-beta7` remain on the
 launcher; Beta.7 has no tag or release.
+
+## Beta.7 publisher key ring (2026-12-05)
+
+The approved backward-compatible rotation is implemented on
+`beta7-publisher-keyring`, based on `development` at `202f5c914`.
+
+- `df63738fa` added the publisher-ring policy module and forward-only migration
+  rules.
+- `6c9b9d3b8` wired the ring into plugin install, trust seeding, repository
+  key binding and rollback rebinding.
+- `1c54bd172` and `0d371ceba` added ring, binding and old-signature tests.
+- `084ec6139` made the artifact-only signing workflow key-id aware and
+  fail-closed, documented owner key custody, and bumped the product version to
+  `1.0.0-beta.7`.
+- `efbe2d5a3` fixed the catalogue render loop that caused intermittent packaged
+  smoke timeouts while LevelDB opened.
+- `bda5a7538` proves an explicitly removed publisher key disables its package
+  and stays removed after restart.
+
+Extensions `main` at `0e43fd0` now accepts any registered
+`keys/<key-id>.pem`, verifies the Actions secret against it before signing and
+checks the emitted signature key id. It still never publishes an index or a
+release.
+
+The original private key remains unavailable. The owner must generate and
+back up a new Ed25519 key, commit only the public key as
+`keys/gg.gamesnotfound.extensions.2026.pem`, and configure
+`GNF_PLUGIN_PRIVATE_KEY` in `kidseib/gnf-launcher` Actions secrets. Exact
+commands are in
+[`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). Until then the
+original key remains the only active key and no official package has been
+signed with a new key.
 
 ## Beta.7 start (2026-12-04)
 
@@ -151,11 +184,10 @@ Raw evidence is summarized in `BETA7_SYNC_SESSION.md` checkpoint 10 and
 
 The official publisher private key is still absent. Repository-secret listing
 returns 403 for the current token, and workflow run `47475263414` shows the
-signing step skipped because `GNF_PLUGIN_PRIVATE_KEY` is unset. The existing
-backward-compatible rotation plan in `BETA7_KEY_ROTATION.md` still needs owner
-approval for key generation/custody and the key-ring trust-root change. GNF Sync
-was signed and validated only with a throwaway local test key; that package is
-not distributable.
+signing step skipped because `GNF_PLUGIN_PRIVATE_KEY` is unset. The approved
+rotation is now implemented; owner key generation and secret setup are the
+remaining blocker. GNF Sync was signed and validated only with a throwaway local
+test key; that package is not distributable.
 
 ## Beta.7 M4 — provider installs and save-hook hardening (2026-12-04)
 
@@ -338,10 +370,10 @@ private key is still unavailable: the signing workflow's signing step is
 skipped because `GNF_PLUGIN_PRIVATE_KEY` is not configured. Do not publish
 Beta.7 or the test-signed package.
 
-The backward-compatible key-ring plan and its four approval gates are in
-[`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md). No trust-root or release
-change has been made. Extensions `main` is reconciled at `006a58c4a`; the
-earlier `23e2632` observation was stale.
+The approved key-ring implementation and owner setup steps are in
+[`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md) and
+[`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). No release asset
+or `main` branch was changed. Extensions `main` is at `0e43fd0`.
 
 Windows was not executed here. The portable EXE is built and checksummed but
 still needs a real Windows smoke run.
