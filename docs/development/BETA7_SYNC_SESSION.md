@@ -7,9 +7,9 @@ sandbox deletion cannot lose unpublished work.
 
 ## Checkpoints
 
-| # | Commit | Summary |
-| - | ------ | ------- |
-| 0 | (this) | Session start; branch created from `development` |
+| #   | Commit | Summary                                          |
+| --- | ------ | ------------------------------------------------ |
+| 0   | (this) | Session start; branch created from `development` |
 
 ### Checkpoint 1 — SDK 4 contract + backend-agnostic engine
 
@@ -97,3 +97,23 @@ sandbox deletion cannot lose unpublished work.
   `saveProvider`, `perGameSettings` all accepted).
 - Verification: full suite **3162 tests / 3140 pass / 0 fail / 22 skipped**;
   extensions **20/20**; node and web typecheck clean; Prettier clean.
+
+### Checkpoint 7 — per-game authority and retirement guard
+
+- `migrateLegacy` now writes the migrated toggles into both the legacy record
+  and `settings`, so a migrated game behaves the same in the plugin hook and
+  the launcher UI.
+- The provider requires the per-game opt-in even when the global switch is on.
+  Turning on a game in the game panel also arms the provider's global switch;
+  installing the plugin still enables nothing.
+- The retirement guard is applied to legacy open/close cloud sync as well as
+  v2 automatic sync, so disabling or removing the plugin cannot silently
+  resume Hydra Cloud for a game the plugin owned.
+- Rclone mount folders (`~/rclone`, `~/mnt`) are offered on Linux/macOS when
+  they already exist. No rclone binary is invoked and no remote is configured
+  by the launcher.
+- Formatting drift in five Beta.7 files was cleared.
+- Verification: full suite **3164 tests / 3142 pass / 0 fail / 22 skipped**;
+  extensions **21/21**; node+web typecheck clean; Prettier clean.
+- Remote commits: launcher `d4b644fbc` (docs follow-up), extensions
+  `16defb70f`. No tag, release or stable-branch change.

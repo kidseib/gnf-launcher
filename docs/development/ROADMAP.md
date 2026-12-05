@@ -57,9 +57,11 @@ Status meanings:
 ## Partial
 
 - Beta.7 Save Sync extraction: the folder-backed engine, UI, pre-launch pull
-  and automatic-sync exclusion work, but they still live in the launcher rather
-  than an independently installable GNF Sync plugin. The optional plugin
-  boundary and a real two-profile recovery run remain open.
+  and automatic-sync exclusion work, and `gg.gamesnotfound.sync` now exists as
+  an SDK 4 save-provider source in `gnf-extensions` with a real signed-package
+  lifecycle test. The folder engine still lives in the launcher, the plugin is
+  not signed or published, and a packaged two-profile recovery run remains
+  open.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
