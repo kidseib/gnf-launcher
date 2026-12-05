@@ -118,6 +118,7 @@ const parseEntry = (value: unknown): PluginRepositoryIndexEntry => {
     "maxHydraVersion",
     "downloadUrl",
     "sha256",
+    "publisherKeyId",
     "changelog",
   ];
   if (Object.keys(value).some((key) => !allowedKeys.includes(key))) {
@@ -168,6 +169,18 @@ const parseEntry = (value: unknown): PluginRepositoryIndexEntry => {
     throw new Error("plugin/repository-invalid:compatibility");
   }
 
+  const publisherKeyId = optionalString(
+    value.publisherKeyId,
+    "publisherKeyId",
+    120
+  );
+  if (
+    publisherKeyId !== undefined &&
+    !/^[A-Za-z0-9._:-]{1,120}$/.test(publisherKeyId)
+  ) {
+    throw new Error("plugin/repository-invalid:publisherKeyId");
+  }
+
   const description = optionalString(value.description, "description", 500);
   const author = optionalString(value.author, "author", 120);
   const homepage = optionalString(value.homepage, "homepage", 500);
@@ -186,6 +199,7 @@ const parseEntry = (value: unknown): PluginRepositoryIndexEntry => {
     ...(homepage ? { homepage } : {}),
     ...(minHydraVersion ? { minHydraVersion } : {}),
     ...(maxHydraVersion ? { maxHydraVersion } : {}),
+    ...(publisherKeyId ? { publisherKeyId } : {}),
     ...(changelog ? { changelog } : {}),
   };
 };

@@ -31,6 +31,13 @@ Status meanings:
 - Bulk download-source import/export, deduplication and validation.
 - Signed plugin index/package verification, publisher-key pinning and the plugin
   host/capability boundary.
+- Beta.7 official publisher key ring: new installs require the active key,
+  existing packages keep verifying under legacy/retired keys, official key
+  migration is forward-only, repository entries can bind to a signature key,
+  rollback rebinds the restored package and explicit revocation survives
+  restarts. The artifact-only workflow accepts any registered key id and fails
+  closed without the secret or public key. The original key remains active until
+  the owner registers the rotation key.
 - Provider installation-job UI and host contract: stable job identity, progress,
   pause/resume/cancel, interruption recovery and destination selection.
 - Release packaging and checksum verification for the current beta; the Windows
@@ -68,10 +75,11 @@ Status meanings:
   single-flight while a backup runs, and only GNF Sync can activate the
   save-provider config. Safety snapshots survive pruning and remote selection.
   The folder engine still lives in the launcher, and the plugin is not signed
-  or published. A packaged two-profile recovery run on one shared folder now
-  passes, including fresh-machine pull, cross-machine restore, conflict refusal
-  and uninstall preservation; it used a local test key, not the official
-  publisher key.
+  with the official key or published. A packaged two-profile recovery run on one
+  shared folder now passes, including fresh-machine pull, cross-machine restore,
+  conflict refusal and uninstall preservation; it used a local test key, not the
+  official publisher key. Key generation, public-key registration and the
+  Actions signing secret are the remaining owner steps.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
@@ -92,6 +100,8 @@ Status meanings:
 - Save Sync: folder-backed snapshots and restore review exist, and the packaged
   two-profile recovery run passed on one shared folder. A real two-PC
   Syncthing/cloud-client run and the official plugin signature remain unverified.
+  The publisher key ring and fail-closed signing workflow are ready for the
+  owner's rotation key.
 - Theme compatibility: Hydra selectors and tokens are preserved and the main
   settings/hero accent colours now follow GNF tokens, but some GNF surfaces
   still contain explicit neutral colours. Do not claim complete theme parity.
@@ -103,7 +113,11 @@ Status meanings:
 
 ## Planned
 
-- Beta.7 is in progress on `development`; no Beta.7 tag or release exists yet.
+- Beta.7 is in progress on `beta7-publisher-keyring`; the version is
+  `1.0.0-beta.7` for staging builds, but no Beta.7 tag or release exists yet.
+  Staging Linux and Windows packages from `8eef03aea` build and pass their
+  runtime smoke tests. Signing GNF Sync still waits for the owner key; the
+  bundled Hydra Services control plane is already working.
 - GOG account/session flow, native download/install/update and a provider job
   adapter with real-account validation.
 - RecompLauncher catalogue discovery, installation and update support when a

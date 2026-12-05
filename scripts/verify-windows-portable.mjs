@@ -13,7 +13,7 @@
  *   - cold-start and running-instance deep links are both delivered.
  *
  * Usage:
- *   node scripts/verify-windows-portable.mjs --app "dist/GNF Launcher 1.0.0-beta.6-portable.exe"
+ *   node scripts/verify-windows-portable.mjs --app "dist/GNF Launcher 1.0.0-beta.7-portable.exe"
  */
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";

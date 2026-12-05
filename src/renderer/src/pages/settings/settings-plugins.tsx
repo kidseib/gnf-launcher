@@ -62,6 +62,21 @@ const describeError = (error: unknown) => {
   if (message.includes("plugin/publisher-mismatch")) {
     return "This plugin was signed by a different publisher key. Remove the installed plugin before installing this package.";
   }
+  if (message.includes("plugin/publisher-version-cutoff")) {
+    return "This package was signed after the publisher key's supported cutoff. Update GNF Launcher before installing it.";
+  }
+  if (message.includes("plugin/publisher-not-active")) {
+    return "This package needs the current GNF publisher key. It cannot be installed with the older key.";
+  }
+  if (message.includes("plugin/publisher-transition-not-allowed")) {
+    return "This package would move the plugin back to an older publisher key. Install a newer package signed by the active key instead.";
+  }
+  if (message.includes("plugin/publisher-transition-not-newer")) {
+    return "A publisher key migration must also move to a newer plugin version.";
+  }
+  if (message.includes("plugin/repository-publisher-mismatch")) {
+    return "The repository lists a different publisher key than the package signature. Nothing was installed.";
+  }
   if (message.includes("plugin/repository-approval-stale")) {
     return "This repository changed the plugin after you reviewed it. Nothing was installed; review the new version and try again.";
   }

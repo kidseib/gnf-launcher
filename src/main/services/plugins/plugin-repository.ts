@@ -317,6 +317,9 @@ export class PluginRepositoryService {
           version: entry.version,
           sdkVersion: entry.sdkVersion,
           permissions: entry.permissions,
+          ...(entry.publisherKeyId
+            ? { publisherKeyId: entry.publisherKeyId }
+            : {}),
         },
         requireVerified: true,
       });

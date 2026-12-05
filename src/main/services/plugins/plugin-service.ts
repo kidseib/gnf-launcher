@@ -70,6 +70,14 @@ import {
   validateTrustedPluginKey,
   verifyPluginPackage,
 } from "./plugin-signature.js";
+import {
+  assertPublisherInstallAllowed,
+  findOfficialPublisher,
+  isTrustedOfficialPublisher,
+  normalizePublisherRing,
+  type OfficialPublisher,
+  type PublisherKeyDefinition,
+} from "./plugin-publishers.js";
 import { PluginStore, computePluginDigest } from "./plugin-store.js";
 import {
   isPathInside,
@@ -134,7 +142,9 @@ interface PluginServiceOptions {
   store?: PluginStore;
   /** Repository shipped with the product; seeded into a profile once. */
   defaultRepositoryUrl?: string;
-  /** Publisher key shipped with the product; seeded into a profile once. */
+  /** Publisher keys shipped with the product; seeded into a profile once. */
+  defaultPublishers?: readonly PublisherKeyDefinition[];
+  /** Single-key compatibility for older callers and tests. */
   defaultPublisher?: { keyId: string; publicKeyPem: string };
   jobService?: ProviderJobService;
 }
@@ -305,7 +315,7 @@ export class PluginService {
   private readonly hostPath: string;
   private readonly baseDirectory: string;
   private readonly repositories: PluginRepositoryService;
-  private readonly defaultPublisher: PluginServiceOptions["defaultPublisher"];
+  private readonly publisherRing: readonly OfficialPublisher[];
   private readonly providerJobs: ProviderJobService;
   private hosts = new Map<string, PluginHostClient>();
   private hostFailureCounts = new Map<string, number>();
@@ -322,7 +332,12 @@ export class PluginService {
       path.join(SystemPath.getPath("userData"), "plugins");
     this.store = options.store ?? new PluginStore(this.baseDirectory);
     this.hostPath = options.hostPath ?? resolveDefaultPluginHostPath();
-    this.defaultPublisher = options.defaultPublisher;
+    this.publisherRing = normalizePublisherRing(
+      options.defaultPublishers ??
+        (options.defaultPublisher
+          ? [{ ...options.defaultPublisher, status: "active" }]
+          : [])
+    );
     const jobOptions: ProviderJobServiceOptions = {
       storagePath: path.join(this.baseDirectory, "provider-jobs.json"),
       onUpdated: (job) =>
@@ -346,7 +361,7 @@ export class PluginService {
     this.initialization ??= (async () => {
       await this.providerJobs.initialize();
       await this.store.cleanupStaging();
-      await this.seedDefaultPublisher();
+      await this.seedDefaultPublishers();
       await this.reconcilePublisherBindings();
       setSaveHookRunner((hook, context) => this.invokeSaveHook(hook, context));
       await this.refreshSaveSyncActivation();
@@ -393,30 +408,35 @@ export class PluginService {
   }
 
   /**
-   * Trusts the product publisher key once. The marker keeps a deliberate
-   * removal effective: revoking the key must not be undone by a restart.
+   * Trusts every product publisher key once. A per-key marker keeps a
+   * deliberate removal effective: revoking a key must not be undone by a
+   * restart, while a newly added ring key is still seeded exactly once.
    */
-  private async seedDefaultPublisher() {
-    const publisher = this.defaultPublisher;
-    if (!publisher) return;
+  private async seedDefaultPublishers() {
+    if (this.publisherRing.length === 0) return;
     const seeded = await this.readSeededPublisherKeys();
-    if (seeded.includes(publisher.keyId)) return;
+    const pending = this.publisherRing.filter(
+      (publisher) => !seeded.includes(publisher.keyId)
+    );
+    if (pending.length === 0) return;
 
     try {
       const keys = await readTrustedPluginKeys(this.trustedKeysPath);
-      if (!keys[publisher.keyId]) {
-        keys[publisher.keyId] = validateTrustedPluginKey(
-          publisher.publicKeyPem
-        );
-        await this.writeTrustedPluginKeys(keys);
-        logger.info(`[plugins] trusted ${publisher.keyId} (GNF Extensions)`);
+      let changed = false;
+      for (const publisher of pending) {
+        if (!keys[publisher.keyId]) {
+          keys[publisher.keyId] = publisher.publicKeyPem;
+          changed = true;
+          logger.info(`[plugins] trusted ${publisher.keyId} (GNF Extensions)`);
+        }
       }
-      await this.writeSeededPublisherKeys([...seeded, publisher.keyId]);
+      if (changed) await this.writeTrustedPluginKeys(keys);
+      await this.writeSeededPublisherKeys([
+        ...seeded,
+        ...pending.map((publisher) => publisher.keyId),
+      ]);
     } catch (error) {
-      logger.warn(
-        `[plugins] could not seed publisher ${publisher.keyId}`,
-        error
-      );
+      logger.warn("[plugins] could not seed official publishers", error);
     }
   }
 
@@ -434,12 +454,9 @@ export class PluginService {
     keyId: string | null,
     trustedKeys: Record<string, string>
   ) {
-    const publisher = this.defaultPublisher;
-    if (!publisher || !isManagedProviderPackage(pluginId)) return;
-    if (
-      keyId !== publisher.keyId ||
-      trustedKeys[keyId] !== validateTrustedPluginKey(publisher.publicKeyPem)
-    ) {
+    if (!isManagedProviderPackage(pluginId) || this.publisherRing.length === 0)
+      return;
+    if (!isTrustedOfficialPublisher(this.publisherRing, trustedKeys, keyId)) {
       throw new Error("plugin/managed-publisher-required");
     }
   }
@@ -493,7 +510,12 @@ export class PluginService {
       if (!plugin.publisherKeyId) {
         await this.store.setPublisherKeyId(plugin.manifest.id, keyId);
       }
-      if (plugin.enabled && !trustedKeys[keyId]) {
+      const official = findOfficialPublisher(this.publisherRing, keyId);
+      if (
+        plugin.enabled &&
+        (!trustedKeys[keyId] ||
+          (official && trustedKeys[keyId] !== official.publicKeyPem))
+      ) {
         await this.store.setEnabled(plugin.manifest.id, false);
         this.stopHost(plugin.manifest.id);
         await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
@@ -910,11 +932,8 @@ export class PluginService {
       throw new Error("plugin/trusted-key-id-invalid");
     }
     const normalized = validateTrustedPluginKey(publicKey);
-    if (
-      this.defaultPublisher?.keyId === keyId &&
-      normalized !==
-        validateTrustedPluginKey(this.defaultPublisher.publicKeyPem)
-    ) {
+    const official = findOfficialPublisher(this.publisherRing, keyId);
+    if (official && normalized !== official.publicKeyPem) {
       throw new Error("plugin/managed-publisher-required");
     }
     const keys = await readTrustedPluginKeys(this.trustedKeysPath);
@@ -936,18 +955,19 @@ export class PluginService {
     // but they must not keep running with revoked authority.
     const installed = await this.store.list();
     for (const plugin of installed) {
-      if (
-        plugin.trust === "verified" &&
-        plugin.publisherKeyId === keyId &&
-        plugin.enabled
-      ) {
-        await this.store.setEnabled(plugin.manifest.id, false);
-        this.stopHost(plugin.manifest.id);
-        await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
-        logger.warn(
-          `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} was removed`
-        );
+      if (plugin.trust !== "verified") continue;
+      const installedKeyId = await this.publisherKeyIdFor(plugin);
+      if (installedKeyId !== keyId) continue;
+      if (!plugin.publisherKeyId) {
+        await this.store.setPublisherKeyId(plugin.manifest.id, keyId);
       }
+      if (!plugin.enabled) continue;
+      await this.store.setEnabled(plugin.manifest.id, false);
+      this.stopHost(plugin.manifest.id);
+      await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
+      logger.warn(
+        `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} was removed`
+      );
     }
 
     return Object.keys(keys).sort();
@@ -1045,18 +1065,29 @@ export class PluginService {
         throw new Error("plugin/unsigned-not-allowed");
       }
       if (trust !== "verified") publisherKeyId = null;
+      if (
+        options.expectedManifest?.publisherKeyId &&
+        options.expectedManifest.publisherKeyId !== publisherKeyId
+      ) {
+        throw new Error("plugin/repository-publisher-mismatch");
+      }
       this.assertManagedPublisher(manifest.id, publisherKeyId, trustedKeys);
 
-      // A verified publisher owns its plugin id. A different key must not be
-      // able to take over an existing install through an update or a repository
-      // change; removing and reinstalling is the explicit escape hatch.
+      // A verified publisher owns its plugin id. Official keys may hand a
+      // package forward to the active key once, but no key can take over from
+      // a non-official publisher and no package may move backwards.
       const existing = await this.store.get(manifest.id);
-      if (
-        existing?.publisherKeyId &&
-        existing.publisherKeyId !== publisherKeyId
-      ) {
-        throw new Error("plugin/publisher-mismatch");
-      }
+      assertPublisherInstallAllowed({
+        ring: this.publisherRing,
+        publisherKeyId,
+        version: manifest.version,
+        existing: existing
+          ? {
+              publisherKeyId: await this.publisherKeyIdFor(existing),
+              version: existing.manifest.version,
+            }
+          : null,
+      });
 
       const installed = await this.store.installFromDirectory(sourceDirectory, {
         trust,
@@ -1258,6 +1289,22 @@ export class PluginService {
     this.stopHost(pluginId);
     await this.providerJobs.markPluginJobsInterrupted(pluginId);
     const plugin = await this.store.rollback(pluginId);
+    // The rollback package may have been signed by an older publisher key.
+    // Rebind the registry to the bytes actually restored instead of leaving
+    // the newer key id attached to older code.
+    if (plugin.trust === "verified") {
+      const restoredKeyId = await readPluginSignatureKeyId(plugin.directory);
+      if (restoredKeyId) {
+        await this.store.setPublisherKeyId(pluginId, restoredKeyId);
+        const trustedKeys = await readTrustedPluginKeys(this.trustedKeysPath);
+        if (!trustedKeys[restoredKeyId]) {
+          await this.store.setEnabled(pluginId, false);
+          logger.warn(
+            `[plugins] disabled ${pluginId}: rollback publisher key ${restoredKeyId} is revoked`
+          );
+        }
+      }
+    }
     // A deliberate rollback must not be undone by the bundled seed on the
     // next launch. Pin the version the user chose.
     await this.pinBundledVersion(
@@ -1265,7 +1312,7 @@ export class PluginService {
       plugin.manifest.version
     ).catch(() => {});
     await this.refreshSaveSyncActivation();
-    return plugin;
+    return (await this.store.get(pluginId)) ?? plugin;
   }
 
   async importProvider(
@@ -3017,8 +3064,5 @@ export class PluginService {
 
 export const pluginService = new PluginService({
   defaultRepositoryUrl: BRAND.extensions.repositoryUrl,
-  defaultPublisher: {
-    keyId: BRAND.extensions.publisherKeyId,
-    publicKeyPem: BRAND.extensions.publisherPublicKeyPem,
-  },
+  defaultPublishers: BRAND.extensions.publishers,
 });
