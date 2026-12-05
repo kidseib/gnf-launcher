@@ -2,9 +2,10 @@ name: Package and sign provider
 
 # Manual, artifact-only signing run. This workflow never publishes an index or
 # a release. It fails closed when the signing secret or the registered public
-# key is missing. The private key is written to an ephemeral 0600 file and is
-# never printed. The public key must match the private key before anything is
-# signed.
+# key is missing. Tests run in a separate secret-free job. The private key is
+# written to an ephemeral 0600 file, is only passed to the launcher-owned
+# packager, and is never printed. The public key must match the private key and
+# the active embedded ring key before anything is signed.
 on:
   workflow_dispatch:
     inputs:
@@ -19,35 +20,31 @@ on:
           - recomplauncher-provider
           - gog-provider
       publisher_key_id:
-        description: Registered publisher key id used for this package
+        description: Active publisher key id used for this package
         required: true
         default: gg.gamesnotfound.extensions.2026
-        type: string
-      extensions_ref:
-        description: GNF Extensions ref containing source and the registered public key
-        required: true
-        default: main
         type: string
 
 permissions:
   contents: read
 
-jobs:
-  package:
-    name: Sign ${{ inputs.provider }} with ${{ inputs.publisher_key_id }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    steps:
-      - name: Checkout launcher signing tool
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+concurrency:
+  group: publisher-signing
+  cancel-in-progress: false
 
+jobs:
+  test:
+    name: Test provider sources
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    outputs:
+      extensions_sha: ${{ steps.commit.outputs.sha }}
+    steps:
       - name: Checkout extensions
         uses: actions/checkout@v4
         with:
           repository: kidseib/gnf-extensions
-          ref: ${{ inputs.extensions_ref }}
+          ref: main
           path: extensions
           persist-credentials: false
 
@@ -58,6 +55,51 @@ jobs:
       - name: Verify provider tests
         working-directory: extensions
         run: node --test tests/*.test.cjs
+
+      - name: Record tested commit
+        id: commit
+        working-directory: extensions
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  sign:
+    name: Sign ${{ inputs.provider }} with ${{ inputs.publisher_key_id }}
+    needs: test
+    environment: publisher-signing
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Require the development signing branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_NAME}" != "development" ]; then
+            echo "::error::Signing is restricted to the development branch; got ${GITHUB_REF_NAME}."
+            exit 1
+          fi
+
+      - name: Checkout launcher signing tool
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout tested extensions commit
+        uses: actions/checkout@v4
+        with:
+          repository: kidseib/gnf-extensions
+          ref: ${{ needs.test.outputs.extensions_sha }}
+          path: extensions
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+
+      - name: Record extensions provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit=$(git -C extensions rev-parse HEAD)
+          echo "- Extensions commit: \`$commit\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Require registered public key and signing secret
         shell: bash
@@ -85,7 +127,7 @@ jobs:
             "$PUBLISHER_KEY_ID" \
             "extensions/keys/$PUBLISHER_KEY_ID.pem"
 
-      - name: Sign package with the registered publisher key
+      - name: Sign package with the trusted launcher packager
         shell: bash
         env:
           GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
@@ -97,16 +139,31 @@ jobs:
           key_file="$RUNNER_TEMP/gnf-plugin-key.pem"
           printf '%s\n' "$GNF_PLUGIN_PRIVATE_KEY" > "$key_file"
           trap 'rm -f "$key_file"' EXIT
-          GNF_PLUGIN_PRIVATE_KEY="$key_file" ./extensions/scripts/package-provider.sh \
+          GNF_PLUGIN_PRIVATE_KEY="$key_file" bash scripts/package-provider.sh \
             "$PROVIDER" \
             "$GITHUB_WORKSPACE" \
             "$GITHUB_WORKSPACE/dist" \
+            "$GITHUB_WORKSPACE/extensions" \
             "$PUBLISHER_KEY_ID"
           archive=$(find dist -maxdepth 1 -name "gnf-$PROVIDER-*.gnfplugin" -print -quit)
           if [ -z "$archive" ]; then echo 'No signed archive was produced'; exit 1; fi
           name=$(basename "$archive")
           (cd dist && sha256sum "$name" | tee "$name.sha256")
-          unzip -p "$archive" signature.json
+
+      - name: Verify signed artifact before upload
+        shell: bash
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          PUBLISHER_KEY_ID: ${{ inputs.publisher_key_id }}
+        run: |
+          set -euo pipefail
+          archive=$(find dist -maxdepth 1 -name "gnf-$PROVIDER-*.gnfplugin" -print -quit)
+          if [ -z "$archive" ]; then echo 'No signed archive to verify'; exit 1; fi
+          node scripts/verify-provider-artifact.mjs \
+            "$archive" \
+            "extensions/source/$PROVIDER" \
+            "extensions/keys/$PUBLISHER_KEY_ID.pem" \
+            "$PUBLISHER_KEY_ID" | tee dist/verification.txt
 
       - name: Remove temporary signing key
         if: always()
@@ -120,5 +177,6 @@ jobs:
           path: |
             dist/*.gnfplugin
             dist/*.gnfplugin.sha256
+            dist/verification.txt
           if-no-files-found: error
           retention-days: 14

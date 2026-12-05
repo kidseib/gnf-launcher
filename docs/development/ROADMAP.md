@@ -36,8 +36,9 @@ Status meanings:
   migration is forward-only, a bounded legacy overlap keeps already-published
   packages installable, repository entries can bind to a signature key,
   rollback rebinds the restored package and explicit revocation survives
-  restarts. The artifact-only workflow accepts any registered key id and fails
-  closed without the secret or public key. The original key is retained as
+  restarts. The artifact-only workflow signs only with the active key, runs
+  from `development` behind a branch-restricted environment, and fails closed
+  without the secret or public key. The original key is retained as
   `legacy`; `gg.gamesnotfound.extensions.2026` is the active key and has signed
   GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0.
 - Provider installation-job UI and host contract: stable job identity, progress,

@@ -18,7 +18,7 @@ const [archiveArg, sourceArg, publicKeyArg, expectedKeyId] =
   process.argv.slice(2);
 if (!archiveArg || !sourceArg || !publicKeyArg || !expectedKeyId) {
   throw new Error(
-    "usage: node _gnf-verify-signed.mjs <archive> <source-dir> <public-key.pem> <key-id>"
+    "usage: node verify-provider-artifact.mjs <archive> <source-dir> <public-key.pem> <key-id>"
   );
 }
 
@@ -27,8 +27,30 @@ const source = resolve(sourceArg);
 const publicKeyPem = readFileSync(resolve(publicKeyArg), "utf8");
 const directory = mkdtempSync(join(tmpdir(), "gnf-signature-check-"));
 
+const extractArchive = () => {
+  if (process.platform === "win32") {
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        "Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($env:GNF_ARCHIVE, $env:GNF_DEST)",
+      ],
+      {
+        stdio: "inherit",
+        env: { ...process.env, GNF_ARCHIVE: archive, GNF_DEST: directory },
+      }
+    );
+    return;
+  }
+  execFileSync("unzip", ["-q", archive, "-d", directory], {
+    stdio: "inherit",
+  });
+};
+
 try {
-  execFileSync("unzip", ["-q", archive, "-d", directory]);
+  extractArchive();
   const files = readdirSync(directory).sort();
   const expectedFiles = ["index.js", "manifest.json", "signature.json"];
   if (files.length !== expectedFiles.length) {

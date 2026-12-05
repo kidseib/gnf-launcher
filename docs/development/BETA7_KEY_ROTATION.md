@@ -24,8 +24,9 @@ public key is retained as `legacy`. Setup and evidence are in
 - Repository index entries may declare `publisherKeyId`; a mismatch with the
   signed package is refused.
 - Rollback rebinds the registry to the restored package's signature key.
-- The signing workflow accepts any registered key id and fails closed when the
-  secret or `keys/<key-id>.pem` is missing.
+- The signing workflow only signs with the key marked `active` in the launcher
+  ring. It fails closed when the secret or `keys/<key-id>.pem` is missing, and
+  the legacy key is verification-only.
 
 ## Current trust root
 
@@ -109,10 +110,12 @@ Implemented:
 
 Implemented:
 
-- `scripts/package-provider.sh` and `.github/workflows/package-provider.yml`
-  accept any registered key id and the matching `keys/<key-id>.pem`.
-- The workflow verifies the Actions secret against that public key before
-  signing, then checks the emitted signature key id.
+- `.github/workflows/package-provider.yml` signs only with the active key and
+  its matching `keys/<key-id>.pem`; the original `legacy` key cannot sign.
+- Tests run in a secret-free job. The signing job runs only from `development`
+  (enforced by the `publisher-signing` environment and a pre-secret check),
+  uses the launcher-owned `scripts/package-provider.sh`, and verifies the
+  emitted signature, checksum and source match before upload.
 - It fails closed when the secret or public key is missing, never writes an
   index and never creates a release.
 

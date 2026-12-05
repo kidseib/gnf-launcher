@@ -10,15 +10,18 @@ on a fresh isolated profile. Nothing in this file is an agent task.
 The owner authorized a new Ed25519 rotation key. The private key is outside both
 repositories with an owner-only ACL and an AES-256 encrypted removable backup,
 and was never printed, committed, uploaded as an artifact or logged. The
-backup passphrase is DPAPI-protected in the primary key folder; copy it into a
-password manager with `show-backup-passphrase.ps1`. `GNF_PLUGIN_PRIVATE_KEY` is configured
-on `kidseib/gnf-launcher`; the public key is on extensions `main`; and the
-launcher ring has the new key `active` with the original `legacy`.
+backup passphrase is DPAPI-protected in the primary key folder. **One owner
+action remains:** run `show-backup-passphrase.ps1` there and record the
+passphrase in a password manager before storing the removable drive offline.
+`GNF_PLUGIN_PRIVATE_KEY` is configured on `kidseib/gnf-launcher`; the public key
+is on extensions `main`; and the launcher ring has the new key `active` with the
+original `legacy`.
 
 The official workflow signed GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0
 with the new key. The packages are **not indexed or published** yet. A launcher
 build containing the new ring must ship before those index entries are offered.
-No further key action is needed from the owner.
+No further key generation or signing setup is needed; only record the backup
+passphrase described above.
 
 ## 2. Default download source (needs your decision)
 

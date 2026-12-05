@@ -192,7 +192,6 @@ Exact dispatch inputs for GNF Sync:
 ```text
 provider: sync-provider
 publisher_key_id: gg.gamesnotfound.extensions.2026
-extensions_ref: main
 ```
 
 CLI:
@@ -202,9 +201,13 @@ gh workflow run package-provider.yml \
   --repo kidseib/gnf-launcher \
   --ref development \
   -f provider=sync-provider \
-  -f publisher_key_id=gg.gamesnotfound.extensions.2026 \
-  -f extensions_ref=main
+  -f publisher_key_id=gg.gamesnotfound.extensions.2026
 ```
+
+Dispatch only from `development`. The `publisher-signing` environment has a
+branch policy that rejects every other ref, and the workflow repeats that check
+before reading the secret. Extensions source is always checked out from `main`
+at the exact commit tested in the secret-free test job.
 
 Required GitHub configuration:
 
@@ -212,10 +215,11 @@ Required GitHub configuration:
 - Public key file `keys/gg.gamesnotfound.extensions.2026.pem` in
   `kidseib/gnf-extensions`.
 - The new key id present as `active` in the launcher ring.
+- Environment `publisher-signing` restricted to `development`.
 - The workflow must fail before signing when the secret, public key or key id is
   absent.
 
-All four requirements are configured. Three default-key runs succeeded on
+All requirements are configured. Three default-key runs succeeded on
 2026-12-05: sync-provider, recomplauncher-provider and gog-provider. Each
 artifact verified against the registered public key and its source.
 

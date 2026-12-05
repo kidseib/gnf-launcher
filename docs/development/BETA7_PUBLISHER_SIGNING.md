@@ -159,18 +159,23 @@ To sign another package, dispatch **Package and sign provider** with the key id:
 ```text
 provider: sync-provider
 publisher_key_id: gg.gamesnotfound.extensions.2026
-extensions_ref: main
 ```
 
 Repeat for `recomplauncher-provider`, `gog-provider` and later
-`itch-provider` updates. The workflow:
+`itch-provider` updates. Dispatch from `development`: the `publisher-signing`
+environment allows only that branch, and the workflow checks it again before the
+secret is read. The workflow:
 
-- checks all provider tests;
+- runs provider tests in a separate job with no secret;
+- checks out the exact extensions commit that passed those tests;
 - fails closed when the secret or registered public key is missing;
+- requires `keys/<key-id>.pem` to match the **active** embedded ring key;
 - writes the private key to an ephemeral `0600` file;
-- verifies the private key against `keys/<key-id>.pem`;
-- signs the manifest and source with the requested key id;
-- uploads only the signed package and checksum artifact;
+- runs the launcher-owned `scripts/package-provider.sh`, never a packager from
+  the extensions checkout;
+- verifies the emitted signature key id, archive checksum, source match and
+  Ed25519 signature with `scripts/verify-provider-artifact.mjs` before upload;
+- uploads only the signed package, checksum and verification log;
 - never publishes an index, a release or a package.
 
 Publishing remains a reviewed, separate step. Each new package needs its own

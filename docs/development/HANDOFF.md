@@ -67,9 +67,10 @@ merge commit `6b7b59532`, based on `development` at `202f5c914`.
   provider tests passed, the key/secret gate failed, signing was skipped and no
   artifact was uploaded.
 
-Extensions `main` at `0e43fd078` now accepts any registered
-`keys/<key-id>.pem`, verifies the Actions secret against it before signing and
-checks the emitted signature key id. It still never publishes an index or a
+Extensions `main` at `f78867f` registers both publisher keys. The workflow now
+signs only with the key marked `active`, runs from `development` behind the
+`publisher-signing` environment, packages with the launcher-owned script, and
+verifies the artifact before upload. It still never publishes an index or a
 release.
 
 The rotation is now configured. On 2026-12-05 the owner authorized generation
@@ -79,7 +80,7 @@ private key stayed outside both repositories with an owner-only ACL and an
 AES-256 encrypted removable backup whose passphrase is DPAPI-protected and
 never printed; it was never committed, uploaded as an artifact or logged. The
 public key is on extensions `main` at `9a436fc`; the launcher ring at
-`6158ea0a8` (compatibility follow-up `225594d9c`) has the new key `active` and
+`6158ea0a8` (hardening `6b0376cc9`; docs `2bda06136`) has the new key `active` and
 the original `legacy` with a published-version cutoff; and
 `GNF_PLUGIN_PRIVATE_KEY` is configured and verified through the Actions secrets
 API.
@@ -407,7 +408,7 @@ Beta.7 or the test-signed package.
 The approved key-ring implementation and owner setup steps are in
 [`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md) and
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). No release asset
-or `main` branch was changed. Extensions `main` is at `0e43fd078`.
+or `main` branch was changed. Extensions `main` is at `f78867f`.
 
 Windows packaged evidence now exists. The Beta.7 candidate EXE was run on the
 owner's Windows PC with **13/13** packaged-runtime checks and the portable
