@@ -120,5 +120,9 @@ sandbox deletion cannot lose unpublished work.
 - Save hooks and the per-game schema are rechecked against their declared
   `saves:hooks` / `ui:settings-panel` permissions at runtime, not only when the
   manifest is parsed.
+- Migration keeps an existing legacy opt-in working: if any game was enabled
+  under the old manager and the provider has no stored global choice yet, the
+  provider master switch is armed once. A fresh install with no enabled games
+  stays off.
 - Remote commits: launcher `804db6de` (plus docs follow-ups), extensions
   `16defb70f`. No tag, release or stable-branch change.
