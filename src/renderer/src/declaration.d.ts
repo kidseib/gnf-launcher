@@ -543,6 +543,10 @@ declare global {
       providerId: string,
       credential?: PluginProviderCredentialInput
     ) => Promise<PluginProviderCatalogue>;
+    hasPluginProviderCredential: (
+      pluginId: string,
+      providerId: string
+    ) => Promise<boolean>;
     forgetPluginProviderCredential: (
       pluginId: string,
       providerId: string

@@ -43,6 +43,15 @@
     --gnf-warning-solid: #ffc400;
     --gnf-sapphire-soft: #6ea8fe;
 
+    // Dialog shell. Defaults are the neutral Hydra values, so dialogs keep the
+    // shipped look until a theme replaces them; without these a recolouring
+    // theme stopped at the dialog border.
+    --gnf-shell-bg: #121212;
+    --gnf-shell-deep: #0d0d0d;
+    --gnf-shell-text: #d0d1d7;
+    --gnf-shell-title: #f0f1f7;
+    --gnf-shell-border: rgba(255, 255, 255, 0.08);
+
     --gnf-text: #e9f2ff;
     --gnf-text-secondary: #b9b8d6;
     --gnf-text-muted: #8b8aa9;

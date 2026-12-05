@@ -534,6 +534,14 @@ registerEvent(
 );
 
 registerEvent(
+  "hasPluginProviderCredential",
+  async (event, pluginId: string, providerId: string) => {
+    assertPluginRequest(event, pluginId);
+    return pluginService.hasProviderCredential(pluginId, providerId);
+  }
+);
+
+registerEvent(
   "forgetPluginProviderCredential",
   async (event, pluginId: string, providerId: string) => {
     assertPluginRequest(event, pluginId);

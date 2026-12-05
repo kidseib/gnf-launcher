@@ -301,4 +301,28 @@
       margin-block-start: 4px;
     }
   }
+
+  &__key-state {
+    margin: 0;
+    color: var(--gnf-text-subtle);
+    font-size: 12px;
+  }
+
+  &__steps {
+    margin: 0;
+    padding-inline-start: 20px;
+    color: var(--gnf-text-subtle);
+    font-size: 12px;
+    line-height: 1.5;
+
+    li + li {
+      margin-block-start: 4px;
+    }
+  }
+
+  &__key-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }

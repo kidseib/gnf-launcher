@@ -1407,6 +1407,32 @@ export class PluginService {
     });
   }
 
+  /**
+   * Whether the provider already holds a saved credential. Setup screens use
+   * this to show "connected" instead of asking for the key again; the value
+   * itself never leaves the main process.
+   */
+  async hasProviderCredential(
+    pluginId: string,
+    providerId: string
+  ): Promise<boolean> {
+    const plugin = await this.store.get(pluginId);
+    if (!plugin) return false;
+    const provider = plugin.manifest.providers?.find(
+      (entry) => entry.id === providerId
+    );
+    if (!provider) return false;
+    const credential = getPluginProviderCredential(plugin.manifest, provider);
+    if (!credential) return false;
+    try {
+      return Boolean(
+        await this.readCredential(plugin.manifest, credential.key)
+      );
+    } catch {
+      return false;
+    }
+  }
+
   async forgetProviderCredential(
     pluginId: string,
     providerId: string

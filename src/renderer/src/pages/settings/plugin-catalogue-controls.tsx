@@ -1,10 +1,47 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@renderer/components";
 import { useLibrary } from "@renderer/hooks";
 import type { PluginIntegrationProvider } from "@shared";
 import type { PluginProviderCatalogue, PluginProviderProgress } from "@types";
 
 const PAGE_SIZE = 25;
+
+/**
+ * One-step setup for the credentials GNF knows how to obtain. Anything without
+ * an entry keeps the plain field, so a third-party provider is never forced
+ * into a flow it does not have.
+ */
+const CREDENTIAL_SETUP: Record<
+  string,
+  { url: string; action: string; steps: string[] }
+> = {
+  "itch-api-key": {
+    url: "https://itch.io/user/settings/api-keys",
+    action: "Open itch.io API keys",
+    steps: [
+      "Open your itch.io API keys and create a new key.",
+      "Paste the key below and keep “Remember” ticked so GNF can refresh your library later.",
+      "Import your library — owned games are added and Butler installs stay in sync.",
+    ],
+  },
+};
+
+// Providers report failures with codes; setup turns them into something a
+// person can act on instead of leaving the raw code on screen.
+const explainError = (message: string) => {
+  if (message.includes("itch/not-authenticated")) {
+    return "itch.io did not accept that key. Create a new one with the button above and paste it again.";
+  }
+  if (message.includes("plugin/provider-credential-not-declared")) {
+    return "This provider does not accept a key from GNF.";
+  }
+  if (message.includes("plugin/secure-storage-unavailable")) {
+    return "GNF cannot reach the operating system's encrypted storage, so the key cannot be saved.";
+  }
+  return message;
+};
+
+type KeyState = "unknown" | "saved" | "legacy" | "none";
 
 export function PluginCatalogueControls({
   provider,
@@ -15,12 +52,35 @@ export function PluginCatalogueControls({
   const [secret, setSecret] = useState("");
   const [forgetting, setForgetting] = useState(false);
   const busy = Boolean(operation) || forgetting;
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(Boolean(credential));
   const [progress, setProgress] = useState<PluginProviderProgress>();
   const [catalogue, setCatalogue] = useState<PluginProviderCatalogue>();
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [keyState, setKeyState] = useState<KeyState>("unknown");
+  const setup = credential ? CREDENTIAL_SETUP[credential.key] : undefined;
+
+  const refreshKeyState = useCallback(async () => {
+    if (!credential) return;
+    const saved = await window.electron
+      .hasPluginProviderCredential(pluginId, providerId)
+      .catch(() => false);
+    if (saved) {
+      setKeyState("saved");
+      return;
+    }
+    // Profiles upgraded from a pre-plugin build keep their key in the older
+    // credential file, which the native itch path still reads.
+    const legacy =
+      credential.key === "itch-api-key" &&
+      (await window.electron.hasStoredItchApiKey().catch(() => false));
+    setKeyState(legacy ? "legacy" : "none");
+  }, [credential, pluginId, providerId]);
+
+  useEffect(() => {
+    void refreshKeyState();
+  }, [refreshKeyState]);
 
   useEffect(
     () =>
@@ -63,13 +123,19 @@ export function PluginCatalogueControls({
         );
       }
       if (input?.persist) setSecret("");
+      await refreshKeyState();
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);
       if (/plugin\/(cancelled|host-stopped)/.test(message)) {
         setStatus("Operation cancelled.");
       } else {
         setError(
-          message.replace(/^Error invoking remote method '[^']+': Error: /, "")
+          explainError(
+            message.replace(
+              /^Error invoking remote method '[^']+': Error: /,
+              ""
+            )
+          )
         );
       }
     } finally {
@@ -86,12 +152,16 @@ export function PluginCatalogueControls({
         pluginId,
         providerId
       );
+      if (credential?.key === "itch-api-key") {
+        await window.electron.clearStoredItchApiKey().catch(() => undefined);
+      }
       setSecret("");
       setCatalogue(undefined);
-      setRemember(false);
-      setStatus("Saved credential cleared.");
+      setRemember(Boolean(credential));
+      setStatus("Saved key cleared.");
+      await refreshKeyState();
     } catch {
-      setError("The saved credential could not be cleared.");
+      setError("The saved key could not be cleared.");
     } finally {
       setForgetting(false);
     }
@@ -102,19 +172,63 @@ export function PluginCatalogueControls({
     (page + 1) * PAGE_SIZE
   );
 
+  const keySummary =
+    keyState === "saved"
+      ? "A key is saved in the encrypted vault."
+      : keyState === "legacy"
+        ? "Using a key saved by an earlier GNF version."
+        : keyState === "none"
+          ? "No key saved yet."
+          : "";
+
   return (
     <div className="plugin-catalogue-controls">
       {credential && (
         <fieldset disabled={busy}>
           <legend>{credential.label}</legend>
-          {credential.help && <p>{credential.help}</p>}
+          <p className="plugin-catalogue-controls__key-state" role="status">
+            {keySummary}
+          </p>
+          {setup && keyState !== "saved" && (
+            <ol className="plugin-catalogue-controls__steps">
+              {setup.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          )}
+          <div className="plugin-catalogue-controls__key-actions">
+            {setup && (
+              <Button
+                type="button"
+                theme="outline"
+                disabled={busy}
+                onClick={() =>
+                  void window.electron.openExternal(setup.url).catch(() => {
+                    setError("The browser could not be opened.");
+                  })
+                }
+              >
+                {setup.action}
+              </Button>
+            )}
+            {keyState !== "none" && keyState !== "unknown" && (
+              <Button
+                type="button"
+                theme="outline"
+                disabled={busy}
+                onClick={() => void forget()}
+              >
+                Forget saved key
+              </Button>
+            )}
+          </div>
           <input
             aria-label={credential.label}
             type="password"
             autoComplete="off"
             value={secret}
             onChange={(event) => setSecret(event.target.value)}
-            placeholder="Use a saved credential or enter a new one"
+            placeholder="Paste a new key to replace the saved one"
           />
           <label>
             <input
@@ -122,18 +236,8 @@ export function PluginCatalogueControls({
               checked={remember}
               onChange={(event) => setRemember(event.target.checked)}
             />
-            Remember a new credential in the encrypted vault
+            Remember this key in the encrypted vault
           </label>
-          <div>
-            <Button
-              type="button"
-              theme="outline"
-              disabled={busy}
-              onClick={() => void forget()}
-            >
-              Forget saved credential
-            </Button>
-          </div>
         </fieldset>
       )}
       <div className="plugin-catalogue-controls__actions">

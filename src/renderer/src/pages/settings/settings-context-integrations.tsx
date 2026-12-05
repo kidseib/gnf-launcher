@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
@@ -16,14 +16,19 @@ import { PluginCatalogueControls } from "./plugin-catalogue-controls";
 import { SettingsIntegrationCard } from "./settings-integration-card";
 
 const providerStatusTone = (
-  provider: PluginIntegrationProvider
+  provider: PluginIntegrationProvider,
+  needsKey: boolean
 ): "success" | "warning" | "neutral" => {
-  if (!provider.enabled) return "warning";
+  if (!provider.enabled || needsKey) return "warning";
   return provider.active ? "success" : "neutral";
 };
 
-const providerStatus = (provider: PluginIntegrationProvider) => {
+const providerStatus = (
+  provider: PluginIntegrationProvider,
+  needsKey: boolean
+) => {
   if (!provider.enabled) return "Plugin disabled";
+  if (needsKey) return "Needs an API key";
   return provider.active ? "Active" : "Waiting for plugin host";
 };
 
@@ -54,6 +59,36 @@ export function SettingsContextIntegrations() {
   const providers = listPluginIntegrationProviders(plugins);
   const openPlugins = () => setCurrentCategoryId("plugins");
 
+  // A provider that declares a key is not usable until one is saved. Showing
+  // that here stops the card from reading "Active" before setup is done.
+  const withCredentials = useMemo(
+    () => providers.filter((provider) => provider.credential),
+    [providers]
+  );
+  const credentialKey = withCredentials
+    .map((provider) => `${provider.pluginId}:${provider.providerId}`)
+    .join("|");
+  const [savedKeys, setSavedKeys] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const readers = credentialKey
+      ? credentialKey.split("|").map(async (key) => {
+          const [pluginId, providerId] = key.split(":") as [string, string];
+          const saved = await window.electron
+            .hasPluginProviderCredential(pluginId, providerId)
+            .catch(() => false);
+          return [key, saved] as const;
+        })
+      : [];
+    void Promise.all(readers).then((entries) => {
+      if (!cancelled) setSavedKeys(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [credentialKey]);
+
   return (
     <div className="settings-context-panel">
       <div className="settings-context-panel__group">
@@ -72,8 +107,18 @@ export function SettingsContextIntegrations() {
                 key={`${provider.pluginId}:${provider.providerId}`}
                 title={provider.providerName}
                 logo={<Puzzle size={20} />}
-                status={providerStatus(provider)}
-                statusTone={providerStatusTone(provider)}
+                status={providerStatus(
+                  provider,
+                  Boolean(provider.credential) &&
+                    savedKeys[`${provider.pluginId}:${provider.providerId}`] ===
+                      false
+                )}
+                statusTone={providerStatusTone(
+                  provider,
+                  Boolean(provider.credential) &&
+                    savedKeys[`${provider.pluginId}:${provider.providerId}`] ===
+                      false
+                )}
                 actions={
                   <Button type="button" theme="outline" onClick={openPlugins}>
                     Manage in Plugins

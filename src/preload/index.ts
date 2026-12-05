@@ -1355,6 +1355,12 @@ contextBridge.exposeInMainWorld("electron", {
       providerId,
       credential
     ) as Promise<PluginProviderCatalogue>,
+  hasPluginProviderCredential: (pluginId: string, providerId: string) =>
+    ipcRenderer.invoke(
+      "hasPluginProviderCredential",
+      pluginId,
+      providerId
+    ) as Promise<boolean>,
   forgetPluginProviderCredential: (pluginId: string, providerId: string) =>
     ipcRenderer.invoke(
       "forgetPluginProviderCredential",
