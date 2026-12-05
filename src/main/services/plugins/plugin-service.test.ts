@@ -1157,6 +1157,10 @@ test("revoking a publisher disables its installed package and stays revoked", as
       requireVerified: true,
     });
     assert.equal(installed.enabled, true);
+    const registryPath = path.join(options.baseDirectory, "registry.json");
+    const registry = JSON.parse(await fsp.readFile(registryPath, "utf8"));
+    delete registry.plugins[installed.manifest.id].publisherKeyId;
+    await fsp.writeFile(registryPath, JSON.stringify(registry, null, 2));
 
     await service.removeTrustedPluginKey(keyId);
     const revoked = (await service.list())[0];
