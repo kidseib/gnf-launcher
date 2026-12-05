@@ -7,8 +7,8 @@ test("an empty profile asks for setup without inventing state", () => {
   const summary = summarizeHub({
     libraryCount: 0,
     installedCount: 0,
-    gog: null,
-    itch: null,
+    gog: { connected: false, username: null },
+    itch: { connected: false, username: null },
     recomplauncher: null,
   });
 
@@ -23,6 +23,22 @@ test("an empty profile asks for setup without inventing state", () => {
       ["recomplauncher", "missing", "Unavailable"],
     ]
   );
+});
+
+test("a provider status that could not be read says Unavailable", () => {
+  const summary = summarizeHub({
+    libraryCount: 4,
+    installedCount: 1,
+    gog: null,
+    itch: null,
+    recomplauncher: null,
+  });
+
+  assert.deepEqual(
+    summary.chips.map((chip) => chip.detail),
+    ["Unavailable", "Unavailable", "Unavailable"]
+  );
+  assert.equal(summary.readyProviders, 0);
 });
 
 test("connected accounts and an installed app count as ready", () => {

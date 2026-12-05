@@ -48,7 +48,12 @@ const accountChip = (
   account: HubAccountInput | null,
   missingDetail: string
 ): HubProviderChip => {
-  if (!account?.connected) {
+  if (account === null) {
+    // A provider whose status could not be read is not the same as a
+    // signed-out one: never tell the user to sign in when the read failed.
+    return { id, label, detail: "Unavailable", state: "missing" };
+  }
+  if (!account.connected) {
     return { id, label, detail: missingDetail, state: "missing" };
   }
   return {
