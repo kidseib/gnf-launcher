@@ -6,9 +6,12 @@ import test from "node:test";
 const providerDir = path.resolve("resources/plugins/itch-provider");
 
 const readManifest = async () =>
-  JSON.parse(await fsp.readFile(path.join(providerDir, "manifest.json"), "utf8"));
+  JSON.parse(
+    await fsp.readFile(path.join(providerDir, "manifest.json"), "utf8")
+  );
 
-const readEntry = () => fsp.readFile(path.join(providerDir, "index.js"), "utf8");
+const readEntry = () =>
+  fsp.readFile(path.join(providerDir, "index.js"), "utf8");
 
 test("the bundled itch provider declares account installs on SDK 3", async () => {
   const manifest = await readManifest();
