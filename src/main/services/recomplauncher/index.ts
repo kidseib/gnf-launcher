@@ -12,3 +12,16 @@ export {
   getRecompLauncherLibraryPath,
   setRecompLauncherLibraryPath,
 } from "./recomplauncher-preferences.js";
+export {
+  getRecompLauncherAppStatus,
+  installLatestRecompLauncher,
+  getRecompLauncherInstallDir,
+  isRecompLauncherSystemSupported,
+} from "./recomplauncher-app-manager.js";
+export {
+  compareRecompLauncherVersions,
+  parseRecompLauncherReleases,
+  pickLatestRecompLauncherRelease,
+  RECOMPLAUNCHER_PROJECT_URL,
+  RECOMPLAUNCHER_RELEASES_URL,
+} from "./recomplauncher-release.js";

@@ -1,0 +1,115 @@
+.recomplauncher-app {
+  display: grid;
+  gap: 10px;
+
+  &__copy {
+    margin: 0;
+    color: var(--gnf-text-subtle);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  &__progress {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    overflow: hidden;
+    border: 1px solid var(--gnf-line);
+    border-radius: var(--gnf-radius-sm);
+    background: var(--gnf-surface);
+
+    span {
+      position: relative;
+      font-size: 11px;
+      color: var(--gnf-text-subtle);
+    }
+  }
+
+  &__progress-bar {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    background: var(--gnf-gradient-primary);
+    opacity: 0.45;
+    transition: width 200ms var(--gnf-ease);
+  }
+
+  &__error,
+  &__warning {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  &__error {
+    color: var(--gnf-danger);
+  }
+
+  &__warning {
+    color: var(--gnf-warning);
+  }
+
+  &__facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+
+    div {
+      display: grid;
+      gap: 2px;
+    }
+
+    dt {
+      color: var(--gnf-text-faint);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    dd {
+      margin: 0;
+      color: var(--gnf-text-body);
+      font-size: 13px;
+    }
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin: 0;
+    color: var(--gnf-text-subtle);
+    font-size: 12px;
+  }
+
+  &__path {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--gnf-text-faint);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  &__link {
+    border: 0;
+    background: transparent;
+    color: var(--gnf-sapphire-soft);
+    cursor: pointer;
+    font-size: 12px;
+    text-decoration: underline;
+  }
+}

@@ -12,6 +12,7 @@ import { SettingsDebrid } from "./settings-debrid";
 import { SettingsRetroAchievements } from "./settings-retroachievements";
 import { SettingsSteam } from "./settings-steam";
 import { SettingsEpic } from "./settings-epic";
+import { RecompLauncherAppSection } from "./recomplauncher-app-section";
 import { PluginCatalogueControls } from "./plugin-catalogue-controls";
 import { SettingsIntegrationCard } from "./settings-integration-card";
 
@@ -95,6 +96,7 @@ export function SettingsContextIntegrations() {
         <SettingsSteam />
         <SettingsEpic />
         <SettingsRetroAchievements />
+        <RecompLauncherAppSection />
       </div>
 
       {providers.length > 0 && (

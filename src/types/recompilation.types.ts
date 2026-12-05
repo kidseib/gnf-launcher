@@ -202,6 +202,43 @@ export interface RecompilationPrepareProgress extends RecompilationPrepareStep {
   phase: "running" | "done" | "error";
 }
 
+/** How a RecompLauncher release is installed. */
+export type RecompLauncherArchiveKind = "nsis" | "appimage";
+
+export type RecompLauncherAppPhase =
+  | "checking"
+  | "downloading"
+  | "extracting"
+  | "installing"
+  | "done"
+  | "error";
+
+export interface RecompLauncherAppStatus {
+  /** False on a system RecompLauncher publishes no installable build for. */
+  supported: boolean;
+  unsupportedReason: string | null;
+  installedVersion: string | null;
+  /** The folder GNF installed into; null until something is installed. */
+  installPath: string | null;
+  executablePath: string | null;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  /** A plain sentence when the release check failed, else null. */
+  releaseError: string | null;
+  checkedAt: string;
+  projectUrl: string;
+}
+
+export interface RecompLauncherAppProgress {
+  phase: RecompLauncherAppPhase;
+  loaded: number;
+  total: number | null;
+  fraction: number;
+  version: string | null;
+  /** Set for failure phases; already a sentence. */
+  message?: string;
+}
+
 export interface RecompLauncherLibraryStatus {
   found: boolean;
   path: string | null;

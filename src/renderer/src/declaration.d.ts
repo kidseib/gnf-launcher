@@ -9,6 +9,8 @@ import type {
   GameShop,
   ItchImportProgress,
   ItchImportResult,
+  RecompLauncherAppProgress,
+  RecompLauncherAppStatus,
   RecompLauncherImportResult,
   RecompLauncherLibraryStatus,
   InstalledPlugin,
@@ -507,6 +509,14 @@ declare global {
     importRecompLauncherLibrary: () => Promise<RecompLauncherImportResult>;
     selectRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
     clearRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
+    getRecompLauncherAppStatus: (
+      refresh?: boolean
+    ) => Promise<RecompLauncherAppStatus>;
+    installRecompLauncherApp: () => Promise<RecompLauncherAppStatus>;
+    isRecompLauncherAppInstalling: () => Promise<boolean>;
+    onRecompLauncherAppProgress: (
+      callback: (progress: RecompLauncherAppProgress) => void
+    ) => () => void;
     hasStoredItchApiKey: () => Promise<boolean>;
     clearStoredItchApiKey: () => Promise<void>;
     getPlugins: () => Promise<InstalledPlugin[]>;

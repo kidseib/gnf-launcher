@@ -1,0 +1,404 @@
+import fsp from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import path from "node:path";
+
+import type {
+  RecompLauncherAppStatus,
+  RecompLauncherArchiveKind,
+} from "@types";
+import {
+  RECOMPLAUNCHER_PROJECT_URL,
+  compareRecompLauncherVersions,
+  describeUnsupportedRecompLauncherSystem,
+  type RecompLauncherRelease,
+} from "./recomplauncher-release.js";
+
+export const RECOMPLAUNCHER_RECORD_FILE = "gnf-recomplauncher.json";
+export const RECOMPLAUNCHER_EXECUTABLE_NAME = "recomplauncher.exe";
+export const RECOMPLAUNCHER_APPIMAGE_NAME = "RecompLauncher.AppImage";
+
+/** Written inside the install folder, so state survives a restart and a move. */
+export interface RecompLauncherInstallRecord {
+  version: string;
+  installedAt: string;
+  assetName: string;
+  sha256: string | null;
+  archive: RecompLauncherArchiveKind;
+  sourceUrl: string;
+  /** Path relative to the install folder. */
+  executable: string;
+}
+
+export interface RecompLauncherInstallIo {
+  download: (
+    url: string,
+    destination: string,
+    onProgress: (loaded: number, total: number | null) => void
+  ) => Promise<void>;
+  /** Throws `recomplauncher/checksum-mismatch` when the file differs. */
+  verifyChecksum: (filePath: string, expected: string | null) => Promise<void>;
+  extractInstaller: (
+    archivePath: string,
+    outputDir: string,
+    onProgress: (fraction: number) => void
+  ) => Promise<void>;
+  copy: (from: string, to: string) => Promise<void>;
+  chmod: (filePath: string, mode: number) => Promise<void>;
+}
+
+export interface RecompLauncherInstallProgress {
+  phase: "downloading" | "extracting" | "installing";
+  loaded: number;
+  total: number | null;
+  fraction: number;
+}
+
+const NTFS_IN_USE = new Set(["EPERM", "EBUSY", "EACCES", "ENOTEMPTY"]);
+
+const errorCode = (error: unknown): string | null => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" ? code : null;
+};
+
+const skipDirectory = (name: string) => name.startsWith("$");
+
+/**
+ * The NSIS installer ships `recomplauncher.exe` at the archive root next to its
+ * own `$PLUGINSDIR`. Older builds nested the payload, so search a few levels
+ * and take the shallowest match instead of assuming a layout.
+ */
+export const findRecompLauncherExecutable = async (
+  directory: string,
+  fileName: string,
+  depth = 0
+): Promise<string | null> => {
+  if (depth > 3) return null;
+  let entries: Dirent[];
+  try {
+    entries = await fsp.readdir(directory, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
+  const match = files.find(
+    (name) => name.toLowerCase() === fileName.toLowerCase()
+  );
+  if (match) return path.join(directory, match);
+
+  for (const entry of entries) {
+    if (!entry.isDirectory() || skipDirectory(entry.name)) continue;
+    const found = await findRecompLauncherExecutable(
+      path.join(directory, entry.name),
+      fileName,
+      depth + 1
+    );
+    if (found) return found;
+  }
+  return null;
+};
+
+/**
+ * Downloads, verifies and stages a release, then swaps it into place. Nothing
+ * in the install folder is touched until a complete, verified build is staged,
+ * so a failed download, checksum or extraction always leaves the previous
+ * install exactly as it was.
+ */
+export const installRecompLauncherApp = async ({
+  release,
+  installDir,
+  workDir,
+  platform,
+  io,
+  onProgress,
+  now = () => new Date(),
+}: {
+  release: RecompLauncherRelease;
+  installDir: string;
+  workDir: string;
+  platform: NodeJS.Platform;
+  io: RecompLauncherInstallIo;
+  onProgress?: (progress: RecompLauncherInstallProgress) => void;
+  now?: () => Date;
+}): Promise<RecompLauncherInstallRecord> => {
+  const executableName =
+    platform === "win32"
+      ? RECOMPLAUNCHER_EXECUTABLE_NAME
+      : RECOMPLAUNCHER_APPIMAGE_NAME;
+
+  const stagingDir = path.join(workDir, `staging-${release.version}`);
+  const archivePath = path.join(
+    workDir,
+    `${release.asset.name.replace(/[^\w.-]+/g, "-")}.download`
+  );
+  const previousDir = path.join(workDir, `previous-${Date.now()}`);
+
+  await fsp.mkdir(workDir, { recursive: true });
+  await fsp.rm(stagingDir, { recursive: true, force: true });
+  await fsp.mkdir(stagingDir, { recursive: true });
+
+  try {
+    onProgress?.({
+      phase: "downloading",
+      loaded: 0,
+      total: release.asset.size || null,
+      fraction: 0,
+    });
+    await io.download(release.asset.url, archivePath, (loaded, total) => {
+      const known = total ?? (release.asset.size || null);
+      onProgress?.({
+        phase: "downloading",
+        loaded,
+        total: known,
+        fraction: known ? Math.min(loaded / known, 0.99) : 0,
+      });
+    });
+
+    // Integrity before anything is unpacked: a truncated or substituted file
+    // never reaches the install folder.
+    await io.verifyChecksum(archivePath, release.asset.sha256);
+
+    onProgress?.({
+      phase: "extracting",
+      loaded: 0,
+      total: null,
+      fraction: 0.99,
+    });
+
+    if (release.archive === "nsis") {
+      await io.extractInstaller(archivePath, stagingDir, () => {});
+      await fsp.rm(path.join(stagingDir, "$PLUGINSDIR"), {
+        recursive: true,
+        force: true,
+      });
+      // Installer chrome is not part of the application.
+      for (const entry of await fsp
+        .readdir(stagingDir)
+        .catch(() => [] as string[])) {
+        if (/\.bmp$/i.test(entry)) {
+          await fsp.rm(path.join(stagingDir, entry), { force: true });
+        }
+      }
+    } else {
+      await io.copy(archivePath, path.join(stagingDir, executableName));
+      await io.chmod(path.join(stagingDir, executableName), 0o755);
+    }
+
+    const stagedExecutable = await findRecompLauncherExecutable(
+      stagingDir,
+      executableName
+    );
+    if (!stagedExecutable) {
+      throw new Error("recomplauncher/executable-missing");
+    }
+    // Resolved before the swap, because the staging path stops existing once it
+    // becomes the install folder.
+    const relativeExecutable =
+      path.relative(stagingDir, stagedExecutable) || executableName;
+
+    onProgress?.({
+      phase: "installing",
+      loaded: 0,
+      total: null,
+      fraction: 0.99,
+    });
+
+    let movedAside = false;
+    try {
+      await fsp.rename(installDir, previousDir);
+      movedAside = true;
+    } catch (error) {
+      if (errorCode(error) !== "ENOENT") throw error;
+    }
+
+    try {
+      await fsp.rename(stagingDir, installDir);
+    } catch (error) {
+      if (movedAside) {
+        await fsp.rename(previousDir, installDir).catch(() => undefined);
+      }
+      throw error;
+    }
+
+    if (movedAside) {
+      await fsp
+        .rm(previousDir, { recursive: true, force: true })
+        .catch(() => undefined);
+    }
+
+    const record: RecompLauncherInstallRecord = {
+      version: release.version,
+      installedAt: now().toISOString(),
+      assetName: release.asset.name,
+      sha256: release.asset.sha256,
+      archive: release.archive,
+      sourceUrl: release.url,
+      executable: relativeExecutable,
+    };
+
+    await fsp.writeFile(
+      path.join(installDir, RECOMPLAUNCHER_RECORD_FILE),
+      `${JSON.stringify(record, null, 2)}\n`,
+      "utf8"
+    );
+
+    onProgress?.({
+      phase: "installing",
+      loaded: 0,
+      total: null,
+      fraction: 1,
+    });
+
+    return record;
+  } catch (error) {
+    await fsp
+      .rm(stagingDir, { recursive: true, force: true })
+      .catch(() => undefined);
+    throw error;
+  } finally {
+    await fsp.rm(archivePath, { force: true }).catch(() => undefined);
+  }
+};
+
+export const readRecompLauncherInstallRecord = async (
+  installDir: string
+): Promise<{
+  record: RecompLauncherInstallRecord;
+  executablePath: string;
+} | null> => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(
+      await fsp.readFile(
+        path.join(installDir, RECOMPLAUNCHER_RECORD_FILE),
+        "utf8"
+      )
+    );
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const record = parsed as Partial<RecompLauncherInstallRecord>;
+  if (typeof record.version !== "string" || !record.version) return null;
+  if (typeof record.executable !== "string" || !record.executable) return null;
+
+  const executablePath = path.join(installDir, record.executable);
+  const relative = path.relative(installDir, executablePath);
+  if (
+    relative === "" ||
+    relative === ".." ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  ) {
+    return null;
+  }
+  try {
+    if (!(await fsp.stat(executablePath)).isFile()) return null;
+  } catch {
+    return null;
+  }
+
+  return {
+    record: {
+      version: record.version,
+      installedAt: record.installedAt ?? "",
+      assetName: record.assetName ?? "",
+      sha256: record.sha256 ?? null,
+      archive: record.archive ?? "nsis",
+      sourceUrl: record.sourceUrl ?? RECOMPLAUNCHER_PROJECT_URL,
+      executable: record.executable,
+    },
+    executablePath,
+  };
+};
+
+/** Turns installer failures into the sentence the settings card shows. */
+export const describeRecompLauncherInstallError = (
+  error: unknown,
+  platform: NodeJS.Platform = process.platform
+): string => {
+  const message = error instanceof Error ? error.message : String(error);
+  const code = errorCode(error);
+
+  if (message === "recomplauncher/checksum-mismatch") {
+    return "The download did not match the SHA-256 that RecompLauncher published, so nothing was installed. Try again; if it keeps happening the release file may be damaged.";
+  }
+  if (message === "recomplauncher/checksum-missing") {
+    return "That RecompLauncher release publishes no SHA-256 for its installer, so GNF cannot verify the download. Install it manually from recomplauncher.com.";
+  }
+  if (message === "recomplauncher/executable-missing") {
+    return `The downloaded package did not contain ${platform === "linux" ? RECOMPLAUNCHER_APPIMAGE_NAME : RECOMPLAUNCHER_EXECUTABLE_NAME}. Nothing was changed; report this at ${RECOMPLAUNCHER_PROJECT_URL}.`;
+  }
+  if (message === "recomplauncher/unsupported-platform") {
+    return describeUnsupportedRecompLauncherSystem(platform, process.arch);
+  }
+  if (message === "recomplauncher/release-unavailable") {
+    return "RecompLauncher has no published build that can be installed on this system right now.";
+  }
+  if (code && NTFS_IN_USE.has(code)) {
+    return "GNF could not replace the installed RecompLauncher because its folder is in use. Close RecompLauncher (and anything looking inside its folder) and try again.";
+  }
+  if (code === "ENOSPC") {
+    return "There is not enough free disk space to install RecompLauncher. Free some space and try again.";
+  }
+  if (code === "ENOTFOUND" || code === "ECONNRESET" || code === "ETIMEDOUT") {
+    return "The RecompLauncher download could not be reached. Check the connection and try again.";
+  }
+  if (code === "ERR_BAD_RESPONSE" || code === "ERR_BAD_REQUEST") {
+    return "GitHub returned an error for the RecompLauncher download. Try again in a few minutes.";
+  }
+  if (code === "EACCES" || code === "EPERM") {
+    return "GNF does not have permission to write the RecompLauncher folder. Check the folder's permissions or run GNF from a writable location.";
+  }
+  if (message.startsWith("recomplauncher/")) {
+    return `RecompLauncher could not be installed (${message}). Nothing was changed.`;
+  }
+  return message.replace(/^Error invoking remote method '[^']+': Error: /, "");
+};
+
+export const buildRecompLauncherAppStatus = ({
+  installed,
+  installDir,
+  latestVersion,
+  releaseError,
+  supported,
+  platform = process.platform,
+  arch = process.arch,
+  checkedAt = new Date().toISOString(),
+}: {
+  installed: {
+    record: RecompLauncherInstallRecord;
+    executablePath: string;
+  } | null;
+  installDir: string;
+  latestVersion: string | null;
+  releaseError: string | null;
+  supported: boolean;
+  platform?: NodeJS.Platform;
+  arch?: string;
+  checkedAt?: string;
+}): RecompLauncherAppStatus => {
+  const installedVersion = installed?.record.version ?? null;
+  const updateAvailable = Boolean(
+    installedVersion &&
+      latestVersion &&
+      compareRecompLauncherVersions(latestVersion, installedVersion) > 0
+  );
+
+  return {
+    supported,
+    unsupportedReason: supported
+      ? null
+      : describeUnsupportedRecompLauncherSystem(platform, arch),
+    installedVersion,
+    installPath: installed ? installDir : null,
+    executablePath: installed?.executablePath ?? null,
+    latestVersion,
+    updateAvailable,
+    releaseError,
+    checkedAt,
+    projectUrl: RECOMPLAUNCHER_PROJECT_URL,
+  };
+};

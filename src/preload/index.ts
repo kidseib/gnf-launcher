@@ -43,6 +43,8 @@ import type {
   EmulatorSystem,
   EmulatorBinary,
   EmulatorInstallProgress,
+  RecompLauncherAppProgress,
+  RecompLauncherAppStatus,
   RecompLauncherImportResult,
   RecompLauncherLibraryStatus,
   RecompilationInstallProgress,
@@ -1263,6 +1265,28 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke(
       "clearRecompLauncherLibraryPath"
     ) as Promise<RecompLauncherLibraryStatus>,
+  getRecompLauncherAppStatus: (refresh = false) =>
+    ipcRenderer.invoke(
+      "getRecompLauncherAppStatus",
+      refresh
+    ) as Promise<RecompLauncherAppStatus>,
+  installRecompLauncherApp: () =>
+    ipcRenderer.invoke(
+      "installRecompLauncherApp"
+    ) as Promise<RecompLauncherAppStatus>,
+  isRecompLauncherAppInstalling: () =>
+    ipcRenderer.invoke("isRecompLauncherAppInstalling") as Promise<boolean>,
+  onRecompLauncherAppProgress: (
+    cb: (progress: RecompLauncherAppProgress) => void
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      progress: RecompLauncherAppProgress
+    ) => cb(progress);
+    ipcRenderer.on("on-recomplauncher-app-progress", listener);
+    return () =>
+      ipcRenderer.removeListener("on-recomplauncher-app-progress", listener);
+  },
   hasStoredItchApiKey: () =>
     ipcRenderer.invoke("hasStoredItchApiKey") as Promise<boolean>,
   clearStoredItchApiKey: () =>

@@ -1,0 +1,236 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
+
+import axios from "axios";
+
+import type {
+  RecompLauncherAppProgress,
+  RecompLauncherAppStatus,
+} from "@types";
+import { downloadToFile } from "@main/services/download-to-file";
+import { logger } from "@main/services/logger";
+import { SystemPath } from "@main/services/system-path";
+import { SevenZip } from "@main/services/7zip";
+import {
+  RECOMPLAUNCHER_RELEASES_URL,
+  describeUnsupportedRecompLauncherSystem,
+  parseRecompLauncherReleases,
+  pickLatestRecompLauncherRelease,
+  type RecompLauncherRelease,
+} from "./recomplauncher-release.js";
+import {
+  buildRecompLauncherAppStatus,
+  describeRecompLauncherInstallError,
+  installRecompLauncherApp,
+  readRecompLauncherInstallRecord,
+  type RecompLauncherInstallIo,
+} from "./recomplauncher-app.js";
+
+/** The GitHub API is rate limited, so a check is reused for a few minutes. */
+const RELEASE_CACHE_MS = 10 * 60 * 1000;
+
+let releaseCache:
+  | { at: number; release: RecompLauncherRelease | null; error: string | null }
+  | undefined;
+
+export const getRecompLauncherInstallDir = () =>
+  path.join(SystemPath.getPath("userData"), "recomplauncher");
+
+export const getRecompLauncherWorkDir = () =>
+  path.join(SystemPath.getPath("userData"), "recomplauncher-downloads");
+
+export const isRecompLauncherSystemSupported = (
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+) => {
+  if (platform === "win32") return true;
+  return platform === "linux" && arch === "x64";
+};
+
+const sha256File = (filePath: string) =>
+  new Promise<string>((resolve, reject) => {
+    const hash = crypto.createHash("sha256");
+    const stream = fs.createReadStream(filePath);
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("error", reject);
+    stream.on("end", () => resolve(hash.digest("hex")));
+  });
+
+export const createRecompLauncherInstallIo = (): RecompLauncherInstallIo => ({
+  download: async (url, destination, onProgress) => {
+    await downloadToFile(url, destination, (loaded, total) => {
+      onProgress(loaded, total);
+    });
+  },
+  verifyChecksum: async (filePath, expected) => {
+    if (!expected) throw new Error("recomplauncher/checksum-missing");
+    const actual = await sha256File(filePath);
+    if (actual !== expected.toLowerCase()) {
+      logger.warn(
+        `[recomplauncher] checksum mismatch: expected ${expected}, got ${actual}`
+      );
+      throw new Error("recomplauncher/checksum-mismatch");
+    }
+  },
+  extractInstaller: async (archivePath, outputDir, onProgress) => {
+    await SevenZip.extractFile(
+      { filePath: archivePath, outputPath: outputDir },
+      (progress) => onProgress((progress.percent ?? 0) / 100)
+    );
+  },
+  copy: (from, to) => fsp.copyFile(from, to),
+  chmod: (filePath, mode) => fsp.chmod(filePath, mode),
+});
+
+const fetchLatestRelease = async (): Promise<{
+  release: RecompLauncherRelease | null;
+  error: string | null;
+}> => {
+  if (!isRecompLauncherSystemSupported()) {
+    return { release: null, error: null };
+  }
+  try {
+    const response = await axios.get(RECOMPLAUNCHER_RELEASES_URL, {
+      headers: {
+        "User-Agent": "GNF-Launcher",
+        Accept: "application/vnd.github+json",
+      },
+      timeout: 20_000,
+    });
+    const release = pickLatestRecompLauncherRelease(
+      parseRecompLauncherReleases(response.data)
+    );
+    if (!release) {
+      return {
+        release: null,
+        error:
+          "No RecompLauncher release currently includes a build for this system. Try again later.",
+      };
+    }
+    return { release, error: null };
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    logger.warn("[recomplauncher] release check failed", code ?? error);
+    return {
+      release: null,
+      error:
+        code === "ETIMEDOUT" || code === "ECONNRESET" || code === "ENOTFOUND"
+          ? "RecompLauncher's releases could not be reached. Check the connection and try again."
+          : "GitHub did not answer the RecompLauncher release check. Try again in a few minutes.",
+    };
+  }
+};
+
+const resolveLatestRelease = async (refresh: boolean) => {
+  const cached = releaseCache;
+  if (!refresh && cached && Date.now() - cached.at < RELEASE_CACHE_MS) {
+    return { release: cached.release, error: cached.error };
+  }
+  const result = await fetchLatestRelease();
+  releaseCache = { at: Date.now(), ...result };
+  return result;
+};
+
+export const getRecompLauncherAppStatus = async ({
+  refresh = false,
+}: { refresh?: boolean } = {}): Promise<RecompLauncherAppStatus> => {
+  const installDir = getRecompLauncherInstallDir();
+  const installed = await readRecompLauncherInstallRecord(installDir);
+  const supported = isRecompLauncherSystemSupported();
+  const { release, error } = await resolveLatestRelease(refresh);
+
+  return buildRecompLauncherAppStatus({
+    installed,
+    installDir,
+    latestVersion: release?.version ?? null,
+    releaseError: error,
+    supported,
+  });
+};
+
+export const installLatestRecompLauncher = async ({
+  onProgress,
+}: {
+  onProgress?: (progress: RecompLauncherAppProgress) => void;
+} = {}): Promise<RecompLauncherAppStatus> => {
+  const platform = process.platform;
+  if (!isRecompLauncherSystemSupported()) {
+    throw new Error(
+      describeUnsupportedRecompLauncherSystem(platform, process.arch)
+    );
+  }
+
+  onProgress?.({
+    phase: "checking",
+    loaded: 0,
+    total: null,
+    fraction: 0,
+    version: null,
+  });
+  const { release, error } = await resolveLatestRelease(true).catch(() => ({
+    release: null,
+    error:
+      "GitHub did not answer the RecompLauncher release check. Try again in a few minutes.",
+  }));
+
+  if (!release) {
+    const reason =
+      error ??
+      "RecompLauncher has no published build that can be installed on this system right now.";
+    onProgress?.({
+      phase: "error",
+      loaded: 0,
+      total: null,
+      fraction: 0,
+      version: null,
+      message: reason,
+    });
+    throw new Error(reason);
+  }
+
+  try {
+    const record = await installRecompLauncherApp({
+      release,
+      installDir: getRecompLauncherInstallDir(),
+      workDir: getRecompLauncherWorkDir(),
+      platform,
+      io: createRecompLauncherInstallIo(),
+      onProgress: (progress) =>
+        onProgress?.({
+          ...progress,
+          version: release.version,
+        }),
+    });
+    logger.info(
+      `[recomplauncher] installed ${record.version} from ${record.assetName}`
+    );
+    onProgress?.({
+      phase: "done",
+      loaded: 0,
+      total: null,
+      fraction: 1,
+      version: record.version,
+    });
+  } catch (installError) {
+    const message = describeRecompLauncherInstallError(installError, platform);
+    logger.warn(`[recomplauncher] install failed: ${message}`);
+    onProgress?.({
+      phase: "error",
+      loaded: 0,
+      total: null,
+      fraction: 0,
+      version: release.version,
+      message,
+    });
+    throw new Error(message);
+  }
+
+  return getRecompLauncherAppStatus({ refresh: false });
+};
+
+/** Test seam: forget the cached release so a check runs again. */
+export const resetRecompLauncherReleaseCache = () => {
+  releaseCache = undefined;
+};
