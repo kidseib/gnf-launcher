@@ -40,21 +40,31 @@ export function GogAccountSection() {
   const loadLibrary = useCallback(async () => {
     try {
       setLibrary(await window.electron.getGogLibrary());
-    } catch {
-      // The status card already explains a missing account; a failed library
-      // read has no separate story to tell here.
+      return true;
+    } catch (cause) {
+      // An empty list under a "Connected" heading would look like an account
+      // that owns no games. Surface the failed read instead; Sync retries it.
+      setError(cleanError(cause));
+      return false;
     }
   }, []);
 
-  useEffect(() => {
-    void window.electron
-      .getGogAccountStatus()
-      .then((next) => {
-        setStatus(next);
-        if (next.connected) void loadLibrary();
-      })
-      .catch(() => setError("GNF could not read the GOG account state."));
+  const refreshStatus = useCallback(async () => {
+    try {
+      const next = await window.electron.getGogAccountStatus();
+      setStatus(next);
+      if (next.error) setError(next.error);
+      if (next.connected) void loadLibrary();
+      return next;
+    } catch (cause) {
+      setError(cleanError(cause));
+      return null;
+    }
   }, [loadLibrary]);
+
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
 
   const signIn = async () => {
     setError(null);
@@ -102,6 +112,11 @@ export function GogAccountSection() {
     setError(null);
     setNotice(null);
     setSyncing(true);
+    const recovered = await refreshStatus();
+    if (recovered && !recovered.connected) {
+      setSyncing(false);
+      return;
+    }
     try {
       const result = await window.electron.syncGogLibrary();
       setLibrary(result.games);
@@ -148,11 +163,16 @@ export function GogAccountSection() {
   };
 
   const connected = Boolean(status?.connected);
+  const accountState = status?.state ?? "signed-out";
   const statusText = !status
     ? "Checking…"
-    : connected
+    : accountState === "connected"
       ? `Connected as ${status.username ?? "your GOG account"}`
-      : "Not connected";
+      : accountState === "expired"
+        ? "Session expired — sign in again"
+        : accountState === "error"
+          ? "GOG could not be reached"
+          : "Not connected";
 
   return (
     <SettingsIntegrationCard
@@ -171,6 +191,14 @@ export function GogAccountSection() {
           >
             <RefreshCw size={14} /> Sync library
           </Button>
+        ) : accountState === "error" ? (
+          <Button
+            type="button"
+            theme="outline"
+            onClick={() => void refreshStatus()}
+          >
+            <RefreshCw size={14} /> Retry
+          </Button>
         ) : (
           <Button type="button" theme="outline" onClick={() => void signIn()}>
             <Download size={16} /> Sign in
@@ -182,7 +210,7 @@ export function GogAccountSection() {
         <p className="gog-account__copy">
           GNF signs in with your own GOG account, imports the games you own and
           installs them itself: it downloads GOG's build, checks the SHA-256 GOG
-          publishes, then unpacks it into your library folder. Tokens stay
+          publishes, then unpacks it into GNF's managed GOG folder. Tokens stay
           encrypted on this computer and never appear in logs.
         </p>
 
@@ -235,6 +263,12 @@ export function GogAccountSection() {
         {error && (
           <p className="gog-account__error" role="alert">
             <AlertIcon size={14} /> {error}
+          </p>
+        )}
+
+        {!error && status?.error && (
+          <p className="gog-account__error" role="alert">
+            <AlertIcon size={14} /> {status.error}
           </p>
         )}
 

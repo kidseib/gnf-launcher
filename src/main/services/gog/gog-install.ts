@@ -3,6 +3,8 @@
  * product-id shape GOG uses.
  */
 
+import path from "node:path";
+
 import { describeGogError, describeGogErrorCode } from "./gog-api.js";
 import {
   installStaged,
@@ -18,6 +20,39 @@ import {
   type StagedLibraryEntry,
   type StagedLibraryState,
 } from "../staged-install/engine.js";
+
+const GOG_OBJECT_ID = /^[1-9]\d{0,19}$/;
+
+/**
+ * GOG installs live in one launcher-owned root. The object id is the folder
+ * name because it is stable, unique and safe on every filesystem, while the
+ * title can be changed by GOG or contain characters Windows refuses.
+ */
+export const gogInstallDestination = (
+  installRoot: string,
+  objectId: string
+): string => {
+  if (!GOG_OBJECT_ID.test(objectId)) {
+    throw new Error(describeGogErrorCode("gog/unknown"));
+  }
+  return path.join(installRoot, objectId);
+};
+
+/** True only for a descendant of the managed root, never the root itself. */
+export const isGogManagedFolder = (
+  installRoot: string,
+  folder: string
+): boolean => {
+  const root = path.resolve(installRoot);
+  const target = path.resolve(folder);
+  const relative = path.relative(root, target);
+  return (
+    relative.length > 0 &&
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+};
 
 export type GogInstallRecord = StagedInstallRecord;
 export type GogInstallRecords = StagedInstallRecords;

@@ -1,6 +1,9 @@
 /** GOG account state the renderer may read. Tokens never leave the main process. */
+export type GogAccountState = "connected" | "expired" | "signed-out" | "error";
+
 export interface GogAccountStatus {
   connected: boolean;
+  state: GogAccountState;
   username: string | null;
   userId: string | null;
   expiresAt: string | null;

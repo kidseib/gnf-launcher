@@ -73,9 +73,18 @@ export class GogSessionStore {
   }
 }
 
+/**
+ * The states the Integrations card and Home chip distinguish. `error` means a
+ * refresh failed for a recoverable reason (offline, rate limit, GOG outage)
+ * and the encrypted credentials are still stored; `expired` means GOG rejected
+ * them and the user has to sign in again.
+ */
+export type GogAccountState = "connected" | "expired" | "signed-out" | "error";
+
 /** Session status the renderer may see: never a token. */
 export interface GogAccountStatus {
   connected: boolean;
+  state: GogAccountState;
   username: string | null;
   userId: string | null;
   expiresAt: string | null;
@@ -87,15 +96,21 @@ export interface GogAccountStatus {
 export const describeGogSessionState = (
   session: GogSession | null,
   extra: Partial<GogAccountStatus> = {}
-): GogAccountStatus => ({
-  connected: Boolean(session),
-  username: session?.username ?? null,
-  userId: session?.userId ?? null,
-  expiresAt: session?.expiresAt ?? null,
-  libraryCount: extra.libraryCount ?? null,
-  lastSyncedAt: extra.lastSyncedAt ?? null,
-  error: extra.error ?? null,
-});
+): GogAccountStatus => {
+  const state = extra.state ?? (session ? "connected" : "signed-out");
+  return {
+    connected: Boolean(session) && state === "connected",
+    state,
+    // A failed refresh keeps the last known name so the card can say which
+    // account needs attention without pretending it is currently connected.
+    username: extra.username ?? session?.username ?? null,
+    userId: session?.userId ?? null,
+    expiresAt: session?.expiresAt ?? null,
+    libraryCount: extra.libraryCount ?? null,
+    lastSyncedAt: extra.lastSyncedAt ?? null,
+    error: extra.error ?? null,
+  };
+};
 
 export const isGogSessionExpired = (
   session: GogSession,

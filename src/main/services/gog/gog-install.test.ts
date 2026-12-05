@@ -6,7 +6,9 @@ import os from "node:os";
 import path from "node:path";
 
 import {
+  gogInstallDestination,
   installGogGame,
+  isGogManagedFolder,
   mergeGogLibrary,
   normalizeGogInstallRecords,
   uninstallGogGame,
@@ -20,6 +22,25 @@ const INSTALLER_SHA = createHash("sha256")
   .digest("hex");
 
 const tempDir = () => fsp.mkdtemp(path.join(os.tmpdir(), "gnf-gog-test-"));
+
+test("installs are addressed inside the managed root only", () => {
+  const root = path.join("C:", "profile", "gog", "installs");
+  assert.equal(
+    gogInstallDestination(root, "1443370743"),
+    path.join(root, "1443370743")
+  );
+  assert.throws(() => gogInstallDestination(root, "../escape"), /failed/);
+  assert.equal(isGogManagedFolder(root, path.join(root, "1443370743")), true);
+  assert.equal(isGogManagedFolder(root, root), false, "the root is not a game");
+  assert.equal(
+    isGogManagedFolder(root, path.join(root, "..", "escape")),
+    false
+  );
+  assert.equal(
+    isGogManagedFolder(root, path.join("C:", "profile", "Downloads")),
+    false
+  );
+});
 
 const createIo = (options: { writes?: string } = {}): GogInstallIo => {
   const writes = options.writes ?? "fixture game build";

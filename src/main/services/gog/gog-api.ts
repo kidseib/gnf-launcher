@@ -58,6 +58,7 @@ export type GogErrorCode =
   | "gog/already-installed"
   | "gog/unsupported-platform"
   | "gog/disk-error"
+  | "gog/managed-folder"
   | "gog/unknown";
 
 export class GogError extends Error {
@@ -96,6 +97,8 @@ const SENTENCES: Record<GogErrorCode, string> = {
     "GOG installs are only supported on Windows in this build of GNF.",
   "gog/disk-error":
     "GNF could not write the GOG install. Check the target folder's permissions and free space.",
+  "gog/managed-folder":
+    "GOG games can only be installed into GNF's managed GOG folder. Nothing was changed.",
   "gog/unknown": "The GOG operation failed. Try again.",
 };
 
@@ -315,11 +318,29 @@ export const refreshGogTokens = async ({
     client_id: GOG_CLIENT_ID,
     client_secret: GOG_CLIENT_SECRET,
   });
-  const payload = await readJson(
-    fetchJson,
-    `${endpoints.auth}/token?${params.toString()}`,
-    { headers: { accept: "application/json" } }
-  );
+  let payload: Record<string, unknown>;
+  try {
+    payload = await readJson(
+      fetchJson,
+      `${endpoints.auth}/token?${params.toString()}`,
+      { headers: { accept: "application/json" } }
+    );
+  } catch (error) {
+    // GOG answers an invalid or revoked refresh token with 400 invalid_grant,
+    // not 401. Only that class of answer means the session is gone; a network
+    // or server failure must keep the stored credentials for a retry.
+    if (
+      error instanceof GogError &&
+      (error.code === "gog/bad-response" ||
+        error.code === "gog/session-expired")
+    ) {
+      throw new GogError(
+        "gog/session-expired",
+        SENTENCES["gog/session-expired"]
+      );
+    }
+    throw error;
+  }
   return toTokens(payload, refreshToken);
 };
 

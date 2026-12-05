@@ -26,7 +26,9 @@ import {
 } from "./gog-api.js";
 import {
   describeGogInstallError,
+  gogInstallDestination,
   installGogGame,
+  isGogManagedFolder,
   mergeGogLibrary,
   normalizeGogInstallRecords,
   uninstallGogGame,
@@ -50,6 +52,8 @@ const LIBRARY_CACHE_MS = 10 * 60 * 1000;
 interface GogState {
   lastSyncedAt: string | null;
   libraryCount: number | null;
+  /** Set only when GOG rejected a refresh, so a reload can say why. */
+  expiredAt: string | null;
 }
 
 const gogDir = () => path.join(SystemPath.getPath("userData"), "gog");
@@ -58,7 +62,11 @@ const installsPath = () => path.join(gogDir(), "installs.json");
 const statePath = () => path.join(gogDir(), "state.json");
 const workDir = () => path.join(gogDir(), "downloads");
 
-export const getGogInstallRoot = () => gogDir();
+export const getGogInstallRoot = () => path.join(gogDir(), "installs");
+
+/** The one folder GNF may write a GOG build into. */
+export const getGogInstallDestination = (objectId: string) =>
+  gogInstallDestination(getGogInstallRoot(), objectId);
 
 const createSessionIo = (): GogSessionIo => ({
   read: async () => {
@@ -123,6 +131,7 @@ const readState = async (): Promise<GogState> => {
     const parsed = JSON.parse(await fsp.readFile(statePath(), "utf8")) as {
       lastSyncedAt?: unknown;
       libraryCount?: unknown;
+      expiredAt?: unknown;
     };
     return {
       lastSyncedAt:
@@ -132,9 +141,11 @@ const readState = async (): Promise<GogState> => {
         Number.isFinite(parsed.libraryCount)
           ? parsed.libraryCount
           : null,
+      expiredAt:
+        typeof parsed.expiredAt === "string" ? parsed.expiredAt : null,
     };
   } catch {
-    return { lastSyncedAt: null, libraryCount: null };
+    return { lastSyncedAt: null, libraryCount: null, expiredAt: null };
   }
 };
 
@@ -146,10 +157,30 @@ const writeState = async (state: GogState) => {
   await fsp.rename(temporary, target);
 };
 
+const markSessionExpired = async () => {
+  const state = await readState();
+  await writeState({ ...state, expiredAt: new Date().toISOString() });
+};
+
+const clearSessionExpired = async () => {
+  const state = await readState();
+  if (!state.expiredAt) return;
+  await writeState({ ...state, expiredAt: null });
+};
+
 export const readGogInstallRecords = async (): Promise<GogInstallRecords> => {
   try {
     const raw: unknown = JSON.parse(await fsp.readFile(installsPath(), "utf8"));
-    return normalizeGogInstallRecords(raw);
+    const records = normalizeGogInstallRecords(raw);
+    // A record is a filesystem capability: uninstall deletes this folder. A
+    // hand-edited, migrated or hostile record outside the managed root is
+    // ignored instead of being allowed to delete something else.
+    const root = getGogInstallRoot();
+    return Object.fromEntries(
+      Object.entries(records).filter(([, record]) =>
+        isGogManagedFolder(root, record.installFolder)
+      )
+    );
   } catch {
     return {};
   }
@@ -281,18 +312,64 @@ const readSession = async (): Promise<GogSession | null> => {
     return next;
   } catch (error) {
     logger.warn(`[gog] session refresh failed: ${describeGogError(error)}`);
-    await sessionStore.clear();
-    return null;
+    // A rejected refresh token means the account really has to reconnect. A
+    // network or GOG outage must not throw the encrypted credentials away, so
+    // the next status or library read can retry the same refresh.
+    if (error instanceof GogError && error.code === "gog/session-expired") {
+      await sessionStore.clear();
+      await markSessionExpired();
+      return null;
+    }
+    throw error;
   }
 };
 
 export const getGogAccountStatus = async (): Promise<GogAccountStatus> => {
-  const session = await sessionStore.load();
-  const state = await readState();
-  return describeGogSessionState(session, {
+  const stored = await sessionStore.load();
+  let state = await readState();
+  const base = () => ({
     libraryCount: state.libraryCount,
     lastSyncedAt: state.lastSyncedAt,
   });
+
+  if (!stored) {
+    // A rejected refresh deliberately keeps this marker after the encrypted
+    // blob is gone, so a reload still explains why the user has to sign in.
+    if (state.expiredAt) {
+      return describeGogSessionState(null, {
+        ...base(),
+        state: "expired",
+        error: describeGogErrorCode("gog/session-expired"),
+      });
+    }
+    return describeGogSessionState(null, { ...base(), state: "signed-out" });
+  }
+
+  try {
+    const session = await readSession();
+    state = await readState();
+    if (!session) {
+      return describeGogSessionState(null, {
+        ...base(),
+        state: "expired",
+        username: stored.username,
+        error: describeGogErrorCode("gog/session-expired"),
+      });
+    }
+    if (state.expiredAt) await clearSessionExpired();
+    return describeGogSessionState(session, {
+      ...base(),
+      state: "connected",
+    });
+  } catch (error) {
+    const message = describeGogError(error);
+    return describeGogSessionState(null, {
+      ...base(),
+      state: "error",
+      username: stored.username,
+      error: message,
+    });
+  }
 };
 
 export const getGogAuthUrl = () => buildGogAuthUrl(endpoints());
@@ -318,6 +395,7 @@ export const completeGogSignIn = async (
     username: account.username,
   };
   await sessionStore.save(session);
+  await clearSessionExpired();
   libraryCache = undefined;
   logger.info(`[gog] account connected as ${account.username}`);
   return getGogAccountStatus();
@@ -325,6 +403,7 @@ export const completeGogSignIn = async (
 
 export const signOutGog = async (): Promise<GogAccountStatus> => {
   await sessionStore.clear();
+  await clearSessionExpired();
   libraryCache = undefined;
   logger.info("[gog] account disconnected");
   return getGogAccountStatus();
@@ -368,7 +447,14 @@ export const fetchGogLibrary = async ({
 const latestInstalledVersions = async (
   records: GogInstallRecords
 ): Promise<Record<string, string | null>> => {
-  const session = await readSession();
+  let session: GogSession | null;
+  try {
+    session = await readSession();
+  } catch {
+    // A refresh outage is already reported by the library read; version checks
+    // simply stay unknown instead of inventing an update state.
+    return {};
+  }
   const versions: Record<string, string | null> = {};
   if (!session) return versions;
   for (const objectId of Object.keys(records)) {
@@ -397,6 +483,9 @@ export const getGogLibraryEntries = async ({
   const state: GogState = {
     lastSyncedAt: new Date().toISOString(),
     libraryCount: entries.length,
+    // A library read only succeeds with a live session, so this is also a
+    // natural point to drop a stale expiry marker.
+    expiredAt: null,
   };
   await writeState(state);
   return entries;
@@ -414,6 +503,13 @@ export const installGogProduct = async ({
   onProgress?: (progress: GogInstallProgress) => void;
 }): Promise<GogInstallRecord> => {
   const session = await requireSession();
+  if (!isGogManagedFolder(getGogInstallRoot(), destination)) {
+    throw new GogError(
+      "gog/managed-folder",
+      describeGogErrorCode("gog/managed-folder")
+    );
+  }
+  await fsp.mkdir(getGogInstallRoot(), { recursive: true });
   const records = await readGogInstallRecords();
   const installer = await resolveGogInstaller({
     productId,
@@ -450,6 +546,13 @@ export const uninstallGogProduct = async ({
 }): Promise<boolean> => {
   const records = await readGogInstallRecords();
   const record = records[objectId];
+  if (!record) return false;
+  if (!isGogManagedFolder(getGogInstallRoot(), record.installFolder)) {
+    throw new GogError(
+      "gog/managed-folder",
+      describeGogErrorCode("gog/managed-folder")
+    );
+  }
   const removed = await uninstallGogGame({
     objectId,
     records,

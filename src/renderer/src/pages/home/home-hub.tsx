@@ -75,6 +75,9 @@ export function HomeHub() {
   const gog = useMemo(() => {
     if (gogState.status === "loading") return undefined;
     if (gogState.status === "error") return null;
+    // A refresh GOG rejected or could not reach is not a signed-out account;
+    // show the neutral unavailable chip instead of asking for a sign-in.
+    if (gogState.value.state === "error") return null;
     return {
       connected: gogState.value.connected,
       username: gogState.value.username,

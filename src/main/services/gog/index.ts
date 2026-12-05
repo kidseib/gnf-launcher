@@ -7,6 +7,7 @@ export {
   fetchGogLibrary,
   getGogAccountStatus,
   getGogAuthUrl,
+  getGogInstallDestination,
   getGogInstallRoot,
   getGogLibraryEntries,
   getGogProviderGames,

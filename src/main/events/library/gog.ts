@@ -11,6 +11,7 @@ import {
   describeGogError,
   getGogAccountStatus,
   getGogAuthUrl,
+  getGogInstallDestination,
   getGogLibraryEntries,
   isGogFixtureMode,
   signOutGog,
@@ -108,7 +109,13 @@ const runGameAction = async (
     GOG_PLUGIN_ID,
     GOG_PROVIDER_ID,
     action,
-    `${GOG_LIBRARY_PREFIX}${objectId}`
+    `${GOG_LIBRARY_PREFIX}${objectId}`,
+    // A first install goes into GNF's own GOG root. An update keeps the folder
+    // already recorded for the game, so a user's chosen/previous folder is not
+    // silently moved by reinstalling.
+    action === "install"
+      ? { destination: getGogInstallDestination(objectId) }
+      : {}
   );
   return withGames(await getGogLibraryEntries());
 };

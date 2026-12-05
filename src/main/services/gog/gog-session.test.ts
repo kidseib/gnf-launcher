@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   GogSessionStore,
+  describeGogSessionState,
   isGogSessionExpired,
   type GogSession,
   type GogSessionIo,
@@ -73,6 +74,36 @@ test("a partial session is refused rather than used", async () => {
   await io.write(io.encrypt(JSON.stringify({ accessToken: "access-1" })));
   const store = new GogSessionStore(io);
   assert.equal(await store.load(), null);
+});
+
+test("account states never turn a failed read into a connected account", () => {
+  const stored = describeGogSessionState(SESSION, { state: "connected" });
+  assert.equal(stored.connected, true);
+  assert.equal(stored.state, "connected");
+  assert.equal(stored.username, "fixture-player");
+
+  const offline = describeGogSessionState(null, {
+    state: "error",
+    username: SESSION.username,
+    error: "GOG could not be reached. Check your connection and try again.",
+  });
+  assert.equal(offline.connected, false);
+  assert.equal(offline.state, "error");
+  assert.equal(offline.username, "fixture-player");
+  assert.match(offline.error ?? "", /could not be reached/);
+
+  const expired = describeGogSessionState(null, {
+    state: "expired",
+    username: SESSION.username,
+    error: "Your GOG session has expired.",
+  });
+  assert.equal(expired.connected, false);
+  assert.equal(expired.state, "expired");
+
+  const signedOut = describeGogSessionState(null, { state: "signed-out" });
+  assert.equal(signedOut.connected, false);
+  assert.equal(signedOut.state, "signed-out");
+  assert.equal(signedOut.error, null);
 });
 
 test("expiry is checked a minute early so a library read cannot fail mid-way", () => {
