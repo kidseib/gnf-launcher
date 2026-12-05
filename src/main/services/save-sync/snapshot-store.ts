@@ -15,6 +15,7 @@ export interface SnapshotMetadata extends FreeSaveSyncBackup {
   hostname: string;
   platform: string;
   winePrefixPath: string | null;
+  customSavePath?: string | null;
   safety?: boolean;
 }
 

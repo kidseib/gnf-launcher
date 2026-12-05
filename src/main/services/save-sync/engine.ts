@@ -25,6 +25,7 @@ export interface SaveSyncTransfer {
     target: string;
     directory: string;
     winePrefix: string | null;
+    sourceRoot?: string | null;
   }): Promise<void>;
   /** Current local save files, used to detect changes since a snapshot. */
   preview(params: {
@@ -47,6 +48,7 @@ export interface CreateSnapshotOptions extends SnapshotIdentity {
   title: string;
   target: string;
   winePrefix: string | null;
+  customSavePath?: string | null;
   label: string | null;
   safety?: boolean;
   allowWhileRunning?: boolean;
@@ -108,6 +110,7 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
         objectId: input.objectId,
         title: input.title,
         winePrefixPath: input.winePrefix,
+        customSavePath: input.customSavePath ?? null,
       };
       await store.writeMetadata(directory, metadata);
       return {
@@ -154,6 +157,7 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
       target: input.target,
       directory: store.backupPath(identity, metadata.id),
       winePrefix: input.winePrefix,
+      sourceRoot: metadata.customSavePath ?? null,
     });
 
     return {

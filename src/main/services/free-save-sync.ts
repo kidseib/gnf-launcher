@@ -34,6 +34,7 @@ import {
 } from "./save-sync/engine.js";
 import { SaveCloseOnceGate } from "./save-sync/close-once.js";
 import { SnapshotStore } from "./save-sync/snapshot-store.js";
+import { restoreCustomSnapshot } from "./save-sync/custom-restore.js";
 import type {
   FreeSaveSyncBackup,
   FreeSaveSyncOverview,
@@ -73,7 +74,17 @@ const ludusaviTransfer: SaveSyncTransfer = {
     );
     return { fileCount, totalBytes: result.overall.processedBytes };
   },
-  async apply({ shop, target, directory, winePrefix }) {
+  async apply({ shop, target, directory, winePrefix, sourceRoot }) {
+    if (target.startsWith("hydra:custom:") && sourceRoot) {
+      const destination = await Ludusavi.getCustomGamePath(target);
+      if (!destination) throw new Error("save-sync/no-saves");
+      await restoreCustomSnapshot({
+        backupDirectory: directory,
+        sourceRoot,
+        destination,
+      });
+      return;
+    }
     await Ludusavi.restoreGame(shop, target, directory, winePrefix);
   },
   async preview({ shop, target, winePrefix }) {
@@ -286,7 +297,7 @@ const createBackup = async (
 
   const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
   if (!game) throw new Error("game/not-found-local");
-  const { target } = await resolveSaveSource(game);
+  const { target, customSavePath } = await resolveSaveSource(game);
   const winePrefix = Wine.getEffectivePrefixPath(game.winePrefixPath, objectId);
   const engine = createEngine(selectedFolder);
 
@@ -297,6 +308,7 @@ const createBackup = async (
       title: game.title,
       target,
       winePrefix,
+      customSavePath,
       label,
       safety: options.safety === true,
       allowWhileRunning: options.allowWhileRunning === true,
