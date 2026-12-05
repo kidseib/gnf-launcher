@@ -120,5 +120,33 @@ Please run these five checks on the package for your platform:
 5. Confirm the Midnight theme, custom CSS, theme editor and official Hydra
    account/achievement screens still work.
 
-Windows was not executed in this environment. The portable EXE is built and
-checksummed, but it still needs a real Windows smoke run.
+## Packaged Windows portable run (2026-12-05, owner PC)
+
+The Beta.7 candidate (`development` @ `6b7b59532`, product `1.0.0-beta.7`) was
+downloaded from the Windows CI artifact of run
+[`47496207036`](https://github.com/kidseib/gnf-launcher/actions/runs/47496207036)
+and executed on the owner's Windows PC. This is the first packaged Windows run on
+real hardware. It is automated CDP verification, not a human click-through.
+
+- `sha256sum -c` against the artifact's own `SHA256SUMS.txt`: **OK**
+  (`d0e1430793e94e96225f9d0cf533dbef689fa670a975ba55b254f99cc4a29f4b`).
+- `node scripts/smoke-packaged-runtime.mjs --app <portable exe>`: **13/13 checks
+  passed** — Home cards (12) and Steam artwork, no service error, artwork
+  pipeline, Catalogue (219,842 results, 5 filter sections), game details,
+  Settings, Big Picture, the download-source reason, the signed-out local
+  library, and no uncaught renderer exceptions. The About surface reported
+  `v1.0.0-beta.7`.
+- `node scripts/verify-windows-portable.mjs --app <portable exe>`: **passed** —
+  profile copied beside the exe with the original kept, deep-link registration
+  bound to the stable portable executable, registration followed a relocated
+  exe, and both cold-start and running-instance deep links were delivered.
+
+Isolation and cleanup: both harnesses ran with `GNF_PORTABLE_NO_IMPORT=1` and a
+scratch `MI_PROFILE_DIR`/sandbox. No owner profile was created or read, and the
+owner had no prior GNF installation. The runs registered the `hydralauncher://`
+protocol under `HKCU\Software\Classes`; that key was removed afterwards, every
+spawned launcher process was terminated and the temporary profiles were deleted.
+
+Still unverified on Windows: the signed GNF Sync package (blocked on the owner
+key), live Hydra account/social screens, provider installs from a live
+repository, and real two-PC save transport.

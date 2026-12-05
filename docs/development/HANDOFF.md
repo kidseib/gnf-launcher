@@ -399,6 +399,35 @@ The approved key-ring implementation and owner setup steps are in
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). No release asset
 or `main` branch was changed. Extensions `main` is at `0e43fd078`.
 
-Windows was not executed interactively here. CI built and ran the portable
-behaviour check and the artifact is checksummed, but it still needs a real
-Windows manual acceptance run.
+Windows packaged evidence now exists. The Beta.7 candidate EXE was run on the
+owner's Windows PC with **13/13** packaged-runtime checks and the portable
+verification passing (see [`BETA7_TESTING.md`](./BETA7_TESTING.md)). It is still
+automated CDP verification, not a human click-through, so the five manual
+acceptance checks remain the release gate.
+
+## Local Windows development environment (2026-12-05)
+
+The owner's PC had no Node.js, Yarn, Rust or MSVC installed. The local
+environment is deliberately portable and repo-clean:
+
+- Node.js **22.21.0** and Yarn **1.22.22** live in a workspace-level
+  `tools/node22` folder beside the clones — not in the system PATH and not
+  inside either repository. Put `tools/node22` first on `PATH` before running
+  any `yarn` command.
+- Dependencies are installed with
+  `yarn install --frozen-lockfile --ignore-scripts`. The lockfile is preserved;
+  do not upgrade dependencies to make a build pass.
+- Verified locally: `yarn typecheck:node` and `yarn typecheck:web` exit 0,
+  `yarn build` produces `out/main`, `out/preload` and `out/renderer`,
+  `yarn check:seams` 22/22, `yarn test:sync` 51/51, and the extensions Node
+  tests 24/24 via `node --test tests/*.test.cjs` (there is no package.json in
+  `gnf-extensions`).
+- Git push access to both repositories is confirmed through Git Credential
+  Manager. `git ls-remote` succeeding proves read access only; verify writes
+  with a throwaway ref before assuming a checkpoint was published.
+
+Gap: `postinstall` builds the Rust `hydra-native` addon and needs Cargo plus MSVC,
+neither of which is installed. Source work, tests, typecheck and the renderer
+build are unaffected, but this PC cannot produce a local packaged build. Packages
+for validation come from CI artifacts, which is also how the release workflow
+builds them.
