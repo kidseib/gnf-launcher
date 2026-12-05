@@ -193,13 +193,13 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
     lastBackupAt: Date | null;
     statMtimeMs?: (filePath: string) => Promise<number | null>;
   }): Promise<boolean> => {
-    if (!input.lastBackupAt) return false;
     const preview = await transfer.preview({
       shop: input.shop,
       target: input.target,
       winePrefix: input.winePrefix,
     });
-    if (!preview) return true;
+    if (!preview) return input.lastBackupAt !== null;
+    if (!input.lastBackupAt) return preview.files.length > 0;
 
     const statMtimeMs =
       input.statMtimeMs ??

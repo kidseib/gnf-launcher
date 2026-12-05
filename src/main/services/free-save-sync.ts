@@ -385,7 +385,7 @@ const getOverview = async (
     ? await engine.findNewerRemote({ shop, objectId }, localLastBackupAt)
     : null;
   const localChangedSinceBackup =
-    engine && source && localLastBackupAt !== null
+    engine && source
       ? await engine
           .hasLocalChangesSince({
             shop,
@@ -394,7 +394,8 @@ const getOverview = async (
               game?.winePrefixPath,
               objectId
             ),
-            lastBackupAt: new Date(localLastBackupAt),
+            lastBackupAt:
+              localLastBackupAt !== null ? new Date(localLastBackupAt) : null,
           })
           .catch(() => false)
       : false;

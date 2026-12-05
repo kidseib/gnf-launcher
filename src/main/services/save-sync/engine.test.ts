@@ -180,6 +180,33 @@ test("detects local save changes since the last snapshot", async () => {
   }
 });
 
+test("treats unsnapshotted local saves as a conflict", async () => {
+  const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-unsaved-"));
+  try {
+    const saveDir = path.join(base, "saves");
+    await fsp.mkdir(saveDir, { recursive: true });
+    const saveFile = path.join(saveDir, "slot1.sav");
+    await fsp.writeFile(saveFile, "progress");
+    const engine = engineFor(path.join(base, "root"), saveDir, {
+      machineId: "machine-a",
+      hostname: "pc-a",
+      now: new Date("2026-01-01T00:00:00.000Z"),
+    });
+    const input = {
+      shop: "custom" as const,
+      target: "Game",
+      winePrefix: null,
+      lastBackupAt: null,
+    };
+    assert.equal(await engine.hasLocalChangesSince(input), true);
+
+    await fsp.rm(saveFile);
+    assert.equal(await engine.hasLocalChangesSince(input), false);
+  } finally {
+    await fsp.rm(base, { recursive: true, force: true });
+  }
+});
+
 test("refuses to snapshot or restore a running game", async () => {
   const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-running-"));
   try {
