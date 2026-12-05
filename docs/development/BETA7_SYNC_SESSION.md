@@ -205,6 +205,8 @@ Validation on the rebuilt AppImage (`db3cf3e22`):
 | CI Fork CI `47479879503`     | typecheck, unit tests, seams and GNF Sync E2E success                                                                        |
 | `typecheck:node`             | 0                                                                                                                            |
 | Linux packages               | AppImage, deb, snap and rpm built; AppImage SHA-256 `2d5da97ba79cb12b392fef08996c0c499698327e25e3239f254260a76977b05c`       |
+| Fresh install                | `trust=verified` (test key), plugin enabled, global sync `false`, per-game sync `false`                                      |
+| Uninstall/reinstall          | only GNF Sync removed; bundled providers stayed; global/per-game settings and all snapshots restored                         |
 
 The provider still creates two safety snapshots for one automatic pull: one
 from the provider policy and one from the engine's restore guard. Both are
