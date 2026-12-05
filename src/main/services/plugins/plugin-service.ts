@@ -1931,6 +1931,40 @@ export class PluginService {
     await migrateLegacySaveSyncConfig().catch((error) => {
       logger.warn("[plugins] GNF Sync legacy migration failed", error);
     });
+    await this.armProviderForMigratedGames(chosen);
+  }
+
+  /**
+   * A user who already opted games into the legacy manager keeps that choice.
+   * A fresh install has no enabled games, so this never turns sync on by itself.
+   */
+  private async armProviderForMigratedGames(
+    plugin: InstalledPlugin
+  ): Promise<void> {
+    const definitions = plugin.manifest.settings ?? [];
+    if (!definitions.some((definition) => definition.key === "enabled")) return;
+    const data = await this.readStorageFile(plugin.manifest.id);
+    const stored = data[PLUGIN_SETTINGS_STORAGE_KEY];
+    if (
+      stored &&
+      typeof stored === "object" &&
+      !Array.isArray(stored) &&
+      (stored as Record<string, unknown>).enabled !== undefined
+    ) {
+      return;
+    }
+    const config = await getSaveSyncConfigStore(
+      SystemPath.getPath("userData")
+    ).read();
+    const hasEnabledGame = Object.values(config.games ?? {}).some(
+      (game) => (game.settings?.enabled ?? game.enabled) === true
+    );
+    if (!hasEnabledGame) return;
+    data[PLUGIN_SETTINGS_STORAGE_KEY] = normalizePluginSettings(definitions, {
+      ...(stored && typeof stored === "object" ? stored : {}),
+      enabled: true,
+    });
+    await this.writeStorageFile(plugin.manifest.id, data);
   }
 
   /**

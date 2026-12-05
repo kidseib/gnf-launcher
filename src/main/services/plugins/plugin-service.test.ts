@@ -21,6 +21,7 @@ import {
 } from "../../../shared/plugins/manifest.ts";
 import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.ts";
 import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.ts";
+import { resolvePluginSettings } from "../../../shared/plugins/settings.ts";
 import type {
   InstalledPlugin,
   PluginProviderCatalogue,
@@ -63,6 +64,7 @@ interface PluginServiceLike {
   getActiveSaveProviderSchema(): Promise<
     { key: string; type: string }[] | undefined
   >;
+  getSettings(pluginId: string): Promise<Record<string, unknown>>;
   setGameSaveSettings(
     shop: string,
     objectId: string,
@@ -229,7 +231,11 @@ const loadPluginService = (): new (
     "@main/services/save-sync/config": {
       SAVE_SYNC_PLUGIN_ID: "gg.gamesnotfound.sync",
       getSaveSyncConfigStore: () => ({
-        read: async () => ({ mode: "legacy", legacyRetiredAt: null }),
+        read: async () => ({
+          mode: "legacy",
+          legacyRetiredAt: null,
+          games: saveSyncConfigGames,
+        }),
         setRuntimeActive: () => undefined,
         activatePlugin: async () => ({}),
         deactivatePlugin: async () => ({}),
@@ -244,7 +250,7 @@ const loadPluginService = (): new (
     "../../../shared/plugins/settings.js": {
       normalizePluginSettings: (definitions: unknown, values?: unknown) =>
         values ?? definitions,
-      resolvePluginSettings: () => ({}),
+      resolvePluginSettings,
     },
     "../../../shared/plugins/manifest.js": {
       comparePluginVersions,
@@ -338,6 +344,10 @@ const loadPluginService = (): new (
 const saveSyncConfigCalls: { providerSettings: unknown[] } = {
   providerSettings: [],
 };
+let saveSyncConfigGames: Record<
+  string,
+  { enabled?: boolean; settings?: Record<string, unknown> }
+> = {};
 
 const createSaveProviderArchive = async (
   root: string,
@@ -355,6 +365,14 @@ const createSaveProviderArchive = async (
       sdkVersion: 4,
       entry: "index.js",
       permissions: ["saves:manage", "saves:hooks", "ui:settings-panel"],
+      settings: [
+        {
+          key: "enabled",
+          label: "Enable GNF Sync",
+          type: "boolean",
+          default: false,
+        },
+      ],
       saveProvider: {
         id: "gg.gamesnotfound.sync.provider",
         name: "GNF Sync",
@@ -861,6 +879,57 @@ test("installs, enables, disables and uninstalls a save provider", async () => {
     assert.equal(saveSyncConfigCalls.providerSettings.length, 1);
     assert.deepEqual(await service.list(), []);
   } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("arms the provider for games opted into the legacy manager", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-save-arm-"));
+  const storeDirectory = path.join(root, "plugins");
+  try {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    await fsp.mkdir(storeDirectory, { recursive: true });
+    const store = new PluginStore(storeDirectory, writeRegistry);
+    const PluginService = loadPluginService();
+    const service = new PluginService({
+      baseDirectory: storeDirectory,
+      hostPath: "unused",
+      store,
+    });
+    await service.setAllowUnsigned(true);
+    await service.addTrustedPluginKey(
+      "repository-test",
+      publicKey.export({ type: "spki", format: "pem" }).toString()
+    );
+
+    saveSyncConfigGames = {};
+    const freshArchive = await createSaveProviderArchive(
+      root,
+      "1.0.0",
+      privateKey
+    );
+    await service.installFromPath(freshArchive, { requireVerified: true });
+    assert.equal(
+      (await service.getSettings("gg.gamesnotfound.sync")).enabled,
+      false
+    );
+
+    await service.uninstall("gg.gamesnotfound.sync");
+    saveSyncConfigGames = {
+      "steam:123": { enabled: true, settings: { enabled: true } },
+    };
+    const migratedArchive = await createSaveProviderArchive(
+      root,
+      "1.0.1",
+      privateKey
+    );
+    await service.installFromPath(migratedArchive, { requireVerified: true });
+    assert.equal(
+      (await service.getSettings("gg.gamesnotfound.sync")).enabled,
+      true
+    );
+  } finally {
+    saveSyncConfigGames = {};
     await fsp.rm(root, { recursive: true, force: true });
   }
 });
