@@ -718,10 +718,10 @@ shell inside `<article class="container">` (before the update header). Three
 colour fields drift on 44–68 s loops, a faint starfield twinkles and a slow
 sheen passes behind the content. Every colour is a `--gnf-*` token, so a custom
 theme recolours it without touching the component. The fields use gradient
-falloff instead of `filter: blur()`, so the animation is compositor-only; the
-layer is `pointer-events: none`, `aria-hidden`, `contain: paint`, and
-`prefers-reduced-motion: reduce` sets every animation to `none`. `data-motion`
-also flips off for the system preference at mount and on change. To let the
+falloff instead of `filter: blur()`, so the animation stays on the compositor;
+the layer is `pointer-events: none`, `aria-hidden`, `contain: paint`, and the
+stylesheet's `prefers-reduced-motion: reduce` rule sets every animation to
+`none` (all motion lives in CSS; the component is markup only). To let the
 layer sit between the painted background and the scrolling content,
 `app.scss` moved `--gnf-content-bg` from `.container__content` to `.container`,
 gave the content `position: relative; z-index: 1`, and the update sub-header
@@ -730,17 +730,27 @@ gave the content `position: relative; z-index: 1`, and the update sub-header
 **Home hub strip.** `pages/home/home-hub.tsx` renders under the hero:
 
 - library and installed counts from `useLibrary()` / `isGameInstalled`;
-- GOG, itch.io and RecompLauncher chips from their existing IPC status calls,
-  plus an enabled/total count from `useInstalledPlugins()`;
-- a `n/3 providers ready` pill and six actions: Library, Catalogue, Downloads,
-  Integrations (`/settings?tab=integrations`), Plugins
-  (`/settings?tab=plugins`) and Settings. The settings deep links use the
-  existing `tab` handling in `settings.context.tsx`.
+- GOG, itch.io and RecompLauncher chips, each status read started in its own
+  effect so RecompLauncher's GitHub release check (20 s timeout when offline)
+  cannot hold up the rest of the strip;
+- the live download queue: active/waiting count and average progress, or
+  "No downloads running";
+- enabled/total plugins from `useInstalledPlugins()`;
+- provider chips, the ready pill and the plugin pill are buttons that deep-link
+  to `/settings?tab=integrations` or `/settings?tab=plugins` (the existing
+  `tab` handling in `settings.context.tsx`);
+- four actions: Library, Catalogue, Downloads and Settings.
 
-The wording/count logic is `src/shared/hub-summary.ts` (`summarizeHub`), pure
-and covered by `hub-summary.test.ts` (5 tests). It deliberately separates a
-signed-out provider (`Sign in` / `Connect`) from a status read that failed
-(`Unavailable`), so a transient IPC error never tells the user to sign in.
+Hub copy lives in the `home` namespace of `src/locales/en/translation.json`
+(`hub_*` keys) with i18next's English fallback; the 34 other locales show these
+labels in English until they are translated. Wording and state logic are
+`src/shared/hub-summary.ts` (`summarizeHub`), pure and covered by
+`hub-summary.test.ts` (5 tests). Provider details are structured states
+(`loading`, `unavailable`, `signed_out`, `connected`, `username`,
+`not_supported`, `not_installed`, `version`), so the component localises them
+and a failed IPC read shows `Unavailable` rather than telling the user to sign
+in. A provider still loading says `Checking…` while the rest of the strip is
+usable.
 
 **Verification.**
 
@@ -748,26 +758,28 @@ signed-out provider (`Sign in` / `Connect`) from a status read that failed
   clean; `validate:config`, `check:custom-seams` (22 seams) and
   `check-release-channel` pass.
 - Offline: `hub-summary` 5/5, shared integrations 11/11, plugin service 16/16.
-- `tools/_gnf-hub-visual.mjs` (built app, disposable profile): **9/9** — layer
+- `tools/_gnf-hub-visual.mjs` (built app, disposable profile): **10/10** — layer
   mounted behind content with three orbs and a running 52 s animation, content
-  at `z-index: 1`, hub chips/plugin pill/six actions present, hero intact, a
-  custom palette recolours the layer, reduced motion stops every animation,
-  the Integrations action opens the Integrations tab with 6 cards, the layer
-  survives page navigation, and Home re-renders on return. Screenshots
+  at `z-index: 1`, hub chips/pills/four actions present, live-download pill,
+  hero intact, the strip fits an 820×700 window with no horizontal overflow, a
+  custom palette recolours the layer, reduced motion stops every animation, a
+  provider chip opens the Integrations tab with 6 cards, the layer survives page
+  navigation, and Home re-renders on return. Screenshots
   `tools/_shots/25-home-hub-ambient.png` and
   `26-custom-theme-ambient.png` (viewed).
-- Portable EXE rebuilt and verified: **6/6** `tools/_gnf-portable-smoke.mjs` on
+- Portable EXE rebuilt and verified: 213,800,976 bytes, SHA-256
+  `e91459dc226090d8908f50e0e07b3b632ad3182ec892cd44ad075b04d58ee781`,
+  unsigned; **6/6** `tools/_gnf-portable-smoke.mjs` on
   a disposable profile — launch + IPC, ambient layer + hub strip in the
   packaged Home, itch.io fixture connect, exactly one GOG/itch/RecompLauncher
   card, no "Waiting for plugin host", all three cards real; screenshot
   `tools/_shots/27-portable-hub-ambient.png`. Post-exit credential scan clean;
   harness leaves 0 launcher processes and 0 temp profiles.
 
-**Packaging note.** The default `maximum` compression now fails intermittently
-in the NSIS `7za` archive step on this machine with `The system cannot find the
+**Packaging note.** The default `maximum` compression fails intermittently in
+the NSIS `7za` archive step on this machine with `The system cannot find the
 file specified` (the same command succeeds by hand, and `--dir` packaging is
 fine). `npx electron-builder --win portable --publish never
---config.compression=normal` succeeds and produces essentially the same size:
-`dist/gnf-launcher-1.0.0-beta.7-portable.exe`, 213,798,073 bytes, SHA-256
-`818fefc5ada0e12adf99aed303e01e38650e0a02b6a1cf88c256ecf347c7c022`,
-unsigned. Use `compression=normal` for local portable builds.
+--config.compression=normal` succeeds and produces essentially the same size
+(213,800,976 bytes for this pass).
+Use `compression=normal` for local portable builds.
