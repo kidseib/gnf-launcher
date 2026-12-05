@@ -43,13 +43,21 @@ export function GogAccountSection() {
       return true;
     } catch (cause) {
       // An empty list under a "Connected" heading would look like an account
-      // that owns no games. Surface the failed read instead; Sync retries it.
+      // that owns no games. Surface the failed read instead; Sync retries it,
+      // and let the status card reflect an expired session this read revealed.
       setError(cleanError(cause));
+      try {
+        setStatus(await window.electron.getGogAccountStatus());
+      } catch {
+        // The library error already explains the failure.
+      }
       return false;
     }
   }, []);
 
   const refreshStatus = useCallback(async () => {
+    // Retry must be able to clear a previous read's red error.
+    setError(null);
     try {
       const next = await window.electron.getGogAccountStatus();
       setStatus(next);

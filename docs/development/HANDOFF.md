@@ -912,19 +912,29 @@ Unavailable, not as a sign-in prompt.
 expiry and the refresh answer (`ok`, `reject`, `offline`). No production launch
 reads them. The harness (`tools/_gnf-gog.mjs`) drives the real IPC on the
 packaged portable EXE in a disposable profile and asserts: sign-in URL and code,
-encrypted session, no plaintext token anywhere, two-game sync, first install in
-the managed folder with a runnable EXE, update detection/update, checksum
-failure leaving the old build byte-identical, removal, offline error + visible
-Retry + recovery, and a rejected refresh showing the expired card after reload.
-It also snapshots the real `%APPDATA%/GNFLauncher` tree and the real Downloads
-fixture path and asserts neither changed.
+encrypted session, no plaintext token anywhere, two-game sync, Play on an
+uninstalled game installing in the managed folder, the GOG card's first install
+with a runnable EXE, update detection/update, checksum failure leaving the old
+build byte-identical, removal, offline error + visible Retry + recovery, and a
+rejected refresh showing the expired card after reload. It also snapshots the
+real `%APPDATA%/GNFLauncher` tree and the real Downloads fixture path and
+asserts neither changed.
 
-**Verification.** Packaged portable EXE (213,813,788 bytes, SHA-256
-`538517195e93555dbc71e679d85e360f5dd4f47f9b57fd5db01561ecb404ba62`, unsigned)
-on a disposable profile: **24/24** harness checks. Offline GOG/provider suites
-**40/40**; typecheck node+web exit 0; `electron-vite build` exit 0; Prettier
-clean. Real launcher profile existed before and after with an identical
-file-size/mtime snapshot; the real Downloads fixture path was untouched.
+**Play and stale installs.** `open-game.ts` resolves the GOG product id from the
+provider library key and passes `getGogInstallDestination` for a first install, so
+Play uses the same managed root as the card. `getGogLibraryEntries` checks the
+recorded folder and executable before reporting Installed, so an install deleted
+outside GNF shows Not installed instead of a stale badge. A 401 on the owned
+library (with a clock-valid token) clears the session and records the expiry for
+the honest status, and Retry clears a previous red read error.
+
+**Verification.** Packaged portable EXE (213,800,136 bytes, SHA-256
+`3de3080248e29d3f74d9b0d82bae182863d0b08be77a5939e001bbd9f150940e`, unsigned)
+on a disposable profile: **25/25** harness checks. Offline GOG/provider/shared
+suites **41/41**; typecheck node+web exit 0; `electron-vite build` exit 0;
+Prettier clean. Real launcher profile (`%APPDATA%/GNFLauncher`) existed before
+and after with an identical file-size/mtime snapshot; the real Downloads fixture
+path was untouched.
 **Not verified:** a live GOG account (no owner credentials used), a human
 click-through, and macOS/Linux payloads (refused by design). The EXE is
 unsigned and is not a release artifact; remove `dist/` when done.

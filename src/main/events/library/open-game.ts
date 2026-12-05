@@ -11,6 +11,10 @@ import {
   ITCH_PLUGIN_ID,
   ITCH_PROVIDER_ID,
 } from "../../../shared/plugins/itch.js";
+import {
+  GOG_PROVIDER_ID,
+  gogProductIdFromLibraryKey,
+} from "../../../shared/plugins/gog.js";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 
 const STORE_ACTIONS = ["launch", "install", "uninstall"] as const;
@@ -69,11 +73,23 @@ const openGame = async (
   if (shop === "custom" && !executablePath) {
     const target = await pluginService.findProviderForGame("custom", objectId);
     if (target?.actions.includes("install")) {
+      // Play is a first-install path too: it must use the provider's managed
+      // folder, never the generic provider default in the user's Downloads.
+      const productId =
+        target.providerId === GOG_PROVIDER_ID
+          ? gogProductIdFromLibraryKey(objectId)
+          : null;
+      const destination = productId
+        ? (await import("@main/services/gog")).getGogInstallDestination(
+            productId
+          )
+        : undefined;
       await pluginService.runProviderAction(
         target.pluginId,
         target.providerId,
         "install",
-        objectId
+        objectId,
+        destination ? { destination } : {}
       );
       return;
     }

@@ -17,13 +17,15 @@ import {
   signOutGog,
 } from "@main/services/gog";
 import { pluginService } from "@main/services/plugins/plugin-service";
+import {
+  GOG_LIBRARY_PREFIX,
+  GOG_PLUGIN_ID,
+  GOG_PROVIDER_ID,
+} from "../../../shared/plugins/gog.js";
 import { registerEvent } from "../register-event";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 
-export const GOG_PLUGIN_ID = "gg.gamesnotfound.gog";
-export const GOG_PROVIDER_ID = "gg.gamesnotfound.gog.library";
-/** SDK 3 custom-shop providers namespace their library keys this way. */
-const GOG_LIBRARY_PREFIX = `${GOG_PLUGIN_ID}_${GOG_PROVIDER_ID}_`;
+export { GOG_PLUGIN_ID, GOG_PROVIDER_ID };
 
 const guard = (event: Electron.IpcMainInvokeEvent) =>
   assertTrustedRendererSender(event, { errorMessage: "gog-ipc-untrusted" });

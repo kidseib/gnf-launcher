@@ -141,8 +141,7 @@ const readState = async (): Promise<GogState> => {
         Number.isFinite(parsed.libraryCount)
           ? parsed.libraryCount
           : null,
-      expiredAt:
-        typeof parsed.expiredAt === "string" ? parsed.expiredAt : null,
+      expiredAt: typeof parsed.expiredAt === "string" ? parsed.expiredAt : null,
     };
   } catch {
     return { lastSyncedAt: null, libraryCount: null, expiredAt: null };
@@ -433,12 +432,23 @@ export const fetchGogLibrary = async ({
   ) {
     return cached.games;
   }
-  const games = await fetchGogOwnedGames({
-    accessToken: session.accessToken,
-    userId: session.userId ?? "",
-    fetchJson: gogFetchJson,
-    endpoints: endpoints(),
-  });
+  let games: GogOwnedGame[];
+  try {
+    games = await fetchGogOwnedGames({
+      accessToken: session.accessToken,
+      userId: session.userId ?? "",
+      fetchJson: gogFetchJson,
+      endpoints: endpoints(),
+    });
+  } catch (error) {
+    // A 401/403 on a clock-valid token is a rejected session too, not only
+    // an expired one. Keep the status card from claiming Connected.
+    if (error instanceof GogError && error.code === "gog/session-expired") {
+      await sessionStore.clear();
+      await markSessionExpired();
+    }
+    throw error;
+  }
   libraryCache = { at: Date.now(), userId: session.userId ?? "", games };
   return games;
 };
@@ -473,13 +483,36 @@ const latestInstalledVersions = async (
   return versions;
 };
 
+const isHealthyInstall = async (record: GogInstallRecord) => {
+  try {
+    const folder = await fsp.stat(record.installFolder);
+    if (!folder.isDirectory()) return false;
+    if (!record.executablePath) return true;
+    const executable = await fsp.stat(record.executablePath);
+    return executable.isFile();
+  } catch {
+    return false;
+  }
+};
+
 export const getGogLibraryEntries = async ({
   refresh = false,
 }: { refresh?: boolean } = {}): Promise<GogLibraryEntry[]> => {
   const owned = await fetchGogLibrary({ refresh });
   const records = await readGogInstallRecords();
   const versions = await latestInstalledVersions(records);
-  const entries = mergeGogLibrary({ owned, records, latestVersions: versions });
+  // A record is only a claim that a folder exists. A folder deleted outside
+  // GNF, or an executable that disappeared, must show Not installed instead
+  // of a stale Installed badge; the record stays until it is removed.
+  const healthy: GogInstallRecords = {};
+  for (const [objectId, record] of Object.entries(records)) {
+    if (await isHealthyInstall(record)) healthy[objectId] = record;
+  }
+  const entries = mergeGogLibrary({
+    owned,
+    records: healthy,
+    latestVersions: versions,
+  });
   const state: GogState = {
     lastSyncedAt: new Date().toISOString(),
     libraryCount: entries.length,
