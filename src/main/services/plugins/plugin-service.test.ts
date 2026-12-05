@@ -1125,6 +1125,52 @@ test("seeds each publisher ring key once and never resurrects a removal", async 
   }
 });
 
+test("revoking a publisher disables its installed package and stays revoked", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "gnf-publisher-revoke-")
+  );
+  try {
+    const publisher = generateKeyPairSync("ed25519");
+    const keyId = "gg.gamesnotfound.test.revoke";
+    const options = {
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+      defaultPublishers: [
+        {
+          keyId,
+          publicKeyPem: publisher.publicKey
+            .export({ type: "spki", format: "pem" })
+            .toString(),
+          status: "active" as const,
+        },
+      ],
+    };
+    const service = new (loadPluginService())(options);
+    const pkg = await createSignedArchive(
+      root,
+      "1.0.0",
+      publisher.privateKey,
+      true,
+      keyId
+    );
+    const installed = await service.installFromPath(pkg.archive, {
+      requireVerified: true,
+    });
+    assert.equal(installed.enabled, true);
+
+    await service.removeTrustedPluginKey(keyId);
+    const revoked = (await service.list())[0];
+    assert.equal(revoked?.enabled, false);
+    assert.equal((await service.list()).length, 1);
+
+    const restarted = new (loadPluginService())(options);
+    assert.deepEqual(await restarted.listTrustedPluginKeys(), []);
+    assert.equal((await restarted.list())[0]?.enabled, false);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("seeds the default repository once and respects removal", async () => {
   const root = await fsp.mkdtemp(
     path.join(os.tmpdir(), "gnf-repository-seed-")
