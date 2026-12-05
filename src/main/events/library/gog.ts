@@ -12,6 +12,7 @@ import {
   getGogAccountStatus,
   getGogAuthUrl,
   getGogLibraryEntries,
+  isGogFixtureMode,
   signOutGog,
 } from "@main/services/gog";
 import { pluginService } from "@main/services/plugins/plugin-service";
@@ -47,7 +48,8 @@ registerEvent("getGogAccountStatus", async (event) => {
 registerEvent("startGogSignIn", async (event): Promise<GogSignInStart> => {
   guard(event);
   const authUrl = getGogAuthUrl();
-  await shell.openExternal(authUrl);
+  // A fixture run has no real browser step, so no window is opened for it.
+  if (!isGogFixtureMode()) await shell.openExternal(authUrl);
   return { authUrl };
 });
 

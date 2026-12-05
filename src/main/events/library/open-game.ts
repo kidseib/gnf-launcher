@@ -64,6 +64,21 @@ const openGame = async (
     }
   }
 
+  // A custom-shop provider that declares install can own the Play button for a
+  // game it has not installed yet (GOG today), instead of failing a launch.
+  if (shop === "custom" && !executablePath) {
+    const target = await pluginService.findProviderForGame("custom", objectId);
+    if (target?.actions.includes("install")) {
+      await pluginService.runProviderAction(
+        target.pluginId,
+        target.providerId,
+        "install",
+        objectId
+      );
+      return;
+    }
+  }
+
   await launchGame({
     shop,
     objectId,
