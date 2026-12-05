@@ -120,6 +120,9 @@ sandbox deletion cannot lose unpublished work.
 - Save hooks and the per-game schema are rechecked against their declared
   `saves:hooks` / `ui:settings-panel` permissions at runtime, not only when the
   manifest is parsed.
+- The `hydra.saves` bootstrap now wraps `overview`, `listBackups` and
+  `gameSettings.get` as `{ game }`, matching the IPC handlers. Before this, the
+  plugin's own core calls failed validation with `plugin/saves-invalid-game`.
 - Migration keeps an existing legacy opt-in working: if any game was enabled
   under the old manager and the provider has no stored global choice yet, the
   provider master switch is armed once. A fresh install with no enabled games
