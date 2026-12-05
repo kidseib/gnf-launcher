@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 import {
@@ -1461,6 +1462,41 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
       service.browseProvider(pluginId, providerId),
       /plugin\/disabled/
     );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("still verifies a package signed before the key ring existed", async () => {
+  const root = await fsp.mkdtemp(
+    path.join(os.tmpdir(), "gnf-legacy-signature-")
+  );
+  try {
+    const service = new (loadPluginService())({
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+      defaultPublishers: [
+        {
+          keyId: "gg.gamesnotfound.extensions",
+          publicKeyPem: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
+-----END PUBLIC KEY-----
+`,
+          status: "active",
+        },
+      ],
+    });
+    const installed = await service.installFromPath(
+      fileURLToPath(
+        new URL(
+          "./fixtures/gnf-example-catalogue-1.0.0.gnfplugin",
+          import.meta.url
+        )
+      ),
+      { requireVerified: true }
+    );
+    assert.equal(installed.publisherKeyId, "gg.gamesnotfound.extensions");
+    assert.equal(installed.trust, "verified");
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }
