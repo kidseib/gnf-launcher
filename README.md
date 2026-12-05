@@ -17,10 +17,11 @@ integrations.
 [![License: MIT](https://img.shields.io/badge/license-MIT-7B2CFF.svg)](./LICENSE)
 
 **Current release:** `1.0.0-beta.6` · **Upstream base:** Hydra `4.4.2` ·
-**Plugin SDK:** 2/3 · **Active branch:** `development`
+**Plugin SDK:** 2/3/4 · **Active branch:** `development`
 
 [Download the current prerelease](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.0-beta.6) ·
 [Release notes](./docs/release-notes/1.0.0-beta.6.md) ·
+[Local agent start](./START_HERE.md) ·
 [Agent handoff](./docs/development/HANDOFF.md)
 
 </div>

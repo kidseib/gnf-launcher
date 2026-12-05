@@ -1,30 +1,30 @@
 # Beta.7 package validation (2026-12-05)
 
-Source: `beta7-publisher-keyring` at
-`8eef03aea7848901efb08128b9678d102297fa9e`; extensions `main` at
-`0e43fd0e8a6f1bd1a748e7cef64706f29ff3b4be`.
+Source: consolidated `development` at
+`6b7b5953211474c6a6fdd399f7a6a4380dd31fde`; extensions `main` at
+`0e43fd078773bf65ed0b2faf0cccae8e7d53a727`.
 
-These are staging CI artifacts from the publisher key-ring branch. They are
-**not a Beta.7 GitHub release** and nothing was published to stable `main` or an
-existing release. The packages are versioned `1.0.0-beta.7`.
+These are staging CI artifacts. They are **not a Beta.7 GitHub release** and
+nothing was published to stable `main` or an existing release. The packages are
+versioned `1.0.0-beta.7`.
 
 ## Packages
 
 Build runs:
-[Linux](https://github.com/kidseib/gnf-launcher/actions/runs/47491605344),
-[Windows](https://github.com/kidseib/gnf-launcher/actions/runs/47491607130).
+[Linux](https://github.com/kidseib/gnf-launcher/actions/runs/47496205139),
+[Windows](https://github.com/kidseib/gnf-launcher/actions/runs/47496207036).
 
 | Platform             | Artifact                     | Direct artifact link                                                                | SHA-256                                                            |
 | -------------------- | ---------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Linux AppImage       | `gnf-launcher-linux-x64`     | <https://github.com/kidseib/gnf-launcher/suites/128422109183/artifacts/15922780526> | `9925a209fa5677ebe41b49728c9378cc515482d9a1508c10f45a45cb0c676705` |
-| Linux DEB            | same artifact                | same                                                                                | `c9c545aabcfa96d4f7853ff194ca37a86628f12353c453f8ec064cf3d9698f86` |
-| Linux RPM            | same artifact                | same                                                                                | `050311501f4f7870e494100e692df37dde343b8ec51296ab2fdb5ce493ed2b52` |
-| Windows portable EXE | `hydra-windows-x64-portable` | <https://github.com/kidseib/gnf-launcher/suites/128422114722/artifacts/15921467112> | `559c64661b1c816d28c61a8b146aa53f07f16295f1da124cb6529aac4426fda3` |
+| Linux AppImage       | `gnf-launcher-linux-x64`     | <https://github.com/kidseib/gnf-launcher/suites/128434237647/artifacts/15923334245> | `e41c9fe727d66efac4f93b6eddebd29dea8bfe7be20b20a5ce5a643bebfe8e61` |
+| Linux DEB            | same artifact                | same                                                                                | `fb49311025444c322bd4a447daa63daf05467ef037ab5140387845371ddff4ec` |
+| Linux RPM            | same artifact                | same                                                                                | `d7037bb60507b1fc94a32add1d23bba636a406614accf7b3e91e2fcee40e8c1d` |
+| Windows portable EXE | `hydra-windows-x64-portable` | <https://github.com/kidseib/gnf-launcher/suites/128434242582/artifacts/15923167547> | `d0e1430793e94e96225f9d0cf533dbef689fa670a975ba55b254f99cc4a29f4b` |
 
-The builder's own `SHA256SUMS` files match these values. The Linux run executed
-the AppImage, deb and rpm runtime smoke tests; the Windows run executed the
-portable behaviour smoke test. The release/publish jobs were skipped in both
-runs.
+The builder's own `SHA256SUMS` files match these values. The Linux run completed
+with the AppImage, deb and rpm runtime smoke tests; the Windows run completed
+with the portable behaviour smoke test. The publish/release jobs were skipped in
+both runs.
 
 Artifacts expire after three days. The links require a signed-in GitHub account
 with access to the repository. These staging artifacts are the ones to test.
@@ -38,7 +38,7 @@ xvfb-run -a node scripts/smoke-packaged-runtime.mjs \
   --app /path/to/squashfs-root/gnf-launcher
 ```
 
-Result: **13/13 checks passed** against the final `8eef03aea` AppImage with
+Result: **13/13 checks passed** against the final consolidated AppImage with
 `--disable-dev-shm-usage`:
 
 - signed-out Home renders 12 catalogue cards and artwork;

@@ -1,7 +1,8 @@
-# Agent handoff — 2026-12-04 maintenance
+# Agent handoff — 2026-12-05 Beta.7 transition
 
-Read this before changing GNF. It records the maintenance consolidation, what
-was preserved, and where Beta.7 should start.
+Read `START_HERE.md` at the repository root first, then this file. It records
+the consolidated Beta.7 state, what is preserved, and what the local Freebuff
+agent should do next.
 
 ## Repositories
 
@@ -20,27 +21,29 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `202f5c914`                  | Beta.7 development; only active launcher branch     |
+| `development`                                    | `6b7b59532`                  | Consolidated Beta.7 code and only active branch     |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
 | Extensions `main`                                | `0e43fd078`                  | Signed packages plus key-id-aware signing tooling   |
-| `beta7-publisher-keyring`                        | `8eef03aea`                  | Validated Beta.7 package source (docs follow)       |
+| `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
 | Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
-validated beta.6/zip head `b9b1a1937`. No force-push was used. `main`,
-`development` and the Beta.7 work branch `gnf-sync-beta7` remain on the
-launcher; Beta.7 has no tag or release.
+validated beta.6/zip head `b9b1a1937`. No force-push was used. On 2026-12-05,
+`beta7-publisher-keyring` was merged into `development` with merge commit
+`6b7b59532`, archived as `archive/beta7-publisher-keyring` (`4865f4303`), and
+removed as a work branch. `development` and `main` are the only launcher
+branches; Beta.7 has no tag or release.
 
 ## Beta.7 publisher key ring (2026-12-05)
 
-The approved backward-compatible rotation is implemented on
-`beta7-publisher-keyring`, based on `development` at `202f5c914`.
+The approved backward-compatible rotation is implemented on `development` at
+merge commit `6b7b59532`, based on `development` at `202f5c914`.
 
 - `df63738fa` added the publisher-ring policy module and forward-only migration
   rules.
@@ -64,7 +67,7 @@ The approved backward-compatible rotation is implemented on
   provider tests passed, the key/secret gate failed, signing was skipped and no
   artifact was uploaded.
 
-Extensions `main` at `0e43fd0` now accepts any registered
+Extensions `main` at `0e43fd078` now accepts any registered
 `keys/<key-id>.pem`, verifies the Actions secret against it before signing and
 checks the emitted signature key id. It still never publishes an index or a
 release.
@@ -327,9 +330,9 @@ GUI flows cannot run on this runner without `libglib-2.0`/GTK.
 
 ## Next step
 
-The launcher key ring and its owner tooling are complete on
-`beta7-publisher-keyring`. Do not start over from `development`, and do not
-publish Beta.7 yet.
+The launcher key ring and its owner tooling are complete on `development`. Do
+not start over from an older branch and do not publish Beta.7 yet. The local
+agent should follow `START_HERE.md` in order.
 
 1. The owner generates the rotation key and commits only its public PEM to
    `gnf-extensions/keys/gg.gamesnotfound.extensions.2026.pem`; the private PEM
@@ -360,13 +363,15 @@ publish Beta.7 yet.
 
 ## Packaged Beta.7 validation (2026-12-05)
 
-The validated package source is `8eef03aea`. Linux run
-[`47491605344`](https://github.com/kidseib/gnf-launcher/actions/runs/47491605344)
+The validated package source is consolidated `development` at `6b7b59532`.
+Linux run
+[`47496205139`](https://github.com/kidseib/gnf-launcher/actions/runs/47496205139)
 built the AppImage, deb and rpm and passed all three runtime smoke tests;
 Windows run
-[`47491607130`](https://github.com/kidseib/gnf-launcher/actions/runs/47491607130)
+[`47496207036`](https://github.com/kidseib/gnf-launcher/actions/runs/47496207036)
 built the portable EXE and passed the packaged portable check. Both publish jobs
-were skipped. See [`BETA7_TESTING.md`](./BETA7_TESTING.md) for links, checksums
+were skipped. Fork CI and the Ubuntu/Windows Build workflows also passed at this
+merge commit. See [`BETA7_TESTING.md`](./BETA7_TESTING.md) for links, checksums
 and manual acceptance checks.
 
 The final AppImage also passed all 13 packaged-runtime smoke checks under Xvfb
