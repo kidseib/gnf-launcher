@@ -374,7 +374,7 @@ test("runs declared save hooks through the plugin host harness", async () => {
   }
 });
 
-test("wraps save overview calls in the game parameter", async () => {
+test("forwards save bridge calls with host-compatible parameters", async () => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-host-saves-"));
   try {
     await fsp.writeFile(
@@ -402,7 +402,12 @@ test("wraps save overview calls in the game parameter", async () => {
         hooks: { async "post-exit-backup"() { return { ok: true }; } }
       });
       hydra.saves.overview({ shop: "steam", objectId: "7" })
-        .then((result) => hydra.log("info", JSON.stringify(result)));`
+        .then((result) => hydra.log("info", JSON.stringify(result)));
+      hydra.saves.createBackup(
+        { shop: "steam", objectId: "7" },
+        "After playing",
+        { allowWhileRunning: true }
+      );`
     );
 
     const host = await runHost(root);
@@ -414,6 +419,23 @@ test("wraps save overview calls in the game parameter", async () => {
     assert.equal(invoke?.method, "saves.overview");
     assert.deepEqual(invoke?.params, {
       game: { shop: "steam", objectId: "7" },
+    });
+
+    let backup = host.messages.find(
+      (message) =>
+        message.type === "invoke" && message.method === "saves.backup"
+    );
+    for (let attempt = 0; attempt < 20 && !backup; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      backup = host.messages.find(
+        (message) =>
+          message.type === "invoke" && message.method === "saves.backup"
+      );
+    }
+    assert.deepEqual(backup?.params, {
+      game: { shop: "steam", objectId: "7" },
+      label: "After playing",
+      allowWhileRunning: true,
     });
   } finally {
     await fsp.rm(root, { recursive: true, force: true });

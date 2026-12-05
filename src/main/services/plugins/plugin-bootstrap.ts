@@ -95,8 +95,12 @@ const BOOTSTRAP = String.raw`
       status: () => call("saves.status", {}),
       overview: (game) => call("saves.overview", { game: game || {} }),
       listBackups: (game) => call("saves.list", { game: game || {} }),
-      createBackup: (game, label) =>
-        call("saves.backup", { game, label: label ?? null }),
+      createBackup: (game, label, options) =>
+        call("saves.backup", {
+          game,
+          label: label ?? null,
+          allowWhileRunning: options?.allowWhileRunning === true,
+        }),
       restoreBackup: (game, backupId) =>
         call("saves.restore", { game, backupId }),
       deleteBackup: (game, backupId) =>

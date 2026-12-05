@@ -121,6 +121,7 @@ interface CapabilityRequest {
   game?: unknown;
   backupId?: unknown;
   label?: unknown;
+  allowWhileRunning?: unknown;
   enabled?: unknown;
   settings?: unknown;
   folderPath?: unknown;
@@ -2233,7 +2234,9 @@ export class PluginService {
         this.assertSaveCapability(manifest);
         const game = this.parseSaveGame(params.game);
         const label = typeof params.label === "string" ? params.label : null;
-        return FreeSaveSync.createBackup(game.shop, game.objectId, label);
+        return FreeSaveSync.createBackup(game.shop, game.objectId, label, {
+          allowWhileRunning: params.allowWhileRunning === true,
+        });
       }
       case "saves.restore": {
         this.assertSaveCapability(manifest);
