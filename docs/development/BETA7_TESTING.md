@@ -92,7 +92,9 @@ save path differed between profiles to exercise path remapping.
 | Local progress plus newer remote        | pull refused, local file retained                                     |
 | Plugin tests                            | 11/11                                                                 |
 | Launcher `test:sync`                    | 46/46                                                                 |
+| Full suite                              | 3177 tests / 3163 pass / 0 fail / 14 skipped                          |
 | `typecheck:node`                        | exit 0                                                                |
+| Linux packages                          | AppImage, deb, snap and rpm built from `db3cf3e22`                    |
 
 These runs used the local test key for GNF Sync. They do not satisfy the
 official publisher-signature requirement.

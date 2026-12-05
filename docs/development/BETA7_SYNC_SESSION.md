@@ -201,7 +201,10 @@ Validation on the rebuilt AppImage (`db3cf3e22`):
 | Conflict detection           | PC B had newer local progress and a newer PC A snapshot: automatic pull was refused, local file kept, no new safety snapshot |
 | Plugin unit tests            | 11/11                                                                                                                        |
 | `npm run test:sync`          | 46/46                                                                                                                        |
+| Full suite                   | **3177 tests / 3163 pass / 0 fail / 14 skipped**                                                                             |
+| CI Fork CI `47479879503`     | typecheck, unit tests, seams and GNF Sync E2E success                                                                        |
 | `typecheck:node`             | 0                                                                                                                            |
+| Linux packages               | AppImage, deb, snap and rpm built; AppImage SHA-256 `2d5da97ba79cb12b392fef08996c0c499698327e25e3239f254260a76977b05c`       |
 
 The provider still creates two safety snapshots for one automatic pull: one
 from the provider policy and one from the engine's restore guard. Both are
