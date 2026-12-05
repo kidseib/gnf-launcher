@@ -21,7 +21,7 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `9b93c213f`                  | Consolidated Beta.7 code and only active branch     |
+| `development`                                    | `b8543f79b`                  | Consolidated Beta.7 code and only active branch     |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
@@ -821,38 +821,57 @@ Install and remove share one operation lock.
 
 **External installs.** `findRecompLauncherExternalInstall` checks
 `RECOMPLAUNCHER_APP_DIR` (explicit override, used by portable setups and the
-lifecycle test) or, without it, the usual per-user and Program Files folders.
-A found copy is used as-is: the card says "Installed outside GNF", offers no
-Install/Remove action, and `installLatestRecompLauncher` refuses with
+lifecycle test) or, without it, the Windows uninstall registry (custom folders
+from RecompLauncher's own installer, with `DisplayVersion`) and the usual
+per-user and Program Files folders.
+A found copy is used as-is: the card says "Installed outside GNF" (with its
+version and whether a newer release exists when the registry provides one),
+offers no Install/Remove action, and `installLatestRecompLauncher` refuses with
 `recomplauncher/external-install` before downloading anything. GNF never writes
 into that folder. The Home chip says "Installed outside GNF" and counts it as
 ready.
 
 **Failure behaviour.** Release-check failures keep the previous status and
-surface `releaseError`; install/download failures leave the last good install
-untouched, show the sentence from `describeRecompLauncherInstallError` and
-re-read the real state. The Check for releases button stays enabled, so both are
-recoverable without restarting.
+surface `releaseError`, and the card says "latest not checked" instead of
+falsely claiming Up to date. A failed read clears the status to "State
+unavailable" rather than leaving a stale Installed badge. Install/download
+failures leave the last good install untouched, show the sentence from
+`describeRecompLauncherInstallError` and re-read the real state. The Check for
+releases button stays enabled, so all of these are recoverable without
+restarting. A managed folder whose executable disappears is reported as
+damaged and can still be removed, because the ownership record survives it.
 
 **Offline verification seam.** `GNF_RECOMPLAUNCHER_RELEASES_URL` overrides the
 GitHub releases endpoint for deterministic tests. `RECOMPLAUNCHER_APP_DIR`
 overrides external detection. Neither changes install paths: writes stay under
 `userData`.
 
-**Verification.** `tools/_gnf-recompl-lifecycle.mjs` runs the built app in two
-disposable profiles against a local HTTP fixture (two versions, zips with a
-`recomplauncher.exe`, SHA-256 digests): **14/14** — install v0.96.0-beta.1,
+**Verification.** `tools/_gnf-recompl-lifecycle.mjs` runs the built app (and the
+portable EXE) in two disposable profiles against a local HTTP fixture (two
+versions, zips with a `recomplauncher.exe`, SHA-256 digests): **15/15** — install v0.96.0-beta.1,
 Home chip updates, update-available detection for beta.2, update, Home chip
 advances, release-check 503 is recoverable, two-step remove returns to Not
 installed, Home chip drops back, a failed download installs nothing and a retry
-succeeds, a fixture external copy is detected with no Install/Remove buttons and
-its tree is byte-identical afterwards, the owner's real profile is untouched and
-nothing is written outside the disposable profile. Unit tests cover external
-detection/status, record-only removal, external-install messaging and the hub
-chip (**19/19** across `recomplauncher-app.test.ts` and `hub-summary.test.ts`).
-Typecheck node+web, `electron-vite build` and Prettier all pass.
+succeeds, a damaged managed copy is reported and removable, a fixture external
+copy is detected with Open but no Install/Remove buttons and its tree is
+byte-identical afterwards, the owner's real profile is untouched and nothing is
+written outside the disposable profile. Unit tests cover external detection and
+version, registry parsing, record-only removal, external-install messaging,
+damaged status and the hub chip (**23/23** across `recomplauncher-app.test.ts`,
+`recomplauncher-external.test.ts` and `hub-summary.test.ts`).
+Typecheck node+web, `electron-vite build` and Prettier all pass. The rebuilt
+portable EXE (213,807,965 bytes, SHA-256
+`d03d6aa1052f2268048b9abe7848befcb1b4ce585227a0b028885212763f4187`, unsigned)
+passed the same 15/15 lifecycle run and the 6/6 portable smoke; an earlier
+portable build failed with an ASAR integrity violation and was rebuilt, so do
+not reuse a portable artifact without launching it once.
+
+Also fixed after an independent audit: the ownership record is written into
+staging before the atomic swap, and a regressed release feed cannot downgrade a
+managed install. `openRecompLauncherApp` launches the resolved managed or
+external executable.
 
 **Not verified.** The real GitHub release endpoint and a real RecompLauncher
-installer payload were not used in this pass; only local fixtures. External
-detection of an actual system-wide install and a human click-through were not
-exercised.
+installer payload were not used in this pass; only local fixtures. Registry
+parsing is unit-tested, but discovery of an actual system-wide install and a
+human click-through (including the Open action) were not exercised.
