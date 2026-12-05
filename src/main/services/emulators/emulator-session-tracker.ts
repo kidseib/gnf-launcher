@@ -443,7 +443,10 @@ const finalizeEmulatorSession = async (gameKey: string): Promise<void> => {
   };
 
   await gamesSublevel.put(gameKey, updated);
-  void runFreeSaveSyncOnGameClose(updated);
+  void runFreeSaveSyncOnGameClose({
+    ...updated,
+    sessionToken: `${updated.shop}:${updated.objectId}:${session.startedAt}`,
+  });
   await trophyWatcherFinished;
 
   if (session.system === "ps4") {

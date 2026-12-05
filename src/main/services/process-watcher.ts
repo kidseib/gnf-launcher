@@ -787,7 +787,10 @@ const onCloseGame = (game: Game, options: { isShutdown?: boolean } = {}) => {
   // Free save synchronization is independent of Hydra Cloud and of the shop.
   // It only runs when the user explicitly opted this game in.
   if (!options.isShutdown) {
-    void runFreeSaveSyncOnGameClose(game);
+    void runFreeSaveSyncOnGameClose({
+      ...game,
+      sessionToken: `${game.shop}:${game.objectId}:${gamePlaytime.firstTick}`,
+    });
   }
 
   if (game.shop === "custom") return;

@@ -240,7 +240,10 @@ const finishSession = async (session: RecompilationSession) => {
     .get(baseKeyOf(session.ref))
     .catch(() => undefined);
   if (baseGame?.freeSaveSyncEnabled === true) {
-    await runFreeSaveSyncOnGameClose(baseGame).catch((error) => {
+    await runFreeSaveSyncOnGameClose({
+      ...baseGame,
+      sessionToken: `${baseGame.shop}:${baseGame.objectId}:${session.startedAt}`,
+    }).catch((error) => {
       logger.error("Failed to snapshot recompilation saves after exit", error);
     });
   }

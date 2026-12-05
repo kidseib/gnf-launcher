@@ -32,6 +32,7 @@ import {
   createSaveSyncEngine,
   type SaveSyncTransfer,
 } from "./save-sync/engine.js";
+import { SaveCloseOnceGate } from "./save-sync/close-once.js";
 import { SnapshotStore } from "./save-sync/snapshot-store.js";
 import type {
   FreeSaveSyncBackup,
@@ -712,6 +713,8 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
   }
 };
 
+const closeOnceGate = new SaveCloseOnceGate();
+
 /**
  * Called after a game exits. Never allowed to interrupt shutdown or playtime
  * persistence: an unavailable sync folder just skips this snapshot.
@@ -720,7 +723,15 @@ export const runFreeSaveSyncOnGameClose = async (game: {
   shop: GameShop;
   objectId: string;
   freeSaveSyncEnabled?: boolean;
+  sessionToken?: string | null;
 }) => {
+  if (!closeOnceGate.claim(game.sessionToken)) {
+    logger.info("GNF Sync close hook already ran for this session", {
+      shop: game.shop,
+      objectId: game.objectId,
+    });
+    return;
+  }
   const runtime = await getSaveSyncRuntimeState();
   if (!runtime.engineActive) return;
   const record = await gamesSublevel.get(

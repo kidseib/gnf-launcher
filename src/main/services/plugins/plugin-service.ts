@@ -1920,13 +1920,15 @@ export class PluginService {
    */
   private async refreshSaveSyncActivation(): Promise<void> {
     const installed = await this.store.list();
-    const candidates = installed.filter(
-      (plugin) => plugin.enabled && plugin.manifest.saveProvider
-    );
+    // This config store belongs to GNF Sync. Another SDK 4 save provider must
+    // not inherit its folder, per-game choices or legacy retirement.
     const chosen =
-      candidates.find((plugin) => plugin.manifest.id === SAVE_SYNC_PLUGIN_ID) ??
-      candidates[0] ??
-      null;
+      installed.find(
+        (plugin) =>
+          plugin.enabled &&
+          plugin.manifest.id === SAVE_SYNC_PLUGIN_ID &&
+          Boolean(plugin.manifest.saveProvider)
+      ) ?? null;
     const configStore = getSaveSyncConfigStore(SystemPath.getPath("userData"));
 
     if (!chosen) {
@@ -2361,6 +2363,27 @@ export class PluginService {
     }
   }
 
+  private async waitForProviderJobResume(
+    jobId: string,
+    signal: AbortSignal
+  ): Promise<void> {
+    while (true) {
+      signal.throwIfAborted();
+      const job = await this.providerJobs.get(jobId);
+      if (
+        !job ||
+        job.status === "cancelling" ||
+        job.status === "cancelled" ||
+        job.status === "interrupted" ||
+        job.status === "failed"
+      ) {
+        throw new Error("plugin/provider-job-cancelled");
+      }
+      if (job.status === "running") return;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+
   private async providerJobForPlugin(
     manifest: PluginManifest,
     rawJobId: unknown,
@@ -2480,10 +2503,15 @@ export class PluginService {
       let processed = 0;
       let lastProgress = 0;
       let lastStatus = Date.now();
+      let paused = false;
       try {
         const reader = response.body.getReader();
         while (true) {
           combinedSignal.throwIfAborted();
+          if (paused) {
+            await this.waitForProviderJobResume(job.id, combinedSignal);
+            paused = false;
+          }
           const chunk = await reader.read();
           if (chunk.done) break;
           processed += chunk.value.byteLength;
@@ -2496,11 +2524,17 @@ export class PluginService {
           const now = Date.now();
           if (now - lastProgress >= PROVIDER_DOWNLOAD_PROGRESS_MS) {
             lastProgress = now;
-            await this.providerJobs.reportProgress(job.id, {
-              phase: "downloading",
-              processedBytes: offset + processed,
-              totalBytes: totalBytes === null ? null : offset + totalBytes,
-            });
+            try {
+              await this.providerJobs.reportProgress(job.id, {
+                phase: "downloading",
+                processedBytes: offset + processed,
+                totalBytes: totalBytes === null ? null : offset + totalBytes,
+              });
+            } catch (error) {
+              const currentJob = await this.providerJobs.get(job.id);
+              if (currentJob?.status !== "paused") throw error;
+              paused = true;
+            }
           }
           if (now - lastStatus >= PROVIDER_DOWNLOAD_STATUS_MS) {
             lastStatus = now;
@@ -2509,14 +2543,19 @@ export class PluginService {
               !currentJob ||
               currentJob.status === "cancelling" ||
               currentJob.status === "cancelled" ||
-              currentJob.status === "interrupted"
+              currentJob.status === "interrupted" ||
+              currentJob.status === "failed"
             ) {
               throw new Error("plugin/provider-job-cancelled");
             }
+            if (currentJob.status === "paused") paused = true;
           }
         }
       } finally {
         await handle.close().catch(() => {});
+      }
+      if (paused) {
+        await this.waitForProviderJobResume(job.id, combinedSignal);
       }
 
       const digest = hash.digest("hex");
