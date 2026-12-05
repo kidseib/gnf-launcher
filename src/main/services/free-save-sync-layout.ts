@@ -31,11 +31,25 @@ export const prepareFreeSaveSyncFolder = async (
   return folder;
 };
 
-/** Availability means the selected parent is reachable; the child can be
- * recreated on demand if a cloud client removed it. */
+/** Availability means the selected parent is reachable and writable; the child
+ * can be recreated on demand if a cloud client removed it. */
 export const isFreeSaveSyncFolderAvailable = (
   selectedFolder: string | null | undefined
-) => Boolean(selectedFolder && fs.existsSync(selectedFolder));
+) => {
+  if (!selectedFolder) return false;
+  try {
+    const resolved = path.resolve(selectedFolder);
+    if (!fs.statSync(resolved).isDirectory()) return false;
+    const child = getFreeSaveSyncFolderPath(resolved);
+    if (fs.existsSync(child) && !fs.statSync(child).isDirectory()) {
+      return false;
+    }
+    fs.accessSync(resolved, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /**
  * Ludusavi identifies catalogued Steam/Epic games by their store id. Custom,
