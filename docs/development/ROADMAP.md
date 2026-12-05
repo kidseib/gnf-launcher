@@ -1,6 +1,6 @@
 # GNF Launcher roadmap
 
-**Status date:** 2026-12-04
+**Status date:** 2026-12-05
 **Current release:** `v1.0.0-beta.6` (prerelease, published)
 **Active branch:** `development`
 **Stable promotion branch:** `main`
@@ -67,8 +67,11 @@ Status meanings:
   process, emulator and Recompilation watchers, the close claim stays
   single-flight while a backup runs, and only GNF Sync can activate the
   save-provider config. Safety snapshots survive pruning and remote selection.
-  The folder engine still lives in the launcher, the plugin is not signed or
-  published, and a packaged two-profile recovery run remains open.
+  The folder engine still lives in the launcher, and the plugin is not signed
+  or published. A packaged two-profile recovery run on one shared folder now
+  passes, including fresh-machine pull, cross-machine restore, conflict refusal
+  and uninstall preservation; it used a local test key, not the official
+  publisher key.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
@@ -86,8 +89,9 @@ Status meanings:
   exposes the existing `itch-api-key` vault entry through the shared provider
   card using the declared `integration:itch` capability. A future signed
   package should declare the credential itself.
-- Save Sync: folder-backed snapshots and restore review exist; a two-PC
-  real-world recovery run and the optional personal sync plugin are not verified.
+- Save Sync: folder-backed snapshots and restore review exist, and the packaged
+  two-profile recovery run passed on one shared folder. A real two-PC
+  Syncthing/cloud-client run and the official plugin signature remain unverified.
 - Theme compatibility: Hydra selectors and tokens are preserved and the main
   settings/hero accent colours now follow GNF tokens, but some GNF surfaces
   still contain explicit neutral colours. Do not claim complete theme parity.
