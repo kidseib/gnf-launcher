@@ -647,9 +647,10 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
     levelKeys.game(game.shop, game.objectId)
   );
   if (!record) return;
-  if (await runProviderSaveHook("pre-launch-pull", game)) return;
   const config = await getGameConfig(record);
-  if (config.enabled !== true || config.pullBeforeLaunch !== true) return;
+  if (config.enabled !== true) return;
+  if (await runProviderSaveHook("pre-launch-pull", game)) return;
+  if (config.pullBeforeLaunch !== true) return;
 
   const selectedFolder = await getSelectedFolder();
   if (!selectedFolder || !folderSaveSyncBackend.isAvailable(selectedFolder)) {
@@ -716,8 +717,8 @@ export const runFreeSaveSyncOnGameClose = async (game: {
   const config = record
     ? await getGameConfig(record)
     : { enabled: game.freeSaveSyncEnabled === true };
-  if (await runProviderSaveHook("post-exit-backup", game)) return;
   if (config.enabled !== true) return;
+  if (await runProviderSaveHook("post-exit-backup", game)) return;
   try {
     await createBackup(game.shop, game.objectId, "After playing", {
       allowWhileRunning: true,
