@@ -6,6 +6,7 @@ import type {
 
 import { db, levelKeys } from "@main/level";
 import { HydraApi } from "./hydra-api";
+import { HydraServices } from "./hydra-services";
 import { logger } from "./logger";
 import { WindowManager } from "./window-manager";
 import { FriendsSnapshotCache } from "./friends-snapshot";
@@ -54,7 +55,7 @@ export const restoreSocialWindows = async () => {
       .catch(() => null),
   ]);
 
-  if (!HydraApi.isLoggedIn()) return;
+  if (!HydraApi.isLoggedIn() || !(await HydraServices.isEnabled())) return;
 
   await db.del(levelKeys.socialWindowsSession).catch(() => undefined);
 

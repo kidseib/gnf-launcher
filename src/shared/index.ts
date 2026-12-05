@@ -28,6 +28,7 @@ import { Downloader } from "./constants";
 import { format } from "date-fns";
 import { AchievementNotificationInfo, GameRepack } from "@types";
 
+export * from "./hydra-services";
 export * from "./archive-org";
 export * from "./official-chat";
 export * from "./constants";
@@ -104,6 +105,17 @@ export class SubscriptionRequiredError extends Error {
   constructor() {
     super("user does not have hydra cloud subscription");
     this.name = "SubscriptionRequiredError";
+  }
+}
+
+export class HydraServicesDisabledError extends Error {
+  constructor(domain?: string) {
+    super(
+      domain
+        ? `Hydra Services is disabled (${domain})`
+        : "Hydra Services is disabled"
+    );
+    this.name = "HydraServicesDisabledError";
   }
 }
 

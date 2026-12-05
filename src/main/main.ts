@@ -36,6 +36,7 @@ import {
   logger,
   migrateCloudSaveAutomaticSyncDefaults,
   groupedSouvenirWorker,
+  HydraServices,
 } from "@main/services";
 import { migrateDownloadSources } from "./helpers/migrate-download-sources";
 import { getDirSize } from "./services/download/helpers";
@@ -134,28 +135,33 @@ export const loadState = async () => {
   void syncRetroAchievementsEmulatorCredentials();
 
   await HydraApi.setupApi().then(async () => {
+    const servicesEnabled = await HydraServices.isEnabled();
+
     void ScreenshotInputService.refreshFeatureFlag();
     try {
       await initializeEpicIntegration();
     } catch (err) {
       logger.warn("Epic integration initialization failed on startup", err);
     }
-    uploadGamesBatch();
 
-    const { syncDownloadSourcesFromApi } = await import("./services/user");
-    void syncDownloadSourcesFromApi();
+    if (servicesEnabled) {
+      uploadGamesBatch();
 
-    // Check for new download options on startup (if enabled)
-    (async () => {
-      await migrateDownloadSources().catch((error) =>
-        logger.error("Failed to migrate download sources", error)
-      );
-      await DownloadSourcesChecker.checkForChanges();
-    })();
+      const { syncDownloadSourcesFromApi } = await import("./services/user");
+      void syncDownloadSourcesFromApi();
+
+      // Check for new download options on startup (if enabled)
+      (async () => {
+        await migrateDownloadSources().catch((error) =>
+          logger.error("Failed to migrate download sources", error)
+        );
+        await DownloadSourcesChecker.checkForChanges();
+      })();
+    }
 
     initializeScreenshots();
 
-    if (HydraApi.isLoggedIn()) {
+    if (servicesEnabled && HydraApi.isLoggedIn()) {
       SSEClient.connect();
       void groupedSouvenirWorker.trigger();
       void startSteamSyncOnStartup();

@@ -19,6 +19,7 @@ import {
   resolveEmulatorAchievementTracking,
 } from "@main/services/emulators/emulator-achievement-tracking";
 import { HydraApi } from "@main/services/hydra-api";
+import { HydraServices } from "@main/services/hydra-services";
 import { UnlockedAchievementsCache } from "@main/services/achievements/unlocked-achievements-cache";
 import { deleteRetroAchievementsEmulatorAccount } from "@main/services/retro-achievements/retro-achievements-emulator-account";
 import {
@@ -213,6 +214,16 @@ const updateUserPreferences = async (
       valueEncoding: "json",
     }
   );
+
+  if (
+    Object.hasOwn(preferences, "hydraServicesEnabled") &&
+    updatedPreferences.hydraServicesEnabled !==
+      userPreferences?.hydraServicesEnabled
+  ) {
+    await HydraServices.applyPreference(
+      updatedPreferences.hydraServicesEnabled !== false
+    );
+  }
 
   if (
     ACHIEVEMENT_VIEW_PREFERENCE_KEYS.some(

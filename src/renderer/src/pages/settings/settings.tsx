@@ -29,6 +29,7 @@ import { SettingsContextCompatibility } from "./settings-context-compatibility";
 import { SettingsContextBigPicture } from "./settings-context-big-picture";
 import { SettingsContextEmulation } from "./emulation/settings-context-emulation";
 import { SettingsPlugins } from "./settings-plugins";
+import { SettingsHydraServices } from "./settings-hydra-services";
 
 interface SettingsSidebarButtonProps {
   active: boolean;
@@ -107,6 +108,11 @@ export default function Settings() {
           ]
         : []),
       {
+        id: "hydra_services" as const,
+        label: t("hydra_services"),
+        icon: <ShieldCheckIcon size={16} />,
+      },
+      {
         id: "integrations" as const,
         label: t("integrations"),
         icon: <CloudIcon size={16} />,
@@ -177,6 +183,10 @@ export default function Settings() {
 
             if (selectedCategoryId === "screenshots") {
               return <SettingsContextScreenshots />;
+            }
+
+            if (selectedCategoryId === "hydra_services") {
+              return <SettingsHydraServices />;
             }
 
             if (selectedCategoryId === "integrations") {

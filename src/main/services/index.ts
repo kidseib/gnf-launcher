@@ -9,6 +9,8 @@ export * from "./process-watcher";
 export * from "./launched-game-pids";
 export * from "./main-loop";
 export * from "./hydra-api";
+export * from "./hydra-services";
+export * from "./hydra-services-policy";
 export * from "./friends-snapshot";
 export * from "./ludusavi";
 export * from "./cloud-sync";

@@ -15,6 +15,7 @@ import { getEmulatorDiscIdentityStatus } from "./emulator-disc-identity.js";
 
 import { HydraApi } from "../hydra-api";
 import { shouldKeepHydraAutomaticSyncPaused } from "../free-save-sync";
+import { HydraServices } from "../hydra-services";
 import { isGameRunning } from "../game-running-state";
 import { logger } from "../logger";
 import { WindowManager } from "../window-manager";
@@ -68,6 +69,7 @@ export const canRunAutomaticCloudSaveSync = async (
   shop: GameShop
 ) => {
   if (
+    !(await HydraServices.isEnabled()) ||
     !canAccessCloudSaves(
       HydraApi.isLoggedIn(),
       HydraApi.hasActiveSubscription()
@@ -118,6 +120,7 @@ export const runAutomaticCloudSaveSyncDetailed = async (
   expectedRemoteHash?: string | null
 ): Promise<AutomaticCloudSaveSyncOutcome> => {
   if (
+    !(await HydraServices.isEnabled()) ||
     !canAccessCloudSaves(
       HydraApi.isLoggedIn(),
       HydraApi.hasActiveSubscription()

@@ -1199,7 +1199,9 @@ export class WindowManager {
       if (url.startsWith("hydralauncher://auth")) {
         closeWindow();
 
-        HydraApi.handleExternalAuth(url);
+        void HydraApi.handleExternalAuth(url).catch((error) => {
+          logger.warn("Hydra sign-in was not accepted", error);
+        });
         return;
       }
 

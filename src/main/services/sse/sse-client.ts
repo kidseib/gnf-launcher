@@ -35,6 +35,7 @@ import type {
   Notification,
   ScreenshotModerated,
 } from "./types";
+import { HydraServices } from "../hydra-services";
 
 const dispatchEvent = async (
   { event, payload }: RealtimeEnvelope,
@@ -124,10 +125,13 @@ const client = new RealtimeWebSocketClient({
 // Name retained for callsite and external service compatibility.
 export class SSEClient {
   static connect() {
-    client.connect();
-    // Startup and sign-in: messages sent while the launcher was closed are
-    // never pushed, so load and announce them once.
-    void catchUpChatUnread();
+    void HydraServices.isEnabled().then((enabled) => {
+      if (!enabled) return;
+      client.connect();
+      // Startup and sign-in: messages sent while the launcher was closed are
+      // never pushed, so load and announce them once.
+      void catchUpChatUnread();
+    });
   }
 
   static close() {
@@ -139,6 +143,8 @@ export class SSEClient {
   }
 
   static reconnectNow() {
-    client.reconnectNow();
+    void HydraServices.isEnabled().then((enabled) => {
+      if (enabled) client.reconnectNow();
+    });
   }
 }

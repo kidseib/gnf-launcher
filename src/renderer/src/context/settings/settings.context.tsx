@@ -16,6 +16,7 @@ export type SettingsCategoryId =
   | "content_gameplay"
   | "screenshots"
   | "integrations"
+  | "hydra_services"
   | "plugins"
   | "compatibility"
   | "account_privacy"
@@ -40,6 +41,7 @@ const isSettingsCategoryId = (value: string): value is SettingsCategoryId => {
     "content_gameplay",
     "screenshots",
     "integrations",
+    "hydra_services",
     "plugins",
     "compatibility",
     "account_privacy",

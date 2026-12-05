@@ -21,6 +21,7 @@ import { clearChatSenderProfiles } from "./chat/chat-sender-profiles";
 import { closeChatNotifications } from "./notifications";
 import { trimTrailingSlashes } from "../../shared/trim-trailing-slashes.js";
 import { SERVICE_CONFIG } from "./service-config";
+import { HydraServices } from "./hydra-services";
 import {
   sanitizeNetworkLogPayload,
   summarizeNetworkLogPayload,
@@ -207,6 +208,8 @@ export class HydraApi {
   }
 
   static async handleExternalAuth(uri: string) {
+    await HydraServices.assertEnabled("accounts");
+
     const { payload } = url.parse(uri, true).query;
 
     const decodedBase64 = atob(payload as string);
@@ -492,9 +495,11 @@ export class HydraApi {
       () => generation === this.authContexts.generation
     );
 
-    const updatedUserData = await getUserData();
-    if (generation !== this.authContexts.generation) return;
-    this.updateUserSubscription(updatedUserData?.subscription);
+    if (await HydraServices.isEnabled()) {
+      const updatedUserData = await getUserData();
+      if (generation !== this.authContexts.generation) return;
+      this.updateUserSubscription(updatedUserData?.subscription);
+    }
   }
 
   private static sendSignOutEvent() {
@@ -510,6 +515,8 @@ export class HydraApi {
   }
 
   public static async refreshToken() {
+    await HydraServices.assertEnabled("accounts");
+
     const generation = this.authContexts.generation;
     if (!this.isLoggedIn()) throw new UserNotLoggedInError();
     if (this.refreshInFlight?.generation === generation) {
@@ -653,6 +660,8 @@ export class HydraApi {
   };
 
   private static async validateOptions(options?: HydraApiOptions) {
+    await HydraServices.assertEnabled();
+
     const generation = this.authContexts.generation;
     const needsAuth = options?.needsAuth == undefined || options.needsAuth;
     const needsSubscription = options?.needsSubscription === true;
