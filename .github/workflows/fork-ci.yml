@@ -41,3 +41,42 @@ jobs:
 
       - name: Format check
         run: yarn format-check
+
+  sync-e2e:
+    name: GNF Sync real-file end-to-end
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+          cache: yarn
+
+      - name: Activate yarn
+        run: |
+          corepack enable
+          corepack prepare yarn@1.22.22 --activate
+
+      - name: Install dependencies (skip native build scripts)
+        run: yarn install --ignore-scripts --frozen-lockfile
+
+      - name: Two-profile sync, conflict, recovery and plugin lifecycle
+        shell: bash
+        run: |
+          yarn test:sync --test-reporter=tap --test-reporter-destination=sync-e2e.tap > sync-e2e.log 2>&1
+          status=$?
+          cat sync-e2e.log
+          exit $status
+
+      - name: Upload sync diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gnf-sync-e2e-${{ github.sha }}
+          path: |
+            sync-e2e.log
+            sync-e2e.tap
+          if-no-files-found: warn
+          retention-days: 14

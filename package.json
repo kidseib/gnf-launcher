@@ -18,6 +18,7 @@
     "format": "prettier --write .",
     "format-check": "prettier --check .",
     "test": "node --import ./scripts/register-ts-node.mjs --test \"src/**/*.test.ts\" \"src/**/*.test.cjs\" \"scripts/*.test.mjs\"",
+    "test:sync": "node --import ./scripts/register-ts-node.mjs --test src/main/services/save-sync/engine.test.ts src/main/services/free-save-sync-remote.test.ts src/main/services/free-save-sync-layout.test.ts src/main/services/plugins/plugin-host-runtime.test.ts src/main/services/plugins/plugin-service.test.ts",
     "lint": "eslint . --ext .js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
