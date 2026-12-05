@@ -875,3 +875,56 @@ external executable.
 installer payload were not used in this pass; only local fixtures. Registry
 parsing is unit-tested, but discovery of an actual system-wide install and a
 human click-through (including the Open action) were not exercised.
+
+## GOG first-class provider — 2026-12-05
+
+**Why.** The account and installer services existed, but the first install still
+used the generic provider default, which is the user's real Downloads folder,
+and a rejected token refresh either cleared the account silently or left a
+stale "Connected" reading. That fails the managed-location and honest-state
+requirements for a first-class provider.
+
+**Managed location.** Every GOG build now lives under
+`<userData>/gog/installs/<productId>` (`getGogInstallRoot` /
+`getGogInstallDestination`). `installGogProduct` refuses any destination outside
+that root with `gog/managed-folder`, and `readGogInstallRecords` drops stored
+records whose `installFolder` is not a descendant of it, so a hand-edited or
+migrated record can never make uninstall delete an unrelated folder. An update
+reuses the folder already recorded for the game; it does not move it. Downloads
+and staging stay in `<userData>/gog/downloads` and the record file remains
+`<userData>/gog/installs.json`.
+
+**Honest account states.** `GogAccountStatus` now carries
+`state: "connected" | "expired" | "signed-out" | "error"` in addition to
+`connected`. `getGogAccountStatus` refreshes an expired token; only a GOG
+rejection (401/403, or the 400 `invalid_grant` a refresh gets) clears the
+session, while a network/5xx failure returns `error` and keeps the encrypted
+credentials so Retry can recover. A rejected refresh writes `expiredAt` into
+`gog/state.json`, so the Settings card still says `Session expired — sign in
+again` after a reload instead of falling back to `Not connected`; a successful
+sign-in, manual disconnect or library read clears it. The card shows
+`GOG could not be reached` with a Retry button for the recoverable state, and a
+failed library read is surfaced instead of rendering an empty owned library
+under a connected heading. Home renders the `error` state as neutral
+Unavailable, not as a sign-in prompt.
+
+**Verification seam.** `tools/_gnf-gog-fixture.mjs` now also controls token
+expiry and the refresh answer (`ok`, `reject`, `offline`). No production launch
+reads them. The harness (`tools/_gnf-gog.mjs`) drives the real IPC on the
+packaged portable EXE in a disposable profile and asserts: sign-in URL and code,
+encrypted session, no plaintext token anywhere, two-game sync, first install in
+the managed folder with a runnable EXE, update detection/update, checksum
+failure leaving the old build byte-identical, removal, offline error + visible
+Retry + recovery, and a rejected refresh showing the expired card after reload.
+It also snapshots the real `%APPDATA%/GNFLauncher` tree and the real Downloads
+fixture path and asserts neither changed.
+
+**Verification.** Packaged portable EXE (213,813,788 bytes, SHA-256
+`538517195e93555dbc71e679d85e360f5dd4f47f9b57fd5db01561ecb404ba62`, unsigned)
+on a disposable profile: **24/24** harness checks. Offline GOG/provider suites
+**40/40**; typecheck node+web exit 0; `electron-vite build` exit 0; Prettier
+clean. Real launcher profile existed before and after with an identical
+file-size/mtime snapshot; the real Downloads fixture path was untouched.
+**Not verified:** a live GOG account (no owner credentials used), a human
+click-through, and macOS/Linux payloads (refused by design). The EXE is
+unsigned and is not a release artifact; remove `dist/` when done.
