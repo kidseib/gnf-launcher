@@ -190,6 +190,7 @@ export interface PluginRepositoryIndexEntry {
   maxHydraVersion?: string;
   downloadUrl: string;
   sha256: string;
+  publisherKeyId?: string;
   changelog?: string;
 }
 
@@ -198,6 +199,7 @@ export interface PluginRepositoryInstallOptions {
   version: string;
   sdkVersion: number;
   permissions: PluginPermission[];
+  publisherKeyId?: string;
 }
 
 export interface PluginRepositoryIndex {

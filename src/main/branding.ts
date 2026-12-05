@@ -73,19 +73,24 @@ export const BRAND = {
      */
     repositoryUrl:
       "https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index.json",
-    /** Publisher key trusted by the app distribution for GNF Extensions. */
-    publisherKeyId: "gg.gamesnotfound.extensions",
-    publisherKeyUrl:
-      "https://raw.githubusercontent.com/kidseib/gnf-extensions/main/keys/gg.gamesnotfound.extensions.pem",
     /**
-     * Ed25519 public key, embedded so a fresh profile trusts GNF Extensions
-     * without a first-use download. This is public material; the private key
-     * is kept out of the repository and never ships in a package.
+     * Official publisher key ring. The private keys are never embedded or
+     * committed. A rotation adds the new key as active and keeps the old key
+     * as legacy until existing installs have moved; a retired key remains for
+     * installed packages and approved rollbacks but cannot sign new versions.
      */
-    publisherPublicKeyPem: `-----BEGIN PUBLIC KEY-----
+    publishers: [
+      {
+        keyId: "gg.gamesnotfound.extensions",
+        publicKeyPem: `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
 -----END PUBLIC KEY-----
 `,
+        status: "active" as const,
+      },
+    ],
+    publisherKeyUrl:
+      "https://raw.githubusercontent.com/kidseib/gnf-extensions/main/keys/gg.gamesnotfound.extensions.pem",
   },
   links: {
     repository: "https://github.com/kidseib/gnf-launcher",

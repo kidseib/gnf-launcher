@@ -26,6 +26,12 @@ import type {
   InstalledPlugin,
   PluginProviderCatalogue,
 } from "../../../shared/plugins/types.js";
+import {
+  assertPublisherInstallAllowed,
+  findOfficialPublisher,
+  isTrustedOfficialPublisher,
+  normalizePublisherRing,
+} from "./plugin-publishers.ts";
 import { PluginRepositoryService } from "./plugin-repository.ts";
 import {
   normalizeProviderActionResult,
@@ -55,6 +61,7 @@ interface PluginServiceLike {
         version: string;
         sdkVersion: number;
         permissions: string[];
+        publisherKeyId?: string;
       };
       requireVerified?: boolean;
     }
@@ -168,6 +175,12 @@ interface PluginServiceOptionsLike {
   store?: PluginStore;
   defaultRepositoryUrl?: string;
   defaultPublisher?: { keyId: string; publicKeyPem: string };
+  defaultPublishers?: ReadonlyArray<{
+    keyId: string;
+    publicKeyPem: string;
+    status: "active" | "legacy" | "retired";
+    maxPackageVersion?: string;
+  }>;
 }
 
 const loadPluginService = (): new (
@@ -194,8 +207,7 @@ const loadPluginService = (): new (
       BRAND: {
         extensions: {
           repositoryUrl: "",
-          publisherKeyId: "",
-          publisherPublicKeyPem: "",
+          publishers: [],
         },
       },
     },
@@ -322,6 +334,12 @@ const loadPluginService = (): new (
       readTrustedPluginKeys,
       validateTrustedPluginKey,
       verifyPluginPackage,
+    },
+    "./plugin-publishers.js": {
+      assertPublisherInstallAllowed,
+      findOfficialPublisher,
+      isTrustedOfficialPublisher,
+      normalizePublisherRing,
     },
     "./plugin-repository.js": { PluginRepositoryService },
     "./plugin-store.js": {
@@ -1400,6 +1418,107 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
     await assert.rejects(
       service.browseProvider(pluginId, providerId),
       /plugin\/disabled/
+    );
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("migrates an installed official package to the active key without enabling downgrades", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-key-rotation-"));
+  try {
+    const oldPublisher = generateKeyPairSync("ed25519");
+    const newPublisher = generateKeyPairSync("ed25519");
+    const oldKeyId = "gg.gamesnotfound.test.legacy";
+    const newKeyId = "gg.gamesnotfound.test.active";
+    const oldPublicKey = oldPublisher.publicKey
+      .export({ type: "spki", format: "pem" })
+      .toString();
+    const newPublicKey = newPublisher.publicKey
+      .export({ type: "spki", format: "pem" })
+      .toString();
+    const options = {
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+    };
+    const PluginService = loadPluginService();
+
+    const beforeRotation = new PluginService({
+      ...options,
+      defaultPublishers: [
+        { keyId: oldKeyId, publicKeyPem: oldPublicKey, status: "active" },
+      ],
+    });
+    const oldPackage = await createSignedArchive(
+      root,
+      "1.0.0",
+      oldPublisher.privateKey,
+      true,
+      oldKeyId
+    );
+    const oldInstall = await beforeRotation.installFromPath(
+      oldPackage.archive,
+      {
+        requireVerified: true,
+      }
+    );
+    assert.equal(oldInstall.publisherKeyId, oldKeyId);
+
+    const afterRotation = new PluginService({
+      ...options,
+      defaultPublishers: [
+        { keyId: oldKeyId, publicKeyPem: oldPublicKey, status: "legacy" },
+        { keyId: newKeyId, publicKeyPem: newPublicKey, status: "active" },
+      ],
+    });
+    assert.equal((await afterRotation.list())[0]?.enabled, true);
+
+    const newPackage = await createSignedArchive(
+      root,
+      "1.1.0",
+      newPublisher.privateKey,
+      true,
+      newKeyId
+    );
+    const updated = await afterRotation.installFromPath(newPackage.archive, {
+      expectedManifest: {
+        id: "org.example.provider",
+        version: "1.1.0",
+        sdkVersion: 1,
+        permissions: ["library:import:custom"],
+        publisherKeyId: newKeyId,
+      },
+      requireVerified: true,
+    });
+    assert.equal(updated.publisherKeyId, newKeyId);
+
+    const reversePackage = await createSignedArchive(
+      root,
+      "1.2.0",
+      oldPublisher.privateKey,
+      true,
+      oldKeyId
+    );
+    await assert.rejects(
+      afterRotation.installFromPath(reversePackage.archive, {
+        requireVerified: true,
+      }),
+      /plugin\/publisher-transition-not-allowed/
+    );
+    assert.equal((await afterRotation.list())[0]?.manifest.version, "1.1.0");
+
+    await assert.rejects(
+      afterRotation.installFromPath(newPackage.archive, {
+        expectedManifest: {
+          id: "org.example.provider",
+          version: "1.1.0",
+          sdkVersion: 1,
+          permissions: ["library:import:custom"],
+          publisherKeyId: oldKeyId,
+        },
+        requireVerified: true,
+      }),
+      /plugin\/repository-publisher-mismatch/
     );
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
