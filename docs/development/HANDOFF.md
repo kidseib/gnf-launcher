@@ -17,16 +17,17 @@ not recreated.
 
 ## Current refs
 
-| Ref                          | Commit                       | Meaning                                             |
-| ---------------------------- | ---------------------------- | --------------------------------------------------- |
-| `main`                       | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                | `877b01433`                  | Beta.7 development (includes `f8c6d8a0d`)           |
-| `maintenance-2026-12-04` tag | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag          | `011abed7a`                  | Published current prerelease                        |
-| `v1.0.0-beta.3` tag          | `23fef0ad2`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag          | `427ae292e`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag          | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`            | `23e2632`                    | Signed packages unchanged; docs corrected           |
+| Ref                                  | Commit                       | Meaning                                             |
+| ------------------------------------ | ---------------------------- | --------------------------------------------------- |
+| `main`                               | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
+| `development`                        | `877b01433`                  | Beta.7 development (includes `f8c6d8a0d`)           |
+| `maintenance-2026-12-04` tag         | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                  | `011abed7a`                  | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                  | `23fef0ad2`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                  | `427ae292e`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                  | `333dc8af6`                  | First GNF prerelease                                |
+| Extensions `main`                    | `23e2632`                    | Signed packages unchanged; docs corrected           |
+| Extensions `beta7/gnf-sync-provider` | `16defb70f`                  | Unsigned GNF Sync 1.0.0 source                      |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
@@ -59,9 +60,21 @@ increments are:
   remain. Steam/Epic client-side sync still needs the user's own attention and is
   called out in the UI.
 
-GNF Sync is **not yet an independently installable plugin**. The folder-backed
-engine and UI remain in the launcher; extraction, a two-profile recovery run and
-personal storage transports remain Beta.7 work. Do not describe M2 as complete.
+GNF Sync now exists as an independently installable SDK 4 save provider source
+in `kidseib/gnf-extensions` on `beta7/gnf-sync-provider` (`16defb70f`,
+`gg.gamesnotfound.sync` 1.0.0). The launcher still owns the folder-backed
+transfer engine and exposes it through the capability-scoped `hydra.saves`
+bridge. The plugin is **unsigned and unpublished**, the source is not merged to
+extensions `main`, and no packaged GUI or real two-PC recovery run exists. Do not
+describe M2 as complete or publish Beta.7.
+
+Launcher work is on `gnf-sync-beta7` (`ff446180`): per-game opt-in is
+authoritative, migrated legacy toggles reach the provider, a disabled or removed
+provider keeps Hydra Cloud paused for games it owned, safety snapshots are never
+pruned, and the provider lifecycle is covered by a signed-package test. The
+full suite passes 3142/3164 with 22 skipped; extensions tests pass 21/21.
+Signing remains blocked on the official plugin key, and the private key is not
+present in this workspace.
 
 Upstream was fetched during this start. The eight pending `upstream/main`
 commits (`27a4239a8` Steam Store sync through `1582ab849` torrent resume) were
