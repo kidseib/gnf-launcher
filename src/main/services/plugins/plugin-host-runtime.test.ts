@@ -374,6 +374,52 @@ test("runs declared save hooks through the plugin host harness", async () => {
   }
 });
 
+test("wraps save overview calls in the game parameter", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-host-saves-"));
+  try {
+    await fsp.writeFile(
+      path.join(root, "manifest.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: "gg.gamesnotfound.sync",
+        name: "GNF Sync",
+        version: "1.0.0",
+        sdkVersion: 4,
+        entry: "index.js",
+        permissions: ["saves:manage", "saves:hooks"],
+        saveProvider: {
+          id: "gg.gamesnotfound.sync.provider",
+          name: "GNF Sync",
+          backend: "folder",
+          hooks: ["post-exit-backup"],
+        },
+      })
+    );
+    await fsp.writeFile(
+      path.join(root, "index.js"),
+      `hydra.registerSaveProvider({
+        id: "gg.gamesnotfound.sync.provider",
+        hooks: { async "post-exit-backup"() { return { ok: true }; } }
+      });
+      hydra.saves.overview({ shop: "steam", objectId: "7" })
+        .then((result) => hydra.log("info", JSON.stringify(result)));`
+    );
+
+    const host = await runHost(root);
+    let invoke = host.messages.find((message) => message.type === "invoke");
+    for (let attempt = 0; attempt < 20 && !invoke; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      invoke = host.messages.find((message) => message.type === "invoke");
+    }
+    assert.equal(invoke?.method, "saves.overview");
+    assert.deepEqual(invoke?.params, {
+      game: { shop: "steam", objectId: "7" },
+    });
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("rejects an undeclared save hook", async () => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), "hydra-host-hooks2-"));
   try {

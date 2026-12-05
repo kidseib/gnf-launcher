@@ -93,8 +93,8 @@ const BOOTSTRAP = String.raw`
     }),
     saves: Object.freeze({
       status: () => call("saves.status", {}),
-      overview: (game) => call("saves.overview", game || {}),
-      listBackups: (game) => call("saves.list", game || {}),
+      overview: (game) => call("saves.overview", { game: game || {} }),
+      listBackups: (game) => call("saves.list", { game: game || {} }),
       createBackup: (game, label) =>
         call("saves.backup", { game, label: label ?? null }),
       restoreBackup: (game, backupId) =>
@@ -106,7 +106,7 @@ const BOOTSTRAP = String.raw`
       setGamePullBeforeLaunch: (game, value) =>
         call("saves.setGamePullBeforeLaunch", { game, value: value === true }),
       gameSettings: Object.freeze({
-        get: (game) => call("saves.gameSettings.get", game || {}),
+        get: (game) => call("saves.gameSettings.get", { game: game || {} }),
         set: (game, settings) =>
           call("saves.gameSettings.set", { game, settings }),
       }),
