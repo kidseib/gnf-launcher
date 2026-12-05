@@ -67,7 +67,7 @@ an explicit overlap window, not a swap.
 
 - Generate an Ed25519 key pair on a machine the owner controls, outside the
   repository.
-- Use a new key id, for example `gg.gamesnotfound.extensions.2027`.
+- Use a new key id, for example `gg.gamesnotfound.extensions.2026`.
 - Record the public key fingerprint in the release notes.
 - Store the private PEM only in the GitHub Actions secret
   `GNF_PLUGIN_PRIVATE_KEY` (or a new `GNF_PLUGIN_PRIVATE_KEY_NEXT` during the
