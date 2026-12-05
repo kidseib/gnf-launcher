@@ -116,8 +116,8 @@ Status meanings:
 - Beta.7 is in progress on `beta7-publisher-keyring`; the version is
   `1.0.0-beta.7` for staging builds, but no Beta.7 tag or release exists yet.
   Staging Linux and Windows packages from `8eef03aea` build and pass their
-  runtime smoke tests. Signing GNF Sync still waits for the owner key. The next
-  work after signing is the bundled Hydra Services encapsulation.
+  runtime smoke tests. Signing GNF Sync still waits for the owner key; the
+  bundled Hydra Services control plane is already working.
 - GOG account/session flow, native download/install/update and a provider job
   adapter with real-account validation.
 - RecompLauncher catalogue discovery, installation and update support when a
