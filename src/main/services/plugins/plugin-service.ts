@@ -955,18 +955,19 @@ export class PluginService {
     // but they must not keep running with revoked authority.
     const installed = await this.store.list();
     for (const plugin of installed) {
-      if (
-        plugin.trust === "verified" &&
-        plugin.publisherKeyId === keyId &&
-        plugin.enabled
-      ) {
-        await this.store.setEnabled(plugin.manifest.id, false);
-        this.stopHost(plugin.manifest.id);
-        await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
-        logger.warn(
-          `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} was removed`
-        );
+      if (plugin.trust !== "verified") continue;
+      const installedKeyId = await this.publisherKeyIdFor(plugin);
+      if (installedKeyId !== keyId) continue;
+      if (!plugin.publisherKeyId) {
+        await this.store.setPublisherKeyId(plugin.manifest.id, keyId);
       }
+      if (!plugin.enabled) continue;
+      await this.store.setEnabled(plugin.manifest.id, false);
+      this.stopHost(plugin.manifest.id);
+      await this.providerJobs.markPluginJobsInterrupted(plugin.manifest.id);
+      logger.warn(
+        `[plugins] disabled ${plugin.manifest.id}: publisher key ${keyId} was removed`
+      );
     }
 
     return Object.keys(keys).sort();
