@@ -163,3 +163,21 @@ version and `publisherKeyId`.
 - A package signature must match the index entry's `publisherKeyId`, when the
   index provides one.
 - Unsigned packages remain disallowed for repository installs.
+
+## Current validation
+
+The launcher tests install a real package signed by the original key through the
+key ring, cover a one-way move to the active key, reject a reverse move and an
+index/signature key mismatch, rebind a rollback, and prove a removed key stays
+removed after restart.
+
+On 2026-12-05, workflow run
+[`47491628000`](https://github.com/kidseib/gnf-launcher/actions/runs/47491628000)
+was dispatched with the original key id and no signing secret. The extensions
+tests passed, then **Require registered public key and signing secret** failed,
+signing was skipped and the upload step produced no artifact. That is the
+required fail-closed result. No package was signed and no index or release was
+written.
+
+The original key is still the only ring key. The rotation key cannot be added
+until the owner generates it and registers its public PEM.
