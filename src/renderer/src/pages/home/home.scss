@@ -299,8 +299,8 @@
   }
 }
 
-// Hub strip: the at-a-glance state of this profile and the four routes a
-// tester needs, sitting between the featured hero and the continue row.
+// Hub strip: the at-a-glance state of this profile, the live download queue
+// and the screens a tester needs, sitting between the hero and the continue row.
 .home {
   &__hub {
     display: flex;
@@ -368,9 +368,24 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--gnf-midnight) 42%, transparent);
     color: var(--gnf-text-subtle);
+    cursor: pointer;
+    font-family: inherit;
     font-size: 11px;
     line-height: 1.4;
     white-space: nowrap;
+    transition:
+      border-color var(--gnf-duration) ease,
+      background var(--gnf-duration) ease;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--gnf-line-strong);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gnf-focus);
+      outline-offset: 2px;
+    }
 
     &-dot {
       width: 6px;
@@ -408,27 +423,45 @@
     }
   }
 
-  &__hub-ready {
+  &__hub-pill {
     display: inline-flex;
     gap: 5px;
     align-items: center;
     padding: 4px 10px;
+    border: 1px solid transparent;
     border-radius: 999px;
     background: color-mix(in srgb, var(--gnf-purple) 16%, transparent);
     color: color-mix(in srgb, var(--gnf-ice) 78%, var(--gnf-purple));
+    cursor: pointer;
+    font-family: inherit;
     font-size: 11px;
     line-height: 1.4;
-  }
+    transition: border-color var(--gnf-duration) ease;
 
-  &__hub-ready--plugins {
-    background: color-mix(in srgb, var(--gnf-sapphire) 18%, transparent);
-    color: color-mix(in srgb, var(--gnf-ice) 78%, var(--gnf-sapphire));
-  }
+    &:hover,
+    &:focus-visible {
+      border-color: var(--gnf-line-strong);
+    }
 
-  &__hub-loading {
-    margin: 0;
-    color: var(--gnf-text-faint);
-    font-size: 12px;
+    &:focus-visible {
+      outline: 2px solid var(--gnf-focus);
+      outline-offset: 2px;
+    }
+
+    &--plugins {
+      background: color-mix(in srgb, var(--gnf-sapphire) 18%, transparent);
+      color: color-mix(in srgb, var(--gnf-ice) 78%, var(--gnf-sapphire));
+    }
+
+    &--downloads {
+      background: color-mix(in srgb, var(--gnf-midnight) 44%, transparent);
+      color: var(--gnf-text-subtle);
+    }
+
+    &--downloads[data-busy="true"] {
+      background: color-mix(in srgb, var(--gnf-success) 16%, transparent);
+      color: color-mix(in srgb, var(--gnf-success) 70%, var(--gnf-ice));
+    }
   }
 
   &__hub-actions {

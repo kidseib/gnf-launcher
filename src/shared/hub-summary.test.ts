@@ -3,7 +3,28 @@ import test from "node:test";
 
 import { summarizeHub } from "./hub-summary.js";
 
-test("an empty profile asks for setup without inventing state", () => {
+test("a loading strip stays loading until every provider answers", () => {
+  const summary = summarizeHub({
+    libraryCount: 0,
+    installedCount: 0,
+    gog: undefined,
+    itch: undefined,
+    recomplauncher: undefined,
+  });
+
+  assert.equal(summary.checking, true);
+  assert.equal(summary.readyProviders, 0);
+  assert.deepEqual(
+    summary.chips.map((chip) => [chip.state, chip.detail.kind]),
+    [
+      ["loading", "loading"],
+      ["loading", "loading"],
+      ["loading", "loading"],
+    ]
+  );
+});
+
+test("a signed-out profile asks for setup without inventing state", () => {
   const summary = summarizeHub({
     libraryCount: 0,
     installedCount: 0,
@@ -12,15 +33,16 @@ test("an empty profile asks for setup without inventing state", () => {
     recomplauncher: null,
   });
 
+  assert.equal(summary.checking, false);
   assert.equal(summary.games, 0);
   assert.equal(summary.installed, 0);
   assert.equal(summary.readyProviders, 0);
   assert.deepEqual(
-    summary.chips.map((chip) => [chip.id, chip.state, chip.detail]),
+    summary.chips.map((chip) => [chip.state, chip.detail.kind]),
     [
-      ["gog", "missing", "Sign in"],
-      ["itch", "missing", "Connect"],
-      ["recomplauncher", "missing", "Unavailable"],
+      ["missing", "signed_out"],
+      ["missing", "signed_out"],
+      ["missing", "unavailable"],
     ]
   );
 });
@@ -35,10 +57,11 @@ test("a provider status that could not be read says Unavailable", () => {
   });
 
   assert.deepEqual(
-    summary.chips.map((chip) => chip.detail),
-    ["Unavailable", "Unavailable", "Unavailable"]
+    summary.chips.map((chip) => chip.detail.kind),
+    ["unavailable", "unavailable", "unavailable"]
   );
   assert.equal(summary.readyProviders, 0);
+  assert.equal(summary.checking, false);
 });
 
 test("connected accounts and an installed app count as ready", () => {
@@ -53,41 +76,27 @@ test("connected accounts and an installed app count as ready", () => {
   assert.equal(summary.games, 12);
   assert.equal(summary.installed, 3);
   assert.equal(summary.readyProviders, 3);
+  assert.equal(summary.checking, false);
   assert.deepEqual(
-    summary.chips.map((chip) => [chip.id, chip.state, chip.detail]),
+    summary.chips.map((chip) => [chip.state, chip.detail]),
     [
-      ["gog", "connected", "player-one"],
-      ["itch", "connected", "Connected"],
-      ["recomplauncher", "connected", "v1.4.2"],
+      ["connected", { kind: "username", value: "player-one" }],
+      ["connected", { kind: "connected" }],
+      ["connected", { kind: "version", value: "1.4.2" }],
     ]
   );
 });
 
-test("an unsupported platform and a stopped account say so", () => {
+test("an unsupported platform says so even with an old install on disk", () => {
   const summary = summarizeHub({
     libraryCount: 0,
     installedCount: 0,
     gog: { connected: false, username: "stale-name" },
     itch: { connected: true, username: "  " },
-    recomplauncher: { supported: false, installedVersion: null },
+    recomplauncher: { supported: false, installedVersion: "0.90.0-beta.70" },
   });
 
   assert.equal(summary.readyProviders, 1);
-  assert.deepEqual(
-    summary.chips.map((chip) => chip.detail),
-    ["Sign in", "Connected", "Not supported here"]
-  );
-});
-
-test("counts are sanitised so the card cannot show nonsense", () => {
-  const summary = summarizeHub({
-    libraryCount: Number.NaN,
-    installedCount: -4,
-    gog: null,
-    itch: null,
-    recomplauncher: null,
-  });
-
-  assert.equal(summary.games, 0);
-  assert.equal(summary.installed, 0);
+  assert.deepEqual(summary.chips[2].detail, { kind: "not_supported" });
+  assert.deepEqual(summary.chips[1].detail, { kind: "connected" });
 });

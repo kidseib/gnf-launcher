@@ -133,12 +133,6 @@
         color-mix(in srgb, var(--gnf-midnight) 42%, transparent) 100%
       );
   }
-
-  &[data-motion="off"] &__orb,
-  &[data-motion="off"] &__stars,
-  &[data-motion="off"] &__sheen {
-    animation: none;
-  }
 }
 
 @keyframes gnf-ambient-drift-a {
