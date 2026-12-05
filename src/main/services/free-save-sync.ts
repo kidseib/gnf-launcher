@@ -403,7 +403,9 @@ const getOverview = async (
             lastBackupAt:
               localLastBackupAt !== null ? new Date(localLastBackupAt) : null,
           })
-          .catch(() => false)
+          // A failed scan must not look like "no local changes"; block the
+          // automatic pull and leave the decision to the user.
+          .catch(() => true)
       : false;
 
   const enabled = gameConfig.enabled === true;
