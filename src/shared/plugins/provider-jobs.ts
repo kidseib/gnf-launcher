@@ -126,11 +126,23 @@ export const normalizeProviderJobManifest = (
     throw new Error("plugin/provider-job-invalid:installed-size");
   }
 
+  const version =
+    raw.version === undefined || raw.version === null
+      ? null
+      : typeof raw.version === "string" &&
+          raw.version.trim().length > 0 &&
+          raw.version.length <= 100
+        ? raw.version.trim()
+        : (() => {
+            throw new Error("plugin/provider-job-invalid:version");
+          })();
+
   return {
     files,
     executablePath: optionalAbsolutePath(raw.executablePath, "executable-path"),
     installFolder: optionalAbsolutePath(raw.installFolder, "install-folder"),
     installedSizeInBytes,
+    version,
   };
 };
 

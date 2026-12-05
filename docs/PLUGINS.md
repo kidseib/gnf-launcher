@@ -194,56 +194,54 @@ A result is one of:
   refused.
 - `{ kind: "installed", manifest }` completes an installation job. The
   manifest lists files relative to the chosen destination and can include
-  `executablePath`, `installFolder` and `installedSizeInBytes`; both absolute
-  paths must stay inside the destination.
+  `executablePath`, `installFolder`, `installedSizeInBytes` and `version`;
+  both absolute paths must stay inside the destination. `version` is stored on
+  the game so the provider can report `updateAvailable` later.
 - `{ kind: "cancelled" }` completes a cancellation, `{ kind: "failed",
 message }` reports a real failure, and `{ kind: "uninstalled" }`, `{ kind:
 "message", message }` or `{ kind: "none" }` is a no-op.
 
 ### Installation jobs
 
-A job action receives the same context plus `jobId`, `destination`, `action`
-and `canPause`. The provider downloads into the user-selected destination and
-reports real byte progress; Hydra derives speed and ETA from those bytes and
-the clock, so a provider cannot supply fabricated speed:
+A job action receives the same context plus `job.jobId`, `job.destination`,
+`job.action` and `job.canPause`. Plugins never receive a filesystem handle, so
+the host owns the transfer and the plugin declares what to fetch:
 
 ```js
 async install(context) {
-  await hydra.provider.jobs.progress(context.jobId, {
-    phase: "downloading",
-    processedBytes: 0,
-    totalBytes: 4294967296,
+  const archive = await hydra.provider.jobs.download(context.job.jobId, {
+    url: "https://github.com/owner/repo/releases/download/v1.2.3/game-linux.zip",
+    path: "package.zip",
+    sha256: "…64 hex characters when the source publishes one…",
+    sizeBytes: 12345678,
   });
 
-  for (const chunk of downloadChunks(context)) {
-    const { status } = await hydra.provider.jobs.status(context.jobId);
-    if (status === "cancelling" || status === "cancelled") {
-      return { kind: "cancelled" };
-    }
-    if (status === "paused") {
-      await waitUntilResumed(context.jobId);
-      continue;
-    }
-
-    await writeChunk(context.destination, chunk);
-    await hydra.provider.jobs.progress(context.jobId, {
-      phase: "downloading",
-      processedBytes: (processed += chunk.length),
-      totalBytes: 4294967296,
-    });
-  }
+  const extracted = await hydra.provider.jobs.extract(context.job.jobId, {
+    archivePath: archive.path,
+    outputPath: ".",
+  });
 
   return {
     kind: "installed",
     manifest: {
-      files: [{ path: "game/game.exe", sizeBytes: 12 }],
-      installFolder: `${context.destination}/game`,
-      executablePath: `${context.destination}/game/game.exe`,
-      installedSizeInBytes: 12,
+      files: extracted.files,
+      installFolder: context.job.destination,
+      executablePath: `${context.job.destination}/game`,
+      installedSizeInBytes: extracted.totalBytes,
+      version: "1.2.3",
     },
   };
 }
 ```
+
+`download()` checks every redirect hop against the plugin's
+`network:https:<host>` permissions, enforces a 4 GiB cap, streams to a partial
+file, verifies `sha256` and `sizeBytes` when supplied, reports real byte
+progress, and aborts when the job is cancelled. `extract()` confines output to
+the job destination, skips symlinks in the returned list, and returns
+`files`, `executableCandidates` and `totalBytes`. Both calls are limited to
+install and update jobs owned by the calling plugin. `hydra.platform` and
+`hydra.arch` let one package select the correct release asset.
 
 Jobs persist across restarts. A job that was running or paused when the
 launcher stopped is shown as `interrupted` with its real destination and byte
@@ -269,6 +267,8 @@ itch provider and a later migration of other native imports.
 | `hydra.credentials.get/set/delete(key)`         | `credentials:own`                | Encrypted with the OS credential store, scoped to this plugin.     |
 | `hydra.provider.jobs.progress(jobId, progress)` | `jobs` on the provider           | Real byte progress for this provider's own job.                    |
 | `hydra.provider.jobs.status(jobId)`             | `jobs` on the provider           | Returns `status`, `canPause` and the error for this job.           |
+| `hydra.provider.jobs.download(jobId, request)`  | `jobs` + network permission      | Host-managed HTTPS download into the job destination.              |
+| `hydra.provider.jobs.extract(jobId, request)`   | `jobs` on the provider           | Extracts a downloaded archive inside the job destination.          |
 | `hydra.storage.get/set/delete(key)`             | none                             | 64 KiB values, scoped to this plugin.                              |
 | `hydra.settings.get()`                          | none                             | Resolved values for the manifest's declared settings.              |
 | `hydra.registerProvider(...)`                   | matching `library:import:<shop>` | Registers a provider declared in the manifest.                     |
@@ -277,7 +277,13 @@ itch provider and a later migration of other native imports.
 
 Network permissions name one host, for example
 `network:https:api.example.org`. Wildcards, schemes other than HTTPS and paths
-are rejected. Only the listed hosts can be reached.
+are rejected. Only the listed hosts can be reached. Download redirects are
+checked hop by hop, so a GitHub release asset needs permissions for
+`github.com` and its asset host (for example
+`release-assets.githubusercontent.com`).
+
+`hydra.platform` is `win32`, `darwin` or `linux`; `hydra.arch` is the Node
+architecture such as `x64` or `arm64`.
 
 ## Signing and trust
 

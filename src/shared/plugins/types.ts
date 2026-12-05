@@ -298,6 +298,8 @@ export interface PluginProviderJobManifest {
   executablePath?: string | null;
   installFolder?: string | null;
   installedSizeInBytes?: number | null;
+  /** Provider version installed by this job, for update checks. */
+  version?: string | null;
 }
 
 /** Real byte progress reported by a provider job. */

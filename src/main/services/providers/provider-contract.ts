@@ -312,6 +312,11 @@ export const mergeProviderGame = (
               : existing.itchUpdateAvailable,
         }
       : {}),
+    ...(incoming.shop !== "itch"
+      ? {
+          providerUpdateAvailable: incoming.updateAvailable === true,
+        }
+      : {}),
   };
 };
 
@@ -351,6 +356,9 @@ export const createProviderLibraryGame = (
     : {}),
   ...(incoming.shop === "itch"
     ? { itchUpdateAvailable: incoming.updateAvailable === true }
+    : {}),
+  ...(incoming.shop !== "itch"
+    ? { providerUpdateAvailable: incoming.updateAvailable === true }
     : {}),
 });
 

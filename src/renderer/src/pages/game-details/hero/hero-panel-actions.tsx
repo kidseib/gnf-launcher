@@ -411,6 +411,38 @@ export function HeroPanelActions() {
     }
   };
 
+  const updateFromProvider = async () => {
+    if (!game || !providerInstallTarget) return;
+    if (!providerInstallTarget.jobs.includes("update")) return;
+
+    setIsProviderInstalling(true);
+    try {
+      const result = await window.electron.runPluginProviderAction(
+        providerInstallTarget.pluginId,
+        providerInstallTarget.providerId,
+        "update",
+        game.objectId
+      );
+      if (result.kind === "installed") {
+        updateGame();
+        updateLibrary();
+        showSuccessToast(t("provider_update_complete"));
+      } else if (result.kind === "failed" || result.kind === "message") {
+        showErrorToast(result.message);
+      }
+    } catch (error) {
+      showErrorToast(
+        isProviderDisabled(error)
+          ? PROVIDER_DISABLED_MESSAGE
+          : error instanceof Error
+            ? error.message
+            : t("provider_install_failed")
+      );
+    } finally {
+      setIsProviderInstalling(false);
+    }
+  };
+
   const openGame = async () => {
     if (!game) return;
 
@@ -809,6 +841,26 @@ export function HeroPanelActions() {
             {t("epic_play_without_update")}
           </Button>
         </>
+      );
+    }
+
+    if (
+      game?.shop === "custom" &&
+      game.providerUpdateAvailable &&
+      providerInstallTarget?.jobs.includes("update")
+    ) {
+      return (
+        <Button
+          onClick={() => void updateFromProvider()}
+          theme="outline"
+          disabled={deleting || isGameDownloading || isProviderInstalling}
+          className="hero-panel-actions__action"
+        >
+          <DownloadIcon />
+          {isProviderInstalling
+            ? t("installing", { ns: "downloads" })
+            : t("update")}
+        </Button>
       );
     }
 

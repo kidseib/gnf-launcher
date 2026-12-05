@@ -288,6 +288,7 @@
     "install": "Install",
     "provider_install_choose_destination": "Choose where to install this game",
     "provider_install_complete": "Installation finished",
+    "provider_update_complete": "Update finished",
     "provider_install_failed": "The provider could not install this game",
     "resume": "Resume",
     "pause": "Pause",

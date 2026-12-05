@@ -2,6 +2,7 @@ import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 
 import { gamesSublevel, levelKeys } from "@main/level";
 import { BRAND } from "@main/branding";
@@ -80,12 +81,18 @@ import {
   ProviderJobService,
   type ProviderJobServiceOptions,
 } from "./provider-jobs.js";
-import { providerJobFolderName } from "../../../shared/plugins/provider-jobs.js";
+import {
+  isSafeManifestPath,
+  providerJobFolderName,
+} from "../../../shared/plugins/provider-jobs.js";
 
 const MAX_ARCHIVE_FILES = 2_000;
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
 const MAX_HTTP_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_HTTP_REQUEST_BYTES = 1024 * 1024;
+const MAX_PROVIDER_DOWNLOAD_BYTES = 4 * 1024 * 1024 * 1024;
+const PROVIDER_DOWNLOAD_PROGRESS_MS = 500;
+const PROVIDER_DOWNLOAD_STATUS_MS = 1_000;
 const MAX_STORAGE_VALUE_BYTES = 64 * 1024;
 const CREDENTIAL_KEY_PATTERN = /^[A-Za-z0-9._:-]{1,120}$/;
 const PLUGIN_SETTINGS_STORAGE_KEY = "plugin-settings";
@@ -1614,10 +1621,12 @@ export class PluginService {
     if (jobAction) {
       const destination =
         options.destination ??
-        path.join(
-          SystemPath.getPath("downloads"),
-          providerJobFolderName(game.title)
-        );
+        (jobAction === "update" && game.installFolderPath
+          ? game.installFolderPath
+          : path.join(
+              SystemPath.getPath("downloads"),
+              providerJobFolderName(game.title)
+            ));
       job = await this.providerJobs.create({
         pluginId,
         providerId,
@@ -1748,6 +1757,10 @@ export class PluginService {
       if (result.manifest.installedSizeInBytes !== null) {
         next.installedSizeInBytes = result.manifest.installedSizeInBytes;
       }
+      next.providerUpdateAvailable = false;
+      if (result.manifest.version !== undefined) {
+        next.providerVersion = result.manifest.version;
+      }
       await gamesSublevel.put(
         levelKeys.game(provider.shop, game.objectId),
         next
@@ -1816,6 +1829,8 @@ export class PluginService {
         delete next.installedSizeInBytes;
         delete next.itchCaveId;
         delete next.itchUpdateAvailable;
+        delete next.providerUpdateAvailable;
+        delete next.providerVersion;
         await gamesSublevel.put(
           levelKeys.game(provider.shop, game.objectId),
           next
@@ -2148,6 +2163,10 @@ export class PluginService {
           error: job.error,
         };
       }
+      case "provider.job.download":
+        return this.downloadForProvider(manifest, rawParams, signal);
+      case "provider.job.extract":
+        return this.extractForProvider(manifest, rawParams, signal);
       case "provider.progress": {
         if (manifest.sdkVersion < 3)
           throw new Error("plugin/capability-not-allowed");
@@ -2315,6 +2334,303 @@ export class PluginService {
       default:
         throw new Error("plugin/capability-not-allowed");
     }
+  }
+
+  private providerJobPath(job: PluginProviderJob, raw: unknown) {
+    if (typeof raw !== "string" || !isSafeManifestPath(raw)) {
+      throw new Error("plugin/provider-job-invalid:path");
+    }
+    const resolved = path.resolve(job.destination, raw);
+    if (
+      resolved !== path.normalize(job.destination) &&
+      !isPathInside(resolved, job.destination)
+    ) {
+      throw new Error("plugin/provider-job-path-outside-destination");
+    }
+    return resolved;
+  }
+
+  private assertNetworkPermission(manifest: PluginManifest, url: URL) {
+    if (
+      !this.hasPermission(
+        manifest,
+        `network:https:${url.hostname}` as PluginPermission
+      )
+    ) {
+      throw new Error("plugin/network-permission-denied");
+    }
+  }
+
+  private async providerJobForPlugin(
+    manifest: PluginManifest,
+    rawJobId: unknown,
+    actions: readonly PluginProviderJobAction[]
+  ) {
+    if (manifest.sdkVersion < 3) {
+      throw new Error("plugin/capability-not-allowed");
+    }
+    if (typeof rawJobId !== "string") {
+      throw new Error("plugin/provider-job-not-found");
+    }
+    const job = await this.providerJobs.get(rawJobId);
+    if (
+      !job ||
+      job.pluginId !== manifest.id ||
+      !actions.includes(job.action) ||
+      job.status !== "running"
+    ) {
+      throw new Error("plugin/provider-job-not-running");
+    }
+    return job;
+  }
+
+  /**
+   * Downloads one provider-declared asset into its own job destination. The
+   * host owns the transfer so plugins never receive a filesystem handle, and
+   * every redirect hop is checked against the plugin's network allowlist.
+   */
+  private async downloadForProvider(
+    manifest: PluginManifest,
+    rawParams: unknown,
+    signal: AbortSignal
+  ) {
+    const params = (rawParams ?? {}) as {
+      jobId?: unknown;
+      url?: unknown;
+      path?: unknown;
+      sha256?: unknown;
+      sizeBytes?: unknown;
+    };
+    const job = await this.providerJobForPlugin(manifest, params.jobId, [
+      "install",
+      "update",
+    ]);
+    const destination = this.providerJobPath(job, params.path);
+    if (
+      params.sha256 !== undefined &&
+      (typeof params.sha256 !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(params.sha256))
+    ) {
+      throw new Error("plugin/provider-job-invalid:sha256");
+    }
+    if (
+      params.sizeBytes !== undefined &&
+      (typeof params.sizeBytes !== "number" ||
+        !Number.isSafeInteger(params.sizeBytes) ||
+        params.sizeBytes < 0 ||
+        params.sizeBytes > MAX_PROVIDER_DOWNLOAD_BYTES)
+    ) {
+      throw new Error("plugin/provider-job-invalid:size");
+    }
+
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    const combinedSignal = AbortSignal.any([controller.signal, signal]);
+    const expectedSize =
+      typeof params.sizeBytes === "number" ? params.sizeBytes : null;
+
+    try {
+      let current = isSafeHttpUrl(params.url);
+      let response: Response | null = null;
+      for (let redirects = 0; redirects <= 5; redirects += 1) {
+        this.assertNetworkPermission(manifest, current);
+        response = await fetch(current, {
+          redirect: "manual",
+          headers: {
+            accept: "application/octet-stream",
+            "user-agent": "GNF-Launcher",
+          },
+          signal: combinedSignal,
+        });
+        if (
+          response.status === 301 ||
+          response.status === 302 ||
+          response.status === 303 ||
+          response.status === 307 ||
+          response.status === 308
+        ) {
+          const location = response.headers.get("location");
+          if (!location) throw new Error("plugin/provider-download-redirect");
+          current = isSafeHttpUrl(new URL(location, current).toString());
+          continue;
+        }
+        break;
+      }
+      if (!response) throw new Error("plugin/provider-download-failed");
+      if (!response.ok || !response.body) {
+        throw new Error(`plugin/provider-download-http-${response.status}`);
+      }
+
+      const contentLength = Number(response.headers.get("content-length"));
+      const totalBytes =
+        expectedSize ??
+        (Number.isFinite(contentLength) && contentLength >= 0
+          ? contentLength
+          : null);
+      if (totalBytes !== null && totalBytes > MAX_PROVIDER_DOWNLOAD_BYTES) {
+        throw new Error("plugin/provider-download-too-large");
+      }
+
+      await fsp.mkdir(path.dirname(destination), { recursive: true });
+      const partial = `${destination}.part-${randomUUID()}`;
+      const handle = await fsp.open(partial, "w");
+      const hash = createHash("sha256");
+      const offset = job.processedBytes;
+      let processed = 0;
+      let lastProgress = 0;
+      let lastStatus = Date.now();
+      try {
+        const reader = response.body.getReader();
+        while (true) {
+          combinedSignal.throwIfAborted();
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          processed += chunk.value.byteLength;
+          if (processed > MAX_PROVIDER_DOWNLOAD_BYTES) {
+            throw new Error("plugin/provider-download-too-large");
+          }
+          hash.update(chunk.value);
+          await handle.write(chunk.value);
+
+          const now = Date.now();
+          if (now - lastProgress >= PROVIDER_DOWNLOAD_PROGRESS_MS) {
+            lastProgress = now;
+            await this.providerJobs.reportProgress(job.id, {
+              phase: "downloading",
+              processedBytes: offset + processed,
+              totalBytes: totalBytes === null ? null : offset + totalBytes,
+            });
+          }
+          if (now - lastStatus >= PROVIDER_DOWNLOAD_STATUS_MS) {
+            lastStatus = now;
+            const currentJob = await this.providerJobs.get(job.id);
+            if (
+              !currentJob ||
+              currentJob.status === "cancelling" ||
+              currentJob.status === "cancelled" ||
+              currentJob.status === "interrupted"
+            ) {
+              throw new Error("plugin/provider-job-cancelled");
+            }
+          }
+        }
+      } finally {
+        await handle.close().catch(() => {});
+      }
+
+      const digest = hash.digest("hex");
+      if (
+        typeof params.sha256 === "string" &&
+        digest !== params.sha256.toLowerCase()
+      ) {
+        await fsp.rm(partial, { force: true });
+        throw new Error("plugin/provider-download-checksum");
+      }
+      if (expectedSize !== null && processed !== expectedSize) {
+        await fsp.rm(partial, { force: true });
+        throw new Error("plugin/provider-download-size");
+      }
+
+      await fsp.rename(partial, destination);
+      await this.providerJobs.reportProgress(job.id, {
+        phase: "downloaded",
+        processedBytes: offset + processed,
+        totalBytes: totalBytes === null ? null : offset + totalBytes,
+      });
+      return {
+        path: String(params.path),
+        bytes: processed,
+        sha256: digest,
+      };
+    } finally {
+      signal.removeEventListener("abort", abort);
+    }
+  }
+
+  /**
+   * Extracts an archive that the same job downloaded. Output is confined to the
+   * job destination, symlinks are never reported, and the plugin only receives
+   * a relative file list it can turn into an install manifest.
+   */
+  private async extractForProvider(
+    manifest: PluginManifest,
+    rawParams: unknown,
+    signal: AbortSignal
+  ) {
+    const params = (rawParams ?? {}) as {
+      jobId?: unknown;
+      archivePath?: unknown;
+      outputPath?: unknown;
+    };
+    const job = await this.providerJobForPlugin(manifest, params.jobId, [
+      "install",
+      "update",
+    ]);
+    signal.throwIfAborted();
+    const archivePath = this.providerJobPath(job, params.archivePath);
+    const outputPath =
+      params.outputPath === undefined
+        ? job.destination
+        : this.providerJobPath(job, params.outputPath);
+
+    const stats = await fsp.stat(archivePath).catch(() => null);
+    if (!stats?.isFile())
+      throw new Error("plugin/provider-job-archive-missing");
+    await this.providerJobs.reportProgress(job.id, {
+      phase: "extracting",
+      processedBytes: job.processedBytes,
+      totalBytes: job.totalBytes,
+    });
+    await SevenZip.extractFile({ filePath: archivePath, outputPath });
+
+    const files: Array<{
+      path: string;
+      sizeBytes: number;
+      executable: boolean;
+    }> = [];
+    let totalBytes = 0;
+    const pending = [outputPath];
+    while (pending.length > 0) {
+      const directory = pending.pop()!;
+      const entries = await fsp.readdir(directory, { withFileTypes: true });
+      for (const entry of entries) {
+        const absolute = path.join(directory, entry.name);
+        if (entry.isSymbolicLink()) continue;
+        if (entry.isDirectory()) {
+          pending.push(absolute);
+          continue;
+        }
+        if (!entry.isFile()) continue;
+        const stat = await fsp.lstat(absolute);
+        const relative = path
+          .relative(job.destination, absolute)
+          .split(path.sep)
+          .join("/");
+        if (!relative || relative.startsWith("../")) continue;
+        totalBytes += stat.size;
+        files.push({
+          path: relative,
+          sizeBytes: stat.size,
+          executable:
+            (stat.mode & 0o111) !== 0 ||
+            /(^|\/)Contents\/MacOS\//.test(relative) ||
+            /\.exe$/i.test(relative) ||
+            (process.platform !== "win32" && path.extname(relative) === ""),
+        });
+        if (files.length > 20_000) {
+          throw new Error("plugin/provider-job-too-many-files");
+        }
+      }
+    }
+    files.sort((left, right) => left.path.localeCompare(right.path));
+    return {
+      files,
+      executableCandidates: files
+        .filter((file) => file.executable)
+        .map((file) => file.path),
+      totalBytes,
+    };
   }
 
   private async fetchForPlugin(

@@ -23,9 +23,9 @@ const createContext = () => {
     },
     { codeGeneration: { strings: false, wasm: false } }
   );
-  new vm.Script(createPluginBootstrap("org.hydra.test", "1.2.3")).runInContext(
-    context
-  );
+  new vm.Script(
+    createPluginBootstrap("org.hydra.test", "1.2.3", "linux", "x64")
+  ).runInContext(context);
   return {
     context,
     calls,
@@ -37,6 +37,8 @@ test("publishes the plugin identity and bridge without host globals", () => {
   const { context } = createContext();
   assert.equal(vm.runInContext("hydra.id", context), "org.hydra.test");
   assert.equal(vm.runInContext("hydra.version", context), "1.2.3");
+  assert.equal(vm.runInContext("hydra.platform", context), "linux");
+  assert.equal(vm.runInContext("hydra.arch", context), "x64");
   assert.equal(vm.runInContext("typeof __hydraInvoke", context), "undefined");
   assert.equal(vm.runInContext("typeof __hydraRegister", context), "undefined");
   assert.equal(
@@ -68,6 +70,25 @@ test("reads schema settings through the capability bridge", async () => {
   const result = await vm.runInContext("hydra.settings.get()", context);
   assert.deepEqual(calls, [{ method: "settings.get", params: {} }]);
   assert.equal(JSON.stringify(result), JSON.stringify({ region: "eu" }));
+});
+
+test("exposes job download and extraction through the capability bridge", async () => {
+  const { context, calls, setResult } = createContext();
+  setResult({ bytes: 12 });
+  await vm.runInContext(
+    "hydra.provider.jobs.download('job-1', { url: 'https://example.com/a.zip', path: 'a.zip' })",
+    context
+  );
+  assert.deepEqual(calls, [
+    {
+      method: "provider.job.download",
+      params: {
+        jobId: "job-1",
+        url: "https://example.com/a.zip",
+        path: "a.zip",
+      },
+    },
+  ]);
 });
 
 test("serializes capability calls as JSON primitives", async () => {

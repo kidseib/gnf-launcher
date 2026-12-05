@@ -190,6 +190,14 @@ test("validates the installed manifest and keeps plugin ownership", async () => 
     2
   );
   assert.equal(completed.manifest?.files[0]?.path, "game/setup.exe");
+
+  const versioned = await createJob(service);
+  await service.start(versioned.id);
+  const withVersion = await service.complete(versioned.id, {
+    files: [{ path: "game/game.exe", sizeBytes: 10 }],
+    version: "1.2.3",
+  });
+  assert.equal(withVersion.manifest?.version, "1.2.3");
 });
 
 test("marks active jobs interrupted when their plugin is disabled", async () => {

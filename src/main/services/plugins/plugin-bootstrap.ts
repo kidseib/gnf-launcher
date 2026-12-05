@@ -39,6 +39,8 @@ const BOOTSTRAP = String.raw`
   const hydra = Object.freeze({
     id: __HYDRA_ID__,
     version: __HYDRA_VERSION__,
+    platform: __HYDRA_PLATFORM__,
+    arch: __HYDRA_ARCH__,
     registerProvider: (definition) => {
       if (!definition || typeof definition.id !== "string" ||
           typeof definition.enumerate !== "function") {
@@ -86,6 +88,10 @@ const BOOTSTRAP = String.raw`
         progress: (jobId, progress) =>
           call("provider.job.progress", { jobId, progress }),
         status: (jobId) => call("provider.job.status", { jobId }),
+        download: (jobId, request) =>
+          call("provider.job.download", { ...(request || {}), jobId }),
+        extract: (jobId, request) =>
+          call("provider.job.extract", { ...(request || {}), jobId }),
       }),
     }),
     library: Object.freeze({
@@ -147,8 +153,13 @@ const BOOTSTRAP = String.raw`
 })(__hydraInvoke, __hydraRegister, __hydraRegisterSave, __hydraLog);
 `;
 
-export const createPluginBootstrap = (id: string, version: string) =>
-  BOOTSTRAP.replace("__HYDRA_ID__", JSON.stringify(id)).replace(
-    "__HYDRA_VERSION__",
-    JSON.stringify(version)
-  );
+export const createPluginBootstrap = (
+  id: string,
+  version: string,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+) =>
+  BOOTSTRAP.replace("__HYDRA_ID__", JSON.stringify(id))
+    .replace("__HYDRA_VERSION__", JSON.stringify(version))
+    .replace("__HYDRA_PLATFORM__", JSON.stringify(platform))
+    .replace("__HYDRA_ARCH__", JSON.stringify(arch));

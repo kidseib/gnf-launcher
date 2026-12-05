@@ -119,6 +119,10 @@ export interface Game extends LibraryCatalogueMetadata {
   itchCaveId?: string | null;
   /** True when butler reports a newer upload for this cave. */
   itchUpdateAvailable?: boolean;
+  /** True when an independent provider reports a newer version. */
+  providerUpdateAvailable?: boolean;
+  /** Version reported by the provider that installed this copy. */
+  providerVersion?: string | null;
   steamShortcutAppId?: number;
   platform?: string | null;
   discs?: ClassicsDisc[];
