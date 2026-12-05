@@ -333,7 +333,7 @@ const restoreBackup = async (
     objectId
   );
   const engine = createEngine(selectedFolder);
-  return engine.restoreSnapshot({
+  const backup = await engine.restoreSnapshot({
     shop,
     objectId,
     target,
@@ -341,6 +341,12 @@ const restoreBackup = async (
     backupId,
     isRunning: false,
   });
+  if (game) {
+    await updateGameRecord(levelKeys.game(shop, objectId), {
+      freeSaveSyncLastAt: new Date(),
+    });
+  }
+  return backup;
 };
 
 const deleteBackup = async (
@@ -690,6 +696,9 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
       winePrefix,
       backupId: overview.newerBackup.id,
       isRunning: false,
+    });
+    await updateGameRecord(levelKeys.game(game.shop, game.objectId), {
+      freeSaveSyncLastAt: new Date(),
     });
     logger.info("GNF Sync pulled a newer snapshot before launch", {
       shop: game.shop,
