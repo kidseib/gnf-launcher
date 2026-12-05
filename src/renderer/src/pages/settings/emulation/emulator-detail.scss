@@ -30,10 +30,10 @@
     padding: 32px;
     background: linear-gradient(
       to right,
-      rgba(250, 250, 250, 0.08),
-      rgba(250, 250, 250, 0.04)
+      color-mix(in srgb, var(--gnf-text-bright) 8%, transparent),
+      color-mix(in srgb, var(--gnf-text-bright) 4%, transparent)
     );
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
     border-radius: 8px;
   }
 
@@ -219,7 +219,7 @@
     gap: 4px;
     font-size: globals.$small-font-size;
     color: globals.$body-color;
-    background: rgba(192, 193, 199, 0.12);
+    background: color-mix(in srgb, var(--gnf-border-neutral) 12%, transparent);
     padding: calc(globals.$spacing-unit / 2) calc(globals.$spacing-unit * 1.5)
       calc(globals.$spacing-unit / 2) globals.$spacing-unit;
     border-radius: 8px;
@@ -231,7 +231,7 @@
     gap: 4px;
     font-size: globals.$small-font-size;
     color: globals.$body-color;
-    background: rgba(192, 193, 199, 0.12);
+    background: color-mix(in srgb, var(--gnf-border-neutral) 12%, transparent);
     padding: calc(globals.$spacing-unit / 2) calc(globals.$spacing-unit * 1.5)
       calc(globals.$spacing-unit / 2) globals.$spacing-unit;
     border-radius: 8px;
@@ -255,7 +255,7 @@
     font-size: globals.$small-font-size;
     font-weight: 400;
     color: globals.$body-color;
-    background: rgba(192, 193, 199, 0.12);
+    background: color-mix(in srgb, var(--gnf-border-neutral) 12%, transparent);
 
     &--found {
       color: globals.$body-color;
@@ -319,7 +319,11 @@
 
       .emulator-detail__exec-path-text {
         text-decoration: underline;
-        text-decoration-color: rgba(250, 250, 250, 0.4);
+        text-decoration-color: color-mix(
+          in srgb,
+          var(--gnf-text-bright) 4%,
+          transparent
+        );
         text-underline-offset: 3px;
       }
 
@@ -441,7 +445,7 @@
 
   &__stat {
     background: globals.$dark-background-color;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
     border-radius: 8px;
     padding: calc(globals.$spacing-unit * 2);
     display: flex;
@@ -582,7 +586,7 @@
     height: 4px;
     width: 100%;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--gnf-text-bright) 8%, transparent);
     overflow: hidden;
   }
 
@@ -615,7 +619,7 @@
     flex-shrink: 0;
     border-radius: 6px;
     overflow: hidden;
-    background: #050505;
+    background: var(--gnf-black);
 
     img {
       width: 100%;
@@ -718,7 +722,7 @@
 
     &:hover:not(:disabled) {
       color: globals.$muted-color;
-      border-color: rgba(255, 255, 255, 0.2);
+      border-color: color-mix(in srgb, var(--gnf-text-bright) 2%, transparent);
     }
 
     &:disabled {
@@ -766,7 +770,7 @@
     height: 100%;
     pointer-events: none;
     overflow: visible;
-    color: #3a3a3c;
+    color: var(--gnf-ink-muted);
   }
 
   &__cloud-grid {
@@ -815,7 +819,9 @@
     height: 71px;
     object-fit: contain;
     flex-shrink: 0;
-    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+    filter: drop-shadow(
+      0 4px 8px color-mix(in srgb, var(--gnf-shadow-base) 25%, transparent)
+    );
   }
 
   &__cloud-menu {
@@ -967,7 +973,7 @@
     cursor: pointer;
 
     &--selected {
-      border-color: #f6746b;
+      border-color: var(--gnf-danger-strong);
     }
   }
 
@@ -1074,7 +1080,7 @@
 
     &:hover:not(:disabled),
     &:focus-visible {
-      border-color: rgba(255, 255, 255, 0.2);
+      border-color: color-mix(in srgb, var(--gnf-text-bright) 2%, transparent);
     }
 
     &:focus-visible {
@@ -1190,7 +1196,8 @@
     flex: 1;
     min-width: 24px;
     height: 0;
-    border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+    border-bottom: 1px dashed
+      color-mix(in srgb, var(--gnf-text-bright) 12%, transparent);
   }
 
   &__rom-size {

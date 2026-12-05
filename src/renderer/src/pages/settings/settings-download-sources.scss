@@ -21,7 +21,7 @@
   &__item {
     display: flex;
     flex-direction: column;
-    background: rgba(9, 10, 28, 0.36);
+    background: color-mix(in srgb, var(--gnf-scrim-base) 36%, transparent);
     border-radius: 12px;
     padding: 18px 20px;
     gap: 9px;
@@ -78,10 +78,10 @@
     background:
       radial-gradient(
         circle at 50% 0%,
-        rgba(123, 44, 255, 0.09),
+        color-mix(in srgb, var(--gnf-purple) 9%, transparent),
         transparent 62%
       ),
-      rgba(9, 10, 28, 0.24);
+      color-mix(in srgb, var(--gnf-scrim-base) 24%, transparent);
 
     h3 {
       margin: 0;
@@ -112,8 +112,8 @@
     margin-bottom: 2px;
     border: 1px solid var(--gnf-line);
     border-radius: 12px;
-    background: rgba(123, 44, 255, 0.13);
-    color: #c2a8ff;
+    background: color-mix(in srgb, var(--gnf-purple) 13%, transparent);
+    color: var(--gnf-focus);
   }
 
   &__navigate-button {

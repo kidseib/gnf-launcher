@@ -13,7 +13,7 @@
   transition: border-color 0.15s ease;
 
   &:hover {
-    border-color: rgba(255, 255, 255, 0.2);
+    border-color: color-mix(in srgb, var(--gnf-text-bright) 2%, transparent);
   }
 
   &--unconfigured {
@@ -139,7 +139,7 @@
   }
 
   &__hint-box {
-    background: #151515;
+    background: var(--gnf-surface-solid);
     border: 1px solid globals.$border-color;
     border-radius: 8px;
     padding: 12px;
@@ -166,7 +166,7 @@
 
   &__divider {
     height: 1px;
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
   }
 
   &__footer {
@@ -195,7 +195,11 @@
 
     &--ready {
       color: globals.$body-color;
-      background: rgba(192, 193, 199, 0.12);
+      background: color-mix(
+        in srgb,
+        var(--gnf-border-neutral) 12%,
+        transparent
+      );
 
       .console-card__chip-dot {
         background: globals.$body-color;
@@ -204,7 +208,11 @@
 
     &--warn {
       color: globals.$body-color;
-      background: rgba(192, 193, 199, 0.12);
+      background: color-mix(
+        in srgb,
+        var(--gnf-border-neutral) 12%,
+        transparent
+      );
 
       .console-card__chip-dot {
         background: globals.$body-color;

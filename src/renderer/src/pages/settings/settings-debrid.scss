@@ -37,7 +37,7 @@
   &__collapse-button {
     background: none;
     border: none;
-    color: rgba(255, 255, 255, 0.7);
+    color: color-mix(in srgb, var(--gnf-text-bright) 7%, transparent);
     cursor: pointer;
     padding: 4px;
     border-radius: 4px;
@@ -47,8 +47,12 @@
     flex-shrink: 0;
 
     &:hover {
-      color: rgba(255, 255, 255, 0.9);
-      background-color: rgba(255, 255, 255, 0.1);
+      color: color-mix(in srgb, var(--gnf-text-bright) 9%, transparent);
+      background-color: color-mix(
+        in srgb,
+        var(--gnf-text-bright) 1%,
+        transparent
+      );
     }
   }
 
@@ -68,8 +72,8 @@
   }
 
   &__beta-badge {
-    background: linear-gradient(135deg, #c9aa71, #d4af37);
-    color: #1a1a1a;
+    background: linear-gradient(135deg, var(--gnf-gold-soft), var(--gnf-gold));
+    color: var(--gnf-ink);
     font-size: globals.$tiny-font-size;
     font-weight: 700;
     padding: 2px calc(globals.$spacing-unit / 2);

@@ -10,6 +10,39 @@
     --gnf-focus: #bca6ff;
     --gnf-success: #8be6c3;
 
+    // Semantic tones used by GNF surfaces. Defaults preserve the shipped look,
+    // and every one of them can be replaced by a user theme so no GNF surface
+    // is left on a literal colour.
+    --gnf-text-body: #dadbe1;
+    --gnf-text-subtle: #a0a0a0;
+    --gnf-text-dim: #cfcfcf;
+    --gnf-text-faint: #888888;
+    --gnf-text-bright: #ffffff;
+    --gnf-danger: #ff9a9a;
+    --gnf-danger-soft: #ffb4b4;
+    --gnf-danger-strong: #f6746b;
+    --gnf-danger-tint: #ffb0c5;
+    --gnf-warning: #e9c463;
+    --gnf-gold: #d4af37;
+    --gnf-gold-soft: #c9aa71;
+    --gnf-success-soft: #79d9ac;
+    --gnf-teal: #9fe8e5;
+    --gnf-surface-solid: #151515;
+    --gnf-surface-deep: #111b43;
+    --gnf-black: #050505;
+    --gnf-ink: #1a1a1a;
+    --gnf-ink-soft: #323237;
+    --gnf-ink-muted: #3a3a3c;
+    --gnf-scrim-base: #090a1c;
+    --gnf-shadow-base: #000000;
+    --gnf-border-neutral: #c0c1c7;
+    --gnf-purple-deep: #431ca8;
+    --gnf-pink-soft: #ff98cf;
+    --gnf-danger-solid: #ff5c5c;
+    --gnf-success-solid: #4cc38a;
+    --gnf-warning-solid: #ffc400;
+    --gnf-sapphire-soft: #6ea8fe;
+
     --gnf-text: #e9f2ff;
     --gnf-text-secondary: #b9b8d6;
     --gnf-text-muted: #8b8aa9;

@@ -91,13 +91,15 @@
       background: globals.$muted-color;
       cursor: pointer;
       border: 2px solid globals.$background-color;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 2px 4px
+        color-mix(in srgb, var(--gnf-shadow-base) 3%, transparent);
       transition: all 0.2s;
       margin-top: -6px;
 
       &:hover {
         transform: scale(1.1);
-        box-shadow: 0 2px 6px rgba(255, 255, 255, 0.4);
+        box-shadow: 0 2px 6px
+          color-mix(in srgb, var(--gnf-text-bright) 4%, transparent);
       }
 
       &:active {
@@ -112,13 +114,15 @@
       background: globals.$muted-color;
       cursor: pointer;
       border: 2px solid globals.$background-color;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 2px 4px
+        color-mix(in srgb, var(--gnf-shadow-base) 3%, transparent);
       transition: all 0.2s;
       margin-top: -6px;
 
       &:hover {
         transform: scale(1.1);
-        box-shadow: 0 2px 6px rgba(255, 255, 255, 0.4);
+        box-shadow: 0 2px 6px
+          color-mix(in srgb, var(--gnf-text-bright) 4%, transparent);
       }
 
       &:active {
@@ -156,11 +160,13 @@
       outline: none;
 
       &::-webkit-slider-thumb {
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+        box-shadow: 0 0 0 3px
+          color-mix(in srgb, var(--gnf-text-bright) 2%, transparent);
       }
 
       &::-moz-range-thumb {
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+        box-shadow: 0 0 0 3px
+          color-mix(in srgb, var(--gnf-text-bright) 2%, transparent);
       }
     }
 

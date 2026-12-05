@@ -40,7 +40,7 @@
     margin-left: 8px;
     padding: 2px 8px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--gnf-text-bright) 1%, transparent);
     color: globals.$body-color;
     font-size: globals.$tiny-font-size;
     font-weight: 600;
@@ -60,7 +60,7 @@
     height: 1px;
     border: 0;
     margin: 4px 0;
-    background: rgba(255, 255, 255, 0.08);
+    background: color-mix(in srgb, var(--gnf-text-bright) 8%, transparent);
   }
 
   &__download-card--guide {
@@ -102,7 +102,7 @@
 
   &__numbered-list {
     background: globals.$background-color;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
     border-radius: 8px;
     padding: calc(globals.$spacing-unit * 2);
     display: flex;
@@ -121,7 +121,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: #323237;
+    background: var(--gnf-ink-soft);
     color: globals.$subtle-color;
     font-size: globals.$tiny-font-size;
     font-weight: 600;
@@ -139,7 +139,7 @@
 
   &__numbered-divider {
     height: 1px;
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
   }
 
   &__bios-picker {
@@ -188,8 +188,9 @@
     }
 
     &--neutral {
-      background: #151515;
-      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: var(--gnf-surface-solid);
+      border: 1px solid
+        color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
     }
   }
 
@@ -275,7 +276,7 @@
 
   &__stat {
     background: globals.$dark-background-color;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
     border-radius: 8px;
     padding: 16px;
     display: flex;
@@ -315,7 +316,7 @@
 
   &__rom-card {
     background: globals.$background-color;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
     border-radius: 8px;
     padding: calc(globals.$spacing-unit * 2);
     display: flex;
@@ -396,7 +397,7 @@
 
   &__unmatched {
     background: globals.$background-color;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    border: 1px solid color-mix(in srgb, var(--gnf-text-bright) 6%, transparent);
     border-radius: 8px;
     overflow: hidden;
   }

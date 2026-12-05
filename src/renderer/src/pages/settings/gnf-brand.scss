@@ -16,14 +16,18 @@
     flex-shrink: 0;
     overflow: hidden;
     color: var(--gnf-ice);
-    border: 1px solid rgba(233, 242, 255, 0.2);
+    border: 1px solid color-mix(in srgb, var(--gnf-text) 2%, transparent);
     border-radius: 11px;
     background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.14), transparent 42%),
+      linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--gnf-text-bright) 14%, transparent),
+        transparent 42%
+      ),
       var(--gnf-gradient-primary);
     box-shadow:
-      inset 0 0 0 1px rgba(233, 242, 255, 0.06),
-      0 8px 20px rgba(67, 28, 168, 0.36);
+      inset 0 0 0 1px color-mix(in srgb, var(--gnf-text) 6%, transparent),
+      0 8px 20px color-mix(in srgb, var(--gnf-purple-deep) 36%, transparent);
   }
 
   &__mark-frame::after {
@@ -34,7 +38,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(233, 242, 255, 0.65),
+      color-mix(in srgb, var(--gnf-text) 65%, transparent),
       transparent
     );
   }
@@ -42,7 +46,9 @@
   &__mark {
     width: 23px;
     height: 23px;
-    filter: drop-shadow(0 1px 4px rgba(5, 3, 24, 0.5));
+    filter: drop-shadow(
+      0 1px 4px color-mix(in srgb, var(--gnf-shadow-base) 5%, transparent)
+    );
   }
 
   &__copy {
@@ -69,7 +75,7 @@
 
   &__edition {
     overflow: hidden;
-    color: #b9a6ff;
+    color: var(--gnf-focus);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.16em;
@@ -91,9 +97,9 @@
   &__flag {
     margin-left: auto;
     padding: 2px 5px;
-    border: 1px solid rgba(255, 45, 155, 0.28);
+    border: 1px solid color-mix(in srgb, var(--gnf-pink) 28%, transparent);
     border-radius: 4px;
-    color: rgba(255, 152, 207, 0.78);
+    color: color-mix(in srgb, var(--gnf-pink-soft) 78%, transparent);
     font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
     font-size: 9px;
     font-weight: 700;
