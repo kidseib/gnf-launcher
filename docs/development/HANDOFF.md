@@ -73,7 +73,7 @@ Launcher work is on `gnf-sync-beta7` (`ff446180`): per-game opt-in is
 authoritative, migrated legacy toggles reach the provider, a disabled or removed
 provider keeps Hydra Cloud paused for games it owned, safety snapshots are never
 pruned, and the provider lifecycle is covered by a signed-package test. The
-full suite passes 3144/3166 with 22 skipped; extensions tests pass 21/21.
+full suite passes 3145/3167 with 22 skipped; extensions tests pass 21/21.
 Signing remains blocked on the official plugin key, and the private key is not
 present in this workspace.
 

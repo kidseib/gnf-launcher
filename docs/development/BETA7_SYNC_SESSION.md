@@ -123,6 +123,13 @@ sandbox deletion cannot lose unpublished work.
 - The `hydra.saves` bootstrap now wraps `overview`, `listBackups` and
   `gameSettings.get` as `{ game }`, matching the IPC handlers. Before this, the
   plugin's own core calls failed validation with `plugin/saves-invalid-game`.
+- The plugin bridge now forwards `createBackup(game, label, options)` and the
+  `allowWhileRunning` flag, so a post-exit snapshot still succeeds if the
+  running-state marker has not cleared yet.
+- Existing local saves with no snapshot timestamp count as a conflict. A pull
+  never overwrites unsnapshotted progress, even under the `pull` policy.
+- A successful restore (manual or pre-launch) resets `freeSaveSyncLastAt`, so
+  the freshly restored files are not reported as new local changes.
 - Provider hooks are only invoked for games whose effective launcher policy is
   enabled. A game still on Hydra Cloud is never handed to the plugin, and a
   plugin-disabled game cannot suppress Hydra's automatic path.
