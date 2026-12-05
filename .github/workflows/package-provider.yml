@@ -63,10 +63,11 @@ jobs:
         shell: bash
         env:
           GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
+          PUBLISHER_KEY_ID: ${{ inputs.publisher_key_id }}
         run: |
           set -euo pipefail
-          if [ ! -f "extensions/keys/${{ inputs.publisher_key_id }}.pem" ]; then
-            echo "::error::No registered public key at extensions/keys/${{ inputs.publisher_key_id }}.pem"
+          if [ ! -f "extensions/keys/$PUBLISHER_KEY_ID.pem" ]; then
+            echo "::error::No registered public key at extensions/keys/$PUBLISHER_KEY_ID.pem"
             exit 1
           fi
           if [ -z "${GNF_PLUGIN_PRIVATE_KEY:-}" ]; then
@@ -78,6 +79,8 @@ jobs:
         shell: bash
         env:
           GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
+          PROVIDER: ${{ inputs.provider }}
+          PUBLISHER_KEY_ID: ${{ inputs.publisher_key_id }}
         run: |
           set -euo pipefail
           umask 077
@@ -85,11 +88,11 @@ jobs:
           printf '%s\n' "$GNF_PLUGIN_PRIVATE_KEY" > "$key_file"
           trap 'rm -f "$key_file"' EXIT
           GNF_PLUGIN_PRIVATE_KEY="$key_file" ./extensions/scripts/package-provider.sh \
-            "${{ inputs.provider }}" \
+            "$PROVIDER" \
             "$GITHUB_WORKSPACE" \
             "$GITHUB_WORKSPACE/dist" \
-            "${{ inputs.publisher_key_id }}"
-          archive=$(find dist -maxdepth 1 -name 'gnf-${{ inputs.provider }}-*.gnfplugin' -print -quit)
+            "$PUBLISHER_KEY_ID"
+          archive=$(find dist -maxdepth 1 -name "gnf-$PROVIDER-*.gnfplugin" -print -quit)
           if [ -z "$archive" ]; then echo 'No signed archive was produced'; exit 1; fi
           sha256sum "$archive" | tee "$archive.sha256"
           unzip -p "$archive" signature.json
