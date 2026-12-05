@@ -129,6 +129,7 @@ interface CapabilityRequest {
   backupId?: unknown;
   label?: unknown;
   allowWhileRunning?: unknown;
+  safety?: unknown;
   enabled?: unknown;
   settings?: unknown;
   folderPath?: unknown;
@@ -2265,6 +2266,7 @@ export class PluginService {
         const label = typeof params.label === "string" ? params.label : null;
         return FreeSaveSync.createBackup(game.shop, game.objectId, label, {
           allowWhileRunning: params.allowWhileRunning === true,
+          safety: params.safety === true,
         });
       }
       case "saves.restore": {

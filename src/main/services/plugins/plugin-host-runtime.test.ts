@@ -406,7 +406,7 @@ test("forwards save bridge calls with host-compatible parameters", async () => {
       hydra.saves.createBackup(
         { shop: "steam", objectId: "7" },
         "After playing",
-        { allowWhileRunning: true }
+        { allowWhileRunning: true, safety: true }
       );`
     );
 
@@ -436,6 +436,7 @@ test("forwards save bridge calls with host-compatible parameters", async () => {
       game: { shop: "steam", objectId: "7" },
       label: "After playing",
       allowWhileRunning: true,
+      safety: true,
     });
   } finally {
     await fsp.rm(root, { recursive: true, force: true });

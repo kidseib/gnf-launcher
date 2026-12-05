@@ -106,6 +106,7 @@ const BOOTSTRAP = String.raw`
           game,
           label: label ?? null,
           allowWhileRunning: options?.allowWhileRunning === true,
+          safety: options?.safety === true,
         }),
       restoreBackup: (game, backupId) =>
         call("saves.restore", { game, backupId }),
