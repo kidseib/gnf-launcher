@@ -711,38 +711,46 @@ and GOG services).
 
 **Why.** Beta.7 looked like a game launcher only after you opened a page: Home
 said nothing about the profile, and the theme was flat. This pass makes Home the
-hub and gives the Midnight theme motion that any user theme recolours.
+operations surface and gives the Midnight theme motion that any user theme
+recolours.
 
 **Ambient backdrop.** `components/ambient-backdrop/` mounts once in the app
 shell inside `<article class="container">` (before the update header). Three
-colour fields drift on 44–68 s loops, a faint starfield twinkles and a slow
-sheen passes behind the content. Every colour is a `--gnf-*` token, so a custom
-theme recolours it without touching the component. The fields use gradient
-falloff instead of `filter: blur()`, so the animation stays on the compositor;
-the layer is `pointer-events: none`, `aria-hidden`, `contain: paint`, and the
-stylesheet's `prefers-reduced-motion: reduce` rule sets every animation to
-`none` (all motion lives in CSS; the component is markup only). To let the
-layer sit between the painted background and the scrolling content,
-`app.scss` moved `--gnf-content-bg` from `.container__content` to `.container`,
-gave the content `position: relative; z-index: 1`, and the update sub-header
+colour fields drift on 44–68 s loops, a wide aurora ribbon crosses the top, a
+faint starfield twinkles and a slow sheen passes behind the content. Every
+colour is a `--gnf-*` token, so a custom theme recolours it without touching the
+component. The fields use gradient falloff instead of `filter: blur()`, so the
+animation stays on the compositor; the layer is `pointer-events: none`,
+`aria-hidden`, `contain: paint`, and the stylesheet's
+`prefers-reduced-motion: reduce` rule sets every animation to `none` (all
+motion lives in CSS; the component is markup only). To let the layer sit between
+the painted background and the scrolling content, `app.scss` moved
+`--gnf-content-bg` from `.container__content` to `.container`, gave the
+content `position: relative; z-index: 1`, and the update sub-header
 `z-index: 2` so it stays above the layer.
 
 **Home hub strip.** `pages/home/home-hub.tsx` renders under the hero:
 
 - library and installed counts from `useLibrary()` / `isGameInstalled`;
 - GOG, itch.io and RecompLauncher chips, each status read started in its own
-  effect so RecompLauncher's GitHub release check (20 s timeout when offline)
-  cannot hold up the rest of the strip;
-- the live download queue: active/waiting count and average progress, or
-  "No downloads running";
+  `useAsyncState` effect. GOG/itch use their existing IPC; RecompLauncher now
+  calls the new local-only `getRecompLauncherInstalledStatus` (IPC → manager
+  reads the install record, no GitHub request), so Home can never sit on the
+  release check's 20 s timeout;
+- the live download queue through `summarizeDownloads`
+  (`src/shared/download-summary.ts`): active/waiting count and average 0–100
+  progress, or "No downloads running";
 - enabled/total plugins from `useInstalledPlugins()`;
-- provider chips, the ready pill and the plugin pill are buttons that deep-link
-  to `/settings?tab=integrations` or `/settings?tab=plugins` (the existing
-  `tab` handling in `settings.context.tsx`);
-- four actions: Library, Catalogue, Downloads and Settings.
+- save-sync ownership from `getUserPreferences().saveSyncFolderPath`
+  ("Sync folder set" / "Sync off" / "Sync unavailable");
+- provider chips, the ready pill, the plugin pill, the download pill and the
+  sync pill are buttons that deep-link to `/settings?tab=integrations`,
+  `/settings?tab=plugins`, `/downloads` (the existing `tab` handling in
+  `settings.context.tsx`). There is no duplicated Library/Catalogue/Settings
+  action row; the sidebar already owns navigation.
 
 Hub copy lives in the `home` namespace of `src/locales/en/translation.json`
-(`hub_*` keys) with i18next's English fallback; the 34 other locales show these
+(`hub_*` keys) with i18next's English fallback; the 35 other locales show these
 labels in English until they are translated. Wording and state logic are
 `src/shared/hub-summary.ts` (`summarizeHub`), pure and covered by
 `hub-summary.test.ts` (5 tests). Provider details are structured states
@@ -750,29 +758,31 @@ labels in English until they are translated. Wording and state logic are
 `not_supported`, `not_installed`, `version`), so the component localises them
 and a failed IPC read shows `Unavailable` rather than telling the user to sign
 in. A provider still loading says `Checking…` while the rest of the strip is
-usable.
+usable. `download-summary.test.ts` covers the filter, the average, clamping and
+unusable progress values (4 tests).
 
 **Verification.**
 
 - `typecheck` node+web exit 0; `electron-vite build` exit 0; repo-wide Prettier
   clean; `validate:config`, `check:custom-seams` (22 seams) and
   `check-release-channel` pass.
-- Offline: `hub-summary` 5/5, shared integrations 11/11, plugin service 16/16.
+- Offline: `hub-summary` 5/5, `download-summary` 4/4, shared integrations
+  11/11, plugin service 16/16, RecompLauncher app/library 14/14.
 - `tools/_gnf-hub-visual.mjs` (built app, disposable profile): **10/10** — layer
-  mounted behind content with three orbs and a running 52 s animation, content
-  at `z-index: 1`, hub chips/pills/four actions present, live-download pill,
-  hero intact, the strip fits an 820×700 window with no horizontal overflow, a
-  custom palette recolours the layer, reduced motion stops every animation, a
-  provider chip opens the Integrations tab with 6 cards, the layer survives page
-  navigation, and Home re-renders on return. Screenshots
-  `tools/_shots/25-home-hub-ambient.png` and
+  mounted behind content with three orbs, the aurora and a running 52 s
+  animation, content at `z-index: 1`, hub chips and four pills
+  (ready/plugins/downloads/sync) present, hero intact, the strip fits an
+  820×700 window with no horizontal overflow, a custom palette recolours the
+  layer, reduced motion stops every animation, a provider chip opens the
+  Integrations tab with 6 cards, the layer survives page navigation, and Home
+  re-renders on return. Screenshots `tools/_shots/25-home-hub-ambient.png` and
   `26-custom-theme-ambient.png` (viewed).
-- Portable EXE rebuilt and verified: 213,800,976 bytes, SHA-256
-  `e91459dc226090d8908f50e0e07b3b632ad3182ec892cd44ad075b04d58ee781`,
-  unsigned; **6/6** `tools/_gnf-portable-smoke.mjs` on
-  a disposable profile — launch + IPC, ambient layer + hub strip in the
-  packaged Home, itch.io fixture connect, exactly one GOG/itch/RecompLauncher
-  card, no "Waiting for plugin host", all three cards real; screenshot
+- Portable EXE rebuilt and verified: 213,805,181 bytes, SHA-256
+  `83ebfdb99f1d06541132ebb94cf31ab033d94e3dbeae14ec0e33fa152d8a8e2d`,
+  unsigned; **6/6** `tools/_gnf-portable-smoke.mjs` on a disposable profile —
+  launch + IPC, ambient layer + hub strip with four pills in the packaged Home,
+  itch.io fixture connect, exactly one GOG/itch/RecompLauncher card, no
+  "Waiting for plugin host", all three cards real; screenshot
   `tools/_shots/27-portable-hub-ambient.png`. Post-exit credential scan clean;
   harness leaves 0 launcher processes and 0 temp profiles.
 
@@ -781,5 +791,5 @@ the NSIS `7za` archive step on this machine with `The system cannot find the
 file specified` (the same command succeeds by hand, and `--dir` packaging is
 fine). `npx electron-builder --win portable --publish never
 --config.compression=normal` succeeds and produces essentially the same size
-(213,800,976 bytes for this pass).
-Use `compression=normal` for local portable builds.
+(213,805,181 bytes for this pass). Use `compression=normal` for local portable
+builds.
