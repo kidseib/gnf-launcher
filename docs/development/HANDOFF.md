@@ -522,3 +522,61 @@ GNF_APP=/path/to/gnf-launcher-1.0.0-beta.7-portable.exe \
 The harness launches on a scratch profile, drives `window.electron` and the
 Settings UI, and always closes the launcher tree and deletes the profile.
 `docs/development/OWNER-ACTIONS-beta7.md` is the ready-to-send owner brief.
+
+## GOG account and installs — 2026-12-05
+
+GOG is no longer catalogue-only. Three pieces, all in this repo:
+
+- **Native account + installs** (`src/main/services/gog/`): `gog-api.ts` (auth URL,
+  code exchange, refresh, user data, owned-release paging, installer selection
+  and the `downlink` → signed-URL exchange), `gog-session.ts` (encrypted
+  `session.bin` behind an injected cipher — the Electron wiring is
+  `safeStorage`), `gog-install.ts` (download → SHA-256 → 7-Zip staging → swap,
+  records in `<userData>/gog/installs.json`), `gog-manager.ts` (axios wiring,
+  token refresh, library cache, provider progress).
+- **Host bridge**: `integration:gog` permission plus
+  `hydra.integrations.gog.{connected,library,install,uninstall}` in
+  `plugin-bootstrap.ts`. `plugin-service.ts` runs the downloads, so plugin code
+  never receives a token, a signed URL or a filesystem handle.
+- **Bundled provider** (`resources/plugins/gog-provider`, v0.3.0): declares
+  `launch/install/update/uninstall` + jobs and delegates to the bridge. It is
+  `trust: bundled`, so changing it needs no publisher key.
+- **UI**: `gog-account-section.tsx` in Settings → Integrations (sign in, paste
+  code, sync, per-game Install/Update/Uninstall, Disconnect). Play on an
+  uninstalled custom-provider game runs the provider `install` action
+  (`events/library/open-game.ts`).
+
+### Fixture mode
+
+`GNF_GOG_FIXTURE_BASE` points every GOG origin (auth/embed/api/library) at one
+base URL; `startGogSignIn` then skips `shell.openExternal` so no browser window
+appears. No normal launch sets it. `tools/_gnf-gog-fixture.mjs` serves
+GOG-shaped auth/token/user/library/product/downlink responses plus real ZIP
+builds, and can flip its build version or tamper with the bytes.
+
+```bash
+node tools/_gnf-gog.mjs          # GNF_APP overrides the EXE path
+```
+
+### Verified
+
+`tools/_gnf-gog.mjs` on the packaged Beta.7 build: sign-in → connected as the
+fixture account, no plain-text token anywhere in the profile, library import,
+install with the declared SHA-256, the installed executable runs, update
+advances the build, a tampered download fails with a sentence and leaves the old
+build byte-identical, uninstall removes only that game, and the card (plain and
+under a custom theme) shows the account and per-game state. Offline tests:
+`src/main/services/gog/*.test.ts` (28) and
+`src/main/services/plugins/bundled-gog-provider.test.ts` (8).
+
+### Open
+
+- A live GOG account still has to be used once by the owner: sign-in, library
+  sync and one real installer download are unverified against production GOG
+  (no credentials here).
+- Only Windows builds install; macOS/Linux GOG payloads are refused with a
+  sentence instead of half-installing.
+- GOG's production installer metadata may not carry a SHA-256 (it publishes
+  MD5/manifests instead). The installer is then refused as unverifiable rather
+  than installed unverified — the honest default, but it means the live download
+  path needs confirming with a real account.

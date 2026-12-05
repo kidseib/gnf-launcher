@@ -115,6 +115,15 @@ export const describeGogError = (error: unknown): string => {
   if (/^gog\//.test(message)) {
     return SENTENCES[message as GogErrorCode] ?? SENTENCES["gog/unknown"];
   }
+  // Errors that already read as a sentence (from the provider or the session
+  // check) are passed through instead of flattened into a generic failure.
+  if (
+    /^(GOG|GNF|Connect your|Your GOG|The downloaded|The GOG|This GOG|That GOG)\b[^:]*\.$/.test(
+      message
+    )
+  ) {
+    return message;
+  }
   return SENTENCES["gog/unknown"];
 };
 
@@ -595,6 +604,24 @@ export const selectGogInstaller = ({
   };
 };
 
+/**
+ * The signed file link is the last hop before a real download. Only HTTPS is
+ * accepted, except against a fixture base, which is served over plain HTTP on
+ * loopback and is never configured by a normal launch.
+ */
+const signedGogUrl = (raw: unknown): string | null => {
+  const value = text(raw, 2_048);
+  if (!value) return null;
+  try {
+    const url = new URL(value.startsWith("//") ? `https:${value}` : value);
+    if (url.protocol === "https:") return url.toString();
+    if (url.protocol === "http:" && isGogFixtureMode()) return url.toString();
+    return null;
+  } catch {
+    return null;
+  }
+};
+
 export interface GogResolvedInstaller extends GogInstallerAsset {
   productId: string;
   title: string;
@@ -638,7 +665,7 @@ export const resolveGogInstaller = async ({
     `${asset.downloadUrl}${separator}access_token=${encodeURIComponent(accessToken)}`,
     { headers: { accept: "application/json" } }
   );
-  const url = httpsUrl(signed.downlink) ?? httpsUrl(signed.url);
+  const url = signedGogUrl(signed.downlink) ?? signedGogUrl(signed.url);
   if (!url) {
     throw new GogError("gog/bad-response", SENTENCES["gog/bad-response"]);
   }

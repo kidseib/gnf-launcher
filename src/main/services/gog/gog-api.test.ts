@@ -313,3 +313,42 @@ test("an unexpected failure never leaks a raw status or token", async () => {
   assert.doesNotMatch(message, /secret/);
   assert.match(message, /GOG/);
 });
+
+test("a signed link is only accepted over https, except against a fixture base", async () => {
+  const fetchJson = fakeFetch([
+    [/\/products\/1443370743\?/, () => json(PRODUCT)],
+    [
+      /\/downloads\/installer\.exe\?/,
+      () => json({ downlink: "http://127.0.0.1:9999/files/installer.exe" }),
+    ],
+  ]);
+
+  await assert.rejects(
+    resolveGogInstaller({
+      productId: "1443370743",
+      platform: "win32",
+      accessToken: "access-1",
+      fetchJson,
+      endpoints: ENDPOINTS,
+    }),
+    /could not read/,
+    "a normal launch refuses a plain-http download link"
+  );
+
+  process.env.GNF_GOG_FIXTURE_BASE = "http://127.0.0.1:9999";
+  try {
+    const resolved = await resolveGogInstaller({
+      productId: "1443370743",
+      platform: "win32",
+      accessToken: "access-1",
+      fetchJson,
+      endpoints: resolveGogEndpoints(process.env),
+    });
+    assert.equal(
+      resolved.downloadUrl,
+      "http://127.0.0.1:9999/files/installer.exe"
+    );
+  } finally {
+    delete process.env.GNF_GOG_FIXTURE_BASE;
+  }
+});
