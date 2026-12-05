@@ -4,7 +4,6 @@ import { HYDRA_SERVICES } from "@shared";
 import { CheckboxField } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
 import { useAppSelector } from "@renderer/hooks";
-import "./settings-context-integrations.scss";
 
 export function SettingsHydraServices() {
   const { t } = useTranslation("settings");
