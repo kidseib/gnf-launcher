@@ -270,6 +270,12 @@ const restoreBackup = async (
     ? (await resolveSaveSource(game)).target
     : getFreeSaveSyncLudusaviName({ shop, objectId });
   await Ludusavi.restoreGame(shop, target, directory, winePrefix);
+  // Restored files get fresh mtimes. Record the restore as the local save
+  // state so the next pull-enabled launch does not mistake those mtimes for
+  // unsnapshotted local progress.
+  await updateGameRecord(levelKeys.game(shop, objectId), {
+    freeSaveSyncLastAt: new Date(),
+  });
   return toSummary(metadata);
 };
 

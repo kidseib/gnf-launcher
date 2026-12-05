@@ -5,7 +5,7 @@ import {
 } from "@renderer/context";
 import { SettingsAccount } from "./settings-account";
 import { useFeature, useUserDetails } from "@renderer/hooks";
-import { Fragment, useMemo } from "react";
+import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import "./settings.scss";
 import {
   BellIcon,
@@ -29,6 +29,39 @@ import { SettingsContextCompatibility } from "./settings-context-compatibility";
 import { SettingsContextBigPicture } from "./settings-context-big-picture";
 import { SettingsContextEmulation } from "./emulation/settings-context-emulation";
 import { SettingsPlugins } from "./settings-plugins";
+
+interface SettingsSidebarButtonProps {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+function SettingsSidebarButton({
+  active,
+  onClick,
+  children,
+}: SettingsSidebarButtonProps) {
+  const ref = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (active) {
+      ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [active]);
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`settings__sidebar-button ${
+        active ? "settings__sidebar-button--active" : ""
+      }`}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
 
 export default function Settings() {
   const { t } = useTranslation("settings");
@@ -194,13 +227,8 @@ export default function Settings() {
                             </span>
                           </div>
                         )}
-                        <button
-                          type="button"
-                          className={`settings__sidebar-button ${
-                            currentCategory.id === category.id
-                              ? "settings__sidebar-button--active"
-                              : ""
-                          }`}
+                        <SettingsSidebarButton
+                          active={currentCategory.id === category.id}
                           onClick={() => setCurrentCategoryId(category.id)}
                         >
                           <span className="settings__sidebar-button-icon">
@@ -209,7 +237,7 @@ export default function Settings() {
                           <span className="settings__sidebar-button-label">
                             {category.label}
                           </span>
-                        </button>
+                        </SettingsSidebarButton>
                       </Fragment>
                     );
                   })}
