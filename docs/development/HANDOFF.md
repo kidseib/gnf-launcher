@@ -364,7 +364,10 @@ agent should follow `START_HERE.md` in order.
 - Windows builds are unsigned.
 - The latest upstream-sync line is preserved by tag but not merged; Beta.7 must
   decide the upstream merge deliberately.
-- Some GNF surfaces still contain literal colours; do not claim full theme parity.
+- GNF surfaces, the shared dialog shell and the game-options rail are
+  token-only, but upstream Hydra components outside those (e.g. some account
+  and chat panels) still carry literal colours; do not claim full theme parity
+  for screens GNF has not tokenised.
 
 ## Packaged Beta.7 validation (2026-12-05)
 

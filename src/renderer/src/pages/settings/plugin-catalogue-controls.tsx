@@ -228,7 +228,11 @@ export function PluginCatalogueControls({
             autoComplete="off"
             value={secret}
             onChange={(event) => setSecret(event.target.value)}
-            placeholder="Paste a new key to replace the saved one"
+            placeholder={
+              keyState === "saved" || keyState === "legacy"
+                ? "Paste a new key to replace the saved one"
+                : "Paste your key"
+            }
           />
           <label>
             <input
