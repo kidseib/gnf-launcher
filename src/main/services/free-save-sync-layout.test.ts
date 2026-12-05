@@ -65,6 +65,10 @@ test("creates the child folder for a fresh save-sync selection", async () => {
       isFreeSaveSyncFolderAvailable(path.join(root, "missing")),
       false
     );
+
+    await fsp.rm(folder, { recursive: true });
+    await fsp.writeFile(folder, "");
+    assert.equal(isFreeSaveSyncFolderAvailable(root), false);
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

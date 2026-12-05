@@ -40,6 +40,10 @@ export const isFreeSaveSyncFolderAvailable = (
   try {
     const resolved = path.resolve(selectedFolder);
     if (!fs.statSync(resolved).isDirectory()) return false;
+    const child = getFreeSaveSyncFolderPath(resolved);
+    if (fs.existsSync(child) && !fs.statSync(child).isDirectory()) {
+      return false;
+    }
     fs.accessSync(resolved, fs.constants.W_OK);
     return true;
   } catch {
