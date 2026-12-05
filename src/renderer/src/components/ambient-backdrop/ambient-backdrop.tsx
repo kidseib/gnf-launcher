@@ -14,6 +14,7 @@ export function AmbientBackdrop() {
       <span className="gnf-ambient__orb gnf-ambient__orb--violet" />
       <span className="gnf-ambient__orb gnf-ambient__orb--sapphire" />
       <span className="gnf-ambient__orb gnf-ambient__orb--pink" />
+      <span className="gnf-ambient__aurora" />
       <span className="gnf-ambient__stars" />
       <span className="gnf-ambient__sheen" />
       <span className="gnf-ambient__vignette" />

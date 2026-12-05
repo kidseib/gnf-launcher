@@ -1,20 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Download,
-  Grid2X2,
-  Library,
-  Puzzle,
-  Settings2,
-  Sparkles,
-} from "lucide-react";
-
 import type { TFunction } from "i18next";
+import { Download, Puzzle, RefreshCw, Sparkles } from "lucide-react";
 
 import { useInstalledPlugins, useLibrary } from "@renderer/hooks";
 import { isGameInstalled } from "@renderer/helpers";
 import {
+  summarizeDownloads,
   summarizeHub,
   type HubAccountInput,
   type HubProviderChip,
@@ -25,11 +18,48 @@ import {
 const INTEGRATIONS_PATH = "/settings?tab=integrations";
 const PLUGINS_PATH = "/settings?tab=plugins";
 
+type AsyncState<T> =
+  | { status: "loading" }
+  | { status: "ready"; value: T }
+  | { status: "error" };
+
+/**
+ * One read, one lifecycle. Provider statuses are independent so a slow reader
+ * (RecompLauncher used to check GitHub here) can never hold up another card,
+ * and a failed read stays distinguishable from a valid "signed out".
+ */
+const useAsyncState = <T,>(read: () => Promise<T>): AsyncState<T> => {
+  const [state, setState] = useState<AsyncState<T>>({ status: "loading" });
+
+  useEffect(() => {
+    let alive = true;
+
+    read()
+      .then((value) => {
+        if (alive) setState({ status: "ready", value });
+      })
+      .catch(() => {
+        if (alive) setState({ status: "error" });
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [read]);
+
+  return state;
+};
+
+const readGogStatus = () => window.electron.getGogAccountStatus();
+const readItchStatus = () => window.electron.getItchAccountStatus();
+const readRecompLauncherStatus = () =>
+  window.electron.getRecompLauncherInstalledStatus();
+const readPreferences = () => window.electron.getUserPreferences();
+
 /**
  * Home's hub strip: what the launcher knows about this profile right now, the
- * live download queue, and the screens a tester needs. Each provider is read
- * independently, so a slow status call (RecompLauncher checks GitHub) can never
- * hold up the rest of the strip.
+ * live download queue and save-sync ownership. Every value is read from the
+ * app's own state; nothing here is inferred or placeholder.
  */
 export function HomeHub() {
   const navigate = useNavigate();
@@ -37,72 +67,37 @@ export function HomeHub() {
   const { library, downloadLibrary } = useLibrary();
   const { plugins, loaded: pluginsLoaded } = useInstalledPlugins();
 
-  // `undefined` = still loading, `null` = the read failed.
-  const [gog, setGog] = useState<HubAccountInput | null | undefined>();
-  const [itch, setItch] = useState<HubAccountInput | null | undefined>();
-  const [recomplauncher, setRecompLauncher] = useState<
-    HubRecompInput | null | undefined
-  >();
+  const gogState = useAsyncState(readGogStatus);
+  const itchState = useAsyncState(readItchStatus);
+  const recompState = useAsyncState(readRecompLauncherStatus);
+  const preferencesState = useAsyncState(readPreferences);
 
-  useEffect(() => {
-    let alive = true;
+  const gog = useMemo(() => {
+    if (gogState.status === "loading") return undefined;
+    if (gogState.status === "error") return null;
+    return {
+      connected: gogState.value.connected,
+      username: gogState.value.username,
+    } satisfies HubAccountInput;
+  }, [gogState]);
 
-    window.electron
-      .getGogAccountStatus()
-      .then((status) => {
-        if (alive) {
-          setGog({ connected: status.connected, username: status.username });
-        }
-      })
-      .catch(() => {
-        if (alive) setGog(null);
-      });
+  const itch = useMemo(() => {
+    if (itchState.status === "loading") return undefined;
+    if (itchState.status === "error") return null;
+    return {
+      connected: itchState.value.connected,
+      username: itchState.value.username,
+    } satisfies HubAccountInput;
+  }, [itchState]);
 
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-
-    window.electron
-      .getItchAccountStatus()
-      .then((status) => {
-        if (alive) {
-          setItch({ connected: status.connected, username: status.username });
-        }
-      })
-      .catch(() => {
-        if (alive) setItch(null);
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-
-    window.electron
-      .getRecompLauncherAppStatus()
-      .then((status) => {
-        if (alive) {
-          setRecompLauncher({
-            supported: status.supported,
-            installedVersion: status.installedVersion,
-          });
-        }
-      })
-      .catch(() => {
-        if (alive) setRecompLauncher(null);
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const recomplauncher = useMemo(() => {
+    if (recompState.status === "loading") return undefined;
+    if (recompState.status === "error") return null;
+    return {
+      supported: recompState.value.supported,
+      installedVersion: recompState.value.installedVersion,
+    } satisfies HubRecompInput;
+  }, [recompState]);
 
   const summary = useMemo(
     () =>
@@ -116,20 +111,17 @@ export function HomeHub() {
     [gog, itch, library, recomplauncher]
   );
 
-  const activeDownloads = downloadLibrary.filter(
-    (game) =>
-      game.download?.status === "active" || game.download?.status === "waiting"
+  const downloads = summarizeDownloads(
+    downloadLibrary.map((game) => ({
+      status: game.download?.status ?? null,
+      progress: game.download?.progress ?? null,
+    }))
   );
-  const downloadProgress = activeDownloads.length
-    ? Math.round(
-        (activeDownloads.reduce(
-          (total, game) => total + (game.download?.progress ?? 0),
-          0
-        ) /
-          activeDownloads.length) *
-          100
-      )
-    : 0;
+
+  const syncFolder =
+    preferencesState.status === "ready"
+      ? (preferencesState.value?.saveSyncFolderPath ?? null)
+      : null;
 
   return (
     <section className="home__hub" aria-labelledby="home-hub-title">
@@ -200,38 +192,38 @@ export function HomeHub() {
             <button
               type="button"
               className="home__hub-pill home__hub-pill--downloads"
-              data-busy={activeDownloads.length > 0}
+              data-busy={downloads.count > 0}
               onClick={() => navigate("/downloads")}
             >
               <Download size={12} aria-hidden="true" />
-              {activeDownloads.length
+              {downloads.count
                 ? t("hub_downloads", {
-                    count: activeDownloads.length,
-                    progress: downloadProgress,
+                    count: downloads.count,
+                    progress: downloads.progress,
                   })
                 : t("hub_no_downloads")}
             </button>
           </li>
-        </ul>
-      </div>
 
-      <div className="home__hub-actions">
-        <button type="button" onClick={() => navigate("/library")}>
-          <Grid2X2 size={15} aria-hidden="true" />
-          {t("library", { ns: "sidebar" })}
-        </button>
-        <button type="button" onClick={() => navigate("/catalogue")}>
-          <Library size={15} aria-hidden="true" />
-          {t("catalogue", { ns: "sidebar" })}
-        </button>
-        <button type="button" onClick={() => navigate("/downloads")}>
-          <Download size={15} aria-hidden="true" />
-          {t("downloads", { ns: "sidebar" })}
-        </button>
-        <button type="button" onClick={() => navigate("/settings")}>
-          <Settings2 size={15} aria-hidden="true" />
-          {t("settings", { ns: "sidebar" })}
-        </button>
+          <li>
+            <button
+              type="button"
+              className="home__hub-pill home__hub-pill--sync"
+              data-on={Boolean(syncFolder)}
+              onClick={() => navigate(PLUGINS_PATH)}
+              title={t("hub_sync_title")}
+            >
+              <RefreshCw size={12} aria-hidden="true" />
+              {preferencesState.status === "loading"
+                ? t("hub_checking_short")
+                : preferencesState.status === "error"
+                  ? t("hub_sync_unavailable")
+                  : syncFolder
+                    ? t("hub_sync_on")
+                    : t("hub_sync_off")}
+            </button>
+          </li>
+        </ul>
       </div>
     </section>
   );

@@ -14,6 +14,7 @@ export {
 } from "./recomplauncher-preferences.js";
 export {
   getRecompLauncherAppStatus,
+  getRecompLauncherInstalledStatus,
   installLatestRecompLauncher,
   getRecompLauncherInstallDir,
   isRecompLauncherSystemSupported,

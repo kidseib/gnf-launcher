@@ -297,11 +297,9 @@
       grid-template-columns: repeat(4, 1fr);
     }
   }
-}
 
-// Hub strip: the at-a-glance state of this profile, the live download queue
-// and the screens a tester needs, sitting between the hero and the continue row.
-.home {
+  // Hub strip: the at-a-glance state of this profile, the live download queue
+  // and the screens a tester needs, sitting between the hero and the continue row.
   &__hub {
     display: flex;
     flex-wrap: wrap;
@@ -462,46 +460,15 @@
       background: color-mix(in srgb, var(--gnf-success) 16%, transparent);
       color: color-mix(in srgb, var(--gnf-success) 70%, var(--gnf-ice));
     }
-  }
 
-  &__hub-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-end;
+    &--sync {
+      background: color-mix(in srgb, var(--gnf-midnight) 44%, transparent);
+      color: var(--gnf-text-subtle);
+    }
 
-    button {
-      display: inline-flex;
-      gap: 6px;
-      align-items: center;
-      padding: 8px 12px;
-      border: 1px solid var(--gnf-line);
-      border-radius: var(--gnf-radius-sm);
-      background: color-mix(in srgb, var(--gnf-midnight) 40%, transparent);
-      color: var(--gnf-text-body);
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 12px;
-      transition:
-        border-color var(--gnf-duration) ease,
-        color var(--gnf-duration) ease,
-        transform var(--gnf-duration) var(--gnf-ease);
-
-      &:hover,
-      &:focus-visible {
-        border-color: var(--gnf-line-strong);
-        color: var(--gnf-ice);
-        transform: translateY(-1px);
-      }
-
-      &:focus-visible {
-        outline: 2px solid var(--gnf-focus);
-        outline-offset: 2px;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        transform: none;
-      }
+    &--sync[data-on="true"] {
+      background: color-mix(in srgb, var(--gnf-purple) 20%, transparent);
+      color: color-mix(in srgb, var(--gnf-ice) 76%, var(--gnf-purple));
     }
   }
 }

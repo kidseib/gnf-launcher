@@ -8,6 +8,7 @@ import axios from "axios";
 import type {
   RecompLauncherAppProgress,
   RecompLauncherAppStatus,
+  RecompLauncherInstalledStatus,
 } from "@types";
 import { downloadToFile } from "@main/services/download-to-file";
 import { logger } from "@main/services/logger";
@@ -132,6 +133,23 @@ const resolveLatestRelease = async (refresh: boolean) => {
   releaseCache = { at: Date.now(), ...result };
   return result;
 };
+
+/**
+ * Local install state for surfaces that only need to know whether the app is
+ * there. It never calls GitHub, so Home and other summaries cannot hang on a
+ * release check; the Integrations card uses `getRecompLauncherAppStatus` when
+ * it needs the latest version and update state.
+ */
+export const getRecompLauncherInstalledStatus =
+  async (): Promise<RecompLauncherInstalledStatus> => {
+    const installDir = getRecompLauncherInstallDir();
+    const installed = await readRecompLauncherInstallRecord(installDir);
+
+    return {
+      supported: isRecompLauncherSystemSupported(),
+      installedVersion: installed?.record.version ?? null,
+    };
+  };
 
 export const getRecompLauncherAppStatus = async ({
   refresh = false,

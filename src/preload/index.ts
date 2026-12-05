@@ -45,6 +45,7 @@ import type {
   EmulatorInstallProgress,
   RecompLauncherAppProgress,
   RecompLauncherAppStatus,
+  RecompLauncherInstalledStatus,
   RecompLauncherImportResult,
   RecompLauncherLibraryStatus,
   GogAccountStatus,
@@ -1272,6 +1273,10 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke(
       "clearRecompLauncherLibraryPath"
     ) as Promise<RecompLauncherLibraryStatus>,
+  getRecompLauncherInstalledStatus: () =>
+    ipcRenderer.invoke(
+      "getRecompLauncherInstalledStatus"
+    ) as Promise<RecompLauncherInstalledStatus>,
   getRecompLauncherAppStatus: (refresh = false) =>
     ipcRenderer.invoke(
       "getRecompLauncherAppStatus",

@@ -20,6 +20,7 @@ import type {
   ItchImportResult,
   RecompLauncherAppProgress,
   RecompLauncherAppStatus,
+  RecompLauncherInstalledStatus,
   RecompLauncherImportResult,
   RecompLauncherLibraryStatus,
   InstalledPlugin,
@@ -518,6 +519,7 @@ declare global {
     importRecompLauncherLibrary: () => Promise<RecompLauncherImportResult>;
     selectRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
     clearRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
+    getRecompLauncherInstalledStatus: () => Promise<RecompLauncherInstalledStatus>;
     getRecompLauncherAppStatus: (
       refresh?: boolean
     ) => Promise<RecompLauncherAppStatus>;

@@ -1,6 +1,7 @@
 import type { RecompLauncherAppProgress } from "@types";
 import {
   getRecompLauncherAppStatus,
+  getRecompLauncherInstalledStatus,
   installLatestRecompLauncher,
 } from "@main/services/recomplauncher";
 
@@ -10,6 +11,13 @@ import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 const PROGRESS_CHANNEL = "on-recomplauncher-app-progress";
 
 let activeInstall: Promise<unknown> | null = null;
+
+registerEvent("getRecompLauncherInstalledStatus", async (event) => {
+  assertTrustedRendererSender(event, {
+    errorMessage: "recomplauncher-ipc-untrusted",
+  });
+  return getRecompLauncherInstalledStatus();
+});
 
 registerEvent(
   "getRecompLauncherAppStatus",

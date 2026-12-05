@@ -213,6 +213,12 @@ export type RecompLauncherAppPhase =
   | "done"
   | "error";
 
+/** Local install state only: no release check, no network. */
+export interface RecompLauncherInstalledStatus {
+  supported: boolean;
+  installedVersion: string | null;
+}
+
 export interface RecompLauncherAppStatus {
   /** False on a system RecompLauncher publishes no installable build for. */
   supported: boolean;
