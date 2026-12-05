@@ -21,13 +21,13 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `6b7b59532`                  | Consolidated Beta.7 code and only active branch     |
+| `development`                                    | `e7ca043f9`                  | Consolidated Beta.7 code and only active branch     |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `0e43fd078`                  | Signed packages plus key-id-aware signing tooling   |
+| Extensions `main`                                | `685041d`                    | Signed packages, real providers as default index    |
 | `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
@@ -436,3 +436,30 @@ neither of which is installed. Source work, tests, typecheck and the renderer
 build are unaffected, but this PC cannot produce a local packaged build. Packages
 for validation come from CI artifacts, which is also how the release workflow
 builds them.
+
+## Tester readiness — 2026-12-05
+
+A fresh profile is now usable without the owner's key:
+
+- `gnf-extensions` `main` `685041d` publishes itch.io, RecompLauncher and GOG as
+  the default index; the "Example catalogue" demo entry is gone.
+- The Extensions browser labels an entry older than the bundled build as
+  `Bundled <version> is newer` and disables it
+  (`src/renderer/src/pages/settings/settings-plugins.tsx`, using
+  `comparePluginVersions` from `@shared`). RecompLauncher and GOG are both in
+  that state against the signed index, so only itch.io installs from the
+  catalogue as a real upgrade.
+- GNF surfaces are token-only: `--gnf-*` definitions live in
+  `src/renderer/src/scss/gnf.scss`, and `rgba()` literals are expressed as
+  `color-mix(in srgb, var(--gnf-*) N%, transparent)`.
+
+Re-verify with a packaged EXE (CI artifact of `windows-portable-preview.yml`):
+
+```bash
+GNF_APP=/path/to/gnf-launcher-1.0.0-beta.7-portable.exe \
+  node tools/_gnf-tester-ready.mjs
+```
+
+The harness launches on a scratch profile, drives `window.electron` and the
+Settings UI, and always closes the launcher tree and deletes the profile.
+`docs/development/OWNER-ACTIONS-beta7.md` is the ready-to-send owner brief.
