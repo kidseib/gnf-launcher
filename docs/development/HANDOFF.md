@@ -455,6 +455,18 @@ A fresh profile is now usable without the owner's key:
 - GNF surfaces are token-only: `--gnf-*` definitions live in
   `src/renderer/src/scss/gnf.scss`, and `rgba()` literals are expressed as
   `color-mix(in srgb, var(--gnf-*) N%, transparent)`.
+- Dialog chrome is tokenised too. `--gnf-shell-bg/-deep/-text/-title/-border`
+  default to the old neutral values, and `components/modal/modal.scss` plus the
+  game-options rail and tabs read them, so a recolouring theme covers the Save
+  Sync dialog. Verified with `tools/_gnf-visual-pass.mjs` (8/8) on the packaged
+  build `47515696774`; screenshots land in `tools/_shots` (`GNF_APP` selects
+  the EXE, default `tools/_pkg`).
+- Provider setup shows real state: `hasPluginProviderCredential
+(pluginId, providerId)` never returns the secret, only whether one is stored,
+  and `settings-context-integrations.tsx` renders `Needs an API key` until then.
+  The itch.io panel links to its key page, lists the steps and explains
+  `itch/not-authenticated` in plain language. A live import still needs a real
+  itch.io key, which this workspace does not have.
 
 Re-verify with a packaged EXE (CI artifact of `windows-portable-preview.yml`):
 
