@@ -28,6 +28,7 @@ const FOLDER_PROVIDER_LABEL: Record<string, string> = {
   dropbox: "Dropbox",
   icloud: "iCloud Drive",
   syncthing: "Syncthing",
+  rclone: "Rclone mount",
 };
 
 const describeError = (error: unknown) => {
