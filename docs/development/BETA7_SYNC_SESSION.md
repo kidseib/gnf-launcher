@@ -192,16 +192,16 @@ isolated profiles sharing one Syncthing-style folder:
 
 Validation on the rebuilt AppImage (`db3cf3e22`):
 
-| Check | Result |
-| --- | --- |
-| PC A first backup | one snapshot `2026-12-05T04-35-25-169Z`, metadata includes `customSavePath=/tmp/gnf-pc-a-save` |
-| PC B fresh-machine pull | restored `A-original` then the game wrote `B-change`; no safety snapshot because B had no local saves |
-| PC A pulls PC B snapshot | restored B content into `/tmp/gnf-pc-a-save`, wrote `Before GNF Sync pull` and `Before restore` safety snapshots |
-| Cross-machine manual restore | PC B snapshot `2026-12-05T04-35-59-647Z` restored byte-for-byte to PC A's path |
-| Conflict detection | PC B had newer local progress and a newer PC A snapshot: automatic pull was refused, local file kept, no new safety snapshot |
-| Plugin unit tests | 11/11 |
-| `npm run test:sync` | 46/46 |
-| `typecheck:node` | 0 |
+| Check                        | Result                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| PC A first backup            | one snapshot `2026-12-05T04-35-25-169Z`, metadata includes `customSavePath=/tmp/gnf-pc-a-save`                               |
+| PC B fresh-machine pull      | restored `A-original` then the game wrote `B-change`; no safety snapshot because B had no local saves                        |
+| PC A pulls PC B snapshot     | restored B content into `/tmp/gnf-pc-a-save`, wrote `Before GNF Sync pull` and `Before restore` safety snapshots             |
+| Cross-machine manual restore | PC B snapshot `2026-12-05T04-35-59-647Z` restored byte-for-byte to PC A's path                                               |
+| Conflict detection           | PC B had newer local progress and a newer PC A snapshot: automatic pull was refused, local file kept, no new safety snapshot |
+| Plugin unit tests            | 11/11                                                                                                                        |
+| `npm run test:sync`          | 46/46                                                                                                                        |
+| `typecheck:node`             | 0                                                                                                                            |
 
 The provider still creates two safety snapshots for one automatic pull: one
 from the provider policy and one from the engine's restore guard. Both are

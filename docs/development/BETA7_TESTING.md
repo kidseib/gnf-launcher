@@ -83,16 +83,16 @@ The packaged AppImage built from `db3cf3e22` was driven over CDP against two
 isolated profiles and one shared folder (`~/Sync/Hydra Save Sync`). The game
 save path differed between profiles to exercise path remapping.
 
-| Check | Result |
-| --- | --- |
-| PC A first snapshot | `2026-12-05T04-35-25-169Z`, `customSavePath=/tmp/gnf-pc-a-save` |
-| PC B has no local saves | pre-launch pull restored PC A's save; game then appended its own line |
-| PC A pulls PC B's newer snapshot | restore succeeded, both safety snapshots created |
-| Manual restore of PC B snapshot on PC A | file contents matched the snapshot |
-| Local progress plus newer remote | pull refused, local file retained |
-| Plugin tests | 11/11 |
-| Launcher `test:sync` | 46/46 |
-| `typecheck:node` | exit 0 |
+| Check                                   | Result                                                                |
+| --------------------------------------- | --------------------------------------------------------------------- |
+| PC A first snapshot                     | `2026-12-05T04-35-25-169Z`, `customSavePath=/tmp/gnf-pc-a-save`       |
+| PC B has no local saves                 | pre-launch pull restored PC A's save; game then appended its own line |
+| PC A pulls PC B's newer snapshot        | restore succeeded, both safety snapshots created                      |
+| Manual restore of PC B snapshot on PC A | file contents matched the snapshot                                    |
+| Local progress plus newer remote        | pull refused, local file retained                                     |
+| Plugin tests                            | 11/11                                                                 |
+| Launcher `test:sync`                    | 46/46                                                                 |
+| `typecheck:node`                        | exit 0                                                                |
 
 These runs used the local test key for GNF Sync. They do not satisfy the
 official publisher-signature requirement.
