@@ -71,8 +71,11 @@ BitLocker as defense in depth.
 Verify a backup by restoring it to a temporary folder and comparing the private
 key SHA-256 with the primary. Never leave the restored copy behind.
 
-Do not store the only copy on the same PC that runs the signing workflow. If the
-key is lost, generate a new key id and rotate again; do not reuse an id.
+The encrypted archive protects against theft of the removable drive. The
+passphrase is currently DPAPI-protected **on the signing PC**, so loss of that
+PC is not recoverable until the owner records the passphrase in a password
+manager or another off-PC location. That is the one remaining owner action. If
+the key is lost, generate a new key id and rotate again; do not reuse an id.
 
 ## 3. Register the public key
 
@@ -140,7 +143,7 @@ key id:
 
 | Provider                  | Run           | Version | SHA-256                                                            |
 | ------------------------- | ------------- | ------- | ------------------------------------------------------------------ |
-| `sync-provider`           | `47579594178` | 1.0.0   | `674f16381f97a3306bf43c677413747fb8013379ff68f3cb290c75e46893e4a4` |
+| `sync-provider`           | `47580647641` | 1.0.0   | `2d05eb3ba6414e0181f6d97512eb7126ad738790c6606c8a238ffd0e76643880` |
 | `recomplauncher-provider` | `47577231283` | 1.0.3   | `461c13f1aa7c0efa5d8d40375617fc7e8eac82b9dedb08660fbf58867136f3f0` |
 | `gog-provider`            | `47577235126` | 0.2.0   | `efc750f62d4d23fc9c88adc4ed9cc5b46ac05ea0839e466a9587f28920d013eb` |
 

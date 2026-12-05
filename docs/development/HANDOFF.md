@@ -21,7 +21,7 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `866b4bbbf`                  | Beta.7 code with hardened publisher signing         |
+| `development`                                    | `019264e1c`                  | Beta.7 code with hardened publisher signing         |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
@@ -80,7 +80,7 @@ private key stayed outside both repositories with an owner-only ACL and an
 AES-256 encrypted removable backup whose passphrase is DPAPI-protected and
 never printed; it was never committed, uploaded as an artifact or logged. The
 public key is on extensions `main` at `9a436fc`; the launcher ring at
-`6158ea0a8` (hardening `866b4bbbf`) has the new key `active` and
+`6158ea0a8` (hardening `019264e1c`) has the new key `active` and
 the original `legacy` with a published-version cutoff; and
 `GNF_PLUGIN_PRIVATE_KEY` is configured and verified through the Actions secrets
 API.
@@ -88,7 +88,7 @@ API.
 The official workflow then signed sync-provider 1.0.0, recomplauncher-provider
 1.0.3 and gog-provider 0.2.0 (runs `47577227728`, `47577231283`,
 `47577235126`), then re-signed sync-provider under the hardened workflow (run
-`47579594178`). Each artifact verified against the public key and its staged
+`47580647641`). Each artifact verified against the public key and its staged
 source. No index or release was published. Exact evidence is in
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
 
@@ -201,9 +201,10 @@ Raw evidence is summarized in `BETA7_SYNC_SESSION.md` checkpoint 10 and
 `BETA7_TESTING.md`.
 
 The publisher key rotation is complete through signing. `GNF_PLUGIN_PRIVATE_KEY`
-is configured and three official runs produced new-key packages. The earlier
-test-signed GNF Sync package is superseded by the official 1.0.0 artifact; it
-is not published or indexed yet.
+is configured as a `publisher-signing` environment secret, and four official
+runs produced new-key packages, including the final hardened GNF Sync run. The
+earlier test-signed GNF Sync package is superseded by the official 1.0.0
+artifact; it is not published or indexed yet.
 
 ## Beta.7 M4 — provider installs and save-hook hardening (2026-12-04)
 
@@ -345,7 +346,7 @@ agent should follow `START_HERE.md` in order.
 
 1. The owner generates the rotation key and commits only its public PEM to
    `gnf-extensions/keys/gg.gamesnotfound.extensions.2026.pem`; the private PEM
-   goes to the `GNF_PLUGIN_PRIVATE_KEY` Actions secret. Follow
+   goes to the `publisher-signing` environment secret `GNF_PLUGIN_PRIVATE_KEY`. Follow
    [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
 2. Mark the original key `legacy`, add the new key as the only `active` key,
    run the fail-closed workflow once with a throwaway package, then sign
