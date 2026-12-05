@@ -1,4 +1,9 @@
-import { AppTitleBar, Sidebar, Toast } from "@renderer/components";
+import {
+  AmbientBackdrop,
+  AppTitleBar,
+  Sidebar,
+  Toast,
+} from "@renderer/components";
 import { AutoUpdateSubHeader } from "@renderer/components/header/auto-update-sub-header";
 import { ScanGamesProvider } from "@renderer/context";
 import {
@@ -834,6 +839,8 @@ export function App() {
           <Sidebar />
 
           <article className="container">
+            <AmbientBackdrop />
+
             <AutoUpdateSubHeader />
 
             <section

@@ -1,6 +1,9 @@
 @use "../../scss/globals.scss";
 
 .auto-update-sub-header {
+  // Sits above the decorative ambient layer mounted by the app shell.
+  position: relative;
+  z-index: 2;
   border-bottom: solid 1px globals.$border-color;
   padding: calc(globals.$spacing-unit / 2) calc(globals.$spacing-unit * 3);
   background-color: globals.$dark-background-color;

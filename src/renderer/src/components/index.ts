@@ -6,6 +6,7 @@ export * from "./game-card/game-card";
 export * from "./app-title-bar/app-title-bar";
 export * from "./navigation-arrows/navigation-arrows";
 export * from "./hero/hero";
+export * from "./ambient-backdrop/ambient-backdrop";
 export * from "./image-crop-modal/image-crop-modal";
 export * from "./modal/modal";
 export * from "./sidebar/sidebar";

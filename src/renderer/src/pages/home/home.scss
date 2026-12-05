@@ -298,3 +298,177 @@
     }
   }
 }
+
+// Hub strip: the at-a-glance state of this profile and the four routes a
+// tester needs, sitting between the featured hero and the continue row.
+.home {
+  &__hub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px globals.$page-gutter 0;
+    padding: 16px 18px;
+    border: 1px solid var(--gnf-line);
+    border-radius: var(--gnf-radius-lg);
+    background:
+      radial-gradient(
+        ellipse 70% 140% at 0% 0%,
+        color-mix(in srgb, var(--gnf-purple) 14%, transparent),
+        transparent 62%
+      ),
+      var(--gnf-surface-raised);
+    box-shadow: var(--gnf-shadow-panel);
+  }
+
+  &__hub-main {
+    display: grid;
+    gap: 8px;
+    min-width: min(100%, 320px);
+    flex: 1 1 420px;
+  }
+
+  &__hub h2 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+    color: var(--gnf-ice);
+    font-family: var(--gnf-display);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  &__hub-separator {
+    color: var(--gnf-text-faint);
+  }
+
+  &__hub-installed {
+    color: var(--gnf-text-subtle);
+    font-weight: 500;
+  }
+
+  &__hub-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__hub-chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 9px;
+    border: 1px solid var(--gnf-line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--gnf-midnight) 42%, transparent);
+    color: var(--gnf-text-subtle);
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+
+    &-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gnf-text-faint);
+    }
+
+    &-label {
+      color: var(--gnf-text-body);
+      font-weight: 600;
+    }
+
+    &-detail {
+      color: var(--gnf-text-faint);
+    }
+
+    &[data-state="connected"] {
+      border-color: color-mix(in srgb, var(--gnf-success) 42%, transparent);
+      background: color-mix(in srgb, var(--gnf-success) 12%, transparent);
+
+      .home__hub-chip-dot {
+        background: var(--gnf-success);
+        box-shadow: 0 0 8px
+          color-mix(in srgb, var(--gnf-success) 70%, transparent);
+      }
+
+      .home__hub-chip-detail {
+        color: color-mix(in srgb, var(--gnf-success) 72%, var(--gnf-ice));
+      }
+    }
+
+    &[data-state="missing"] {
+      border-color: color-mix(in srgb, var(--gnf-warning) 26%, transparent);
+    }
+  }
+
+  &__hub-ready {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--gnf-purple) 16%, transparent);
+    color: color-mix(in srgb, var(--gnf-ice) 78%, var(--gnf-purple));
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  &__hub-ready--plugins {
+    background: color-mix(in srgb, var(--gnf-sapphire) 18%, transparent);
+    color: color-mix(in srgb, var(--gnf-ice) 78%, var(--gnf-sapphire));
+  }
+
+  &__hub-loading {
+    margin: 0;
+    color: var(--gnf-text-faint);
+    font-size: 12px;
+  }
+
+  &__hub-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+
+    button {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 12px;
+      border: 1px solid var(--gnf-line);
+      border-radius: var(--gnf-radius-sm);
+      background: color-mix(in srgb, var(--gnf-midnight) 40%, transparent);
+      color: var(--gnf-text-body);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      transition:
+        border-color var(--gnf-duration) ease,
+        color var(--gnf-duration) ease,
+        transform var(--gnf-duration) var(--gnf-ease);
+
+      &:hover,
+      &:focus-visible {
+        border-color: var(--gnf-line-strong);
+        color: var(--gnf-ice);
+        transform: translateY(-1px);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--gnf-focus);
+        outline-offset: 2px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transform: none;
+      }
+    }
+  }
+}

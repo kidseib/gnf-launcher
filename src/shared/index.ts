@@ -421,6 +421,7 @@ export const generateAchievementCustomNotificationTest = (
 export * from "./emulator-systems";
 export { comparePluginVersions } from "./plugins/manifest";
 export * from "./plugins/integrations";
+export * from "./hub-summary";
 export * from "./plugins/itch";
 export * from "./plugins/recomplauncher";
 

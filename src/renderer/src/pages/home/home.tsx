@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import Skeleton, { SkeletonTheme } from "react-loading-skeleton";
 
 import { Button, GameCard, Hero } from "@renderer/components";
+import { HomeHub } from "./home-hub";
 import { useLibrary } from "@renderer/hooks";
 import type {
   DownloadSource,
@@ -176,6 +177,8 @@ export default function Home() {
     <SkeletonTheme baseColor="#12152f" highlightColor="#242752">
       <section className="home__content">
         <Hero />
+
+        <HomeHub />
 
         {recentGames.length > 0 && (
           <section className="home__recent" aria-labelledby="home-recent-title">

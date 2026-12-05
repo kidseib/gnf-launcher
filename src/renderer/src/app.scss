@@ -126,6 +126,7 @@ progress[value] {
 }
 
 .container {
+  position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -133,6 +134,9 @@ progress[value] {
   flex-direction: column;
   container-name: globals.$app-container;
   container-type: inline-size;
+  // The painted background lives on the container so the ambient layer can sit
+  // between it and the scrolling content.
+  background: var(--gnf-content-bg);
 
   &__content {
     overflow-y: auto;
@@ -143,9 +147,9 @@ progress[value] {
     display: flex;
     flex-direction: column;
     position: relative;
+    z-index: 1;
     height: 100%;
-    background: var(--gnf-content-bg);
-    background-attachment: local;
+    background: transparent;
   }
 }
 
