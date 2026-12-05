@@ -47,6 +47,10 @@ import type {
   RecompLauncherAppStatus,
   RecompLauncherImportResult,
   RecompLauncherLibraryStatus,
+  GogAccountStatus,
+  GogLibraryGame,
+  GogSignInStart,
+  GogSyncResult,
   RecompilationInstallProgress,
   RecompilationPrepareProgress,
   Ps4PkgAccept,
@@ -1287,6 +1291,26 @@ contextBridge.exposeInMainWorld("electron", {
     return () =>
       ipcRenderer.removeListener("on-recomplauncher-app-progress", listener);
   },
+  getGogAccountStatus: () =>
+    ipcRenderer.invoke("getGogAccountStatus") as Promise<GogAccountStatus>,
+  startGogSignIn: () =>
+    ipcRenderer.invoke("startGogSignIn") as Promise<GogSignInStart>,
+  completeGogSignIn: (code: string) =>
+    ipcRenderer.invoke("completeGogSignIn", code) as Promise<GogAccountStatus>,
+  signOutGog: () =>
+    ipcRenderer.invoke("signOutGog") as Promise<GogAccountStatus>,
+  getGogLibrary: (refresh = false) =>
+    ipcRenderer.invoke("getGogLibrary", refresh) as Promise<GogLibraryGame[]>,
+  syncGogLibrary: () =>
+    ipcRenderer.invoke("syncGogLibrary") as Promise<GogSyncResult>,
+  installGogGame: (objectId: string) =>
+    ipcRenderer.invoke("installGogGame", objectId) as Promise<GogLibraryGame[]>,
+  updateGogGame: (objectId: string) =>
+    ipcRenderer.invoke("updateGogGame", objectId) as Promise<GogLibraryGame[]>,
+  uninstallGogGame: (objectId: string) =>
+    ipcRenderer.invoke("uninstallGogGame", objectId) as Promise<
+      GogLibraryGame[]
+    >,
   hasStoredItchApiKey: () =>
     ipcRenderer.invoke("hasStoredItchApiKey") as Promise<boolean>,
   clearStoredItchApiKey: () =>

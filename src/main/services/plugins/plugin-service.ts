@@ -164,6 +164,10 @@ interface CapabilityRequest {
   enabled?: unknown;
   settings?: unknown;
   folderPath?: unknown;
+  jobId?: unknown;
+  objectId?: unknown;
+  title?: unknown;
+  destination?: unknown;
 }
 
 const SAVE_SYNC_SHOPS = [
@@ -2325,6 +2329,14 @@ export class PluginService {
           params,
           signal
         );
+      case "integration.gog.connected":
+        return this.gogConnectedForPlugin(manifest);
+      case "integration.gog.library":
+        return this.readGogLibraryForPlugin(manifest);
+      case "integration.gog.install":
+        return this.installGogForPlugin(manifest, params);
+      case "integration.gog.uninstall":
+        return this.uninstallGogForPlugin(manifest, params);
       case "saves.status": {
         this.assertSaveCapability(manifest);
         return {
@@ -3017,6 +3029,97 @@ export class PluginService {
   private assertItchIntegration(manifest: PluginManifest) {
     if (!this.hasPermission(manifest, "integration:itch")) {
       throw new Error("plugin/permission-denied");
+    }
+  }
+
+  private assertGogIntegration(manifest: PluginManifest) {
+    if (!this.hasPermission(manifest, "integration:gog")) {
+      throw new Error("plugin/permission-denied");
+    }
+  }
+
+  /**
+   * GOG account state and installs live in the main process: the plugin only
+   * decides which provider action maps to which host call, so no token or
+   * filesystem handle ever reaches plugin code.
+   */
+  private async gogConnectedForPlugin(manifest: PluginManifest) {
+    this.assertGogIntegration(manifest);
+    const { getGogAccountStatus } = await import("@main/services/gog");
+    const status = await getGogAccountStatus();
+    return { connected: status.connected, username: status.username };
+  }
+
+  private async readGogLibraryForPlugin(manifest: PluginManifest) {
+    this.assertGogIntegration(manifest);
+    const { getGogProviderGames } = await import("@main/services/gog");
+    return getGogProviderGames();
+  }
+
+  private async installGogForPlugin(
+    manifest: PluginManifest,
+    params: CapabilityRequest
+  ) {
+    this.assertGogIntegration(manifest);
+    const objectId =
+      typeof params.objectId === "string" ? params.objectId.trim() : "";
+    if (!/^[1-9]\d{0,19}$/.test(objectId)) {
+      throw new Error("plugin/provider-job-invalid:id");
+    }
+    const job = await this.providerJobForPlugin(manifest, params.jobId, [
+      "install",
+      "update",
+    ]);
+    const { installGogProduct, describeGogActionError } = await import(
+      "@main/services/gog"
+    );
+    try {
+      const record = await installGogProduct({
+        productId: objectId,
+        title: typeof params.title === "string" ? params.title : objectId,
+        destination: job.destination,
+        onProgress: (progress) => {
+          if (progress.phase !== "downloading") return;
+          if (progress.total === null) return;
+          void this.providerJobs
+            .reportProgress(job.id, {
+              phase: "downloading",
+              processedBytes: progress.loaded,
+              totalBytes: progress.total,
+            })
+            .catch(() => {});
+        },
+      });
+      return {
+        installFolder: record.installFolder,
+        executablePath: record.executablePath,
+        version: record.version,
+        sizeBytes: record.sizeBytes,
+      };
+    } catch (error) {
+      throw new Error(describeGogActionError(error));
+    }
+  }
+
+  private async uninstallGogForPlugin(
+    manifest: PluginManifest,
+    params: CapabilityRequest
+  ) {
+    this.assertGogIntegration(manifest);
+    const objectId =
+      typeof params.objectId === "string" ? params.objectId.trim() : "";
+    if (!/^[1-9]\d{0,19}$/.test(objectId)) {
+      throw new Error("plugin/provider-job-invalid:id");
+    }
+    await this.providerJobForPlugin(manifest, params.jobId, ["uninstall"]);
+    const { uninstallGogProduct, describeGogActionError } = await import(
+      "@main/services/gog"
+    );
+    try {
+      const removed = await uninstallGogProduct({ objectId });
+      return { removed };
+    } catch (error) {
+      throw new Error(describeGogActionError(error));
     }
   }
 

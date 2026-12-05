@@ -2,19 +2,20 @@
   "schemaVersion": 1,
   "id": "gg.gamesnotfound.gog",
   "name": "GOG",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "sdkVersion": 3,
-  "description": "Browse your owned GOG games, detect installed copies and launch them from GNF.",
+  "description": "Sign in to GOG, import your owned games and install or update them directly from GNF.",
   "author": "GNF Launcher",
   "homepage": "https://github.com/kidseib/gnf-extensions",
   "entry": "index.js",
   "permissions": [
-    "credentials:own",
-    "library:import:custom",
     "library:read",
+    "library:import:custom",
     "provider:launch:custom",
-    "network:https:galaxy-library.gog.com",
-    "network:https:api.gog.com"
+    "provider:install:custom",
+    "provider:update:custom",
+    "provider:uninstall:custom",
+    "integration:gog"
   ],
   "providers": [
     {
@@ -22,12 +23,8 @@
       "name": "GOG",
       "shop": "custom",
       "catalogue": true,
-      "actions": ["launch"],
-      "credential": {
-        "key": "gog-session",
-        "label": "GOG account session",
-        "help": "Enter your authorized GOG session JSON with access_token and user_id. Renew it in your GOG client when access expires."
-      }
+      "actions": ["launch", "install", "update", "uninstall"],
+      "jobs": ["install", "update", "uninstall"]
     }
   ]
 }

@@ -13,6 +13,7 @@ import { SettingsRetroAchievements } from "./settings-retroachievements";
 import { SettingsSteam } from "./settings-steam";
 import { SettingsEpic } from "./settings-epic";
 import { RecompLauncherAppSection } from "./recomplauncher-app-section";
+import { GogAccountSection } from "./gog-account-section";
 import { PluginCatalogueControls } from "./plugin-catalogue-controls";
 import { SettingsIntegrationCard } from "./settings-integration-card";
 
@@ -97,6 +98,7 @@ export function SettingsContextIntegrations() {
         <SettingsEpic />
         <SettingsRetroAchievements />
         <RecompLauncherAppSection />
+        <GogAccountSection />
       </div>
 
       {providers.length > 0 && (

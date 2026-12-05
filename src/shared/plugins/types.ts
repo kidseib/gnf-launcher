@@ -51,6 +51,7 @@ export type PluginPermission =
   | "background:refresh"
   | "integration:itch"
   | "integration:recomplauncher"
+  | "integration:gog"
   | "saves:manage"
   | "saves:hooks";
 

@@ -133,6 +133,12 @@ const BOOTSTRAP = String.raw`
       itch: Object.freeze({
         library: (params) => call("integration.itch.library", params || {}),
       }),
+      gog: Object.freeze({
+        connected: () => call("integration.gog.connected", {}),
+        library: (params) => call("integration.gog.library", params || {}),
+        install: (params) => call("integration.gog.install", params || {}),
+        uninstall: (params) => call("integration.gog.uninstall", params || {}),
+      }),
     }),
   });
   Object.defineProperty(globalThis, "hydra", {

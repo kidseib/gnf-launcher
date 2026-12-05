@@ -1,5 +1,11 @@
 import type { AuthPage, Downloader } from "@shared";
 import type {
+  GogAccountStatus,
+  GogLibraryGame,
+  GogSignInStart,
+  GogSyncResult,
+} from "@types";
+import type {
   LocalScreenshot,
   LocalScreenshotDraft,
   LocalScreenshotUploadOptions,
@@ -519,6 +525,15 @@ declare global {
     ) => () => void;
     hasStoredItchApiKey: () => Promise<boolean>;
     clearStoredItchApiKey: () => Promise<void>;
+    getGogAccountStatus: () => Promise<GogAccountStatus>;
+    startGogSignIn: () => Promise<GogSignInStart>;
+    completeGogSignIn: (code: string) => Promise<GogAccountStatus>;
+    signOutGog: () => Promise<GogAccountStatus>;
+    getGogLibrary: (refresh?: boolean) => Promise<GogLibraryGame[]>;
+    syncGogLibrary: () => Promise<GogSyncResult>;
+    installGogGame: (objectId: string) => Promise<GogLibraryGame[]>;
+    updateGogGame: (objectId: string) => Promise<GogLibraryGame[]>;
+    uninstallGogGame: (objectId: string) => Promise<GogLibraryGame[]>;
     getPlugins: () => Promise<InstalledPlugin[]>;
     getTrustedPluginKeys: () => Promise<string[]>;
     addTrustedPluginKey: (

@@ -1,208 +1,143 @@
-"use strict";
+/**
+ * Bundled GOG provider.
+ *
+ * The account, the owned catalogue, the downloader and the install folder all
+ * live in the main process behind the explicit `integration:gog` permission, so
+ * plugin code never receives a token, a URL to sign or a filesystem handle. This
+ * file only maps provider actions onto those host calls.
+ */
+(function () {
+  "use strict";
 
-const LIBRARY_ORIGIN = "https://galaxy-library.gog.com";
-const PRODUCTS_ORIGIN = "https://api.gog.com";
-const PLUGIN_ID = "gg.gamesnotfound.gog";
-const PROVIDER_ID = "gg.gamesnotfound.gog.library";
-const OBJECT_PREFIX = `${PLUGIN_ID}_${PROVIDER_ID}_`;
-const METADATA_CONCURRENCY = 6;
-const MAX_PAGES = 200;
-const MAX_PRODUCTS = 20_000;
-const METADATA_TTL = 15 * 60 * 1000;
-const metadataCache = new Map();
+  const PROVIDER_ID = "gg.gamesnotfound.gog.library";
+  const NOT_CONNECTED =
+    "Connect your GOG account in Settings → Integrations, then refresh this provider.";
 
-function numericId(value) {
-  if (typeof value === "number" && !Number.isSafeInteger(value)) return null;
-  if (typeof value !== "number" && typeof value !== "string") return null;
-  const text = String(value);
-  return /^[1-9]\d{0,19}$/.test(text) ? text : null;
-}
+  const messageOf = (error) => {
+    const raw = error && error.message ? String(error.message) : String(error);
+    return raw.replace(/^Error:\s*/, "");
+  };
 
-async function readSession() {
-  const stored = await hydra.credentials.get("gog-session");
-  if (!stored)
-    throw new Error("Enter an authorized GOG account session first.");
-  let session;
-  try {
-    session = JSON.parse(stored);
-  } catch {
-    throw new Error("Enter JSON containing access_token and user_id.");
-  }
-  const userId = numericId(session?.user_id);
-  const token = session?.access_token;
-  if (
-    !userId ||
-    typeof token !== "string" ||
-    !/^[\x21-\x7e]{16,4096}$/.test(token)
-  ) {
-    throw new Error(
-      "The GOG session must contain a valid user_id and access_token."
-    );
-  }
-  return { userId, token };
-}
+  const toProviderGames = (snapshot) => {
+    const games = Array.isArray(snapshot && snapshot.games)
+      ? snapshot.games
+      : [];
+    return games.map((game) => ({
+      objectId: String(game.objectId),
+      title: game.title,
+      coverImageUrl: game.coverImageUrl || null,
+      iconUrl: game.iconUrl || null,
+      installed: Boolean(game.installed && game.installFolder),
+      executablePath: game.executablePath || null,
+      installFolder: game.installFolder || null,
+      providerVersion: game.providerVersion || null,
+    }));
+  };
 
-async function fetchJson(url, token) {
-  const headers = { accept: "application/json" };
-  if (token) headers.authorization = `Bearer ${token}`;
-  const response = await hydra.http.fetch(url, { headers });
-  if (response.status === 401 || response.status === 403) {
-    throw new Error(
-      "GOG refused this account session. Renew it in your GOG client."
-    );
-  }
-  if (response.status === 429) {
-    throw new Error("GOG is limiting requests. Wait a moment and try again.");
-  }
-  if (response.status === 404) return null;
-  if (response.status < 200 || response.status >= 300) {
-    throw new Error(`GOG returned HTTP ${response.status}. Try again later.`);
-  }
-  try {
-    return JSON.parse(response.body);
-  } catch {
-    throw new Error("GOG returned an unreadable response.");
-  }
-}
-
-async function ownedProductIds({ userId, token }) {
-  const ids = new Set();
-  const seenCursors = new Set();
-  let cursor;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const query = cursor ? `?page_token=${encodeURIComponent(cursor)}` : "";
-    const library = await fetchJson(
-      `${LIBRARY_ORIGIN}/users/${userId}/releases${query}`,
-      token
-    );
-    if (!Array.isArray(library?.items)) {
+  async function readLibrary() {
+    const account = await hydra.integrations.gog.connected();
+    if (!account || account.connected !== true) {
+      throw new Error(NOT_CONNECTED);
+    }
+    const snapshot = await hydra.integrations.gog.library({});
+    if (!snapshot || !Array.isArray(snapshot.games)) {
       throw new Error(
-        "GOG did not return an owned game catalogue for this account."
+        "GOG did not return a library for this account. Try again in a moment."
       );
     }
-    for (const item of library.items) {
-      if (item?.platform_id !== "gog") continue;
-      const id = numericId(item.external_id);
-      if (id) ids.add(id);
-    }
-    if (ids.size > MAX_PRODUCTS)
-      throw new Error("This GOG library exceeds the launcher import limit.");
-    await hydra.provider.reportProgress({
-      phase: "enumerating",
-      processed: ids.size,
-      total: null,
-    });
-    cursor = library.next_page_token;
-    if (cursor == null || cursor === "") return Array.from(ids);
-    if (
-      typeof cursor !== "string" ||
-      cursor.length > 1024 ||
-      seenCursors.has(cursor)
-    ) {
-      throw new Error("GOG returned an invalid catalogue cursor.");
-    }
-    seenCursors.add(cursor);
+    return toProviderGames(snapshot);
   }
-  throw new Error("GOG did not finish returning the owned catalogue.");
-}
 
-function artwork(value) {
-  if (typeof value !== "string") return null;
-  const match =
-    /^(?:https:)?\/\/(images(?:-[0-9]+)?\.gog-statics\.com\/[^\s?#]+)$/.exec(
-      value
-    );
-  return match ? `https://${match[1]}` : null;
-}
-
-async function getProduct(id) {
-  const cached = metadataCache.get(id);
-  if (cached && Date.now() - cached.time < METADATA_TTL) return cached.game;
-  const product = await fetchJson(`${PRODUCTS_ORIGIN}/products/${id}`);
-  if (
-    !product ||
-    numericId(product.id) !== id ||
-    typeof product.title !== "string" ||
-    !product.title.trim()
-  )
-    return null;
-  const game = {
-    objectId: `gog-${id}`,
-    title: product.title.trim().slice(0, 500),
-    iconUrl: artwork(product.images?.sidebarIcon ?? product.images?.icon),
-    coverImageUrl: artwork(product.images?.background),
-  };
-  if (metadataCache.size >= 2_000)
-    metadataCache.delete(metadataCache.keys().next().value);
-  metadataCache.set(id, { game, time: Date.now() });
-  return game;
-}
-
-async function installedGames() {
-  const library = await hydra.library.list();
-  if (!Array.isArray(library)) {
-    throw new Error("gog/invalid-library");
-  }
-  const installed = new Map();
-  for (const game of library) {
-    if (game?.shop !== "custom" || typeof game.objectId !== "string") {
-      continue;
+  async function runInstall(context) {
+    const job = context && context.job;
+    if (!job || !job.jobId || !job.destination) {
+      return {
+        kind: "message",
+        message: "A GOG install needs a running download job.",
+      };
     }
-    if (!game.objectId.startsWith(OBJECT_PREFIX)) continue;
-    const objectId = game.objectId.slice(OBJECT_PREFIX.length);
-    installed.set(objectId, game);
+    try {
+      const result = await hydra.integrations.gog.install({
+        objectId: context.objectId,
+        title: context.title,
+        destination: job.destination,
+        jobId: job.jobId,
+      });
+      if (!result || typeof result.installFolder !== "string") {
+        return {
+          kind: "failed",
+          message: "GNF installed the files but could not register the game.",
+        };
+      }
+      return {
+        kind: "installed",
+        manifest: {
+          installFolder: result.installFolder,
+          executablePath: result.executablePath || null,
+          version:
+            typeof result.version === "string" ? result.version : undefined,
+          installedSizeInBytes:
+            typeof result.sizeBytes === "number" ? result.sizeBytes : null,
+          files: [],
+        },
+      };
+    } catch (error) {
+      return { kind: "failed", message: messageOf(error) };
+    }
   }
-  return installed;
-}
 
-function installationFields(installed) {
-  return installed ? { installed: true } : {};
-}
+  hydra.registerProvider({
+    id: PROVIDER_ID,
 
-async function enumerate() {
-  const ids = await ownedProductIds(await readSession());
-  const installed = await installedGames();
-  const games = [];
-  let skipped = 0;
-  await hydra.provider.reportProgress({
-    phase: "metadata",
-    processed: 0,
-    total: ids.length,
-  });
-  for (let offset = 0; offset < ids.length; offset += METADATA_CONCURRENCY) {
-    const batch = ids.slice(offset, offset + METADATA_CONCURRENCY);
-    const products = await Promise.all(batch.map(getProduct));
-    for (const product of products) {
-      if (product) {
-        games.push({
-          ...product,
-          ...installationFields(installed.get(product.objectId)),
+    async enumerate() {
+      return readLibrary();
+    },
+
+    async launch(context) {
+      if (
+        typeof context.executablePath === "string" &&
+        context.executablePath
+      ) {
+        return { kind: "launch", executablePath: context.executablePath };
+      }
+      return {
+        kind: "message",
+        message:
+          "This GOG game is not installed yet. Install it from the GOG card in Settings → Integrations.",
+      };
+    },
+
+    async install(context) {
+      return runInstall(context);
+    },
+
+    async update(context) {
+      return runInstall(context);
+    },
+
+    async uninstall(context) {
+      const job = context && context.job;
+      if (!job || !job.jobId) {
+        return {
+          kind: "message",
+          message: "A GOG uninstall needs a running job.",
+        };
+      }
+      try {
+        const result = await hydra.integrations.gog.uninstall({
+          objectId: context.objectId,
+          jobId: job.jobId,
         });
-      } else skipped += 1;
-    }
-    await hydra.provider.reportProgress({
-      phase: "metadata",
-      processed: offset + batch.length,
-      total: ids.length,
-    });
-  }
-  return { games, skipped };
-}
-
-async function launch(context) {
-  const executablePath = context?.executablePath;
-  if (typeof executablePath !== "string" || executablePath.length === 0) {
-    return {
-      kind: "message",
-      message:
-        "This GOG game is installed but has no launch executable. Link one from the game options.",
-    };
-  }
-  return { kind: "launch", executablePath };
-}
-
-hydra.registerProvider({
-  id: PROVIDER_ID,
-  enumerate,
-  launch,
-});
+        if (!result || result.removed !== true) {
+          return {
+            kind: "failed",
+            message: "GNF found no GOG install to remove for this game.",
+          };
+        }
+        return { kind: "uninstalled" };
+      } catch (error) {
+        return { kind: "failed", message: messageOf(error) };
+      }
+    },
+  });
+})();
