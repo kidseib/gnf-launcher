@@ -525,6 +525,7 @@ declare global {
     ) => Promise<RecompLauncherAppStatus>;
     installRecompLauncherApp: () => Promise<RecompLauncherAppStatus>;
     removeRecompLauncherApp: () => Promise<RecompLauncherAppStatus>;
+    openRecompLauncherApp: () => Promise<void>;
     isRecompLauncherAppInstalling: () => Promise<boolean>;
     onRecompLauncherAppProgress: (
       callback: (progress: RecompLauncherAppProgress) => void

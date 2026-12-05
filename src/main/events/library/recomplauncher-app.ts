@@ -1,6 +1,9 @@
+import { shell } from "electron";
+
 import type { RecompLauncherAppProgress } from "@types";
 import {
   getRecompLauncherAppStatus,
+  getRecompLauncherExecutablePath,
   getRecompLauncherInstalledStatus,
   installLatestRecompLauncher,
   removeRecompLauncherApp,
@@ -67,6 +70,23 @@ registerEvent("removeRecompLauncherApp", async (event) => {
     activeInstall = null;
   });
   return activeInstall;
+});
+
+registerEvent("openRecompLauncherApp", async (event) => {
+  assertTrustedRendererSender(event, {
+    errorMessage: "recomplauncher-ipc-untrusted",
+  });
+  if (activeInstall) throw new Error("recomplauncher/install-in-progress");
+
+  const executablePath = await getRecompLauncherExecutablePath();
+  if (!executablePath) {
+    throw new Error("RecompLauncher is not installed or could not be found.");
+  }
+
+  const error = await shell.openPath(executablePath);
+  if (error) {
+    throw new Error(`RecompLauncher could not be opened: ${error}`);
+  }
 });
 
 registerEvent("isRecompLauncherAppInstalling", async (event) => {

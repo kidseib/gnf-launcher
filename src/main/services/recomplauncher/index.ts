@@ -14,6 +14,7 @@ export {
 } from "./recomplauncher-preferences.js";
 export {
   getRecompLauncherAppStatus,
+  getRecompLauncherExecutablePath,
   getRecompLauncherInstalledStatus,
   installLatestRecompLauncher,
   removeRecompLauncherApp,
@@ -22,8 +23,10 @@ export {
 } from "./recomplauncher-app-manager.js";
 export {
   findRecompLauncherExternalInstall,
+  readRecompLauncherRecordFile,
   removeRecompLauncherInstall,
 } from "./recomplauncher-app.js";
+export { readRecompLauncherRegistryInstalls } from "./recomplauncher-external.js";
 export {
   compareRecompLauncherVersions,
   parseRecompLauncherReleases,

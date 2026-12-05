@@ -14,9 +14,10 @@ type Tone = "neutral" | "success" | "warning";
 
 const statusLabel = (
   status: RecompLauncherAppStatus | null,
-  progress: RecompLauncherAppProgress | null
+  progress: RecompLauncherAppProgress | null,
+  error: string | null
 ) => {
-  if (!status) return "Checking…";
+  if (!status) return error ? "State unavailable" : "Checking…";
   if (!status.supported) return "Not installable on this system";
   if (progress?.phase === "downloading") {
     const percent =
@@ -30,7 +31,17 @@ const statusLabel = (
   if (progress?.phase === "extracting") return "Unpacking…";
   if (progress?.phase === "installing") return "Installing…";
   if (progress?.phase === "checking") return "Checking for releases…";
-  if (status.source === "external") return "Installed outside GNF";
+  if (status.managedRecordPresent && status.source !== "managed") {
+    return "Managed install is damaged";
+  }
+  if (status.source === "external") {
+    const version = status.externalVersion
+      ? `v${status.externalVersion} outside GNF`
+      : "Installed outside GNF";
+    return status.updateAvailable && status.latestVersion
+      ? `${version} · newer v${status.latestVersion} available`
+      : version;
+  }
   if (!status.installedVersion) return "Not installed";
   if (status.updateAvailable && status.latestVersion) {
     return `v${status.installedVersion} · update v${status.latestVersion} available`;
@@ -40,10 +51,15 @@ const statusLabel = (
 
 const statusTone = (
   status: RecompLauncherAppStatus | null,
-  progress: RecompLauncherAppProgress | null
+  progress: RecompLauncherAppProgress | null,
+  error: string | null
 ): Tone => {
-  if (!status || progress) return "neutral";
+  if (!status) return error ? "warning" : "neutral";
+  if (progress) return "neutral";
   if (!status.supported) return "warning";
+  if (status.managedRecordPresent && status.source !== "managed") {
+    return "warning";
+  }
   if (status.source === "external") return "neutral";
   if (!status.installedVersion) return "neutral";
   return status.updateAvailable ? "warning" : "success";
@@ -63,6 +79,9 @@ export function RecompLauncherAppSection() {
       const next = await window.electron.getRecompLauncherAppStatus(refresh);
       setStatus(next);
     } catch {
+      // Never leave the previous “Installed” badge on screen after a failed
+      // read; the card switches to an explicit unavailable state instead.
+      setStatus(null);
       setError("GNF could not read the RecompLauncher install state.");
     }
   }, []);
@@ -143,8 +162,23 @@ export function RecompLauncherAppSection() {
     }
   };
 
+  const open = async () => {
+    setError(null);
+    try {
+      await window.electron.openRecompLauncherApp();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setError(
+        message.replace(/^Error invoking remote method '[^']+': Error: /, "")
+      );
+    }
+  };
+
   const managed = status?.source === "managed";
   const external = status?.source === "external";
+  const damaged = Boolean(
+    status?.managedRecordPresent && status.source !== "managed"
+  );
   const percent = progress
     ? Math.round(
         (progress.total && progress.total > 0
@@ -157,8 +191,8 @@ export function RecompLauncherAppSection() {
     <SettingsIntegrationCard
       title="RecompLauncher"
       logo={<Boxes size={20} />}
-      status={statusLabel(status, progress)}
-      statusTone={statusTone(status, progress)}
+      status={statusLabel(status, progress, error)}
+      statusTone={statusTone(status, progress, error)}
       loading={!status && !error}
       actions={
         status?.supported ? (
@@ -178,7 +212,17 @@ export function RecompLauncherAppSection() {
                   : "Install"}
               </Button>
             )}
-            {managed && (
+            {(managed || external) && status.executablePath && (
+              <Button
+                type="button"
+                theme="outline"
+                disabled={busy}
+                onClick={() => void open()}
+              >
+                Open RecompLauncher
+              </Button>
+            )}
+            {status.managedRecordPresent && (
               <Button
                 type="button"
                 theme="outline"
@@ -194,9 +238,11 @@ export function RecompLauncherAppSection() {
     >
       <div className="recomplauncher-app">
         <p className="recomplauncher-app__copy">
-          {external
-            ? "GNF found RecompLauncher already installed and uses that copy. It is not moved, upgraded or changed; remove it yourself if you want GNF to manage it."
-            : "GNF installs RecompLauncher itself: it downloads the published build, checks its SHA-256, unpacks it into GNF's own folder and keeps it up to date. Nothing else to download by hand."}
+          {damaged
+            ? "GNF owns a RecompLauncher folder here but its executable is missing or damaged. Remove it, then install again to repair the managed copy."
+            : external
+              ? "GNF found RecompLauncher already installed and uses that copy. It is not moved, upgraded or changed; remove it yourself if you want GNF to manage it."
+              : "GNF installs RecompLauncher itself: it downloads the published build, checks its SHA-256, unpacks it into GNF's own folder and keeps it up to date. Nothing else to download by hand."}
         </p>
 
         {busy && progress && (
@@ -218,6 +264,13 @@ export function RecompLauncherAppSection() {
         {error && (
           <p className="recomplauncher-app__error" role="alert">
             <AlertIcon size={14} /> {error}
+            <button
+              type="button"
+              className="recomplauncher-app__link"
+              onClick={() => void load(true)}
+            >
+              Retry
+            </button>
           </p>
         )}
 
@@ -244,11 +297,15 @@ export function RecompLauncherAppSection() {
             <div>
               <dt>Installed</dt>
               <dd>
-                {status.source === "external"
-                  ? "Outside GNF"
-                  : status.installedVersion
-                    ? `v${status.installedVersion}`
-                    : "Not installed"}
+                {status.managedRecordPresent && status.source !== "managed"
+                  ? "Damaged"
+                  : status.source === "external"
+                    ? status.externalVersion
+                      ? `v${status.externalVersion} (outside GNF)`
+                      : "Outside GNF"
+                    : status.installedVersion
+                      ? `v${status.installedVersion}`
+                      : "Not installed"}
               </dd>
             </div>
           </dl>
@@ -261,9 +318,14 @@ export function RecompLauncherAppSection() {
                 <AlertIcon size={12} /> Update available: v
                 {status.installedVersion} → v{status.latestVersion}
               </>
-            ) : (
+            ) : status.latestVersion ? (
               <>
                 <CheckCircleFillIcon size={12} /> Up to date
+              </>
+            ) : (
+              <>
+                <CheckCircleFillIcon size={12} /> Installed v
+                {status.installedVersion} · latest not checked
               </>
             )}
             <span
@@ -278,6 +340,12 @@ export function RecompLauncherAppSection() {
         {status?.source === "external" && status.executablePath && (
           <p className="recomplauncher-app__meta">
             <CheckCircleFillIcon size={12} /> Using the existing installation
+            {status.updateAvailable && status.latestVersion ? (
+              <>
+                · v{status.externalVersion ?? "?"} is older than v
+                {status.latestVersion}; update it in RecompLauncher
+              </>
+            ) : null}
             <span
               className="recomplauncher-app__path"
               title={status.executablePath}

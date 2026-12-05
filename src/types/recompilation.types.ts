@@ -228,6 +228,10 @@ export interface RecompLauncherAppStatus {
   /** Which copy the status describes; null when nothing is installed. */
   source: "managed" | "external" | null;
   installedVersion: string | null;
+  /** Version from the uninstall registry for an external copy, when known. */
+  externalVersion: string | null;
+  /** A GNF ownership record exists, even if the executable is damaged. */
+  managedRecordPresent: boolean;
   /** The folder GNF installed into; null until something is installed. */
   installPath: string | null;
   executablePath: string | null;

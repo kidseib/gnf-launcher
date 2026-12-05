@@ -16,6 +16,7 @@ import { SystemPath } from "@main/services/system-path";
 import { SevenZip } from "@main/services/7zip";
 import {
   RECOMPLAUNCHER_RELEASES_URL,
+  compareRecompLauncherVersions,
   describeUnsupportedRecompLauncherSystem,
   parseRecompLauncherReleases,
   pickLatestRecompLauncherRelease,
@@ -27,9 +28,11 @@ import {
   findRecompLauncherExternalInstall,
   installRecompLauncherApp,
   readRecompLauncherInstallRecord,
+  readRecompLauncherRecordFile,
   removeRecompLauncherInstall,
   type RecompLauncherInstallIo,
 } from "./recomplauncher-app.js";
+import { readRecompLauncherRegistryInstalls } from "./recomplauncher-external.js";
 
 /** The GitHub API is rate limited, so a check is reused for a few minutes. */
 const RELEASE_CACHE_MS = 10 * 60 * 1000;
@@ -37,6 +40,28 @@ const RELEASE_CACHE_MS = 10 * 60 * 1000;
 let releaseCache:
   | { at: number; release: RecompLauncherRelease | null; error: string | null }
   | undefined;
+
+/** Reading the uninstall registry is fast, but not free; cache it briefly. */
+const REGISTRY_CACHE_MS = 30_000;
+let registryCache:
+  | {
+      at: number;
+      entries: Awaited<ReturnType<typeof readRecompLauncherRegistryInstalls>>;
+    }
+  | undefined;
+
+const getRegistryInstalls = async (refresh = false) => {
+  if (
+    !refresh &&
+    registryCache &&
+    Date.now() - registryCache.at < REGISTRY_CACHE_MS
+  ) {
+    return registryCache.entries;
+  }
+  const entries = await readRecompLauncherRegistryInstalls().catch(() => []);
+  registryCache = { at: Date.now(), entries };
+  return entries;
+};
 
 export const getRecompLauncherInstallDir = () =>
   path.join(SystemPath.getPath("userData"), "recomplauncher");
@@ -154,6 +179,7 @@ export const getRecompLauncherInstalledStatus =
       installed === null
         ? await findRecompLauncherExternalInstall({
             managedInstallDir: installDir,
+            registryInstalls: await getRegistryInstalls(),
           })
         : null;
 
@@ -169,11 +195,15 @@ export const getRecompLauncherAppStatus = async ({
 }: { refresh?: boolean } = {}): Promise<RecompLauncherAppStatus> => {
   const installDir = getRecompLauncherInstallDir();
   const installed = await readRecompLauncherInstallRecord(installDir);
+  const record = installed
+    ? installed.record
+    : await readRecompLauncherRecordFile(installDir);
   const supported = isRecompLauncherSystemSupported();
   const external =
     installed === null
       ? await findRecompLauncherExternalInstall({
           managedInstallDir: installDir,
+          registryInstalls: await getRegistryInstalls(refresh),
         })
       : null;
   const { release, error } = await resolveLatestRelease(refresh);
@@ -181,6 +211,7 @@ export const getRecompLauncherAppStatus = async ({
   return buildRecompLauncherAppStatus({
     installed,
     external,
+    managedRecordPresent: record !== null,
     installDir,
     latestVersion: release?.version ?? null,
     releaseError: error,
@@ -207,6 +238,7 @@ export const installLatestRecompLauncher = async ({
   if (!managed) {
     const external = await findRecompLauncherExternalInstall({
       managedInstallDir: installDir,
+      registryInstalls: await getRegistryInstalls(),
     });
     if (external) {
       throw new Error(`recomplauncher/external-install:${external.root}`);
@@ -239,6 +271,22 @@ export const installLatestRecompLauncher = async ({
       message: reason,
     });
     throw new Error(reason);
+  }
+
+  if (
+    managed &&
+    compareRecompLauncherVersions(release.version, managed.record.version) < 0
+  ) {
+    const message = `The newest published release (v${release.version}) is older than the installed v${managed.record.version}; GNF will not downgrade it. Try again when the release feed catches up.`;
+    onProgress?.({
+      phase: "error",
+      loaded: 0,
+      total: null,
+      fraction: 0,
+      version: release.version,
+      message,
+    });
+    throw new Error("recomplauncher/downgrade");
   }
 
   try {
@@ -279,6 +327,20 @@ export const installLatestRecompLauncher = async ({
   }
 
   return getRecompLauncherAppStatus({ refresh: false });
+};
+
+/** The executable the card's Open action should start; local reads only. */
+export const getRecompLauncherExecutablePath = async (): Promise<
+  string | null
+> => {
+  const installDir = getRecompLauncherInstallDir();
+  const installed = await readRecompLauncherInstallRecord(installDir);
+  if (installed) return installed.executablePath;
+  const external = await findRecompLauncherExternalInstall({
+    managedInstallDir: installDir,
+    registryInstalls: await getRegistryInstalls(),
+  });
+  return external?.executablePath ?? null;
 };
 
 /**

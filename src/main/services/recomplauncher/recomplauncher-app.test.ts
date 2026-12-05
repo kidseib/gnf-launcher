@@ -364,6 +364,25 @@ test("a package without the launcher executable is refused", async () => {
   });
 });
 
+test("carries the registry version of an external install", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-recomp-reg-"));
+  try {
+    const externalDir = path.join(root, "D", "Games", "RecompLauncher");
+    await fsp.mkdir(externalDir, { recursive: true });
+    await fsp.writeFile(path.join(externalDir, "recomplauncher.exe"), "exe");
+
+    const found = await findRecompLauncherExternalInstall({
+      platform: "win32",
+      env: {},
+      registryInstalls: [{ root: externalDir, version: "0.94.0-beta.7" }],
+    });
+    assert.equal(found?.root, externalDir);
+    assert.equal(found?.version, "0.94.0-beta.7");
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("finds a copy outside GNF and never mistakes the managed folder for one", async () => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-recomp-ext-"));
   try {
@@ -449,6 +468,7 @@ test("status uses an external build as-is and offers no managed update", () => {
       "RecompLauncher",
       "recomplauncher.exe"
     ),
+    version: "0.94.0",
   };
   const status = buildRecompLauncherAppStatus({
     installed: null,
@@ -460,11 +480,28 @@ test("status uses an external build as-is and offers no managed update", () => {
   });
 
   assert.equal(status.source, "external");
-  assert.equal(status.installedVersion, null);
+  assert.equal(status.installedVersion, "0.94.0");
+  assert.equal(status.externalVersion, "0.94.0");
+  assert.equal(status.managedRecordPresent, false);
   assert.equal(status.installPath, external.root);
   assert.equal(status.executablePath, external.executablePath);
-  assert.equal(status.updateAvailable, false);
+  assert.equal(status.updateAvailable, true);
   assert.equal(status.latestVersion, "0.95.0-beta.1");
+});
+
+test("a damaged managed record is still removable", () => {
+  const status = buildRecompLauncherAppStatus({
+    installed: null,
+    installDir: path.join("C:", "profile", "recomplauncher"),
+    managedRecordPresent: true,
+    latestVersion: null,
+    releaseError: "offline",
+    supported: true,
+  });
+
+  assert.equal(status.source, null);
+  assert.equal(status.managedRecordPresent, true);
+  assert.equal(status.installedVersion, null);
 });
 
 test("reports honest status for each install state", () => {

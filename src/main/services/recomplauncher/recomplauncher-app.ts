@@ -104,6 +104,8 @@ export interface RecompLauncherExternalInstall {
   /** Folder that holds the executable; never GNF's managed folder. */
   root: string;
   executablePath: string;
+  /** From the uninstall registry when available; null for a bare folder. */
+  version: string | null;
 }
 
 const isInside = (parent: string, child: string) => {
@@ -125,49 +127,70 @@ export const findRecompLauncherExternalInstall = async ({
   platform = process.platform,
   env = process.env,
   managedInstallDir = null,
+  registryInstalls = [],
 }: {
   platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
   managedInstallDir?: string | null;
+  registryInstalls?: { root: string; version: string | null }[];
 } = {}): Promise<RecompLauncherExternalInstall | null> => {
   const executableName =
     platform === "win32"
       ? RECOMPLAUNCHER_EXECUTABLE_NAME
       : RECOMPLAUNCHER_APPIMAGE_NAME;
-  const candidates: string[] = [];
+  const candidates: { root: string; version: string | null }[] = [];
 
   // An explicit folder replaces autodetection, so a portable setup or test can
   // say exactly which copy exists without also finding a system-wide one.
   const override = env.RECOMPLAUNCHER_APP_DIR?.trim();
   if (override) {
-    candidates.push(path.resolve(override));
-  } else if (platform === "win32") {
-    if (env.LOCALAPPDATA) {
-      candidates.push(
-        path.join(env.LOCALAPPDATA, "Programs", "RecompLauncher"),
-        path.join(env.LOCALAPPDATA, "RecompLauncher")
-      );
+    candidates.push({ root: path.resolve(override), version: null });
+  } else {
+    for (const entry of registryInstalls) {
+      candidates.push({ root: entry.root, version: entry.version });
     }
-    if (env.ProgramFiles) {
-      candidates.push(path.join(env.ProgramFiles, "RecompLauncher"));
+    if (platform === "win32") {
+      if (env.LOCALAPPDATA) {
+        candidates.push(
+          {
+            root: path.join(env.LOCALAPPDATA, "Programs", "RecompLauncher"),
+            version: null,
+          },
+          {
+            root: path.join(env.LOCALAPPDATA, "RecompLauncher"),
+            version: null,
+          }
+        );
+      }
+      if (env.ProgramFiles) {
+        candidates.push({
+          root: path.join(env.ProgramFiles, "RecompLauncher"),
+          version: null,
+        });
+      }
+    } else if (platform === "linux") {
+      if (env.HOME) {
+        candidates.push({
+          root: path.join(env.HOME, ".local", "bin"),
+          version: null,
+        });
+      }
+      candidates.push({ root: "/opt/RecompLauncher", version: null });
     }
-  } else if (platform === "linux") {
-    if (env.HOME) candidates.push(path.join(env.HOME, ".local", "bin"));
-    candidates.push("/opt/RecompLauncher");
   }
 
   for (const candidate of candidates) {
-    let root = candidate;
+    let root = candidate.root;
     try {
-      const stat = await fsp.stat(candidate);
+      const stat = await fsp.stat(candidate.root);
       if (stat.isFile()) {
         if (
-          path.basename(candidate).toLowerCase() !==
+          path.basename(candidate.root).toLowerCase() !==
           executableName.toLowerCase()
         ) {
           continue;
         }
-        root = path.dirname(candidate);
+        root = path.dirname(candidate.root);
       } else if (!stat.isDirectory()) {
         continue;
       }
@@ -180,7 +203,9 @@ export const findRecompLauncherExternalInstall = async ({
       root,
       executableName
     );
-    if (executablePath) return { root, executablePath };
+    if (executablePath) {
+      return { root, executablePath, version: candidate.version };
+    }
   }
 
   return null;
@@ -284,6 +309,24 @@ export const installRecompLauncherApp = async ({
     const relativeExecutable =
       path.relative(stagingDir, stagedExecutable) || executableName;
 
+    const record: RecompLauncherInstallRecord = {
+      version: release.version,
+      installedAt: now().toISOString(),
+      assetName: release.asset.name,
+      sha256: release.asset.sha256,
+      archive: release.archive,
+      sourceUrl: release.url,
+      executable: relativeExecutable,
+    };
+
+    // Written into staging before the swap: a full disk or permissions problem
+    // here must not leave a new folder without its ownership record.
+    await fsp.writeFile(
+      path.join(stagingDir, RECOMPLAUNCHER_RECORD_FILE),
+      `${JSON.stringify(record, null, 2)}\n`,
+      "utf8"
+    );
+
     onProgress?.({
       phase: "installing",
       loaded: 0,
@@ -314,22 +357,6 @@ export const installRecompLauncherApp = async ({
         .catch(() => undefined);
     }
 
-    const record: RecompLauncherInstallRecord = {
-      version: release.version,
-      installedAt: now().toISOString(),
-      assetName: release.asset.name,
-      sha256: release.asset.sha256,
-      archive: release.archive,
-      sourceUrl: release.url,
-      executable: relativeExecutable,
-    };
-
-    await fsp.writeFile(
-      path.join(installDir, RECOMPLAUNCHER_RECORD_FILE),
-      `${JSON.stringify(record, null, 2)}\n`,
-      "utf8"
-    );
-
     onProgress?.({
       phase: "installing",
       loaded: 0,
@@ -348,12 +375,10 @@ export const installRecompLauncherApp = async ({
   }
 };
 
-export const readRecompLauncherInstallRecord = async (
+/** Reads GNF's ownership record even when the executable has gone missing. */
+export const readRecompLauncherRecordFile = async (
   installDir: string
-): Promise<{
-  record: RecompLauncherInstallRecord;
-  executablePath: string;
-} | null> => {
+): Promise<RecompLauncherInstallRecord | null> => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(
@@ -369,6 +394,26 @@ export const readRecompLauncherInstallRecord = async (
   const record = parsed as Partial<RecompLauncherInstallRecord>;
   if (typeof record.version !== "string" || !record.version) return null;
   if (typeof record.executable !== "string" || !record.executable) return null;
+
+  return {
+    version: record.version,
+    installedAt: record.installedAt ?? "",
+    assetName: record.assetName ?? "",
+    sha256: record.sha256 ?? null,
+    archive: record.archive ?? "nsis",
+    sourceUrl: record.sourceUrl ?? RECOMPLAUNCHER_PROJECT_URL,
+    executable: record.executable,
+  };
+};
+
+export const readRecompLauncherInstallRecord = async (
+  installDir: string
+): Promise<{
+  record: RecompLauncherInstallRecord;
+  executablePath: string;
+} | null> => {
+  const record = await readRecompLauncherRecordFile(installDir);
+  if (!record) return null;
 
   const executablePath = path.join(installDir, record.executable);
   const relative = path.relative(installDir, executablePath);
@@ -386,18 +431,7 @@ export const readRecompLauncherInstallRecord = async (
     return null;
   }
 
-  return {
-    record: {
-      version: record.version,
-      installedAt: record.installedAt ?? "",
-      assetName: record.assetName ?? "",
-      sha256: record.sha256 ?? null,
-      archive: record.archive ?? "nsis",
-      sourceUrl: record.sourceUrl ?? RECOMPLAUNCHER_PROJECT_URL,
-      executable: record.executable,
-    },
-    executablePath,
-  };
+  return { record, executablePath };
 };
 
 /**
@@ -455,6 +489,9 @@ export const describeRecompLauncherInstallError = (
     const externalPath = message.split(":").slice(1).join(":").trim();
     return `GNF found RecompLauncher${externalPath ? ` at ${externalPath}` : ""} and will use that copy, so it did not install a second one. Remove the existing copy first if you want GNF to manage it.`;
   }
+  if (message === "recomplauncher/downgrade") {
+    return "The published release is older than the copy GNF already has, so it was not installed. GNF never downgrades RecompLauncher.";
+  }
   if (message === "recomplauncher/unsupported-platform") {
     return describeUnsupportedRecompLauncherSystem(platform, process.arch);
   }
@@ -485,6 +522,7 @@ export const describeRecompLauncherInstallError = (
 export const buildRecompLauncherAppStatus = ({
   installed,
   external = null,
+  managedRecordPresent = installed !== null,
   installDir,
   latestVersion,
   releaseError,
@@ -498,6 +536,7 @@ export const buildRecompLauncherAppStatus = ({
     executablePath: string;
   } | null;
   external?: RecompLauncherExternalInstall | null;
+  managedRecordPresent?: boolean;
   installDir: string;
   latestVersion: string | null;
   releaseError: string | null;
@@ -506,10 +545,11 @@ export const buildRecompLauncherAppStatus = ({
   arch?: string;
   checkedAt?: string;
 }): RecompLauncherAppStatus => {
-  const installedVersion = installed?.record.version ?? null;
-  // An external build is used, not upgraded: GNF may not write to its folder,
-  // and its version is not recorded by GNF, so it never counts as managed.
+  // An external build is used, not upgraded: GNF may not write to its folder.
+  // Its registry version still lets the card say whether a newer release exists.
   const externalInstall = installed ? null : external;
+  const installedVersion =
+    installed?.record.version ?? externalInstall?.version ?? null;
   const updateAvailable = Boolean(
     installedVersion &&
       latestVersion &&
@@ -523,6 +563,8 @@ export const buildRecompLauncherAppStatus = ({
       : describeUnsupportedRecompLauncherSystem(platform, arch),
     source: installed ? "managed" : externalInstall ? "external" : null,
     installedVersion,
+    externalVersion: externalInstall?.version ?? null,
+    managedRecordPresent,
     installPath: installed ? installDir : (externalInstall?.root ?? null),
     executablePath:
       installed?.executablePath ?? externalInstall?.executablePath ?? null,
