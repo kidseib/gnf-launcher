@@ -45,6 +45,23 @@ const providerActions = (
 ): PluginProviderAction[] => [...(provider.actions ?? [])];
 
 /**
+ * First-party providers that exist as the transport for a dedicated native
+ * card (`GogAccountSection`, `ItchAccountSection`). The card owns the store's
+ * setup, library and install UI and drives the plugin's jobs, so listing the
+ * provider again would show the same integration twice. The package still
+ * installs, loads and serves its provider; only its duplicate row is skipped, so
+ * third-party providers are never affected.
+ */
+export const NATIVE_CARD_PLUGIN_IDS: readonly string[] = [
+  "gg.gamesnotfound.gog",
+  "org.hydra.itch",
+  "gg.gamesnotfound.recomplauncher",
+];
+
+export const hasNativeIntegrationCard = (pluginId: string) =>
+  NATIVE_CARD_PLUGIN_IDS.includes(pluginId);
+
+/**
  * The credential a provider operation must use. The officially signed itch
  * package predates the `credential` manifest field, so its long-standing
  * `integration:itch` bridge exposes the same key to the shared credential UI.
@@ -93,6 +110,7 @@ export const listPluginIntegrationProviders = (
   plugins: readonly InstalledPlugin[]
 ): PluginIntegrationProvider[] =>
   plugins
+    .filter((plugin) => !hasNativeIntegrationCard(plugin.manifest.id))
     .flatMap((plugin) =>
       (plugin.manifest.providers ?? []).map((provider) => ({
         pluginId: plugin.manifest.id,

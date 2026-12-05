@@ -32,7 +32,10 @@ const providerStatus = (
 ) => {
   if (!provider.enabled) return "Plugin disabled";
   if (needsKey) return "Needs an API key";
-  return provider.active ? "Active" : "Waiting for plugin host";
+  if (provider.active) return "Active";
+  // A provider that never reaches the host must not sit on a spinner-text row
+  // forever, so the card says what to do about it.
+  return "Plugin host has not loaded this provider — open Plugins and reload it";
 };
 
 const providerDetail = (provider: PluginIntegrationProvider) => {

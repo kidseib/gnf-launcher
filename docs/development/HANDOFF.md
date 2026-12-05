@@ -664,3 +664,45 @@ naming neither the key nor a raw error, and the offline sentence. Offline:
 - Windows-only installs, matching GOG.
 - itch uploads are build-timestamped, not semver, so the card reports the upload
   date as the build.
+
+## One card per provider + portable packaging — 2026-12-05
+
+**The duplicate.** Settings → Integrations rendered the native GOG/itch.io
+cards _and_ the provider rows of the bundled packages that power them
+(`gg.gamesnotfound.gog`, `org.hydra.itch`, `gg.gamesnotfound.recomplauncher`),
+because `listPluginIntegrationProviders` listed every installed plugin's
+declared providers. Those rows also read "Waiting for plugin host": the host
+starts lazily on first use, so `activeProviders` is empty for an idle plugin,
+which made a working integration look broken.
+
+**The fix.** `src/shared/plugins/integrations.ts` now owns
+`NATIVE_CARD_PLUGIN_IDS` + `hasNativeIntegrationCard()` and skips those
+first-party packages in the Integrations list; their native cards drive the same
+providers (the GOG/itch cards call `runProviderAction` on those exact plugin
+ids, and the RecompLauncher section owns its own detection). The packages are
+still seeded, installed, enabled and loaded — only the duplicate row is skipped,
+so third-party providers (including a third-party package declaring the same
+shop) are unaffected. `settings-context-integrations.tsx` also replaced the
+permanent "Waiting for plugin host" status with an actionable
+"Plugin host has not loaded this provider — open Plugins and reload it".
+
+**Tests.** `src/shared/plugins/integrations.test.ts` gains
+"a provider with a native card is never listed twice" (bundled GOG + bundled
+itch + bundled RecompLauncher + one third-party catalogue plugin → only the
+third-party provider is listed, and `hasNativeIntegrationCard` is true only for
+the bundled ids) and the provider-listing/credential tests now use a
+third-party id, so a regression that re-lists a native-backed package fails.
+
+**Portable packaging.** `cargo` is still absent here, so
+`yarn build:win:portable` (which runs `build:native`) cannot run. The portable
+target itself does not need it: the repo already carries
+`hydra-native/hydra-native.node`, so
+`npx electron-vite build && npx electron-builder --win portable --publish never`
+produces `dist/gnf-launcher-1.0.0-beta.7-portable.exe` (213,799,777 bytes,
+sha256 `e09b8877…1dc1359`, unsigned). `tools/_gnf-portable-smoke.mjs` runs that
+EXE from a disposable profile against the itch fixture: **5/5** — it launches and
+answers IPC, connects the account, and Integrations shows exactly one card for
+GOG, itch.io and RecompLauncher with no "Waiting for plugin host" text
+(`tools/_shots/24-portable-single-cards.png`). Provider/plugin suites:
+**98/98** (shared integrations, bundled GOG/itch providers, plugin service, itch
+and GOG services).

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   getShopIntegrationOwnership,
+  hasNativeIntegrationCard,
   listPluginIntegrationProviders,
 } from "./integrations.js";
 import type { InstalledPlugin, PluginManifest } from "./types.js";
@@ -40,6 +41,40 @@ const plugin = (
   canRollback: false,
   activeProviders,
 });
+
+const bundledGog = (activeProviders: string[] = []) =>
+  plugin(
+    "gg.gamesnotfound.gog",
+    "GOG",
+    true,
+    [
+      {
+        id: "gg.gamesnotfound.gog.library",
+        name: "GOG",
+        shop: "custom",
+        catalogue: true,
+        actions: ["launch", "install", "update", "uninstall"],
+      },
+    ],
+    activeProviders
+  );
+
+/** A third-party package that declares the same store as a native card. */
+const thirdPartyItch = (enabled = true, activeProviders: string[] = []) =>
+  plugin(
+    "org.example.itchlib",
+    "Example itch library",
+    enabled,
+    [
+      {
+        id: "org.example.itchlib.provider",
+        name: "itch.io (third party)",
+        shop: "itch",
+        actions: ["launch"],
+      },
+    ],
+    activeProviders
+  );
 
 const itch = (enabled: boolean, activeProviders: string[] = []) =>
   plugin(
@@ -107,9 +142,9 @@ test("one enabled owner is enough when a disabled package shares the store", () 
   );
 });
 
-test("lists every declared provider with its plugin state", () => {
+test("lists every declared third-party provider with its plugin state", () => {
   const providers = listPluginIntegrationProviders([
-    itch(true, ["org.hydra.itch.provider"]),
+    thirdPartyItch(true, ["org.example.itchlib.provider"]),
     plugin("org.example.catalogue", "Catalogue", false, [
       { id: "example", name: "Example", shop: "custom", actions: ["launch"] },
     ]),
@@ -126,20 +161,51 @@ test("lists every declared provider with its plugin state", () => {
     ]),
     [
       ["example", "custom", false, false, ["launch"], null],
-      [
-        "org.hydra.itch.provider",
-        "itch",
-        true,
-        true,
-        ["launch", "install"],
-        360,
-      ],
+      ["org.example.itchlib.provider", "itch", true, true, ["launch"], null],
     ]
   );
 });
 
+/**
+ * The regression the Integrations page shipped with: the bundled GOG and
+ * itch.io packages are the transport behind the native cards, so listing their
+ * providers again put a second "GOG"/"itch.io" row ("Waiting for plugin
+ * host") under the real one.
+ */
+test("a provider with a native card is never listed twice", () => {
+  const providers = listPluginIntegrationProviders([
+    bundledGog(),
+    itch(true, ["org.hydra.itch.provider"]),
+    plugin("gg.gamesnotfound.recomplauncher", "RecompLauncher", true, [
+      {
+        id: "gg.gamesnotfound.recomplauncher.library",
+        name: "RecompLauncher",
+        shop: "custom",
+        catalogue: true,
+        actions: ["launch"],
+      },
+    ]),
+    plugin("org.example.catalogue", "Catalogue", true, [
+      { id: "example", name: "Example", shop: "custom", actions: ["launch"] },
+    ]),
+  ]);
+
+  assert.deepEqual(
+    providers.map((provider) => provider.providerId),
+    ["example"]
+  );
+  assert.equal(hasNativeIntegrationCard("gg.gamesnotfound.gog"), true);
+  assert.equal(hasNativeIntegrationCard("org.hydra.itch"), true);
+  assert.equal(
+    hasNativeIntegrationCard("gg.gamesnotfound.recomplauncher"),
+    true
+  );
+  // A third-party package keeps its row even for a store with a native card.
+  assert.equal(hasNativeIntegrationCard("org.example.itchlib"), false);
+});
+
 test("the signed itch bridge exposes its key through the shared credential UI", () => {
-  const installed = itch(true, ["org.hydra.itch.provider"]);
+  const installed = thirdPartyItch(true, ["org.example.itchlib.provider"]);
   installed.manifest.permissions = ["credentials:own", "integration:itch"];
 
   const [provider] = listPluginIntegrationProviders([installed]);
@@ -149,7 +215,7 @@ test("the signed itch bridge exposes its key through the shared credential UI", 
 });
 
 test("does not offer a plugin vault control without credential storage", () => {
-  const installed = itch(true, ["org.hydra.itch.provider"]);
+  const installed = thirdPartyItch(true, ["org.example.itchlib.provider"]);
   installed.manifest.permissions = ["integration:itch"];
 
   const [provider] = listPluginIntegrationProviders([installed]);
