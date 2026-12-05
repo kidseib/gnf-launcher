@@ -20,13 +20,13 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                                           |
 | ------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force                    |
-| `development`                                    | `5f8621613`                  | Beta.7 development; only active launcher branch                   |
+| `development`                                    | `dd2e10ea5`                  | Beta.7 development; only active launcher branch                   |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance               |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                                      |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                                      |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                                      |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                              |
-| Extensions `main`                                | `7764a73d`                   | Signed packages; GNF Sync and RecompLauncher 1.0.3 sources staged |
+| Extensions `main`                                | `006a58c4a`                  | Signed packages; GNF Sync and RecompLauncher 1.0.3 sources staged |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive                          |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch                         |
 | Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive                           |
@@ -131,14 +131,18 @@ published from this development state.
 
 ## Beta.7 M4 — provider installs and save-hook hardening (2026-12-04)
 
-`5f8621613` adds the real provider install path and closes the remaining Save
+`dd2e10ea5` adds the real provider install path and closes the remaining Save
 Sync races. RecompLauncher 1.0.3 declares `provider:install:custom` and
 `provider:update:custom` jobs; the host downloads each release asset into the
 existing install folder, verifies the declared byte size and SHA-256, extracts
 with 7-Zip and reports byte progress. A paused provider job now pauses the
 transfer instead of failing it. The post-exit Save Sync path is claimed once per
-game session token, so the process watcher, emulator tracker and Recompilation
-session cannot create duplicate backups or run provider hooks twice. Only
+game session token and once per game inside a short watcher overlap window, so
+the process watcher, emulator tracker and Recompilation session cannot create
+duplicate backups or run provider hooks twice. Legacy migration failure keeps
+the old manager active instead of retiring it without the user's choices, and
+GNF Sync safety snapshots are protected from pruning and remote pulls through
+the `hydra.saves` bridge. Only
 `gg.gamesnotfound.sync` can activate the save-provider config; another SDK 4
 save provider cannot inherit its folder, per-game choices or legacy retirement.
 

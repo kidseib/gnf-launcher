@@ -141,3 +141,21 @@ sandbox deletion cannot lose unpublished work.
   stays off.
 - Remote commits: launcher `804db6de` (plus docs follow-ups), extensions
   `16defb70f`. No tag, release or stable-branch change.
+
+### Checkpoint 8 — provider installs, close-once and safety bridge
+
+- RecompLauncher 1.0.3 declares install/update jobs; the host downloads into the
+  existing install folder, verifies size and SHA-256, extracts with 7-Zip and
+  reports byte progress. Paused jobs pause the download instead of failing it.
+- The post-exit path is claimed once per session token and once per game inside
+  a 10-second watcher overlap, covering process, emulator and Recompilation
+  observers with different token spaces.
+- Legacy migration returns success; activation keeps the legacy manager
+  authoritative when the library cannot be enumerated, so retirement is not
+  persisted without migrated per-game choices.
+- `hydra.saves.createBackup` forwards `safety`; GNF Sync marks every pre-pull
+  recovery snapshot as safety, so pruning and remote selection skip it.
+- `test:sync` now includes config and close-gate suites. Verification:
+  `test:sync` 43/43; extensions provider tests 10/10; node+web typecheck clean;
+  Prettier clean. Launcher `dd2e10ea5`, extensions `006a58c4a`. Signing remains
+  blocked; no packaged GUI or live account run.
