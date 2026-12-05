@@ -580,3 +580,87 @@ under a custom theme) shows the account and per-game state. Offline tests:
   MD5/manifests instead). The installer is then refused as unverifiable rather
   than installed unverified — the honest default, but it means the live download
   path needs confirming with a real account.
+
+## itch.io account and installs — 2026-12-05
+
+itch.io is no longer a key-paste form that dead-ends at `itch://install`. It
+reuses the existing pieces and adds the missing account/install spine:
+
+- **Reused**: `itch-credentials.ts` (safeStorage cipher, the same encryption
+  path GOG's `session.bin` uses), the bundled `org.hydra.itch` plugin identity,
+  the `integration:itch` permission and host bridge, the shared staged-install
+  engine, the Settings → Integrations card pattern and the fixture/harness
+  approach proven for GOG.
+- **New** (`src/main/services/itch/itch-api.ts`): key validation via
+  `GET /profile`, owned-library paging via `/profile/owned-keys`, upload
+  selection via `/games/{id}/uploads` and signed downloads via
+  `/uploads/{id}/download`. itch publishes no archive hash, so the honest
+  integrity check is the exact byte size itch declares; a mismatch is refused
+  before anything is unpacked.
+- **New** (`itch-manager.ts`): encrypted connect/disconnect, a cached identity
+  in `<userData>/itch/account.json` (username, count, last sync — no key),
+  library reads merged with install records in
+  `<userData>/itch/installs.json`, and install/update/uninstall through the
+  staged engine.
+- **Shared engine** (`src/main/services/staged-install/engine.ts`): download →
+  size check → SHA-256 (when the store publishes one) → 7-Zip staging →
+  executable discovery → swap. GOG's `gog-install.ts` is now a thin wrapper over
+  it, so both providers prove the same guarantees with one implementation.
+- **Host bridge**: `hydra.integrations.itch.{connected,owned,install,uninstall}`
+  in `plugin-bootstrap.ts`, served by `plugin-service.ts`. The plugin never sees
+  the key, a signed URL or a filesystem handle.
+- **Bundled provider** (`resources/plugins/itch-provider`, v2.0.0, SDK 3):
+  declares `launch/install/update/uninstall` + jobs and delegates to the bridge.
+  It is `trust: bundled`, so no publisher key is needed.
+- **UI** (`itch-account-section.tsx`): one action — "Connect itch.io" opens
+  itch's API-keys page and reveals a single paste field; the key is validated
+  before it is stored, and the card then shows `Connected as <username>`, the
+  owned-game count, per-game Install/Update/Uninstall with the on-disk build and
+  Disconnect. A key stored by an earlier GNF build is picked up and revalidated on
+  open, so an existing setup needs no re-paste.
+
+### Failure sentences
+
+Missing key, invalid key, revoked key, offline, rate-limited, unreadable
+response, no upload, unsupported platform, not owned, already installed, size
+mismatch, no runnable file and write-permission errors each map to one
+actionable sentence. A failed install or update leaves the previous build
+byte-identical because the unpack happens in a sibling staging folder and the
+swap is the last step.
+
+### Fixture mode
+
+`GNF_ITCH_FIXTURE_BASE` points the itch API at one base URL; no normal launch
+sets it. `tools/_gnf-itch-fixture.mjs` serves `/profile`, `/profile/owned-keys`,
+`/games/{id}/uploads`, `/uploads/{id}/download` and real ZIP builds, and can flip
+the upload version, tamper with the bytes, revoke the key or stop serving.
+
+```bash
+node tools/_gnf-itch.mjs        # GNF_APP overrides the EXE path
+```
+
+### Verified
+
+`tools/_gnf-itch.mjs` on the unpacked Windows Beta.7 build (`dist/win-unpacked`,
+electron-builder `--dir`, unsigned), under a disposable profile:
+**19/19 checks** — not-connected start, rejected key sentence, connect as
+`fixture-player` with 2 owned games, no plain-text key anywhere in the profile,
+library import with honest not-installed state, install with the declared size
+and a runnable executable, update to the newer upload, tampered download refused
+with the old build byte-identical, revoked-key sentence, the card showing the
+account/count/build (screenshots `tools/_shots/22-itch-connected.png` and
+`23-itch-connected-theme.png`), the card recolouring under a custom theme,
+disconnect clearing the credential, uninstall removing only its folder, logs
+naming neither the key nor a raw error, and the offline sentence. Offline:
+`src/main/services/itch/*.test.ts` + `itch-flow.test.ts`,
+`src/main/services/gog/*.test.ts` and
+`src/main/services/plugins/bundled-{gog,itch}-provider.test.ts` — **71/71**.
+
+### Open
+
+- A live itch.io key still has to be used once by the owner. The API shapes
+  above follow itch's documented v2 endpoints; they are proven against the
+  fixture, not against production itch.io.
+- Windows-only installs, matching GOG.
+- itch uploads are build-timestamped, not semver, so the card reports the upload
+  date as the build.

@@ -4,6 +4,8 @@ import {
   connectItchAccount,
   describeItchActionError,
   disconnectItchAccount,
+  getItchAccountStatus,
+  getItchInstalledEntries,
   getItchLibraryEntries,
   refreshItchAccount,
 } from "@main/services/itch";
@@ -89,7 +91,13 @@ const runGameAction = async (
     action,
     objectId
   );
-  return withGames(await getItchLibraryEntries());
+  // Uninstall can run signed out, so fall back to the install records.
+  const status = await getItchAccountStatus();
+  return withGames(
+    status.connected
+      ? await getItchLibraryEntries()
+      : await getItchInstalledEntries()
+  );
 };
 
 registerEvent("installItchGame", async (event, objectId: string) => {

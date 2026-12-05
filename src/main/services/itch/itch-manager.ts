@@ -316,11 +316,17 @@ export const connectItchAccount = async ({
   });
   await storeItchApiKey(trimmed);
   libraryCache = undefined;
+  // Count the library now so "Connected as X · N owned games" is immediate.
+  const games = await fetchItchOwnedGames({
+    apiKey: trimmed,
+    fetchJson: itchFetchJson,
+    endpoints: endpoints(),
+  }).catch(() => null);
   await writeState({
     username: account.username,
     userId: account.userId,
     lastSyncedAt: null,
-    libraryCount: null,
+    libraryCount: games ? games.length : null,
   });
   logger.info(`[itch] account connected as ${account.username}`);
   return getItchAccountStatus();
@@ -360,7 +366,12 @@ export const refreshItchAccount = async (): Promise<ItchAccountStatus> => {
     });
     return getItchAccountStatus();
   } catch (error) {
-    const message = describeItchError(error);
+    // A key that used to work and is now rejected was revoked or regenerated,
+    // which is a different instruction than a typo in a fresh key.
+    const message =
+      error instanceof ItchError && error.code === "itch/invalid-key"
+        ? describeItchErrorCode("itch/revoked-key")
+        : describeItchError(error);
     logger.warn(`[itch] stored key check failed: ${message}`);
     const status = await getItchAccountStatus();
     return { ...status, error: message };
@@ -435,6 +446,23 @@ export const getItchLibraryEntries = async ({
     libraryCount: entries.length,
   });
   return entries;
+};
+
+/**
+ * Installed builds without touching the network or the account. Uninstall runs
+ * even after a disconnect, so it must not require a key.
+ */
+export const getItchInstalledEntries = async (): Promise<
+  StagedLibraryEntry[]
+> => {
+  const records = await readItchInstallRecords();
+  return mergeStagedLibrary({
+    owned: Object.values(records).map((record) => ({
+      objectId: record.objectId,
+      title: record.title,
+    })),
+    records,
+  });
 };
 
 const slug = (value: string) =>
