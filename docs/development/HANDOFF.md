@@ -30,8 +30,9 @@ not recreated.
 | Extensions `beta7/gnf-sync-provider` | `16defb70f`                  | Unsigned GNF Sync 1.0.0 source                      |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
-validated beta.6/zip head `b9b1a1937`. No force-push was used. Only `main` and
-`development` remain as launcher branches.
+validated beta.6/zip head `b9b1a1937`. No force-push was used. `main`,
+`development` and the Beta.7 work branch `gnf-sync-beta7` remain on the
+launcher; Beta.7 has no tag or release.
 
 ## Beta.7 start (2026-12-04)
 
