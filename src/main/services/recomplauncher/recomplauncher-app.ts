@@ -100,6 +100,92 @@ export const findRecompLauncherExecutable = async (
   return null;
 };
 
+export interface RecompLauncherExternalInstall {
+  /** Folder that holds the executable; never GNF's managed folder. */
+  root: string;
+  executablePath: string;
+}
+
+const isInside = (parent: string, child: string) => {
+  const relative = path.relative(parent, child);
+  return (
+    relative === "" ||
+    (!relative.startsWith(`..${path.sep}`) &&
+      relative !== ".." &&
+      !path.isAbsolute(relative))
+  );
+};
+
+/**
+ * A copy installed by RecompLauncher's own installer is used as-is: GNF never
+ * duplicates it or writes into its folder. `RECOMPLAUNCHER_APP_DIR` covers
+ * portable builds and lets the lifecycle test point at a fixture.
+ */
+export const findRecompLauncherExternalInstall = async ({
+  platform = process.platform,
+  env = process.env,
+  managedInstallDir = null,
+}: {
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+  managedInstallDir?: string | null;
+} = {}): Promise<RecompLauncherExternalInstall | null> => {
+  const executableName =
+    platform === "win32"
+      ? RECOMPLAUNCHER_EXECUTABLE_NAME
+      : RECOMPLAUNCHER_APPIMAGE_NAME;
+  const candidates: string[] = [];
+
+  // An explicit folder replaces autodetection, so a portable setup or test can
+  // say exactly which copy exists without also finding a system-wide one.
+  const override = env.RECOMPLAUNCHER_APP_DIR?.trim();
+  if (override) {
+    candidates.push(path.resolve(override));
+  } else if (platform === "win32") {
+    if (env.LOCALAPPDATA) {
+      candidates.push(
+        path.join(env.LOCALAPPDATA, "Programs", "RecompLauncher"),
+        path.join(env.LOCALAPPDATA, "RecompLauncher")
+      );
+    }
+    if (env.ProgramFiles) {
+      candidates.push(path.join(env.ProgramFiles, "RecompLauncher"));
+    }
+  } else if (platform === "linux") {
+    if (env.HOME) candidates.push(path.join(env.HOME, ".local", "bin"));
+    candidates.push("/opt/RecompLauncher");
+  }
+
+  for (const candidate of candidates) {
+    let root = candidate;
+    try {
+      const stat = await fsp.stat(candidate);
+      if (stat.isFile()) {
+        if (
+          path.basename(candidate).toLowerCase() !==
+          executableName.toLowerCase()
+        ) {
+          continue;
+        }
+        root = path.dirname(candidate);
+      } else if (!stat.isDirectory()) {
+        continue;
+      }
+    } catch {
+      continue;
+    }
+
+    if (managedInstallDir && isInside(managedInstallDir, root)) continue;
+    const executablePath = await findRecompLauncherExecutable(
+      root,
+      executableName
+    );
+    if (executablePath) return { root, executablePath };
+  }
+
+  return null;
+};
+
 /**
  * Downloads, verifies and stages a release, then swaps it into place. Nothing
  * in the install folder is touched until a complete, verified build is staged,
@@ -314,6 +400,40 @@ export const readRecompLauncherInstallRecord = async (
   };
 };
 
+/**
+ * Removes only the copy GNF installed. The record is what proves GNF owns the
+ * folder, so an external installation or a folder that merely looks similar is
+ * never deleted. Returns false when there was nothing managed to remove.
+ */
+export const removeRecompLauncherInstall = async ({
+  installDir,
+  workDir,
+}: {
+  installDir: string;
+  workDir: string;
+}): Promise<boolean> => {
+  if (!path.isAbsolute(installDir) || !path.isAbsolute(workDir)) {
+    throw new Error("recomplauncher/unsafe-remove-path");
+  }
+  // The record file, not the executable, is the ownership proof, so a broken
+  // install can still be cleaned up.
+  try {
+    await fsp.access(path.join(installDir, RECOMPLAUNCHER_RECORD_FILE));
+  } catch {
+    return false;
+  }
+
+  await fsp.rm(installDir, { recursive: true, force: true });
+  // Staging downloads are also GNF's; removing them keeps a removal clean.
+  if (!isInside(installDir, workDir) && !isInside(workDir, installDir)) {
+    await fsp.rm(workDir, { recursive: true, force: true }).catch(() => {
+      // A still-open log or archive must not turn a successful removal into an
+      // error; the next install clears the staging folder anyway.
+    });
+  }
+  return true;
+};
+
 /** Turns installer failures into the sentence the settings card shows. */
 export const describeRecompLauncherInstallError = (
   error: unknown,
@@ -330,6 +450,10 @@ export const describeRecompLauncherInstallError = (
   }
   if (message === "recomplauncher/executable-missing") {
     return `The downloaded package did not contain ${platform === "linux" ? RECOMPLAUNCHER_APPIMAGE_NAME : RECOMPLAUNCHER_EXECUTABLE_NAME}. Nothing was changed; report this at ${RECOMPLAUNCHER_PROJECT_URL}.`;
+  }
+  if (message.startsWith("recomplauncher/external-install")) {
+    const externalPath = message.split(":").slice(1).join(":").trim();
+    return `GNF found RecompLauncher${externalPath ? ` at ${externalPath}` : ""} and will use that copy, so it did not install a second one. Remove the existing copy first if you want GNF to manage it.`;
   }
   if (message === "recomplauncher/unsupported-platform") {
     return describeUnsupportedRecompLauncherSystem(platform, process.arch);
@@ -360,6 +484,7 @@ export const describeRecompLauncherInstallError = (
 
 export const buildRecompLauncherAppStatus = ({
   installed,
+  external = null,
   installDir,
   latestVersion,
   releaseError,
@@ -372,6 +497,7 @@ export const buildRecompLauncherAppStatus = ({
     record: RecompLauncherInstallRecord;
     executablePath: string;
   } | null;
+  external?: RecompLauncherExternalInstall | null;
   installDir: string;
   latestVersion: string | null;
   releaseError: string | null;
@@ -381,6 +507,9 @@ export const buildRecompLauncherAppStatus = ({
   checkedAt?: string;
 }): RecompLauncherAppStatus => {
   const installedVersion = installed?.record.version ?? null;
+  // An external build is used, not upgraded: GNF may not write to its folder,
+  // and its version is not recorded by GNF, so it never counts as managed.
+  const externalInstall = installed ? null : external;
   const updateAvailable = Boolean(
     installedVersion &&
       latestVersion &&
@@ -392,9 +521,11 @@ export const buildRecompLauncherAppStatus = ({
     unsupportedReason: supported
       ? null
       : describeUnsupportedRecompLauncherSystem(platform, arch),
+    source: installed ? "managed" : externalInstall ? "external" : null,
     installedVersion,
-    installPath: installed ? installDir : null,
-    executablePath: installed?.executablePath ?? null,
+    installPath: installed ? installDir : (externalInstall?.root ?? null),
+    executablePath:
+      installed?.executablePath ?? externalInstall?.executablePath ?? null,
     latestVersion,
     updateAvailable,
     releaseError,

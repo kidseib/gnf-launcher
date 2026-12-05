@@ -30,6 +30,7 @@ const statusLabel = (
   if (progress?.phase === "extracting") return "Unpacking…";
   if (progress?.phase === "installing") return "Installing…";
   if (progress?.phase === "checking") return "Checking for releases…";
+  if (status.source === "external") return "Installed outside GNF";
   if (!status.installedVersion) return "Not installed";
   if (status.updateAvailable && status.latestVersion) {
     return `v${status.installedVersion} · update v${status.latestVersion} available`;
@@ -43,6 +44,7 @@ const statusTone = (
 ): Tone => {
   if (!status || progress) return "neutral";
   if (!status.supported) return "warning";
+  if (status.source === "external") return "neutral";
   if (!status.installedVersion) return "neutral";
   return status.updateAvailable ? "warning" : "success";
 };
@@ -54,6 +56,7 @@ export function RecompLauncherAppSection() {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   const load = useCallback(async (refresh = false) => {
     try {
@@ -94,6 +97,7 @@ export function RecompLauncherAppSection() {
   const install = async () => {
     setBusy(true);
     setError(null);
+    setConfirmingRemove(false);
     setProgress({
       phase: "checking",
       loaded: 0,
@@ -109,13 +113,38 @@ export function RecompLauncherAppSection() {
       setError(
         message.replace(/^Error invoking remote method '[^']+': Error: /, "")
       );
+      // Keep showing the previous install, never a half-applied state.
+      await load();
     } finally {
       setProgress(null);
       setBusy(false);
     }
   };
 
-  const installed = Boolean(status?.installedVersion);
+  const remove = async () => {
+    if (!confirmingRemove) {
+      setConfirmingRemove(true);
+      return;
+    }
+    setBusy(true);
+    setConfirmingRemove(false);
+    setError(null);
+    try {
+      const next = await window.electron.removeRecompLauncherApp();
+      setStatus(next);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setError(
+        message.replace(/^Error invoking remote method '[^']+': Error: /, "")
+      );
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const managed = status?.source === "managed";
+  const external = status?.source === "external";
   const percent = progress
     ? Math.round(
         (progress.total && progress.total > 0
@@ -133,27 +162,41 @@ export function RecompLauncherAppSection() {
       loading={!status && !error}
       actions={
         status?.supported ? (
-          <Button
-            type="button"
-            theme="outline"
-            disabled={busy}
-            onClick={() => void install()}
-          >
-            <Download size={16} />
-            {installed
-              ? status.updateAvailable
-                ? "Update"
-                : "Reinstall"
-              : "Install"}
-          </Button>
+          <>
+            {!external && (
+              <Button
+                type="button"
+                theme="outline"
+                disabled={busy}
+                onClick={() => void install()}
+              >
+                <Download size={16} />
+                {managed
+                  ? status.updateAvailable
+                    ? "Update"
+                    : "Reinstall"
+                  : "Install"}
+              </Button>
+            )}
+            {managed && (
+              <Button
+                type="button"
+                theme="outline"
+                disabled={busy}
+                onClick={() => void remove()}
+              >
+                {confirmingRemove ? "Confirm remove" : "Remove"}
+              </Button>
+            )}
+          </>
         ) : undefined
       }
     >
       <div className="recomplauncher-app">
         <p className="recomplauncher-app__copy">
-          GNF installs RecompLauncher itself: it downloads the published build,
-          checks its SHA-256, unpacks it into GNF's own folder and keeps it up
-          to date. Nothing else to download by hand.
+          {external
+            ? "GNF found RecompLauncher already installed and uses that copy. It is not moved, upgraded or changed; remove it yourself if you want GNF to manage it."
+            : "GNF installs RecompLauncher itself: it downloads the published build, checks its SHA-256, unpacks it into GNF's own folder and keeps it up to date. Nothing else to download by hand."}
         </p>
 
         {busy && progress && (
@@ -201,15 +244,17 @@ export function RecompLauncherAppSection() {
             <div>
               <dt>Installed</dt>
               <dd>
-                {status.installedVersion
-                  ? `v${status.installedVersion}`
-                  : "Not installed"}
+                {status.source === "external"
+                  ? "Outside GNF"
+                  : status.installedVersion
+                    ? `v${status.installedVersion}`
+                    : "Not installed"}
               </dd>
             </div>
           </dl>
         )}
 
-        {status?.installedVersion && status.executablePath && (
+        {status?.source === "managed" && status.executablePath && (
           <p className="recomplauncher-app__meta">
             {status.updateAvailable ? (
               <>
@@ -226,6 +271,18 @@ export function RecompLauncherAppSection() {
               title={status.installPath ?? ""}
             >
               {status.installPath}
+            </span>
+          </p>
+        )}
+
+        {status?.source === "external" && status.executablePath && (
+          <p className="recomplauncher-app__meta">
+            <CheckCircleFillIcon size={12} /> Using the existing installation
+            <span
+              className="recomplauncher-app__path"
+              title={status.executablePath}
+            >
+              {status.executablePath}
             </span>
           </p>
         )}

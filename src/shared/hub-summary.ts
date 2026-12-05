@@ -22,6 +22,7 @@ export type HubProviderDetail =
   | { kind: "username"; value: string }
   | { kind: "not_supported" }
   | { kind: "not_installed" }
+  | { kind: "external" }
   | { kind: "version"; value: string };
 
 export interface HubProviderChip {
@@ -39,6 +40,8 @@ export interface HubAccountInput {
 export interface HubRecompInput {
   supported: boolean;
   installedVersion: string | null;
+  /** A copy outside GNF is used; GNF does not manage its files. */
+  external?: boolean;
 }
 
 export interface HubSummaryInput {
@@ -103,6 +106,9 @@ const recompChip = (
   }
   if (!recomp.supported) {
     return { id, label, detail: { kind: "not_supported" }, state: "missing" };
+  }
+  if (recomp.external) {
+    return { id, label, detail: { kind: "external" }, state: "connected" };
   }
   if (!recomp.installedVersion) {
     return { id, label, detail: { kind: "not_installed" }, state: "missing" };

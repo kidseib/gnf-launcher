@@ -96,6 +96,7 @@ export function HomeHub() {
     return {
       supported: recompState.value.supported,
       installedVersion: recompState.value.installedVersion,
+      external: recompState.value.external,
     } satisfies HubRecompInput;
   }, [recompState]);
 
@@ -247,6 +248,8 @@ const providerDetail = (chip: HubProviderChip, t: TFunction): string => {
       return t("hub_not_supported");
     case "not_installed":
       return t("hub_not_installed");
+    case "external":
+      return t("hub_recomp_external");
     case "version":
       return t("hub_version", { version: detail.value });
   }

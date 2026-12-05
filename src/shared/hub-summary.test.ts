@@ -64,6 +64,24 @@ test("a provider status that could not be read says Unavailable", () => {
   assert.equal(summary.checking, false);
 });
 
+test("an external RecompLauncher copy reads as installed, not missing", () => {
+  const summary = summarizeHub({
+    libraryCount: 2,
+    installedCount: 0,
+    gog: { connected: false, username: null },
+    itch: { connected: false, username: null },
+    recomplauncher: { supported: true, installedVersion: null, external: true },
+  });
+
+  assert.deepEqual(summary.chips[2], {
+    id: "recomplauncher",
+    label: "RecompLauncher",
+    detail: { kind: "external" },
+    state: "connected",
+  });
+  assert.equal(summary.readyProviders, 1);
+});
+
 test("connected accounts and an installed app count as ready", () => {
   const summary = summarizeHub({
     libraryCount: 12,

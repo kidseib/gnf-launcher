@@ -24,8 +24,10 @@ import {
 import {
   buildRecompLauncherAppStatus,
   describeRecompLauncherInstallError,
+  findRecompLauncherExternalInstall,
   installRecompLauncherApp,
   readRecompLauncherInstallRecord,
+  removeRecompLauncherInstall,
   type RecompLauncherInstallIo,
 } from "./recomplauncher-app.js";
 
@@ -93,13 +95,17 @@ const fetchLatestRelease = async (): Promise<{
     return { release: null, error: null };
   }
   try {
-    const response = await axios.get(RECOMPLAUNCHER_RELEASES_URL, {
-      headers: {
-        "User-Agent": "GNF-Launcher",
-        Accept: "application/vnd.github+json",
-      },
-      timeout: 20_000,
-    });
+    const response = await axios.get(
+      process.env.GNF_RECOMPLAUNCHER_RELEASES_URL?.trim() ||
+        RECOMPLAUNCHER_RELEASES_URL,
+      {
+        headers: {
+          "User-Agent": "GNF-Launcher",
+          Accept: "application/vnd.github+json",
+        },
+        timeout: 20_000,
+      }
+    );
     const release = pickLatestRecompLauncherRelease(
       parseRecompLauncherReleases(response.data)
     );
@@ -144,10 +150,17 @@ export const getRecompLauncherInstalledStatus =
   async (): Promise<RecompLauncherInstalledStatus> => {
     const installDir = getRecompLauncherInstallDir();
     const installed = await readRecompLauncherInstallRecord(installDir);
+    const external =
+      installed === null
+        ? await findRecompLauncherExternalInstall({
+            managedInstallDir: installDir,
+          })
+        : null;
 
     return {
       supported: isRecompLauncherSystemSupported(),
       installedVersion: installed?.record.version ?? null,
+      external: external !== null,
     };
   };
 
@@ -157,10 +170,17 @@ export const getRecompLauncherAppStatus = async ({
   const installDir = getRecompLauncherInstallDir();
   const installed = await readRecompLauncherInstallRecord(installDir);
   const supported = isRecompLauncherSystemSupported();
+  const external =
+    installed === null
+      ? await findRecompLauncherExternalInstall({
+          managedInstallDir: installDir,
+        })
+      : null;
   const { release, error } = await resolveLatestRelease(refresh);
 
   return buildRecompLauncherAppStatus({
     installed,
+    external,
     installDir,
     latestVersion: release?.version ?? null,
     releaseError: error,
@@ -178,6 +198,19 @@ export const installLatestRecompLauncher = async ({
     throw new Error(
       describeUnsupportedRecompLauncherSystem(platform, process.arch)
     );
+  }
+
+  // A copy installed by RecompLauncher itself is used as-is. Installing here
+  // would duplicate it and could put an older build beside a newer one.
+  const installDir = getRecompLauncherInstallDir();
+  const managed = await readRecompLauncherInstallRecord(installDir);
+  if (!managed) {
+    const external = await findRecompLauncherExternalInstall({
+      managedInstallDir: installDir,
+    });
+    if (external) {
+      throw new Error(`recomplauncher/external-install:${external.root}`);
+    }
   }
 
   onProgress?.({
@@ -247,6 +280,19 @@ export const installLatestRecompLauncher = async ({
 
   return getRecompLauncherAppStatus({ refresh: false });
 };
+
+/**
+ * Removes GNF's managed copy. An external installation is never touched:
+ * `removeRecompLauncherInstall` only acts when GNF's own record exists.
+ */
+export const removeRecompLauncherApp =
+  async (): Promise<RecompLauncherAppStatus> => {
+    const installDir = getRecompLauncherInstallDir();
+    const workDir = getRecompLauncherWorkDir();
+    const removed = await removeRecompLauncherInstall({ installDir, workDir });
+    if (removed) logger.info("[recomplauncher] removed the managed copy");
+    return getRecompLauncherAppStatus({ refresh: false });
+  };
 
 /** Test seam: forget the cached release so a check runs again. */
 export const resetRecompLauncherReleaseCache = () => {

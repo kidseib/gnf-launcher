@@ -8,8 +8,10 @@ import {
   RECOMPLAUNCHER_RECORD_FILE,
   buildRecompLauncherAppStatus,
   describeRecompLauncherInstallError,
+  findRecompLauncherExternalInstall,
   installRecompLauncherApp,
   readRecompLauncherInstallRecord,
+  removeRecompLauncherInstall,
   type RecompLauncherInstallIo,
 } from "./recomplauncher-app.ts";
 import {
@@ -360,6 +362,109 @@ test("a package without the launcher executable is refused", async () => {
     const stored = await readRecompLauncherInstallRecord(installDir);
     assert.equal(stored?.record.version, "0.95.0-beta.1");
   });
+});
+
+test("finds a copy outside GNF and never mistakes the managed folder for one", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-recomp-ext-"));
+  try {
+    const externalDir = path.join(root, "Programs", "RecompLauncher");
+    const managedDir = path.join(root, "managed", "recomplauncher");
+    await fsp.mkdir(externalDir, { recursive: true });
+    await fsp.mkdir(managedDir, { recursive: true });
+    await fsp.writeFile(path.join(externalDir, "recomplauncher.exe"), "exe");
+    await fsp.writeFile(path.join(managedDir, "recomplauncher.exe"), "exe");
+
+    const found = await findRecompLauncherExternalInstall({
+      platform: "win32",
+      env: { RECOMPLAUNCHER_APP_DIR: externalDir },
+      managedInstallDir: managedDir,
+    });
+    assert.equal(found?.root, externalDir);
+    assert.equal(
+      found?.executablePath,
+      path.join(externalDir, "recomplauncher.exe")
+    );
+
+    const onlyManaged = await findRecompLauncherExternalInstall({
+      platform: "win32",
+      env: { RECOMPLAUNCHER_APP_DIR: managedDir },
+      managedInstallDir: managedDir,
+    });
+    assert.equal(onlyManaged, null);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("explains an external install instead of a duplicate download", () => {
+  const message = describeRecompLauncherInstallError(
+    new Error("recomplauncher/external-install:C:\\Games\\RecompLauncher")
+  );
+  assert.match(message, /will use that copy/);
+  assert.match(message, /did not install a second one/);
+  assert.match(message, /C:\\Games\\RecompLauncher/);
+});
+
+test("removes only the copy GNF installed", async () => {
+  await withWorkspace(async ({ installDir, workDir }) => {
+    // Nothing recorded: a folder that merely looks like an install is kept.
+    await fsp.mkdir(installDir, { recursive: true });
+    await fsp.writeFile(path.join(installDir, "notes.txt"), "keep");
+    assert.equal(
+      await removeRecompLauncherInstall({ installDir, workDir }),
+      false
+    );
+    assert.equal(
+      await fsp.readFile(path.join(installDir, "notes.txt"), "utf8"),
+      "keep"
+    );
+
+    await installRecompLauncherApp({
+      release: release(),
+      installDir,
+      workDir,
+      platform: "win32",
+      io: makeIo(),
+    });
+    assert.equal(
+      await removeRecompLauncherInstall({ installDir, workDir }),
+      true
+    );
+    await assert.rejects(fsp.access(installDir));
+    await assert.rejects(fsp.access(workDir));
+    assert.equal(
+      await removeRecompLauncherInstall({ installDir, workDir }),
+      false
+    );
+  });
+});
+
+test("status uses an external build as-is and offers no managed update", () => {
+  const external = {
+    root: path.join("C:", "Users", "player", "RecompLauncher"),
+    executablePath: path.join(
+      "C:",
+      "Users",
+      "player",
+      "RecompLauncher",
+      "recomplauncher.exe"
+    ),
+  };
+  const status = buildRecompLauncherAppStatus({
+    installed: null,
+    external,
+    installDir: path.join("C:", "profile", "recomplauncher"),
+    latestVersion: "0.95.0-beta.1",
+    releaseError: null,
+    supported: true,
+  });
+
+  assert.equal(status.source, "external");
+  assert.equal(status.installedVersion, null);
+  assert.equal(status.installPath, external.root);
+  assert.equal(status.executablePath, external.executablePath);
+  assert.equal(status.updateAvailable, false);
+  assert.equal(status.latestVersion, "0.95.0-beta.1");
 });
 
 test("reports honest status for each install state", () => {

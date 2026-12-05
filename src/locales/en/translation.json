@@ -47,7 +47,8 @@
     "hub_sync_title": "Open Extensions to configure GNF Sync",
     "hub_sync_on": "Sync folder set",
     "hub_sync_off": "Sync off",
-    "hub_sync_unavailable": "Sync unavailable"
+    "hub_sync_unavailable": "Sync unavailable",
+    "hub_recomp_external": "Installed outside GNF"
   },
   "sidebar": {
     "leaderboards": "Leaderboards",

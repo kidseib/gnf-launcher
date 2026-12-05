@@ -217,12 +217,16 @@ export type RecompLauncherAppPhase =
 export interface RecompLauncherInstalledStatus {
   supported: boolean;
   installedVersion: string | null;
+  /** True when a copy outside GNF's folder is found and will be used. */
+  external: boolean;
 }
 
 export interface RecompLauncherAppStatus {
   /** False on a system RecompLauncher publishes no installable build for. */
   supported: boolean;
   unsupportedReason: string | null;
+  /** Which copy the status describes; null when nothing is installed. */
+  source: "managed" | "external" | null;
   installedVersion: string | null;
   /** The folder GNF installed into; null until something is installed. */
   installPath: string | null;

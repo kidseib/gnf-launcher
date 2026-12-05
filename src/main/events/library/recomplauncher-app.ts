@@ -3,6 +3,7 @@ import {
   getRecompLauncherAppStatus,
   getRecompLauncherInstalledStatus,
   installLatestRecompLauncher,
+  removeRecompLauncherApp,
 } from "@main/services/recomplauncher";
 
 import { registerEvent } from "../register-event";
@@ -51,6 +52,20 @@ registerEvent("installRecompLauncherApp", async (event) => {
     }
   );
 
+  return activeInstall;
+});
+
+/** Removal shares the install lock: never delete the folder mid-download. */
+registerEvent("removeRecompLauncherApp", async (event) => {
+  assertTrustedRendererSender(event, {
+    errorMessage: "recomplauncher-ipc-untrusted",
+  });
+  if (activeInstall) throw new Error("recomplauncher/install-in-progress");
+
+  const operation = removeRecompLauncherApp();
+  activeInstall = operation.finally(() => {
+    activeInstall = null;
+  });
   return activeInstall;
 });
 

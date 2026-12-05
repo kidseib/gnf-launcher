@@ -1286,6 +1286,10 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke(
       "installRecompLauncherApp"
     ) as Promise<RecompLauncherAppStatus>,
+  removeRecompLauncherApp: () =>
+    ipcRenderer.invoke(
+      "removeRecompLauncherApp"
+    ) as Promise<RecompLauncherAppStatus>,
   isRecompLauncherAppInstalling: () =>
     ipcRenderer.invoke("isRecompLauncherAppInstalling") as Promise<boolean>,
   onRecompLauncherAppProgress: (

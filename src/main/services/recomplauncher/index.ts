@@ -16,9 +16,14 @@ export {
   getRecompLauncherAppStatus,
   getRecompLauncherInstalledStatus,
   installLatestRecompLauncher,
+  removeRecompLauncherApp,
   getRecompLauncherInstallDir,
   isRecompLauncherSystemSupported,
 } from "./recomplauncher-app-manager.js";
+export {
+  findRecompLauncherExternalInstall,
+  removeRecompLauncherInstall,
+} from "./recomplauncher-app.js";
 export {
   compareRecompLauncherVersions,
   parseRecompLauncherReleases,
