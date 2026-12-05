@@ -1983,6 +1983,9 @@ export class PluginService {
     if (!pluginId) return undefined;
     const plugin = await this.store.get(pluginId);
     if (!plugin?.enabled) return undefined;
+    if (!this.hasPermission(plugin.manifest, "ui:settings-panel")) {
+      return undefined;
+    }
     const definitions = plugin.manifest.saveProvider?.perGameSettings ?? [];
     return definitions.length > 0 ? definitions : undefined;
   }
@@ -2015,6 +2018,7 @@ export class PluginService {
     if (!pluginId) return false;
     const plugin = await this.store.get(pluginId);
     if (!plugin?.enabled) return false;
+    if (!this.hasPermission(plugin.manifest, "saves:hooks")) return false;
     const declared = plugin.manifest.saveProvider?.hooks ?? [];
     if (!declared.includes(hook as (typeof declared)[number])) return false;
     try {
