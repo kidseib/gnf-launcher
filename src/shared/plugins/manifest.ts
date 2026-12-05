@@ -334,17 +334,12 @@ const validateSaveProvider = (
   value: unknown,
   sdkVersion: number
 ): PluginSaveProviderManifest => {
-  if (!isRecord(value)) throw new Error("plugin/manifest-invalid:save-provider");
+  if (!isRecord(value))
+    throw new Error("plugin/manifest-invalid:save-provider");
   if (sdkVersion < 4) {
     throw new Error("plugin/manifest-invalid:save-provider-sdk");
   }
-  const allowedKeys = [
-    "id",
-    "name",
-    "backend",
-    "hooks",
-    "perGameSettings",
-  ];
+  const allowedKeys = ["id", "name", "backend", "hooks", "perGameSettings"];
   if (Object.keys(value).some((key) => !allowedKeys.includes(key))) {
     throw new Error("plugin/manifest-invalid:save-provider-field");
   }
@@ -538,7 +533,9 @@ export const parsePluginManifest = (value: unknown): PluginManifest => {
       (saveProvider.perGameSettings?.length ?? 0) > 0 &&
       !permissions.includes("ui:settings-panel")
     ) {
-      throw new Error("plugin/manifest-invalid:save-provider-setting-permission");
+      throw new Error(
+        "plugin/manifest-invalid:save-provider-setting-permission"
+      );
     }
   }
 

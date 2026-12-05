@@ -48,7 +48,10 @@ test("accepts a complete SDK 4 save provider manifest", () => {
     "pre-launch-pull",
     "post-exit-backup",
   ]);
-  assert.equal(parsed.saveProvider?.perGameSettings?.[0]?.key, "conflictPolicy");
+  assert.equal(
+    parsed.saveProvider?.perGameSettings?.[0]?.key,
+    "conflictPolicy"
+  );
 });
 
 test("rejects a save provider without saves:manage", () => {

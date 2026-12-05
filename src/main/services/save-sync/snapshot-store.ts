@@ -44,11 +44,7 @@ export class SnapshotStore {
   constructor(readonly root: string) {}
 
   gameRoot(identity: SnapshotIdentity) {
-    return getFreeSaveSyncGameRoot(
-      this.root,
-      identity.shop,
-      identity.objectId
-    );
+    return getFreeSaveSyncGameRoot(this.root, identity.shop, identity.objectId);
   }
 
   backupPath(identity: SnapshotIdentity, backupId: string) {

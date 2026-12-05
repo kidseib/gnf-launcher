@@ -351,10 +351,7 @@ test("runs declared save hooks through the plugin host harness", async () => {
 
     const host = await runHost(root);
     const ready = host.messages.find((message) => message.type === "ready");
-    assert.deepEqual(ready?.saveHooks, [
-      "pre-launch-pull",
-      "post-exit-backup",
-    ]);
+    assert.deepEqual(ready?.saveHooks, ["pre-launch-pull", "post-exit-backup"]);
 
     host.send({
       type: "save-hook",

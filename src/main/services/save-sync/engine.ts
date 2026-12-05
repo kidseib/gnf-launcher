@@ -2,7 +2,11 @@ import os from "node:os";
 
 import type { FreeSaveSyncBackup, GameShop } from "@types";
 import { findNewerRemoteBackup } from "../free-save-sync-remote.js";
-import type { SnapshotIdentity, SnapshotMetadata, SnapshotStore } from "./snapshot-store.js";
+import type {
+  SnapshotIdentity,
+  SnapshotMetadata,
+  SnapshotStore,
+} from "./snapshot-store.js";
 
 /**
  * Captures and applies save files for one game. The production transfer is
@@ -165,10 +169,8 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
     };
   };
 
-  const deleteSnapshot = async (
-    identity: SnapshotIdentity,
-    backupId: string
-  ) => store.remove(identity, backupId);
+  const deleteSnapshot = async (identity: SnapshotIdentity, backupId: string) =>
+    store.remove(identity, backupId);
 
   const listBackups = (identity: SnapshotIdentity) => store.list(identity);
 
