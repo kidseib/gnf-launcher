@@ -935,11 +935,15 @@ cached library read.
 
 **Verification.** Packaged portable EXE (213,810,262 bytes, SHA-256
 `dbb5da5e6e56ec363c53d6c47d49fc5e5c096744c857fb7dfd5ac72d88a3746f`, unsigned)
-on a disposable profile: **26/26** harness checks. Offline GOG/provider/shared
-suites **41/41**; typecheck node+web exit 0; `electron-vite build` exit 0;
-Prettier clean. Real launcher profile (`%APPDATA%/GNFLauncher`) existed before
-and after with an identical file-size/mtime snapshot; the real Downloads fixture
-path was untouched.
+on a disposable profile: **33/33** harness checks. It also proves the GOG games
+appear in both `getLibrary()` and the Library page, a cached read leaves
+`lastSyncedAt` unchanged while a real sync advances it, and a clock-valid token
+rejected with 401 by the owned-library endpoint flips the card to Session
+expired with a Sign in action. Offline GOG/provider/shared suites **41/41**;
+typecheck node+web exit 0; `electron-vite build` exit 0; Prettier clean. Real
+launcher profile (`%APPDATA%/GNFLauncher`) existed before and after with an
+identical file-size/mtime snapshot; the real Downloads fixture path was
+untouched.
 **Not verified:** a live GOG account (no owner credentials used), a human
 click-through, and macOS/Linux payloads (refused by design). The EXE is
 unsigned and is not a release artifact; remove `dist/` when done.
