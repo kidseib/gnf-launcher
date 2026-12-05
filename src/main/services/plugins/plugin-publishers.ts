@@ -30,7 +30,7 @@ export const normalizePublisherRing = (
   definitions: readonly PublisherKeyDefinition[]
 ): OfficialPublisher[] => {
   const seen = new Set<string>();
-  return definitions.map((definition) => {
+  const normalized = definitions.map((definition) => {
     if (
       typeof definition.keyId !== "string" ||
       !PUBLISHER_KEY_ID_PATTERN.test(definition.keyId) ||
@@ -61,6 +61,12 @@ export const normalizePublisherRing = (
         : {}),
     };
   });
+  if (
+    normalized.filter((publisher) => publisher.status === "active").length > 1
+  ) {
+    throw new Error("plugin/publisher-ring-invalid");
+  }
+  return normalized;
 };
 
 export const findOfficialPublisher = (

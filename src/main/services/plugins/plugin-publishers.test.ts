@@ -53,6 +53,14 @@ test("rejects duplicate and malformed ring entries", () => {
       ]),
     /plugin\/publisher-ring-invalid/
   );
+  assert.throws(
+    () =>
+      normalizePublisherRing([
+        definition("gg.gamesnotfound.one", "active"),
+        definition("gg.gamesnotfound.two", "active"),
+      ]),
+    /plugin\/publisher-ring-invalid/
+  );
 });
 
 test("allows a forward move from a legacy key to the active key", () => {

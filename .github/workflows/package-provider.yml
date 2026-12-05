@@ -1,9 +1,10 @@
-name: Package provider
+name: Package and sign provider
 
-# Manual, artifact-only signing run. This workflow never publishes an index or a
-# release. The private key is read from the GNF_PLUGIN_PRIVATE_KEY repository
-# secret, written to an ephemeral 0600 file, and deleted when the job ends. It is
-# never printed. The existing trusted public key must match the private key.
+# Manual, artifact-only signing run. This workflow never publishes an index or
+# a release. It fails closed when the signing secret or the registered public
+# key is missing. The private key is written to an ephemeral 0600 file and is
+# never printed. The public key must match the private key before anything is
+# signed.
 on:
   workflow_dispatch:
     inputs:
@@ -17,10 +18,15 @@ on:
           - itch-provider
           - recomplauncher-provider
           - gog-provider
-      extensions_ref:
-        description: GNF Extensions ref containing source and trusted public key
+      publisher_key_id:
+        description: Registered publisher key id used for this package
         required: true
-        default: beta7/gnf-sync-provider
+        default: gg.gamesnotfound.extensions
+        type: string
+      extensions_ref:
+        description: GNF Extensions ref containing source and the registered public key
+        required: true
+        default: main
         type: string
 
 permissions:
@@ -28,7 +34,7 @@ permissions:
 
 jobs:
   package:
-    name: ${{ inputs.provider }} artifact
+    name: Sign ${{ inputs.provider }} with ${{ inputs.publisher_key_id }}
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -53,6 +59,21 @@ jobs:
         working-directory: extensions
         run: node --test tests/*.test.cjs
 
+      - name: Require registered public key and signing secret
+        shell: bash
+        env:
+          GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "extensions/keys/${{ inputs.publisher_key_id }}.pem" ]; then
+            echo "::error::No registered public key at extensions/keys/${{ inputs.publisher_key_id }}.pem"
+            exit 1
+          fi
+          if [ -z "${GNF_PLUGIN_PRIVATE_KEY:-}" ]; then
+            echo "::error::GNF_PLUGIN_PRIVATE_KEY is not configured. Signing is required; no unsigned artifact will be produced."
+            exit 1
+          fi
+
       - name: Stage signing-ready source
         shell: bash
         working-directory: extensions
@@ -65,21 +86,7 @@ jobs:
           zip -q -j -X "$archive" "$source_dir/manifest.json" "$source_dir/index.js"
           sha256sum "$archive" | tee "$archive.sha256"
 
-      - name: Check signing credential
-        id: signing
-        shell: bash
-        env:
-          GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
-        run: |
-          if [ -z "${GNF_PLUGIN_PRIVATE_KEY:-}" ]; then
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GNF_PLUGIN_PRIVATE_KEY is not configured; only the unsigned staging archive will be uploaded."
-          else
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Sign package with the trusted publisher key
-        if: steps.signing.outputs.present == 'true'
+      - name: Sign package with the registered publisher key
         shell: bash
         env:
           GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
@@ -92,33 +99,26 @@ jobs:
           GNF_PLUGIN_PRIVATE_KEY="$key_file" ./extensions/scripts/package-provider.sh \
             "${{ inputs.provider }}" \
             "$GITHUB_WORKSPACE" \
-            "$GITHUB_WORKSPACE/dist"
+            "$GITHUB_WORKSPACE/dist" \
+            "${{ inputs.publisher_key_id }}"
           archive=$(find dist -maxdepth 1 -name 'gnf-${{ inputs.provider }}-*.gnfplugin' -print -quit)
           if [ -z "$archive" ]; then echo 'No signed archive was produced'; exit 1; fi
           sha256sum "$archive" | tee "$archive.sha256"
+          unzip -p "$archive" signature.json
 
       - name: Remove temporary signing key
         if: always()
         shell: bash
         run: rm -f "$RUNNER_TEMP/gnf-plugin-key.pem"
 
-      - name: Upload unsigned staging artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ inputs.provider }}-unsigned-staging
-          path: |
-            dist/*.unsigned.zip
-            dist/*.unsigned.zip.sha256
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Upload signed package artifact
-        if: steps.signing.outputs.present == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.provider }}-signed
+          name: gnf-${{ inputs.provider }}-${{ inputs.publisher_key_id }}-signed
           path: |
             dist/*.gnfplugin
             dist/*.gnfplugin.sha256
+            dist/*.unsigned.zip
+            dist/*.unsigned.zip.sha256
           if-no-files-found: error
           retention-days: 14

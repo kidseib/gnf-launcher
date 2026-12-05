@@ -1,10 +1,29 @@
 # GNF publisher key rotation plan (Beta.7)
 
-Status: **proposal, not implemented.** No trust root, package or release was
-changed. The original publisher private key is not available in this workspace,
-and the only authorized signing workflow reports it as unset. This plan is
-written so the owner can approve a backward-compatible rotation without
-breaking packages that are already signed.
+Status: **approved and implemented; owner key generation and secret setup
+pending.** The launcher now contains an ordered publisher key ring, forward-only
+official key migration, version cutoffs, signature/index key binding and
+revocation-preserving seeding. No official package or release has been signed
+with a new key yet. The original private key remains unavailable. Owner setup
+instructions are in
+[`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
+
+## Implementation status
+
+- Key-ring source: `src/main/services/plugins/plugin-publishers.ts`.
+- Embedded ring: `src/main/branding.ts` (`extensions.publishers`).
+- The original key remains `active` until the new public key is registered,
+  then becomes `legacy`; the new key becomes the only `active` key.
+- Seeding is per key id, so removing an official key in Settings survives a
+  restart while a newly added ring key is seeded exactly once.
+- New installs require the active key. Existing installs accept legacy and
+  retired keys. A key move is allowed only to the active key, only forward and
+  only for the same plugin id.
+- Repository index entries may declare `publisherKeyId`; a mismatch with the
+  signed package is refused.
+- Rollback rebinds the registry to the restored package's signature key.
+- The signing workflow accepts any registered key id and fails closed when the
+  secret or `keys/<key-id>.pem` is missing.
 
 ## Current trust root
 
