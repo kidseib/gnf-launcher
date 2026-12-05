@@ -17,17 +17,19 @@ not recreated.
 
 ## Current refs
 
-| Ref                                  | Commit                       | Meaning                                             |
-| ------------------------------------ | ---------------------------- | --------------------------------------------------- |
-| `main`                               | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                        | `af3d7d4cd`                  | Beta.7 development (includes `877b01433`)           |
-| `maintenance-2026-12-04` tag         | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                  | `011abed7a`                  | Published current prerelease                        |
-| `v1.0.0-beta.3` tag                  | `23fef0ad2`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag                  | `427ae292e`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag                  | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                    | `23e2632`                    | Signed packages unchanged; docs corrected           |
-| Extensions `beta7/gnf-sync-provider` | `b80eb7a`                    | Unsigned GNF Sync 1.0.0 source                      |
+| Ref                                              | Commit                       | Meaning                                             |
+| ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
+| `development`                                    | `fa9559db0`                  | Beta.7 development; only active launcher branch     |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
+| Extensions `main`                                | `00cf28490`                  | Signed packages unchanged; GNF Sync source staged   |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. `main`,
@@ -73,12 +75,37 @@ increments are:
   run and is superseded).
 
 GNF Sync now exists as an independently installable SDK 4 save provider source
-in `kidseib/gnf-extensions` on `beta7/gnf-sync-provider` (`b80eb7a`,
-`gg.gamesnotfound.sync` 1.0.0). The launcher still owns the folder-backed
-transfer engine and exposes it through the capability-scoped `hydra.saves`
-bridge. The plugin is **unsigned and unpublished**, the source is not merged to
-extensions `main`, and no packaged GUI or real two-PC recovery run exists. Do not
-describe M2 as complete or publish Beta.7.
+in `kidseib/gnf-extensions` on `main` (`00cf28490`, `gg.gamesnotfound.sync`
+1.0.0). The source is staged only: no index entry, signed package or release was
+published. The launcher owns the folder-backed transfer engine and exposes it
+through the capability-scoped `hydra.saves` bridge. The plugin is **unsigned**
+and no packaged GUI or real two-PC recovery run exists. Do not publish Beta.7.
+
+The Beta.7 work branch was reconciled with the three newer development commits
+in merge `32cef2de3`; all 38 working commits and all three development commits
+remain reachable. CI on `development` `fa9559db0` passed: Fork CI
+[`47463434601`](https://github.com/kidseib/gnf-launcher/actions/runs/47463434601)
+ran the full suite **3167 tests / 3145 pass / 0 fail / 22 skipped** and the
+real-file GNF Sync suite **35/35**; Build
+[`47463434492`](https://github.com/kidseib/gnf-launcher/actions/runs/47463434492)
+passed Windows and Linux. Packaged validation runs
+[`47463286037`](https://github.com/kidseib/gnf-launcher/actions/runs/47463286037)
+(Windows) and
+[`47463288457`](https://github.com/kidseib/gnf-launcher/actions/runs/47463288457)
+(Linux) were dispatched from `44745ab05`; their artifacts are the packaged test
+output and are not published as a release.
+
+The artifact-only signing workflow
+`.github/workflows/package-provider.yml` is on `development`. It reads
+`GNF_PLUGIN_PRIVATE_KEY` from repository secrets only, verifies it against the
+trusted public key, and never publishes an index. The workflow run
+[`47463440376`](https://github.com/kidseib/gnf-launcher/actions/runs/47463440376)
+produced only the unsigned staging artifact because the secret is not
+configured. To sign GNF Sync, the repository owner must add the official
+Ed25519 private key PEM as `GNF_PLUGIN_PRIVATE_KEY` in
+`kidseib/gnf-launcher` Actions secrets and run the workflow with
+`provider=sync-provider` and `extensions_ref=main`. Never commit or paste the
+key into chat.
 
 Launcher work is on `gnf-sync-beta7` (`66361d6b`): per-game opt-in is
 authoritative, migrated legacy toggles reach the provider, a disabled or removed
