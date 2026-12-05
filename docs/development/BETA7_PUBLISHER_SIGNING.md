@@ -2,7 +2,7 @@
 
 Status: **configured and proven on 2026-12-05.** The owner authorized generation
 on their Windows PC; the private key stayed outside both repositories, was
-never printed, committed, uploaded or logged, and is now the
+never printed, committed, uploaded as an artifact or logged, and is now the
 `GNF_PLUGIN_PRIVATE_KEY` Actions secret. The original private key remains
 unavailable. The owner keeps custody of every private key.
 
@@ -58,18 +58,18 @@ node -e 'const fs=require("fs");const crypto=require("crypto");const key=crypto.
 
 ## 2. Back up the private key before using it
 
-The 2026 key has an owner-only ACL copy on a removable NTFS drive. That drive
-must be stored offline and BitLocker-enabled before it leaves the owner's
-control. BitLocker status was not queried because that requires administrator
-access. For the next rotation, prefer an encrypted archive or BitLocker To Go
-and keep a second copy separately.
+The 2026 primary key has an owner-only ACL. Its removable copy is
+`gnf-publisher-key-gg.gamesnotfound.extensions.2026.7z`, an AES-256 archive with
+header encryption; the plaintext file was removed. The passphrase is stored in
+a DPAPI-protected file under the primary key folder and was never printed. The
+archive was extracted back and its private key hash matched; listing it without
+the passphrase fails. `show-backup-passphrase.ps1` in the key folder displays the
+passphrase to the owner for entry into a password manager. BitLocker is **off**
+on that drive, so the encrypted archive is the at-rest protection; enable
+BitLocker as defense in depth.
 
-Verify each copy by comparing SHA-256 hashes on the original and the backup:
-
-```powershell
-Get-FileHash "$keyDir\private.pem" -Algorithm SHA256
-Get-FileHash "E:\GNF-Backup\private.pem" -Algorithm SHA256
-```
+Verify a backup by restoring it to a temporary folder and comparing the private
+key SHA-256 with the primary. Never leave the restored copy behind.
 
 Do not store the only copy on the same PC that runs the signing workflow. If the
 key is lost, generate a new key id and rotate again; do not reuse an id.
@@ -137,14 +137,22 @@ key id:
 
 | Provider                  | Run           | Version | SHA-256                                                            |
 | ------------------------- | ------------- | ------- | ------------------------------------------------------------------ |
-| `sync-provider`           | `47575620011` | 1.0.0   | `7aa3edb18f5c3fb786768405927e0c9ce11c85ba83fb30fb22fbbfbd08cd227c` |
-| `recomplauncher-provider` | `47575622221` | 1.0.3   | `91c7ac8335dac5f6a02ab65198b8463a330de460bdb257f9e3ebe13c8fd42ceb` |
-| `gog-provider`            | `47575624613` | 0.2.0   | `d1b0c364effcdfe30ea31c4a506b720446f24205895643d511717074544d769f` |
+| `sync-provider`           | `47577227728` | 1.0.0   | `8783c01b8e9345d8bb4ff769b2fbd5c122e46185208182dc254ec8ac3b76ba2a` |
+| `recomplauncher-provider` | `47577231283` | 1.0.3   | `461c13f1aa7c0efa5d8d40375617fc7e8eac82b9dedb08660fbf58867136f3f0` |
+| `gog-provider`            | `47577235126` | 0.2.0   | `efc750f62d4d23fc9c88adc4ed9cc5b46ac05ea0839e466a9587f28920d013eb` |
 
 Each artifact verified against the registered public key, matched its staged
 source after line-ending normalization, contained only `manifest.json`,
 `index.js` and `signature.json`, and passed its recorded SHA-256. No index or
-release was published.
+release was published. The same check is reproducible with
+`scripts/verify-provider-artifact.mjs` in the launcher repository.
+
+GitHub retains workflow artifacts for 14 days. Verified copies and checksums
+were also placed in the owner's removable signing backup under
+`signed-packages/2026-12-05/`; if they are lost, re-running the workflow is the
+recovery path. The workflow now writes basename-only `.sha256` files and refuses
+to sign unless `extensions/keys/<key-id>.pem` matches the active embedded ring
+key.
 
 To sign another package, dispatch **Package and sign provider** with the key id:
 

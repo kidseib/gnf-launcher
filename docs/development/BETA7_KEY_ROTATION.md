@@ -44,7 +44,8 @@ public key is retained as `legacy`. Setup and evidence are in
 
 The private keys are not in either repository, not in the workspace, and not
 recoverable from the public keys. The 2026 private key is stored only in the
-Actions secret and in owner-controlled ACL-protected local/removable storage.
+Actions secret, an owner-only local file, and an AES-256 encrypted archive on a
+removable drive. The archive passphrase is DPAPI-protected locally.
 
 ## Why a rotation is not a key replacement
 
@@ -69,9 +70,10 @@ an explicit overlap window, not a swap.
 ### 1. Create the new key offline
 
 Completed on 2026-12-05 with the owner's authorization. The private key was
-generated outside both repositories, written with an owner-only ACL and copied
-to an owner-only removable backup folder; no private byte entered chat, a
-repository or a log.
+generated outside both repositories, written with an owner-only ACL, and copied
+to an AES-256 encrypted removable archive whose passphrase is DPAPI-protected;
+the plaintext removable copy was removed after a hash-verified restore. No
+private byte entered chat, a repository or a log.
 
 - Generate an Ed25519 key pair on a machine the owner controls, outside the
   repository.
@@ -120,16 +122,16 @@ Completed:
 - `GNF_PLUGIN_PRIVATE_KEY` configured and verified through the Actions secrets
   API; the value was never printed.
 - Launcher ring activated in `6158ea0a8`.
-- Three official signing runs succeeded: `47575620011`, `47575622221` and
-  `47575624613`.
+- Three default-dispatch signing runs succeeded: `47577227728`, `47577231283`
+  and `47577235126`.
 
 ### 4. Sign the staged packages
 
 Signed on 2026-12-05, in this order:
 
-1. `gg.gamesnotfound.sync` 1.0.0 (`7aa3edb1…`)
-2. `gg.gamesnotfound.recomplauncher` 1.0.3 (`91c7ac83…`)
-3. `gg.gamesnotfound.gog` 0.2.0 (`d1b0c364…`)
+1. `gg.gamesnotfound.sync` 1.0.0 (`8783c01b…`)
+2. `gg.gamesnotfound.recomplauncher` 1.0.3 (`461c13f1…`)
+3. `gg.gamesnotfound.gog` 0.2.0 (`efc750f6…`)
 
 Index publication is still pending and must happen only after a launcher
 containing the key ring is available to testers.

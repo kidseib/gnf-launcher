@@ -8,8 +8,10 @@ on a fresh isolated profile. Nothing in this file is an agent task.
 ## 1. Publisher key — resolved 2026-12-05
 
 The owner authorized a new Ed25519 rotation key. The private key is outside both
-repositories with an owner-only ACL and a removable-drive backup, and was never
-printed, committed, uploaded or logged. `GNF_PLUGIN_PRIVATE_KEY` is configured
+repositories with an owner-only ACL and an AES-256 encrypted removable backup,
+and was never printed, committed, uploaded as an artifact or logged. The
+backup passphrase is DPAPI-protected in the primary key folder; copy it into a
+password manager with `show-backup-passphrase.ps1`. `GNF_PLUGIN_PRIVATE_KEY` is configured
 on `kidseib/gnf-launcher`; the public key is on extensions `main`; and the
 launcher ring has the new key `active` with the original `legacy`.
 

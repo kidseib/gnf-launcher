@@ -153,9 +153,9 @@ owner had no prior GNF installation. The runs registered the `hydralauncher://`
 protocol under `HKCU\Software\Classes`; that key was removed afterwards, every
 spawned launcher process was terminated and the temporary profiles were deleted.
 
-Still unverified on Windows: the signed GNF Sync package (blocked on the owner
-key), live Hydra account/social screens, provider installs from a live
-repository, and real two-PC save transport.
+Still unverified on Windows in that run: the official-key signed GNF Sync
+package (now produced by the 2026 workflow), live Hydra account/social screens,
+provider installs from a live repository, and real two-PC save transport.
 
 ## Packaged M3 validation (Windows, 2026-12-05)
 

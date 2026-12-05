@@ -31,7 +31,7 @@ Status meanings:
 - Bulk download-source import/export, deduplication and validation.
 - Signed plugin index/package verification, publisher-key pinning and the plugin
   host/capability boundary.
-- Beta.7 official publisher key ring: new installs require the active key,
+- Beta.7 official publisher key ring: new packages use the active key,
   existing packages keep verifying under legacy/retired keys, official key
   migration is forward-only, a bounded legacy overlap keeps already-published
   packages installable, repository entries can bind to a signature key,

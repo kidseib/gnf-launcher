@@ -21,13 +21,13 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `225594d9c`                  | Beta.7 code with the publisher rotation active      |
+| `development`                                    | `6b0376cc9`                  | Beta.7 code with the publisher rotation active      |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `a0ee706`                    | Signed packages plus the 2026 public key            |
+| Extensions `main`                                | `f78867f`                    | Signed packages, public key and active default      |
 | `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
@@ -75,8 +75,9 @@ release.
 The rotation is now configured. On 2026-12-05 the owner authorized generation
 of `gg.gamesnotfound.extensions.2026` (SPKI SHA-256
 `c956bd04702b70dbcc5b46f028b26ab2c22563c5e1d969085b6c4f7c251c202c`). The
-private key stayed outside both repositories with an owner-only ACL and a
-removable backup; it was never printed, committed, uploaded or logged. The
+private key stayed outside both repositories with an owner-only ACL and an
+AES-256 encrypted removable backup whose passphrase is DPAPI-protected and
+never printed; it was never committed, uploaded as an artifact or logged. The
 public key is on extensions `main` at `9a436fc`; the launcher ring at
 `6158ea0a8` (compatibility follow-up `225594d9c`) has the new key `active` and
 the original `legacy` with a published-version cutoff; and
@@ -84,8 +85,8 @@ the original `legacy` with a published-version cutoff; and
 API.
 
 The official workflow then signed sync-provider 1.0.0, recomplauncher-provider
-1.0.3 and gog-provider 0.2.0 (runs `47575620011`, `47575622221`,
-`47575624613`). Each artifact verified against the public key and its staged
+1.0.3 and gog-provider 0.2.0 (runs `47577227728`, `47577231283`,
+`47577235126`). Each artifact verified against the public key and its staged
 source. No index or release was published. Exact evidence is in
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
 
@@ -399,9 +400,9 @@ disabled`, and turning it back on restored the API;
 
 The GNF Sync package in that lifecycle run used a throwaway local test key
 trusted only inside the temporary profile. It is not an official signature. The
-official private key is still unavailable: the signing workflow fails closed
-because `GNF_PLUGIN_PRIVATE_KEY` is not configured. Do not publish Beta.7 or the
-test-signed package.
+official 2026 key is now configured and has signed the three staged providers.
+This earlier test-key run remains historical evidence only. Do not publish
+Beta.7 or the test-signed package.
 
 The approved key-ring implementation and owner setup steps are in
 [`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md) and

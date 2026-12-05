@@ -21,9 +21,9 @@ Verified on 2026-12-05:
 
 | Ref                                   | Commit                                     | Meaning                                   |
 | ------------------------------------- | ------------------------------------------ | ----------------------------------------- |
-| Launcher `development`                | `225594d9ce28dd2319f96c8ef70353c5c49db729` | Beta.7 code with the publisher rotation   |
+| Launcher `development`                | `6b0376cc9bf85d0f16ff32c44cd8c0719de799ad` | Beta.7 code with the publisher rotation   |
 | Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched   |
-| Extensions `main`                     | `a0ee706743c8c7159f3034946e0515a2b9c0d631` | Signed packages, rotation key and sources |
+| Extensions `main`                     | `f78867fda14f244cef47aa0114ac6c184e49ff7e` | Signed packages, rotation key and sources |
 | Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch        |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
@@ -143,10 +143,14 @@ existing signed packages and approved rollbacks still verify.
 | Actions secret  | `GNF_PLUGIN_PRIVATE_KEY` configured in `kidseib/gnf-launcher`      |
 | Legacy key id   | `gg.gamesnotfound.extensions` (still embedded and seeded)          |
 
-The private half was generated on the owner's PC outside both repositories,
-stored with an owner-only ACL, and copied to an owner-only folder on a removable
-drive. It was never printed, committed, uploaded or logged. The generation
-commands below are retained for a future rotation; do not reuse the 2026 id.
+The private half was generated on the owner's PC outside both repositories with
+an owner-only ACL. The removable copy is an AES-256 encrypted 7z archive; its
+passphrase is DPAPI-protected under the primary key folder and must be recorded
+in the owner's password manager. The plaintext removable copy was removed, a
+restore was hash-verified, and listing the archive without the passphrase fails.
+The key was never printed, committed, uploaded as an artifact or logged. The
+generation commands below are retained for a future rotation; do not reuse the
+2026 id.
 
 ```powershell
 $keyId = "gg.gamesnotfound.extensions.2026"
@@ -162,8 +166,9 @@ For a future rotation, the required sequence is:
    PowerShell/Node command and write the private key only to protected local or
    offline storage.
 2. Back up the private key to an offline location you control and record the
-   SHA-256 of each copy. The Beta.7 backup is an owner-only ACL folder on a
-   removable NTFS drive; enable BitLocker before taking that drive off-site.
+   SHA-256 of each copy. The Beta.7 backup is an AES-256 encrypted archive on a
+   removable NTFS drive; its passphrase is DPAPI-protected locally and should be
+   stored in a password manager. Enable BitLocker as defense in depth.
 3. Commit only the public PEM to the extensions repository at exactly
    `keys/<new-key-id>.pem`.
 4. Add the private PEM as the launcher repository secret
@@ -210,7 +215,7 @@ Required GitHub configuration:
 - The workflow must fail before signing when the secret, public key or key id is
   absent.
 
-All four requirements are configured. The first three 2026-key runs succeeded on
+All four requirements are configured. Three default-key runs succeeded on
 2026-12-05: sync-provider, recomplauncher-provider and gog-provider. Each
 artifact verified against the registered public key and its source.
 
@@ -227,8 +232,8 @@ remain disallowed.
 ## 7. Known blockers and issues
 
 - **Signed packages are not indexed yet.** The official workflow produced
-  GNF Sync 1.0.0 (`7aa3edb1…`), RecompLauncher 1.0.3 (`91c7ac83…`) and GOG 0.2.0
-  (`d1b0c364…`) signed by `gg.gamesnotfound.extensions.2026`. They are workflow
+  GNF Sync 1.0.0 (`8783c01b…`), RecompLauncher 1.0.3 (`461c13f1…`) and GOG 0.2.0
+  (`efc750f6…`) signed by `gg.gamesnotfound.extensions.2026`. They are workflow
   artifacts only; no index entry or release was published. Index publication
   remains a reviewed step and must ship after a launcher containing the new
   key ring.
@@ -289,9 +294,10 @@ possible:
 
 ## 10. Prioritized continuation plan
 
-1. **Owner signing and release gate.** Register the owner key, update the key
-   ring, sign `gg.gamesnotfound.sync`, install it and complete the five manual
-   checks. Only then consider a Beta.7 release. Do not bypass signature checks.
+1. **Signed-index and release gate.** Review the signed provider index entries
+   against the new key ring, install `gg.gamesnotfound.sync` on a packaged
+   key-ring build, and complete the five manual checks. Only then consider a
+   Beta.7 release. Do not bypass signature checks.
 2. **Release hardening.** Resolve any issues found by the manual checks, build
    from the final tag, verify every checksum and publish through the normal
    reviewed release path. Keep Beta.6 assets and `main` intact.
