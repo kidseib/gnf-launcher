@@ -1,24 +1,26 @@
 # GNF publisher key rotation plan (Beta.7)
 
-Status: **approved and implemented; owner key generation and secret setup
-pending.** The launcher now contains an ordered publisher key ring, forward-only
-official key migration, version cutoffs, signature/index key binding and
-revocation-preserving seeding. No official package or release has been signed
-with a new key yet. The original private key remains unavailable. Owner setup
-instructions are in
+Status: **complete through signing on 2026-12-05; index publication pending.**
+The launcher contains an ordered publisher key ring, forward-only official key
+migration, version cutoffs, signature/index key binding and
+revocation-preserving seeding. The new key is active and has signed three
+staged provider packages. The original private key remains unavailable; its
+public key is retained as `legacy`. Setup and evidence are in
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
 
 ## Implementation status
 
 - Key-ring source: `src/main/services/plugins/plugin-publishers.ts`.
 - Embedded ring: `src/main/branding.ts` (`extensions.publishers`).
-- The original key remains `active` until the new public key is registered,
-  then becomes `legacy`; the new key becomes the only `active` key.
+- The original key is `legacy`; `gg.gamesnotfound.extensions.2026` is the only
+  `active` key and is registered in both repositories.
 - Seeding is per key id, so removing an official key in Settings survives a
   restart while a newly added ring key is seeded exactly once.
-- New installs require the active key. Existing installs accept legacy and
-  retired keys. A key move is allowed only to the active key, only forward and
-  only for the same plugin id.
+- New installs use the active key. During the overlap, an official `legacy`
+  key may still install versions at or below its `maxPackageVersion`; retired
+  keys cannot start new installs. Installed packages accept legacy and retired
+  keys. A key move is allowed only to the active key, only forward and only for
+  the same plugin id.
 - Repository index entries may declare `publisherKeyId`; a mismatch with the
   signed package is refused.
 - Rollback rebinds the registry to the restored package's signature key.
@@ -29,19 +31,20 @@ instructions are in
 
 | Item                 | Value                                                                     |
 | -------------------- | ------------------------------------------------------------------------- |
-| Publisher key id     | `gg.gamesnotfound.extensions`                                             |
-| Public key           | `MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=`            |
-| SHA-256 of SPKI DER  | `8744013ea5c0284ac7c1b847edd2374707e16097b452e67336ea5d1cefc8749b`        |
+| Active key id        | `gg.gamesnotfound.extensions.2026`                                        |
+| Active public key    | `MCowBQYDK2VwAyEAG+N+uNk2n89IR5Uk9TuYUgdtuekuyvLgmzMSwraf+yk=`            |
+| SHA-256 of SPKI DER  | `c956bd04702b70dbcc5b46f028b26ab2c22563c5e1d969085b6c4f7c251c202c`        |
+| Legacy key id        | `gg.gamesnotfound.extensions`                                             |
+| Legacy public key    | `MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=`            |
 | Embedded in launcher | `src/main/branding.ts` (`extensions.publishers`)                          |
-| Public key file      | `kidseib/gnf-extensions` `keys/gg.gamesnotfound.extensions.pem`           |
-| Private key path     | GitHub Actions secret `GNF_PLUGIN_PRIVATE_KEY` (currently unset)          |
+| Public key files     | `kidseib/gnf-extensions` `keys/gg.gamesnotfound.extensions{,.2026}.pem`   |
+| Private key path     | GitHub Actions secret `GNF_PLUGIN_PRIVATE_KEY` (configured)               |
 | Signing workflow     | `.github/workflows/package-provider.yml` (artifact-only; never publishes) |
 | Verification code    | `src/main/services/plugins/plugin-service.ts` (`assertManagedPublisher`)  |
 
-The private key is not in either repository, not in the workspace, and not
-recoverable from the public key. A 403 on repository-secret reads only proves
-the current token cannot inspect the secret; the signing workflow itself shows
-the secret is not configured, because its signing step is skipped.
+The private keys are not in either repository, not in the workspace, and not
+recoverable from the public keys. The 2026 private key is stored only in the
+Actions secret and in owner-controlled ACL-protected local/removable storage.
 
 ## Why a rotation is not a key replacement
 
@@ -65,6 +68,11 @@ an explicit overlap window, not a swap.
 
 ### 1. Create the new key offline
 
+Completed on 2026-12-05 with the owner's authorization. The private key was
+generated outside both repositories, written with an owner-only ACL and copied
+to an owner-only removable backup folder; no private byte entered chat, a
+repository or a log.
+
 - Generate an Ed25519 key pair on a machine the owner controls, outside the
   repository.
 - Use a new key id, for example `gg.gamesnotfound.extensions.2026`.
@@ -83,9 +91,9 @@ Implemented:
   `status` (`active`, `legacy`, `retired`) and optional version bounds.
 - Every official key is seeded into `trusted-keys.json` once per key id, so a
   deliberate removal survives restarts while a newly added ring key is seeded.
-- `assertManagedPublisher` accepts an active key for new installs and a
-  legacy/retired key for already installed packages. It refuses a key absent
-  from the ring or with a mismatched PEM.
+- `assertManagedPublisher` accepts official keys, including a bounded legacy
+  key for a fresh install, and a legacy/retired key for already installed
+  packages. It refuses a key absent from the ring or with a mismatched PEM.
 - Official migration is forward-only: a package may move to the active key only
   for the same plugin id, and only to a greater version. Non-official keys still
   cannot take over an official plugin id.
@@ -106,18 +114,25 @@ Implemented:
 - It fails closed when the secret or public key is missing, never writes an
   index and never creates a release.
 
-Pending owner setup:
+Completed:
 
-- Generate the key, commit only the public PEM, add `GNF_PLUGIN_PRIVATE_KEY`
-  and run the workflow once with a throwaway package.
+- Public PEM committed to extensions `main` at `9a436fc`.
+- `GNF_PLUGIN_PRIVATE_KEY` configured and verified through the Actions secrets
+  API; the value was never printed.
+- Launcher ring activated in `6158ea0a8`.
+- Three official signing runs succeeded: `47575620011`, `47575622221` and
+  `47575624613`.
 
 ### 4. Sign the staged packages
 
-Sign, in this order, after step 2 is available to testers:
+Signed on 2026-12-05, in this order:
 
-1. `gg.gamesnotfound.sync` 1.0.0 (GNF Sync)
-2. `gg.gamesnotfound.recomplauncher` 1.0.3
-3. any other staged provider update
+1. `gg.gamesnotfound.sync` 1.0.0 (`7aa3edb1…`)
+2. `gg.gamesnotfound.recomplauncher` 1.0.3 (`91c7ac83…`)
+3. `gg.gamesnotfound.gog` 0.2.0 (`d1b0c364…`)
+
+Index publication is still pending and must happen only after a launcher
+containing the key ring is available to testers.
 
 Each package gets a new index entry with its version, SHA-256, permissions,
 `minHydraVersion` set to the first launcher release that contains the key ring,
@@ -140,7 +155,8 @@ The launcher tests cover the old-signature install, key-ring seeding, one-way
 migration, reverse transition refusal, repository key binding, rollback
 rebinding and revocation across restart. A dispatch without a secret (run
 `47491628000`) failed at the key/secret gate, skipped signing and produced no
-artifact. The happy signing path still needs the owner's secret.
+artifact. With the secret configured, the three 2026-key runs passed the gate,
+signed and uploaded only verified packages.
 
 - old signed package installs and runs with the key-ring launcher;
 - new signed package installs with the active key;
@@ -163,13 +179,13 @@ artifact. The happy signing path still needs the owner's secret.
    the public PEM.
 2. **Trust-root change.** Approved and implemented. The ring shape, forward-only
    transition and retirement cutoff are in the launcher.
-3. **Signing and publication.** GNF Sync signing is approved in principle and
-   blocked on the owner's secret. Index publication remains a separate reviewed
-   step.
+3. **Signing and publication.** Signing is complete for GNF Sync 1.0.0,
+   RecompLauncher 1.0.3 and GOG 0.2.0. Index publication remains a separate
+   reviewed step and has not happened.
 4. **Old-key retirement.** Not yet scheduled. The old key stays `legacy` until
-   testers have the key-ring launcher.
+   testers have the key-ring launcher and installed packages have moved.
 
-GNF Sync remains unsigned by the official key. Installing an unsigned package
-requires the explicit `allowUnsigned` setting, and repository installs still
-require a verified signature. No test or local key may be presented as the
-official publisher key.
+The signed packages carry the official 2026 key. Installing an unsigned package
+still requires the explicit `allowUnsigned` setting, and repository installs
+still require a verified signature. No test or local key may be presented as
+the official publisher key.

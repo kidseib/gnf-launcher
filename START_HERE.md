@@ -19,20 +19,21 @@ not create a GitHub release, move a tag, replace an existing asset, or publish
 
 Verified on 2026-12-05:
 
-| Ref                                   | Commit                                     | Meaning                                     |
-| ------------------------------------- | ------------------------------------------ | ------------------------------------------- |
-| Launcher `development`                | `6b7b5953211474c6a6fdd399f7a6a4380dd31fde` | Consolidated, validated Beta.7 code         |
-| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched     |
-| Extensions `main`                     | `0e43fd078773bf65ed0b2faf0cccae8e7d53a727` | Canonical signed packages, keys and sources |
-| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch          |
+| Ref                                   | Commit                                     | Meaning                                   |
+| ------------------------------------- | ------------------------------------------ | ----------------------------------------- |
+| Launcher `development`                | `225594d9ce28dd2319f96c8ef70353c5c49db729` | Beta.7 code with the publisher rotation   |
+| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched   |
+| Extensions `main`                     | `a0ee706743c8c7159f3034946e0515a2b9c0d631` | Signed packages, rotation key and sources |
+| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch        |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
 commit; `development` contains its full history. The remote work branch was
 deleted after the archive tag was pushed. `main` and all historical tags and
 release assets were not changed.
 
-A docs-only handoff commit follows the verified merge commit. Confirm the live
-tip with `git ls-remote origin refs/heads/development`.
+The table records the code ref verified for this handoff; the signing docs and
+checkpoint row land in a docs-only commit after it. Confirm the live tip with
+`git ls-remote origin refs/heads/development`.
 
 ## 2. Current architecture
 
@@ -128,16 +129,24 @@ gh workflow run windows-portable-preview.yml --repo kidseib/gnf-launcher --ref d
 Both are artifact-only for a branch ref. Publishing only happens for an approved
 semantic tag.
 
-## 5. Permanent publisher key setup
+## 5. Permanent publisher key setup — configured 2026-12-05
 
-**Do not generate the permanent key in an automated agent session and do not
-paste the private key into chat, a repository, a log or a cloud document.** The
-owner performs key generation and custody. The local agent may prepare the
-public-key registration and the launcher ring change.
+The Beta.7 rotation key is active. The original key is retained as `legacy`, so
+existing signed packages and approved rollbacks still verify.
 
-Use the full instructions in
-`docs/development/BETA7_PUBLISHER_SIGNING.md`. The owner's generation command,
-run outside the repository on a controlled machine, is:
+| Item            | Value                                                              |
+| --------------- | ------------------------------------------------------------------ |
+| Active key id   | `gg.gamesnotfound.extensions.2026`                                 |
+| Public key      | `MCowBQYDK2VwAyEAG+N+uNk2n89IR5Uk9TuYUgdtuekuyvLgmzMSwraf+yk=`     |
+| SPKI SHA-256    | `c956bd04702b70dbcc5b46f028b26ab2c22563c5e1d969085b6c4f7c251c202c` |
+| Public key file | `gnf-extensions` `keys/gg.gamesnotfound.extensions.2026.pem`       |
+| Actions secret  | `GNF_PLUGIN_PRIVATE_KEY` configured in `kidseib/gnf-launcher`      |
+| Legacy key id   | `gg.gamesnotfound.extensions` (still embedded and seeded)          |
+
+The private half was generated on the owner's PC outside both repositories,
+stored with an owner-only ACL, and copied to an owner-only folder on a removable
+drive. It was never printed, committed, uploaded or logged. The generation
+commands below are retained for a future rotation; do not reuse the 2026 id.
 
 ```powershell
 $keyId = "gg.gamesnotfound.extensions.2026"
@@ -147,25 +156,26 @@ node -e 'const fs=require("fs");const crypto=require("crypto");const {privateKey
 icacls "$keyDir\private.pem" /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
 ```
 
-The required sequence is:
+For a future rotation, the required sequence is:
 
-1. The owner generates an Ed25519 pair outside the repository with the
-   documented PowerShell/Node command and writes the private key only to
-   protected local or offline storage.
-2. The owner backs up the private key to two encrypted offline locations and
-   records the SHA-256 of each copy.
+1. Generate an Ed25519 pair outside the repository with the documented
+   PowerShell/Node command and write the private key only to protected local or
+   offline storage.
+2. Back up the private key to an offline location you control and record the
+   SHA-256 of each copy. The Beta.7 backup is an owner-only ACL folder on a
+   removable NTFS drive; enable BitLocker before taking that drive off-site.
 3. Commit only the public PEM to the extensions repository at exactly
-   `keys/gg.gamesnotfound.extensions.2026.pem`.
+   `keys/<new-key-id>.pem`.
 4. Add the private PEM as the launcher repository secret
    `GNF_PLUGIN_PRIVATE_KEY` (Settings → Secrets and variables → Actions).
-5. Update `src/main/branding.ts` so the ring contains the original key as
-   `legacy` and the new key as the only `active` key. Keep both public PEMs.
+5. Update `src/main/branding.ts` so the ring contains the previous active key as
+   `legacy` and the new key as the only `active` key. Keep every public PEM.
 6. Run `yarn typecheck:node` and the publisher/plugin tests before merging the
    ring change.
 7. Dispatch the artifact-only signing workflow with the new key id.
 
-Do not remove the old key. Existing signed packages and approved rollbacks must
-continue verifying. Do not reuse an old key id for a new key.
+Never remove the old key. Existing signed packages and approved rollbacks must
+continue verifying. Never reuse an old key id for a new key.
 
 ## 6. Signing workflow
 
@@ -200,6 +210,10 @@ Required GitHub configuration:
 - The workflow must fail before signing when the secret, public key or key id is
   absent.
 
+All four requirements are configured. The first three 2026-key runs succeeded on
+2026-12-05: sync-provider, recomplauncher-provider and gog-provider. Each
+artifact verified against the registered public key and its source.
+
 The workflow runs provider tests, verifies the secret against the registered
 public key, signs, prints the archive SHA-256 and uploads only the signed
 `.gnfplugin` plus `.sha256`. It never publishes an index or release.
@@ -212,9 +226,12 @@ remain disallowed.
 
 ## 7. Known blockers and issues
 
-- **GNF Sync is not officially signed.** The original private key is
-  unavailable and no rotation key has been generated. Signing is blocked on the
-  owner. Test-signed packages are for local verification only.
+- **Signed packages are not indexed yet.** The official workflow produced
+  GNF Sync 1.0.0 (`7aa3edb1…`), RecompLauncher 1.0.3 (`91c7ac83…`) and GOG 0.2.0
+  (`d1b0c364…`) signed by `gg.gamesnotfound.extensions.2026`. They are workflow
+  artifacts only; no index entry or release was published. Index publication
+  remains a reviewed step and must ship after a launcher containing the new
+  key ring.
 - No interactive Windows manual run has been performed. CI built and exercised
   the portable package, but real Windows GUI acceptance is still required.
 - No real two-PC Syncthing/cloud-client recovery has been run; the validated

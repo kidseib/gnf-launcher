@@ -1,5 +1,11 @@
 # Beta.7 package validation (2026-12-05)
 
+> **Signing update:** the permanent rotation key was configured later on
+> 2026-12-05. See [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md)
+> for the signed GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0 artifacts.
+> Statements below about the official key being unavailable describe this
+> earlier validation run only.
+
 Source: consolidated `development` at
 `6b7b5953211474c6a6fdd399f7a6a4380dd31fde`; extensions `main` at
 `0e43fd078773bf65ed0b2faf0cccae8e7d53a727`.

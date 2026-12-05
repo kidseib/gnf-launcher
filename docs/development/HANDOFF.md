@@ -21,13 +21,13 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `b8543f79b`                  | Consolidated Beta.7 code and only active branch     |
+| `development`                                    | `225594d9c`                  | Beta.7 code with the publisher rotation active      |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `685041d`                    | Signed packages, real providers as default index    |
+| Extensions `main`                                | `a0ee706`                    | Signed packages plus the 2026 public key            |
 | `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
@@ -72,14 +72,22 @@ Extensions `main` at `0e43fd078` now accepts any registered
 checks the emitted signature key id. It still never publishes an index or a
 release.
 
-The original private key remains unavailable. The owner must generate and
-back up a new Ed25519 key, commit only the public key as
-`keys/gg.gamesnotfound.extensions.2026.pem`, and configure
-`GNF_PLUGIN_PRIVATE_KEY` in `kidseib/gnf-launcher` Actions secrets. Exact
-commands are in
-[`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). Until then the
-original key remains the only active key and no official package has been
-signed with a new key.
+The rotation is now configured. On 2026-12-05 the owner authorized generation
+of `gg.gamesnotfound.extensions.2026` (SPKI SHA-256
+`c956bd04702b70dbcc5b46f028b26ab2c22563c5e1d969085b6c4f7c251c202c`). The
+private key stayed outside both repositories with an owner-only ACL and a
+removable backup; it was never printed, committed, uploaded or logged. The
+public key is on extensions `main` at `9a436fc`; the launcher ring at
+`6158ea0a8` (compatibility follow-up `225594d9c`) has the new key `active` and
+the original `legacy` with a published-version cutoff; and
+`GNF_PLUGIN_PRIVATE_KEY` is configured and verified through the Actions secrets
+API.
+
+The official workflow then signed sync-provider 1.0.0, recomplauncher-provider
+1.0.3 and gog-provider 0.2.0 (runs `47575620011`, `47575622221`,
+`47575624613`). Each artifact verified against the public key and its staged
+source. No index or release was published. Exact evidence is in
+[`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
 
 ## Beta.7 start (2026-12-04)
 
@@ -143,14 +151,9 @@ output and are not published as a release.
 The artifact-only signing workflow
 `.github/workflows/package-provider.yml` is on `development`. It reads
 `GNF_PLUGIN_PRIVATE_KEY` from repository secrets only, verifies it against the
-trusted public key, and never publishes an index. The workflow run
-[`47463440376`](https://github.com/kidseib/gnf-launcher/actions/runs/47463440376)
-produced only the unsigned staging artifact because the secret is not
-configured. To sign GNF Sync, the repository owner must add the official
-Ed25519 private key PEM as `GNF_PLUGIN_PRIVATE_KEY` in
-`kidseib/gnf-launcher` Actions secrets and run the workflow with
-`provider=sync-provider` and `extensions_ref=main`. Never commit or paste the
-key into chat.
+trusted public key, and never publishes an index. The secret is configured and
+the 2026-key runs succeeded; the earlier unsigned run `47463440376` is retained
+only as history. Never commit or paste a private key into chat.
 
 Launcher work is on `gnf-sync-beta7` (`66361d6b`): per-game opt-in is
 authoritative, migrated legacy toggles reach the provider, a disabled or removed
@@ -160,8 +163,8 @@ saves bridge now wraps game arguments and forwards the post-exit running-state
 option, unsnapshotted local saves count as a conflict, a failed scan fails
 closed, and a restore resets the local sync baseline. The
 full suite passes 3145/3167 with 22 skipped; extensions tests pass 21/21.
-Signing remains blocked on the official plugin key, and the private key is not
-present in this workspace.
+Signing uses the configured 2026 key through the official workflow; no private
+key is present in this workspace.
 
 Upstream was fetched during this start. The eight pending `upstream/main`
 commits (`27a4239a8` Steam Store sync through `1582ab849` torrent resume) were
@@ -169,9 +172,9 @@ reviewed separately; they touch Steam Store/library sync and download resume,
 not the GNF integration or Save Sync files. They are not merged in these
 increments, so upstream mergeability is preserved for a dedicated sync.
 
-M5 remains blocked on the official plugin signing key: no signed 1.0.2
-RecompLauncher package or itch credential-declaring package was produced, and
-verification was not bypassed. The Windows/Linux Beta.7 assets are not built or
+M5 provider publication remains pending reviewed index entries: the workflow
+has signed RecompLauncher 1.0.3 and GOG 0.2.0, but neither is indexed yet. No
+verification was bypassed. The Windows/Linux Beta.7 assets are not built or
 published from this development state.
 
 ## Beta.7 hands-on continuation (2026-12-05)
@@ -194,12 +197,10 @@ pull. `typecheck:node` passed, `test:sync` passed 46/46 and plugin tests 11/11.
 Raw evidence is summarized in `BETA7_SYNC_SESSION.md` checkpoint 10 and
 `BETA7_TESTING.md`.
 
-The official publisher private key is still absent. Repository-secret listing
-returns 403 for the current token, and workflow run `47475263414` shows the
-signing step skipped because `GNF_PLUGIN_PRIVATE_KEY` is unset. The approved
-rotation is now implemented; owner key generation and secret setup are the
-remaining blocker. GNF Sync was signed and validated only with a throwaway local
-test key; that package is not distributable.
+The publisher key rotation is complete through signing. `GNF_PLUGIN_PRIVATE_KEY`
+is configured and three official runs produced new-key packages. The earlier
+test-signed GNF Sync package is superseded by the official 1.0.0 artifact; it
+is not published or indexed yet.
 
 ## Beta.7 M4 — provider installs and save-hook hardening (2026-12-04)
 

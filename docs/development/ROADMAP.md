@@ -33,11 +33,13 @@ Status meanings:
   host/capability boundary.
 - Beta.7 official publisher key ring: new installs require the active key,
   existing packages keep verifying under legacy/retired keys, official key
-  migration is forward-only, repository entries can bind to a signature key,
+  migration is forward-only, a bounded legacy overlap keeps already-published
+  packages installable, repository entries can bind to a signature key,
   rollback rebinds the restored package and explicit revocation survives
   restarts. The artifact-only workflow accepts any registered key id and fails
-  closed without the secret or public key. The original key remains active until
-  the owner registers the rotation key.
+  closed without the secret or public key. The original key is retained as
+  `legacy`; `gg.gamesnotfound.extensions.2026` is the active key and has signed
+  GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0.
 - Provider installation-job UI and host contract: stable job identity, progress,
   pause/resume/cancel, interruption recovery and destination selection.
 - Release packaging and checksum verification for the current beta; the Windows
@@ -74,34 +76,35 @@ Status meanings:
   process, emulator and Recompilation watchers, the close claim stays
   single-flight while a backup runs, and only GNF Sync can activate the
   save-provider config. Safety snapshots survive pruning and remote selection.
-  The folder engine still lives in the launcher, and the plugin is not signed
-  with the official key or published. A packaged two-profile recovery run on one
-  shared folder now passes, including fresh-machine pull, cross-machine restore,
-  conflict refusal and uninstall preservation; it used a local test key, not the
-  official publisher key. Key generation, public-key registration and the
-  Actions signing secret are the remaining owner steps.
+  The folder engine still lives in the launcher. GNF Sync 1.0.0 is now signed by
+  the official 2026 key, but it is not indexed or published. A packaged
+  two-profile recovery run on one shared folder passes, including
+  fresh-machine pull, cross-machine restore, conflict refusal and uninstall
+  preservation. Public-key registration, the Actions secret and three signing
+  runs are complete.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
 - GOG provider: the published signed 0.1.0 package browses the owned catalogue
-  and imports it. Installed-copy detection and a declared launch action exist
-  only in the unsigned, unpublished 0.2.0 source. Interactive sign-in, refresh,
-  native download/install, update and real-account enumeration are not complete.
+  and imports it. Installed-copy detection and a declared launch action are in
+  the officially signed 0.2.0 artifact, which is not indexed yet. Interactive
+  sign-in, refresh, native download/install, update and real-account enumeration
+  are not complete.
 - RecompLauncher: the published signed 1.0.1 package imports installed
   recompilations, but it predates the declarative data-folder setting,
-  catalogue and provider jobs. Catalogue browse, provider launch,
-  `libraryPath`, and install/update jobs are in the unsigned, unpublished 1.0.3
-  source. The host keeps native auto-detection as a fallback for the signed
-  1.0.1 package. A live release install was not exercised.
+  catalogue and provider jobs. Catalogue browse, provider launch, `libraryPath`,
+  and install/update jobs are in the officially signed 1.0.3 artifact, which is
+  not indexed yet. The host keeps native auto-detection as a fallback for the
+  signed 1.0.1 package. A live release install was not exercised.
 - Signed itch.io 1.0.1: its manifest has no credential field, so the host
   exposes the existing `itch-api-key` vault entry through the shared provider
   card using the declared `integration:itch` capability. A future signed
   package should declare the credential itself.
 - Save Sync: folder-backed snapshots and restore review exist, and the packaged
   two-profile recovery run passed on one shared folder. A real two-PC
-  Syncthing/cloud-client run and the official plugin signature remain unverified.
-  The publisher key ring and fail-closed signing workflow are ready for the
-  owner's rotation key.
+  Syncthing/cloud-client run remains unverified. The official publisher
+  signature is now produced; index publication and installation on a packaged
+  key-ring build remain pending.
 - Theme compatibility: Hydra selectors and tokens are preserved and the main
   settings/hero accent colours now follow GNF tokens, but some GNF surfaces
   still contain explicit neutral colours. Do not claim complete theme parity.

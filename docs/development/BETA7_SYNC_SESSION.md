@@ -1,5 +1,11 @@
 # Beta.7 GNF Sync — session log
 
+> **Signing update:** the permanent rotation key was configured later on
+> 2026-12-05. GNF Sync 1.0.0 is signed by
+> `gg.gamesnotfound.extensions.2026`; see
+> [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). The unsigned and
+> test-key statements below describe the earlier session only.
+
 Working branch: `gnf-sync-beta7` (from `development` @ 8050a80d9).
 
 Checkpoint discipline: commit and push every 5–10 minutes so an unexpected

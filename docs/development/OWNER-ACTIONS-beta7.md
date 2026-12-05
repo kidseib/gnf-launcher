@@ -5,26 +5,18 @@ Everything below is verified on the packaged Windows build from
 (`e7ca043f9`, SHA-256 `c696fbce4a1527ffd1d530d203a79dae7481da3dc732392071b80624277064a9`)
 on a fresh isolated profile. Nothing in this file is an agent task.
 
-## 1. Publisher key (blocks signing and GNF Sync)
+## 1. Publisher key — resolved 2026-12-05
 
-The launcher repository currently has **zero** Actions secrets, so
-`GNF_PLUGIN_PRIVATE_KEY` does not exist and the signing workflow can only stop at
-its key gate.
+The owner authorized a new Ed25519 rotation key. The private key is outside both
+repositories with an owner-only ACL and a removable-drive backup, and was never
+printed, committed, uploaded or logged. `GNF_PLUGIN_PRIVATE_KEY` is configured
+on `kidseib/gnf-launcher`; the public key is on extensions `main`; and the
+launcher ring has the new key `active` with the original `legacy`.
 
-1. On your own machine, run `tools/gnf-publisher-key-init.ps1`. It creates an
-   Ed25519 key pair, locks the private key's ACL, refuses to overwrite an
-   existing key and refuses to write inside a git repository.
-2. Back up the private key somewhere you control. Do not commit it, do not paste
-   it into a chat, and do not send it to an agent.
-3. Add the private key contents as the `GNF_PLUGIN_PRIVATE_KEY` repository
-   secret on `kidseib/gnf-launcher`.
-4. Commit the matching public key to `kidseib/gnf-extensions` under
-   `keys/<key-id>.pem` and register the key id as `active` in the official key
-   ring.
-
-After that, dispatch `Sign extension packages` to sign and publish GNF Sync and
-a refreshed RecompLauncher package. The launcher already refuses unsigned
-packages by default (`allowUnsigned=false`), so nothing unsigned can slip in.
+The official workflow signed GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0
+with the new key. The packages are **not indexed or published** yet. A launcher
+build containing the new ring must ship before those index entries are offered.
+No further key action is needed from the owner.
 
 ## 2. Default download source (needs your decision)
 
