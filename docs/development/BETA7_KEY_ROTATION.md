@@ -138,8 +138,9 @@ packages available for rollback.
 
 The launcher tests cover the old-signature install, key-ring seeding, one-way
 migration, reverse transition refusal, repository key binding, rollback
-rebinding and revocation across restart. The workflow fail-closed path remains
-to be exercised once the owner configures the secret.
+rebinding and revocation across restart. A dispatch without a secret (run
+`47491628000`) failed at the key/secret gate, skipped signing and produced no
+artifact. The happy signing path still needs the owner's secret.
 
 - old signed package installs and runs with the key-ring launcher;
 - new signed package installs with the active key;

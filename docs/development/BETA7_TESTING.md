@@ -1,30 +1,33 @@
-# Beta.7 packaged test packages (2026-12-04)
+# Beta.7 package validation (2026-12-05)
 
-Source: launcher `development` at
-`5bac5c8eb00310f845c025691b52d3d7c8e29e75`; extensions `main` at
-`006a58c4a2459be78dbb426312b804a3cc82ee25`.
+Source: `beta7-publisher-keyring` at
+`8eef03aea7848901efb08128b9678d102297fa9e`; extensions `main` at
+`0e43fd0e8a6f1bd1a748e7cef64706f29ff3b4be`.
 
-These are staging CI artifacts from the latest development source. They are
-**not a Beta.7 release** and the product version string is still
-`1.0.0-beta.6`; the Beta.7 version bump and publication remain blocked on the
-signing decision. The code includes the Beta.7 plugin host, GNF Sync provider
-bridge and Hydra Services control plane.
+These are staging CI artifacts from the publisher key-ring branch. They are
+**not a Beta.7 GitHub release** and nothing was published to stable `main` or an
+existing release. The packages are versioned `1.0.0-beta.7`.
 
 ## Packages
 
-Build run: <https://github.com/kidseib/gnf-launcher/actions/runs/47472832663>
+Build runs:
+[Linux](https://github.com/kidseib/gnf-launcher/actions/runs/47491605344),
+[Windows](https://github.com/kidseib/gnf-launcher/actions/runs/47491607130).
 
-| Platform             | Artifact                      | Direct artifact link                                                                | SHA-256                                                            |
-| -------------------- | ----------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Linux AppImage       | `Build-staging-ubuntu-latest` | <https://github.com/kidseib/gnf-launcher/suites/128372591554/artifacts/15912678953> | `eb90eef6389f801ced1f1576f982fc149cbe8a3b57cef10104c9fbd0a5a04fe9` |
-| Linux DEB            | `Build-staging-ubuntu-latest` | same artifact                                                                       | `28a2228ea332b82cf995b274628db63b584773a3033a6a53a35fd9d2f09c2a7a` |
-| Linux RPM            | `Build-staging-ubuntu-latest` | same artifact                                                                       | `0b5cbea08d42ba5b4e2c67d47ae568f302c8d5e744b4312a07c8467ae742519a` |
-| Windows portable EXE | `Build-staging-windows-2022`  | <https://github.com/kidseib/gnf-launcher/suites/128372591554/artifacts/15912489171> | `6d8e875a87a832ffb9e5564ce3be0489101d7b56adad412bca09d356237faaf7` |
+| Platform             | Artifact                     | Direct artifact link                                                                | SHA-256                                                            |
+| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Linux AppImage       | `gnf-launcher-linux-x64`     | <https://github.com/kidseib/gnf-launcher/suites/128422109183/artifacts/15922780526> | `9925a209fa5677ebe41b49728c9378cc515482d9a1508c10f45a45cb0c676705` |
+| Linux DEB            | same artifact                | same                                                                                | `c9c545aabcfa96d4f7853ff194ca37a86628f12353c453f8ec064cf3d9698f86` |
+| Linux RPM            | same artifact                | same                                                                                | `050311501f4f7870e494100e692df37dde343b8ec51296ab2fdb5ce493ed2b52` |
+| Windows portable EXE | `hydra-windows-x64-portable` | <https://github.com/kidseib/gnf-launcher/suites/128422114722/artifacts/15921467112> | `559c64661b1c816d28c61a8b146aa53f07f16295f1da124cb6529aac4426fda3` |
+
+The builder's own `SHA256SUMS` files match these values. The Linux run executed
+the AppImage, deb and rpm runtime smoke tests; the Windows run executed the
+portable behaviour smoke test. The release/publish jobs were skipped in both
+runs.
 
 Artifacts expire after three days. The links require a signed-in GitHub account
-with access to the repository. The production build of the same commit is in
-the same run (`Build-production-*`, artifact ids `15913220607` and
-`15913032304`); use the staging artifacts for testing.
+with access to the repository. These staging artifacts are the ones to test.
 
 ## Packaged Linux smoke test
 
@@ -35,7 +38,8 @@ xvfb-run -a node scripts/smoke-packaged-runtime.mjs \
   --app /path/to/squashfs-root/gnf-launcher
 ```
 
-Result: **13/13 checks passed** against the extracted AppImage:
+Result: **13/13 checks passed** against the final `8eef03aea` AppImage with
+`--disable-dev-shm-usage`:
 
 - signed-out Home renders 12 catalogue cards and artwork;
 - the service error is absent;

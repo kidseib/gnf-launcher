@@ -17,20 +17,20 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                       | Meaning                                              |
-| ------------------------------------------------ | ---------------------------- | ---------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force       |
-| `development`                                    | `5bac5c8eb`                  | Beta.7 development; only active launcher branch      |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance  |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                         |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                         |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                         |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                 |
-| Extensions `main`                                | `0e43fd0`                    | Signed packages plus key-id-aware signing tooling    |
-| `beta7-publisher-keyring`                        | `bda5a7538`                  | Beta.7 key ring, signing workflow and packed version |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive             |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch            |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive              |
+| Ref                                              | Commit                       | Meaning                                             |
+| ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
+| `development`                                    | `202f5c914`                  | Beta.7 development; only active launcher branch     |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
+| Extensions `main`                                | `0e43fd078`                  | Signed packages plus key-id-aware signing tooling   |
+| `beta7-publisher-keyring`                        | `8eef03aea`                  | Validated Beta.7 package source (docs follow)       |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. `main`,
@@ -54,6 +54,15 @@ The approved backward-compatible rotation is implemented on
   smoke timeouts while LevelDB opened.
 - `bda5a7538` proves an explicitly removed publisher key disables its package
   and stays removed after restart.
+- `596add0d0` revokes unbound verified packages by their actual signature key.
+- `0c38fb5a8` covers revocation when no registry key binding exists.
+- `2d81d5ccf` and `f02e58d2e` keep the signing workflow signed-only and pass
+  dispatch inputs through environment variables.
+- `8eef03aea` rejects two ring key ids that share one public key.
+- The signing workflow was dispatched without a secret in run
+  [`47491628000`](https://github.com/kidseib/gnf-launcher/actions/runs/47491628000):
+  provider tests passed, the key/secret gate failed, signing was skipped and no
+  artifact was uploaded.
 
 Extensions `main` at `0e43fd0` now accepts any registered
 `keys/<key-id>.pem`, verifies the Actions secret against it before signing and
@@ -318,18 +327,24 @@ GUI flows cannot run on this runner without `libglib-2.0`/GTK.
 
 ## Next step
 
-Start Beta.7 from `development`. Do not start from an old `gnf/1.0.0-beta.*`
-branch. Before changing code:
+The launcher key ring and its owner tooling are complete on
+`beta7-publisher-keyring`. Do not start over from `development`, and do not
+publish Beta.7 yet.
 
-1. Read this file, `ROADMAP.md` and `CHECKPOINTS.md`.
-2. `git fetch --all --tags --prune`; confirm `main` is an ancestor of
-   `development`.
-3. Use `docs/UPSTREAM_SYNC.md` for the upstream merge. Open a
-   `sync/upstream-YYYYMMDD` branch if the merge is not a clean fast-forward.
-   Never merge upstream directly into `main`.
-4. Run the checkpoint checks in `AGENTS.md`; update the roadmap and ledger.
-5. Preserve the current release and redirects until a newer verified release
-   exists.
+1. The owner generates the rotation key and commits only its public PEM to
+   `gnf-extensions/keys/gg.gamesnotfound.extensions.2026.pem`; the private PEM
+   goes to the `GNF_PLUGIN_PRIVATE_KEY` Actions secret. Follow
+   [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
+2. Mark the original key `legacy`, add the new key as the only `active` key,
+   run the fail-closed workflow once with a throwaway package, then sign
+   `gg.gamesnotfound.sync` 1.0.0.
+3. Install that signed package and run the five manual acceptance checks in
+   [`BETA7_TESTING.md`](./BETA7_TESTING.md) on Linux and Windows.
+4. Only then promote the branch deliberately. Never force `main`, never replace
+   existing release assets, and keep the key-ring launcher available before any
+   package signed with the new key.
+5. Read this file, `ROADMAP.md` and `CHECKPOINTS.md`; run the checkpoint checks
+   in `AGENTS.md`; use `docs/UPSTREAM_SYNC.md` for upstream merges.
 
 ## Open blockers
 
@@ -343,16 +358,20 @@ branch. Before changing code:
   decide the upstream merge deliberately.
 - Some GNF surfaces still contain literal colours; do not claim full theme parity.
 
-## Packaged Beta.7 validation (2026-12-04)
+## Packaged Beta.7 validation (2026-12-05)
 
-The latest development checkpoint `5bac5c8eb` was built by CI run
-[`47472832663`](https://github.com/kidseib/gnf-launcher/actions/runs/47472832663).
-The staging Linux and Windows artifacts are test packages, not a release; see
-[`BETA7_TESTING.md`](./BETA7_TESTING.md) for links, checksums and the five
-manual acceptance checks.
+The validated package source is `8eef03aea`. Linux run
+[`47491605344`](https://github.com/kidseib/gnf-launcher/actions/runs/47491605344)
+built the AppImage, deb and rpm and passed all three runtime smoke tests;
+Windows run
+[`47491607130`](https://github.com/kidseib/gnf-launcher/actions/runs/47491607130)
+built the portable EXE and passed the packaged portable check. Both publish jobs
+were skipped. See [`BETA7_TESTING.md`](./BETA7_TESTING.md) for links, checksums
+and manual acceptance checks.
 
-The Linux AppImage passed all 13 packaged-runtime smoke checks under Xvfb. The
-same AppImage also passed a headless lifecycle run:
+The final AppImage also passed all 13 packaged-runtime smoke checks under Xvfb
+with `--disable-dev-shm-usage` and rendered `v1.0.0-beta.7`. An earlier AppImage
+from `db3cf3e22` passed a headless lifecycle run:
 
 - GNF Sync installed, verified, activated as the save provider, disabled,
   re-enabled, uninstalled and reinstalled with its per-game settings restored;
@@ -364,16 +383,17 @@ disabled`, and turning it back on restored the API;
 - the official signed itch.io 1.0.1 package installed with
   `publisherKeyId=gg.gamesnotfound.extensions`.
 
-The GNF Sync package in that run used a throwaway local test key trusted only
-inside the temporary profile. It is not an official signature. The official
-private key is still unavailable: the signing workflow's signing step is
-skipped because `GNF_PLUGIN_PRIVATE_KEY` is not configured. Do not publish
-Beta.7 or the test-signed package.
+The GNF Sync package in that lifecycle run used a throwaway local test key
+trusted only inside the temporary profile. It is not an official signature. The
+official private key is still unavailable: the signing workflow fails closed
+because `GNF_PLUGIN_PRIVATE_KEY` is not configured. Do not publish Beta.7 or the
+test-signed package.
 
 The approved key-ring implementation and owner setup steps are in
 [`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md) and
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). No release asset
-or `main` branch was changed. Extensions `main` is at `0e43fd0`.
+or `main` branch was changed. Extensions `main` is at `0e43fd078`.
 
-Windows was not executed here. The portable EXE is built and checksummed but
-still needs a real Windows smoke run.
+Windows was not executed interactively here. CI built and ran the portable
+behaviour check and the artifact is checksummed, but it still needs a real
+Windows manual acceptance run.
