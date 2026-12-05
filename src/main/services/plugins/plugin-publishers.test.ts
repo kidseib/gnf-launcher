@@ -80,6 +80,42 @@ test("rejects duplicate and malformed ring entries", () => {
   );
 });
 
+test("allows bounded legacy first installs but refuses retired keys", () => {
+  const legacy = definition("gg.gamesnotfound.extensions", "legacy", "1.0.1");
+  const active = definition("gg.gamesnotfound.extensions.next", "active");
+  const ring = normalizePublisherRing([legacy, active]);
+  assert.doesNotThrow(() =>
+    assertPublisherInstallAllowed({
+      ring,
+      publisherKeyId: legacy.keyId,
+      version: "1.0.1",
+      existing: null,
+    })
+  );
+  assert.throws(
+    () =>
+      assertPublisherInstallAllowed({
+        ring,
+        publisherKeyId: legacy.keyId,
+        version: "1.0.2",
+        existing: null,
+      }),
+    /plugin\/publisher-version-cutoff/
+  );
+  const retired = definition("gg.gamesnotfound.extensions.old", "retired");
+  const retiredRing = normalizePublisherRing([retired, active]);
+  assert.throws(
+    () =>
+      assertPublisherInstallAllowed({
+        ring: retiredRing,
+        publisherKeyId: retired.keyId,
+        version: "1.0.0",
+        existing: null,
+      }),
+    /plugin\/publisher-not-active/
+  );
+});
+
 test("allows a forward move from a legacy key to the active key", () => {
   const oldKey = definition("gg.gamesnotfound.extensions", "legacy");
   const newKey = definition("gg.gamesnotfound.extensions.next", "active");

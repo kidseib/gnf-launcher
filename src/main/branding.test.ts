@@ -14,6 +14,7 @@ test("embedded publisher ring keeps the original key and has one active rotation
       { keyId: "gg.gamesnotfound.extensions.2026", status: "active" },
     ]
   );
+  assert.equal(ring[0]!.maxPackageVersion, "1.0.1");
   assert.match(
     ring[0]!.publicKeyPem,
     /MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU\+WfWHo6cysTktoYv6zneMMo=/

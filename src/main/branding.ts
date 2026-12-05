@@ -87,6 +87,8 @@ MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
 -----END PUBLIC KEY-----
 `,
         status: "legacy" as const,
+        /** Last package version published under the original key. */
+        maxPackageVersion: "1.0.1" as const,
       },
       {
         keyId: "gg.gamesnotfound.extensions.2026",

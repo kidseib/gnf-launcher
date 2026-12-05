@@ -1522,6 +1522,7 @@ test("still verifies a package signed before the key ring existed", async () => 
     path.join(os.tmpdir(), "gnf-legacy-signature-")
   );
   try {
+    const activePublisher = generateKeyPairSync("ed25519");
     const service = new (loadPluginService())({
       baseDirectory: path.join(root, "store"),
       hostPath: "unused",
@@ -1532,6 +1533,14 @@ test("still verifies a package signed before the key ring existed", async () => 
 MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
 -----END PUBLIC KEY-----
 `,
+          status: "legacy",
+          maxPackageVersion: "1.0.1",
+        },
+        {
+          keyId: "gg.gamesnotfound.extensions.2026",
+          publicKeyPem: activePublisher.publicKey
+            .export({ type: "spki", format: "pem" })
+            .toString(),
           status: "active",
         },
       ],
