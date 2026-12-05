@@ -215,3 +215,13 @@ blocker.
 
 Screenshots and raw JSON are in `/tmp/two-*-fix5.json`; they are test artifacts,
 not repository content.
+
+Final remote verification for this checkpoint: Fork CI
+[`47481381069`](https://github.com/kidseib/gnf-launcher/actions/runs/47481381069)
+passed typecheck, the full unit suite, seams and the GNF Sync real-file E2E;
+Build [`47481381064`](https://github.com/kidseib/gnf-launcher/actions/runs/47481381064)
+passed regular and production builds on Ubuntu and Windows. The artifact-only
+signing workflow [`47481508278`](https://github.com/kidseib/gnf-launcher/actions/runs/47481508278)
+again produced only the unsigned staging archive because the official key is
+unset: `gnf-sync-provider-1.0.0.unsigned.zip`, SHA-256
+`e1477300a6d8cc1cef6f02b7bcd7b7acc3d2ba928508255fb95377667ba586be`.
