@@ -227,3 +227,19 @@ signing workflow [`47481508278`](https://github.com/kidseib/gnf-launcher/actions
 again produced only the unsigned staging archive because the official key is
 unset: `gnf-sync-provider-1.0.0.unsigned.zip`, SHA-256
 `e1477300a6d8cc1cef6f02b7bcd7b7acc3d2ba928508255fb95377667ba586be`.
+
+## Final Linux package set
+
+Built from `85d3f148b` after the cross-platform drive-mapping fix:
+
+| Package  | SHA-256                                                            |
+| -------- | ------------------------------------------------------------------ |
+| AppImage | `22bf3f1a34fdf80bbbeb24300f24a483428759fad2efa7e8f95270be9e2a680d` |
+| deb      | `cfacd7a841aae449d9469cdc7db63953f61c27afbc9b620d351326c2121ef177` |
+| snap     | `88b4a04e80cc7f9f2f8c9bf629f4a0b3ed3d190bd31fe0172a65de202fbfcfaa` |
+| rpm      | `bbbccbe69062986424905a963e722b2d4a98fb5291ae5956566f2b52b9616d0f` |
+
+The packaged runtime smoke reached the Home checks but its remote artwork and
+Catalogue checks timed out in this network environment. The earlier
+`db3cf3e22` package completed the same smoke at 13/13. This is recorded as an
+environment-sensitive smoke result, not a GNF Sync regression.
