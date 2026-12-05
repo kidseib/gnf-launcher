@@ -20,7 +20,7 @@ not recreated.
 | Ref                          | Commit                       | Meaning                                             |
 | ---------------------------- | ---------------------------- | --------------------------------------------------- |
 | `main`                       | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                | `877b01433`                  | Beta.7 development (includes `f8c6d8a0d`)           |
+| `development`                | `235903e9c`                  | Beta.7 development (includes `877b01433`)           |
 | `maintenance-2026-12-04` tag | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag          | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag          | `23fef0ad2`                  | Earlier published prerelease                        |
@@ -58,6 +58,17 @@ increments are:
   are tagged so another PC never auto-pulls them. Manual Hydra Cloud actions
   remain. Steam/Epic client-side sync still needs the user's own attention and is
   called out in the UI.
+- `877b01433` and `235903e9c` — final Beta.7 hardening. A selected save-sync
+  folder is ready only when it is a directory, the `Hydra Save Sync` child is
+  absent or a directory, and the folder is writable; a cloud client that leaves
+  a read-only mount or a file in the child's name now falls back to Hydra Cloud
+  instead of failing every GNF backup. A restore records its own completion as
+  the local save state, so restored mtimes are not mistaken for unsnapshotted
+  progress on the next pull-enabled launch. At 800 px the active Settings rail
+  button scrolls itself into view, and the 800 px QA screenshot was refreshed.
+  Focused Save Sync tests 13/13 pass; full suite 3099 tests / 3086 pass / 0
+  fail / 13 skipped (the earlier 3145 count was produced by a wider fixture
+  run and is superseded).
 
 GNF Sync is **not yet an independently installable plugin**. The folder-backed
 engine and UI remain in the launcher; extraction, a two-profile recovery run and
