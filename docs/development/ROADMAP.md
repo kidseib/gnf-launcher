@@ -53,6 +53,10 @@ Status meanings:
   breakpoint, the Settings rail becomes a horizontal scroller at 900 px and
   below, and renderer QA checks 800, 1024, 1440 and 2560 px without card or action
   overflow.
+- Beta.7 bundled Hydra Services control plane: official accounts, profiles,
+  achievements, social, subscriptions and Cloud are gated by one persisted
+  preference. Disabling closes SSE, friends and chat and stops official API
+  calls; Hydra Cloud automatic save sync falls back to the local path.
 
 ## Partial
 
@@ -60,10 +64,11 @@ Status meanings:
   and automatic-sync exclusion work, and `gg.gamesnotfound.sync` now exists as
   an SDK 4 save-provider source in `gnf-extensions` with a real signed-package
   lifecycle test. Post-exit hooks are claimed once per game session across the
-  process, emulator and Recompilation watchers, and only GNF Sync can activate
-  the save-provider config. The folder engine still lives in the launcher, the
-  plugin is not signed or published, and a packaged two-profile recovery run
-  remains open.
+  process, emulator and Recompilation watchers, the close claim stays
+  single-flight while a backup runs, and only GNF Sync can activate the
+  save-provider config. Safety snapshots survive pruning and remote selection.
+  The folder engine still lives in the launcher, the plugin is not signed or
+  published, and a packaged two-profile recovery run remains open.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
