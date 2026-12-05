@@ -46,6 +46,10 @@ const catalogueCache: {
   downloadSources: DownloadSource[] | null;
 } = { publishers: null, developers: null, downloadSources: null };
 
+// Stable until the list loads. A fresh `[]` in the return value makes the
+// catalogue search effect re-run on every render while LevelDB is opening.
+const EMPTY_DOWNLOAD_SOURCES: DownloadSource[] = [];
+
 export function useCatalogue() {
   const dispatch = useAppDispatch();
   const { i18n } = useTranslation();
@@ -142,7 +146,7 @@ export function useCatalogue() {
 
   return {
     steamPublishers: steamPublishers ?? [],
-    downloadSources: downloadSources ?? [],
+    downloadSources: downloadSources ?? EMPTY_DOWNLOAD_SOURCES,
     steamDevelopers: steamDevelopers ?? [],
     loadingLists: {
       publishers: steamPublishers === null,
