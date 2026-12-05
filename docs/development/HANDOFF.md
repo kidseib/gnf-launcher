@@ -27,7 +27,7 @@ not recreated.
 | `v1.0.0-beta.2` tag                  | `427ae292e`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                  | `333dc8af6`                  | First GNF prerelease                                |
 | Extensions `main`                    | `23e2632`                    | Signed packages unchanged; docs corrected           |
-| Extensions `beta7/gnf-sync-provider` | `16defb70f`                  | Unsigned GNF Sync 1.0.0 source                      |
+| Extensions `beta7/gnf-sync-provider` | `b80eb7a`                    | Unsigned GNF Sync 1.0.0 source                      |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. `main`,
@@ -62,17 +62,20 @@ increments are:
   called out in the UI.
 
 GNF Sync now exists as an independently installable SDK 4 save provider source
-in `kidseib/gnf-extensions` on `beta7/gnf-sync-provider` (`16defb70f`,
+in `kidseib/gnf-extensions` on `beta7/gnf-sync-provider` (`b80eb7a`,
 `gg.gamesnotfound.sync` 1.0.0). The launcher still owns the folder-backed
 transfer engine and exposes it through the capability-scoped `hydra.saves`
 bridge. The plugin is **unsigned and unpublished**, the source is not merged to
 extensions `main`, and no packaged GUI or real two-PC recovery run exists. Do not
 describe M2 as complete or publish Beta.7.
 
-Launcher work is on `gnf-sync-beta7` (`ff446180`): per-game opt-in is
+Launcher work is on `gnf-sync-beta7` (`d4543e65`): per-game opt-in is
 authoritative, migrated legacy toggles reach the provider, a disabled or removed
 provider keeps Hydra Cloud paused for games it owned, safety snapshots are never
 pruned, and the provider lifecycle is covered by a signed-package test. The
+saves bridge now wraps game arguments and forwards the post-exit running-state
+option, unsnapshotted local saves count as a conflict, and a restore resets the
+local sync baseline. The
 full suite passes 3145/3167 with 22 skipped; extensions tests pass 21/21.
 Signing remains blocked on the official plugin key, and the private key is not
 present in this workspace.
