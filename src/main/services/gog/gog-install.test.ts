@@ -33,6 +33,7 @@ const createIo = (options: { writes?: string } = {}): GogInstallIo => {
       createHash("sha256")
         .update(await fsp.readFile(filePath))
         .digest("hex"),
+    size: async (filePath) => (await fsp.stat(filePath)).size,
     extract: async (_archive, outputDir, onProgress) => {
       await fsp.mkdir(outputDir, { recursive: true });
       await fsp.writeFile(path.join(outputDir, "FixtureGame.exe"), writes);
@@ -62,7 +63,7 @@ const createIo = (options: { writes?: string } = {}): GogInstallIo => {
 const plan = (
   overrides: Partial<Parameters<typeof installGogGame>[0]["plan"]> = {}
 ) => ({
-  productId: "1443370743",
+  objectId: "1443370743",
   title: "Fixture Game",
   fileName: "installer.exe",
   sizeBytes: INSTALLER_BYTES.length,
@@ -288,7 +289,7 @@ test("uninstall removes only the game it owns", async () => {
     io,
   });
   await installGogGame({
-    plan: plan({ productId: "9", title: "Second Game" }),
+    plan: plan({ objectId: "9", title: "Second Game" }),
     destination: second,
     workDir: path.join(root, "work"),
     records,

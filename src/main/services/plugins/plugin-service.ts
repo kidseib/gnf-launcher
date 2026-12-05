@@ -2323,6 +2323,14 @@ export class PluginService {
         return this.listLibraryForPlugin(manifest);
       case "integration.itch.library":
         return this.readItchLibraryForPlugin(manifest, params, signal);
+      case "integration.itch.connected":
+        return this.itchConnectedForPlugin(manifest);
+      case "integration.itch.owned":
+        return this.readItchOwnedForPlugin(manifest);
+      case "integration.itch.install":
+        return this.installItchForPlugin(manifest, params);
+      case "integration.itch.uninstall":
+        return this.uninstallItchForPlugin(manifest, params);
       case "integration.recomplauncher.library":
         return this.readRecompLauncherLibraryForPlugin(
           manifest,
@@ -3142,6 +3150,90 @@ export class PluginService {
       apiKey: params.apiKey.trim(),
       signal,
     });
+  }
+
+  /**
+   * itch account state and installs live in the main process: plugin code only
+   * picks a provider action, so no API key or filesystem handle reaches it.
+   */
+  private async itchConnectedForPlugin(manifest: PluginManifest) {
+    this.assertItchIntegration(manifest);
+    const { getItchAccountStatus } = await import("@main/services/itch");
+    const status = await getItchAccountStatus();
+    return { connected: status.connected, username: status.username };
+  }
+
+  private async readItchOwnedForPlugin(manifest: PluginManifest) {
+    this.assertItchIntegration(manifest);
+    const { getItchProviderGames } = await import("@main/services/itch");
+    return getItchProviderGames();
+  }
+
+  private async installItchForPlugin(
+    manifest: PluginManifest,
+    params: CapabilityRequest
+  ) {
+    this.assertItchIntegration(manifest);
+    const objectId =
+      typeof params.objectId === "string" ? params.objectId.trim() : "";
+    if (!/^[1-9]\d{0,19}$/.test(objectId)) {
+      throw new Error("plugin/provider-job-invalid:id");
+    }
+    const job = await this.providerJobForPlugin(manifest, params.jobId, [
+      "install",
+      "update",
+    ]);
+    const { installItchGame, describeItchActionError } = await import(
+      "@main/services/itch"
+    );
+    try {
+      const record = await installItchGame({
+        objectId,
+        title: typeof params.title === "string" ? params.title : objectId,
+        destination: job.destination,
+        onProgress: (progress) => {
+          if (progress.phase !== "downloading") return;
+          if (progress.total === null) return;
+          void this.providerJobs
+            .reportProgress(job.id, {
+              phase: "downloading",
+              processedBytes: progress.loaded,
+              totalBytes: progress.total,
+            })
+            .catch(() => {});
+        },
+      });
+      return {
+        installFolder: record.installFolder,
+        executablePath: record.executablePath,
+        version: record.version,
+        sizeBytes: record.sizeBytes,
+      };
+    } catch (error) {
+      throw new Error(describeItchActionError(error));
+    }
+  }
+
+  private async uninstallItchForPlugin(
+    manifest: PluginManifest,
+    params: CapabilityRequest
+  ) {
+    this.assertItchIntegration(manifest);
+    const objectId =
+      typeof params.objectId === "string" ? params.objectId.trim() : "";
+    if (!/^[1-9]\d{0,19}$/.test(objectId)) {
+      throw new Error("plugin/provider-job-invalid:id");
+    }
+    await this.providerJobForPlugin(manifest, params.jobId, ["uninstall"]);
+    const { uninstallItchGame, describeItchActionError } = await import(
+      "@main/services/itch"
+    );
+    try {
+      const removed = await uninstallItchGame({ objectId });
+      return { removed };
+    } catch (error) {
+      throw new Error(describeItchActionError(error));
+    }
   }
 
   private async readRecompLauncherLibraryForPlugin(

@@ -3,6 +3,7 @@ import "./itch-library";
 import "./recomplauncher-library";
 import "./recomplauncher-app";
 import "./gog";
+import "./itch-account";
 import "./add-game-to-favorites";
 import "./add-game-to-library";
 import "./assign-game-to-collection";

@@ -1,84 +1,144 @@
 /**
  * Bundled itch.io provider.
  *
- * The plugin owns the provider mapping and the user-facing action decisions.
- * Butler access stays in the main process behind the explicit
- * `integration:itch` permission; no native module, process or filesystem API is
- * exposed to this context.
+ * The account, the owned catalogue, the downloader and the install folder all
+ * live in the main process behind the explicit `integration:itch` permission, so
+ * plugin code never receives an API key, a signed URL or a filesystem handle.
+ * This file only maps provider actions onto those host calls.
  */
 (function () {
   "use strict";
 
-  const API_KEY_NAME = "itch-api-key";
-  const INSTALL_PROTOCOL = "itch:";
+  const PROVIDER_ID = "org.hydra.itch.provider";
+  const NOT_CONNECTED =
+    "Connect your itch.io account in Settings → Integrations, then refresh this provider.";
 
-  const installUrl = (objectId) =>
-    `${INSTALL_PROTOCOL}//install?game_id=${encodeURIComponent(objectId)}&launch`;
-
-  const readApiKey = async () => {
-    const apiKey = await hydra.credentials.get(API_KEY_NAME);
-    if (typeof apiKey !== "string" || apiKey.trim().length === 0) {
-      throw new Error("itch/not-authenticated");
-    }
-    return apiKey.trim();
+  const messageOf = (error) => {
+    const raw = error && error.message ? String(error.message) : String(error);
+    return raw.replace(/^Error:\s*/, "");
   };
 
   const toProviderGames = (snapshot) => {
-    const caveByGameId = new Map();
-    for (const cave of Array.isArray(snapshot.caves) ? snapshot.caves : []) {
-      if (!caveByGameId.has(cave.gameId)) caveByGameId.set(cave.gameId, cave);
-    }
-    const updated = new Set(
-      Array.isArray(snapshot.updatedCaveIds) ? snapshot.updatedCaveIds : []
-    );
-    const executables =
-      snapshot.executables && typeof snapshot.executables === "object"
-        ? snapshot.executables
-        : {};
-
-    return (Array.isArray(snapshot.games) ? snapshot.games : []).map((game) => {
-      const cave = caveByGameId.get(game.id);
-      return {
-        objectId: String(game.id),
-        title: game.title,
-        coverImageUrl: game.coverUrl || null,
-        executablePath: cave ? executables[String(game.id)] || null : null,
-        installFolder: cave ? cave.installFolder : null,
-        installedSizeInBytes: cave ? cave.installedSizeInBytes : null,
-        installRecordId: cave ? cave.caveId : null,
-        installed: Boolean(cave),
-        updateAvailable: cave ? updated.has(cave.caveId) : false,
-      };
-    });
+    const games = Array.isArray(snapshot && snapshot.games)
+      ? snapshot.games
+      : [];
+    return games.map((game) => ({
+      objectId: String(game.objectId),
+      title: game.title,
+      coverImageUrl: game.coverImageUrl || null,
+      iconUrl: game.iconUrl || null,
+      installed: Boolean(game.installed && game.installFolder),
+      executablePath: game.executablePath || null,
+      installFolder: game.installFolder || null,
+      providerVersion: game.providerVersion || null,
+      updateAvailable: Boolean(game.updateAvailable),
+    }));
   };
 
+  async function readLibrary() {
+    const account = await hydra.integrations.itch.connected();
+    if (!account || account.connected !== true) {
+      throw new Error(NOT_CONNECTED);
+    }
+    const snapshot = await hydra.integrations.itch.owned({});
+    if (!snapshot || !Array.isArray(snapshot.games)) {
+      throw new Error(
+        "itch.io did not return a library for this account. Try again in a moment."
+      );
+    }
+    return toProviderGames(snapshot);
+  }
+
+  async function runInstall(context) {
+    const job = context && context.job;
+    if (!job || !job.jobId || !job.destination) {
+      return {
+        kind: "message",
+        message: "An itch.io install needs a running download job.",
+      };
+    }
+    try {
+      const result = await hydra.integrations.itch.install({
+        objectId: context.objectId,
+        title: context.title,
+        destination: job.destination,
+        jobId: job.jobId,
+      });
+      if (!result || typeof result.installFolder !== "string") {
+        return {
+          kind: "failed",
+          message: "GNF installed the files but could not register the game.",
+        };
+      }
+      return {
+        kind: "installed",
+        manifest: {
+          installFolder: result.installFolder,
+          executablePath: result.executablePath || null,
+          version:
+            typeof result.version === "string" ? result.version : undefined,
+          installedSizeInBytes:
+            typeof result.sizeBytes === "number" ? result.sizeBytes : null,
+          files: [],
+        },
+      };
+    } catch (error) {
+      return { kind: "failed", message: messageOf(error) };
+    }
+  }
+
   hydra.registerProvider({
-    id: "org.hydra.itch.provider",
+    id: PROVIDER_ID,
 
     async enumerate() {
-      const snapshot = await hydra.integrations.itch.library({
-        apiKey: await readApiKey(),
-      });
-
-      for (const warning of snapshot.warnings || []) {
-        hydra.warn(warning);
-      }
-
-      return toProviderGames(snapshot);
+      return readLibrary();
     },
 
     async launch(context) {
-      if (context.executablePath && context.installFolder) {
+      if (
+        typeof context.executablePath === "string" &&
+        context.executablePath
+      ) {
         return { kind: "launch", executablePath: context.executablePath };
       }
-
-      // A game owned but not installed is delegated to the official app, which
-      // still owns the download and install location.
-      return { kind: "external", url: installUrl(context.objectId) };
+      return {
+        kind: "message",
+        message:
+          "This itch.io game is not installed yet. Install it from the itch.io card in Settings → Integrations.",
+      };
     },
 
     async install(context) {
-      return { kind: "external", url: installUrl(context.objectId) };
+      return runInstall(context);
+    },
+
+    async update(context) {
+      return runInstall(context);
+    },
+
+    async uninstall(context) {
+      const job = context && context.job;
+      if (!job || !job.jobId) {
+        return {
+          kind: "message",
+          message: "An itch.io uninstall needs a running job.",
+        };
+      }
+      try {
+        const result = await hydra.integrations.itch.uninstall({
+          objectId: context.objectId,
+          jobId: job.jobId,
+        });
+        if (!result || result.removed !== true) {
+          return {
+            kind: "failed",
+            message: "GNF found no itch.io install to remove for this game.",
+          };
+        }
+        return { kind: "uninstalled" };
+      } catch (error) {
+        return { kind: "failed", message: messageOf(error) };
+      }
     },
   });
 })();

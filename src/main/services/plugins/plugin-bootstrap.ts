@@ -131,7 +131,12 @@ const BOOTSTRAP = String.raw`
           call("integration.recomplauncher.library", params || {}),
       }),
       itch: Object.freeze({
+        connected: () => call("integration.itch.connected", {}),
+        owned: (params) => call("integration.itch.owned", params || {}),
         library: (params) => call("integration.itch.library", params || {}),
+        install: (params) => call("integration.itch.install", params || {}),
+        uninstall: (params) =>
+          call("integration.itch.uninstall", params || {}),
       }),
       gog: Object.freeze({
         connected: () => call("integration.gog.connected", {}),

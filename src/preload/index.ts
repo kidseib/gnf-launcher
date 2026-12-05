@@ -49,6 +49,9 @@ import type {
   RecompLauncherLibraryStatus,
   GogAccountStatus,
   GogLibraryGame,
+  ItchAccountStatus,
+  ItchLibraryGame,
+  ItchSyncResult,
   GogSignInStart,
   GogSyncResult,
   RecompilationInstallProgress,
@@ -1310,6 +1313,31 @@ contextBridge.exposeInMainWorld("electron", {
   uninstallGogGame: (objectId: string) =>
     ipcRenderer.invoke("uninstallGogGame", objectId) as Promise<
       GogLibraryGame[]
+    >,
+  getItchAccountStatus: () =>
+    ipcRenderer.invoke("getItchAccountStatus") as Promise<ItchAccountStatus>,
+  connectItchAccount: (apiKey: string) =>
+    ipcRenderer.invoke(
+      "connectItchAccount",
+      apiKey
+    ) as Promise<ItchAccountStatus>,
+  disconnectItchAccount: () =>
+    ipcRenderer.invoke("disconnectItchAccount") as Promise<ItchAccountStatus>,
+  getItchLibrary: (refresh = false) =>
+    ipcRenderer.invoke("getItchLibrary", refresh) as Promise<ItchLibraryGame[]>,
+  syncItchLibrary: () =>
+    ipcRenderer.invoke("syncItchLibrary") as Promise<ItchSyncResult>,
+  installItchGame: (objectId: string) =>
+    ipcRenderer.invoke("installItchGame", objectId) as Promise<
+      ItchLibraryGame[]
+    >,
+  updateItchGame: (objectId: string) =>
+    ipcRenderer.invoke("updateItchGame", objectId) as Promise<
+      ItchLibraryGame[]
+    >,
+  uninstallItchGame: (objectId: string) =>
+    ipcRenderer.invoke("uninstallItchGame", objectId) as Promise<
+      ItchLibraryGame[]
     >,
   hasStoredItchApiKey: () =>
     ipcRenderer.invoke("hasStoredItchApiKey") as Promise<boolean>,

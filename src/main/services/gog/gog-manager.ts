@@ -229,6 +229,7 @@ const createInstallIo = ({
     });
   },
   sha256: sha256File,
+  size: async (filePath) => (await fsp.stat(filePath)).size,
   extract: async (archivePath, outputDir, onProgress) => {
     await SevenZip.extractFile(
       { filePath: archivePath, outputPath: outputDir },
@@ -422,7 +423,11 @@ export const installGogProduct = async ({
   });
   const replace = Boolean(records[productId]);
   const record = await installGogGame({
-    plan: { ...installer, title: installer.title || title },
+    plan: {
+      ...installer,
+      objectId: productId,
+      title: installer.title || title,
+    },
     destination,
     workDir: workDir(),
     records,

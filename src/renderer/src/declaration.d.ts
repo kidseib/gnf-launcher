@@ -2,6 +2,9 @@ import type { AuthPage, Downloader } from "@shared";
 import type {
   GogAccountStatus,
   GogLibraryGame,
+  ItchAccountStatus,
+  ItchLibraryGame,
+  ItchSyncResult,
   GogSignInStart,
   GogSyncResult,
 } from "@types";
@@ -523,6 +526,14 @@ declare global {
     onRecompLauncherAppProgress: (
       callback: (progress: RecompLauncherAppProgress) => void
     ) => () => void;
+    getItchAccountStatus: () => Promise<ItchAccountStatus>;
+    connectItchAccount: (apiKey: string) => Promise<ItchAccountStatus>;
+    disconnectItchAccount: () => Promise<ItchAccountStatus>;
+    getItchLibrary: (refresh?: boolean) => Promise<ItchLibraryGame[]>;
+    syncItchLibrary: () => Promise<ItchSyncResult>;
+    installItchGame: (objectId: string) => Promise<ItchLibraryGame[]>;
+    updateItchGame: (objectId: string) => Promise<ItchLibraryGame[]>;
+    uninstallItchGame: (objectId: string) => Promise<ItchLibraryGame[]>;
     hasStoredItchApiKey: () => Promise<boolean>;
     clearStoredItchApiKey: () => Promise<void>;
     getGogAccountStatus: () => Promise<GogAccountStatus>;
