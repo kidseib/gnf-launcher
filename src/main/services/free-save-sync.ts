@@ -573,7 +573,11 @@ const getGameSettings = async (
   const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
   if (!game) throw new Error("game/not-found-local");
   const config = await getGameConfig(game);
-  return config.settings ?? {};
+  return {
+    ...(config.settings ?? {}),
+    enabled: config.enabled === true,
+    pullBeforeLaunch: config.pullBeforeLaunch === true,
+  };
 };
 
 const setGameSettings = async (
