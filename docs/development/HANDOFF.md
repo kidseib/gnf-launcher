@@ -21,13 +21,13 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `6b0376cc9`                  | Beta.7 code with the publisher rotation active      |
+| `development`                                    | `866b4bbbf`                  | Beta.7 code with hardened publisher signing         |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `f78867f`                    | Signed packages, public key and active default      |
+| Extensions `main`                                | `d1e9505`                    | Signed packages, public key and active-only signing |
 | `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
@@ -67,7 +67,7 @@ merge commit `6b7b59532`, based on `development` at `202f5c914`.
   provider tests passed, the key/secret gate failed, signing was skipped and no
   artifact was uploaded.
 
-Extensions `main` at `f78867f` registers both publisher keys. The workflow now
+Extensions `main` at `d1e9505` registers both publisher keys. The workflow now
 signs only with the key marked `active`, runs from `development` behind the
 `publisher-signing` environment, packages with the launcher-owned script, and
 verifies the artifact before upload. It still never publishes an index or a
@@ -80,14 +80,15 @@ private key stayed outside both repositories with an owner-only ACL and an
 AES-256 encrypted removable backup whose passphrase is DPAPI-protected and
 never printed; it was never committed, uploaded as an artifact or logged. The
 public key is on extensions `main` at `9a436fc`; the launcher ring at
-`6158ea0a8` (hardening `6b0376cc9`; docs `2bda06136`) has the new key `active` and
+`6158ea0a8` (hardening `866b4bbbf`) has the new key `active` and
 the original `legacy` with a published-version cutoff; and
 `GNF_PLUGIN_PRIVATE_KEY` is configured and verified through the Actions secrets
 API.
 
 The official workflow then signed sync-provider 1.0.0, recomplauncher-provider
 1.0.3 and gog-provider 0.2.0 (runs `47577227728`, `47577231283`,
-`47577235126`). Each artifact verified against the public key and its staged
+`47577235126`), then re-signed sync-provider under the hardened workflow (run
+`47579594178`). Each artifact verified against the public key and its staged
 source. No index or release was published. Exact evidence is in
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md).
 
@@ -408,7 +409,7 @@ Beta.7 or the test-signed package.
 The approved key-ring implementation and owner setup steps are in
 [`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md) and
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). No release asset
-or `main` branch was changed. Extensions `main` is at `f78867f`.
+or `main` branch was changed. Extensions `main` is at `d1e9505`.
 
 Windows packaged evidence now exists. The Beta.7 candidate EXE was run on the
 owner's Windows PC with **13/13** packaged-runtime checks and the portable

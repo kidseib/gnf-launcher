@@ -21,9 +21,9 @@ Verified on 2026-12-05:
 
 | Ref                                   | Commit                                     | Meaning                                   |
 | ------------------------------------- | ------------------------------------------ | ----------------------------------------- |
-| Launcher `development`                | `6b0376cc9bf85d0f16ff32c44cd8c0719de799ad` | Beta.7 code with the publisher rotation   |
+| Launcher `development`                | `866b4bbbf7b9910dcde11472be050607bb6936a6` | Beta.7 code with hardened signing         |
 | Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched   |
-| Extensions `main`                     | `f78867fda14f244cef47aa0114ac6c184e49ff7e` | Signed packages, rotation key and sources |
+| Extensions `main`                     | `d1e9505a68a712bbc97205dfb387ece932d3c3fc` | Signed packages, rotation key and sources |
 | Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch        |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
@@ -219,9 +219,10 @@ Required GitHub configuration:
 - The workflow must fail before signing when the secret, public key or key id is
   absent.
 
-All requirements are configured. Three default-key runs succeeded on
-2026-12-05: sync-provider, recomplauncher-provider and gog-provider. Each
-artifact verified against the registered public key and its source.
+All requirements are configured. Three default-key runs succeeded on 2026-12-05, followed by hardened run
+`47579594178` for sync-provider; recomplauncher-provider and gog-provider were
+signed by the prior successful runs. Each artifact verified against the
+registered public key and its source.
 
 The workflow runs provider tests, verifies the secret against the registered
 public key, signs, prints the archive SHA-256 and uploads only the signed
@@ -236,7 +237,7 @@ remain disallowed.
 ## 7. Known blockers and issues
 
 - **Signed packages are not indexed yet.** The official workflow produced
-  GNF Sync 1.0.0 (`8783c01b…`), RecompLauncher 1.0.3 (`461c13f1…`) and GOG 0.2.0
+  GNF Sync 1.0.0 (`674f1638…`), RecompLauncher 1.0.3 (`461c13f1…`) and GOG 0.2.0
   (`efc750f6…`) signed by `gg.gamesnotfound.extensions.2026`. They are workflow
   artifacts only; no index entry or release was published. Index publication
   remains a reviewed step and must ship after a launcher containing the new

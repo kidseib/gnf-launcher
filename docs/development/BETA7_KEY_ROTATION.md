@@ -126,13 +126,14 @@ Completed:
   API; the value was never printed.
 - Launcher ring activated in `6158ea0a8`.
 - Three default-dispatch signing runs succeeded: `47577227728`, `47577231283`
-  and `47577235126`.
+  and `47577235126`. A hardened re-sign of GNF Sync (`47579594178`) then
+  passed the split test/sign jobs and the pre-upload verifier.
 
 ### 4. Sign the staged packages
 
 Signed on 2026-12-05, in this order:
 
-1. `gg.gamesnotfound.sync` 1.0.0 (`8783c01b…`)
+1. `gg.gamesnotfound.sync` 1.0.0 (`674f1638…`)
 2. `gg.gamesnotfound.recomplauncher` 1.0.3 (`461c13f1…`)
 3. `gg.gamesnotfound.gog` 0.2.0 (`efc750f6…`)
 
