@@ -20,7 +20,7 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                                           |
 | ------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force                    |
-| `development`                                    | `b90fcd7c1`                  | Beta.7 development; only active launcher branch                   |
+| `development`                                    | `5bac5c8eb`                  | Beta.7 development; only active launcher branch                   |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance               |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                                      |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                                      |
@@ -282,3 +282,38 @@ branch. Before changing code:
 - The latest upstream-sync line is preserved by tag but not merged; Beta.7 must
   decide the upstream merge deliberately.
 - Some GNF surfaces still contain literal colours; do not claim full theme parity.
+
+## Packaged Beta.7 validation (2026-12-04)
+
+The latest development checkpoint `5bac5c8eb` was built by CI run
+[`47472832663`](https://github.com/kidseib/gnf-launcher/actions/runs/47472832663).
+The staging Linux and Windows artifacts are test packages, not a release; see
+[`BETA7_TESTING.md`](./BETA7_TESTING.md) for links, checksums and the five
+manual acceptance checks.
+
+The Linux AppImage passed all 13 packaged-runtime smoke checks under Xvfb. The
+same AppImage also passed a headless lifecycle run:
+
+- GNF Sync installed, verified, activated as the save provider, disabled,
+  re-enabled, uninstalled and reinstalled with its per-game settings restored;
+- installing GNF Sync left global and per-game synchronization off;
+- disabling the provider kept `legacyRetired=true`, so Hydra Cloud did not
+  silently resume;
+- Hydra Services off blocked the official API with `Hydra Services is
+disabled`, and turning it back on restored the API;
+- the official signed itch.io 1.0.1 package installed with
+  `publisherKeyId=gg.gamesnotfound.extensions`.
+
+The GNF Sync package in that run used a throwaway local test key trusted only
+inside the temporary profile. It is not an official signature. The official
+private key is still unavailable: the signing workflow's signing step is
+skipped because `GNF_PLUGIN_PRIVATE_KEY` is not configured. Do not publish
+Beta.7 or the test-signed package.
+
+The backward-compatible key-ring plan and its four approval gates are in
+[`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md). No trust-root or release
+change has been made. Extensions `main` is reconciled at `006a58c4a`; the
+earlier `23e2632` observation was stale.
+
+Windows was not executed here. The portable EXE is built and checksummed but
+still needs a real Windows smoke run.
