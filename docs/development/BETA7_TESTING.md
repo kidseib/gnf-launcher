@@ -150,3 +150,76 @@ spawned launcher process was terminated and the temporary profiles were deleted.
 Still unverified on Windows: the signed GNF Sync package (blocked on the owner
 key), live Hydra account/social screens, provider installs from a live
 repository, and real two-PC save transport.
+
+## Packaged M3 validation (Windows, 2026-12-05)
+
+Same checksum-verified portable EXE (`d0e14307…a29f4b`), driven over the Chrome
+DevTools Protocol with `GNF_PORTABLE_NO_IMPORT=1` and a scratch `MI_PROFILE_DIR`.
+The owner's profile, saves and game data were never read or written. **24/24
+checks passed.** To repeat it: launch the EXE with
+`--remote-debugging-port=<port>`, `MI_PROFILE_DIR=<scratch>`,
+`MI_PROFILE_MODE=separate` and `GNF_PORTABLE_NO_IMPORT=1`, then call the
+`window.electron` APIs and the real Settings controls listed below.
+
+### Themes
+
+- The bundled default (Midnight) renders: body background `rgb(11, 13, 42)`, no
+  `#custom-css` node, no active custom theme.
+- A user theme stored with `addCustomTheme` appears as a theme card in
+  **Settings → Appearance**; clicking **Set theme** applies it live — `#custom-css`
+  is injected, body becomes `rgb(9, 8, 7)` and `--gnf-accent` becomes
+  `rgb(1, 2, 3)`.
+- It survives an app restart: the relaunched window re-applies the stored active
+  theme.
+- Clicking **Unset theme** removes the injected CSS and restores Midnight.
+- Applying a theme is renderer-owned: the theme card injects the CSS, while
+  `toggleCustomTheme` only persists the flag and notifies the achievement
+  overlay. Calling that IPC alone does not repaint the main window. That is
+  existing behaviour, not a regression.
+
+### Plugin lifecycle (current signed packages, no key migration)
+
+- The official repository index is reachable and lists
+  `gg.gamesnotfound.example-catalogue` 1.0.0.
+- Installing it yields `trust: "verified"` with
+  `publisherKeyId: "gg.gamesnotfound.extensions"` — signature verification
+  still accepts the existing signed package unchanged.
+- Disable → `enabled: false`; enable → `enabled: true`; re-installing the same
+  signed version stays `verified`.
+- Uninstall removes the package and leaves the bundled
+  `gg.gamesnotfound.gog`, `org.hydra.itch` and
+  `gg.gamesnotfound.recomplauncher` intact with the trusted key list unchanged.
+
+### Provider functionality
+
+- Bundled manifests expose providers and capabilities
+  (`gg.gamesnotfound.gog.library` → `launch`; `org.hydra.itch.provider` →
+  `launch`, `install`).
+- `browsePluginProvider` never fabricates a catalogue: GOG refuses with
+  "Enter an authorized GOG account session first", and providers that do not
+  declare `browse` fail closed with `plugin/provider-catalogue-not-declared`.
+- `getDownloadSources()` returns an array and the Settings download-sources
+  surface renders.
+- The download-source reason path (`download-source/source-unreachable`) was
+  already covered by the 13-check harness and was not re-run.
+
+### Hydra Services optionality
+
+- `hydraServicesEnabled: false` persists across a restart.
+- With services off the app still starts and Settings renders. The official
+  catalogue is gated (0 results) — that is the optional paid surface by design —
+  while local library, sources, plugins and save sync stay available.
+- Turning services back on restores the official catalogue (30 results).
+
+### Explicit save-sync ownership
+
+- A brand-new library entry reports `enabled: false`, `managedByPlugin: false`,
+  `legacyRetired: false` and `snapshots: 0`: GNF Sync claims nothing by default.
+- The per-game control is reachable: game page → options → **Save Sync** sidebar
+  section renders.
+
+No product regression was found in this pass. The failures seen while building
+the harness were test-expectation errors, all recorded above: `getMe()`
+short-circuits while signed out instead of reaching the gated API, theme CSS is
+injected by the renderer rather than by the toggle IPC, and bundled providers do
+not declare a `browse` capability.
