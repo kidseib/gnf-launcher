@@ -328,6 +328,11 @@ GUI flows cannot run on this runner without `libglib-2.0`/GTK.
   the publisher key and their index SHA-256. The signed package artifacts and
   versions were not changed.
 
+Draft release notes for the candidate, including the five-check release gate and
+the rollback statement, are at
+[`docs/release-notes/1.0.0-beta.7.md`](../release-notes/1.0.0-beta.7.md). They
+are preparation only: nothing there authorises publication.
+
 ## Next step
 
 The launcher key ring and its owner tooling are complete on `development`. Do
