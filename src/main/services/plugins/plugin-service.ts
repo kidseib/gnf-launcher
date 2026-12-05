@@ -88,6 +88,27 @@ import {
 
 const MAX_ARCHIVE_FILES = 2_000;
 const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+
+/**
+ * The service may be emitted as a chunk under out/main/chunks while the host
+ * entry stays in out/main. Resolve the first existing candidate so a packaged
+ * asar and a plain build use the same path.
+ */
+const resolveDefaultPluginHostPath = (): string => {
+  const candidates = [
+    path.join(__dirname, "plugin-host.js"),
+    path.join(__dirname, "..", "plugin-host.js"),
+  ];
+  if (typeof app.getAppPath === "function") {
+    candidates.push(
+      path.join(app.getAppPath(), "out", "main", "plugin-host.js")
+    );
+  }
+  return (
+    candidates.find((candidate) => fs.existsSync(candidate)) ?? candidates[0]!
+  );
+};
+
 const MAX_HTTP_RESPONSE_BYTES = 4 * 1024 * 1024;
 const MAX_HTTP_REQUEST_BYTES = 1024 * 1024;
 const MAX_PROVIDER_DOWNLOAD_BYTES = 4 * 1024 * 1024 * 1024;
@@ -300,8 +321,7 @@ export class PluginService {
       options.baseDirectory ??
       path.join(SystemPath.getPath("userData"), "plugins");
     this.store = options.store ?? new PluginStore(this.baseDirectory);
-    // electron-vite emits both main entries side by side in out/main.
-    this.hostPath = options.hostPath ?? path.join(__dirname, "plugin-host.js");
+    this.hostPath = options.hostPath ?? resolveDefaultPluginHostPath();
     this.defaultPublisher = options.defaultPublisher;
     const jobOptions: ProviderJobServiceOptions = {
       storagePath: path.join(this.baseDirectory, "provider-jobs.json"),
