@@ -440,6 +440,50 @@ build are unaffected, but this PC cannot produce a local packaged build. Package
 for validation come from CI artifacts, which is also how the release workflow
 builds them.
 
+## RecompLauncher native install — 2026-12-05
+
+GNF installs and updates the RecompLauncher application itself; the existing
+library import (`recomplauncher-library.ts`) is unchanged and still reads
+`library.json` from RecompLauncher's own data folder.
+
+- `src/main/services/recomplauncher/recomplauncher-release.ts` (pure): resolves
+  `https://api.github.com/repos/elripalda/RecompLauncher/releases`, picks the
+  one installable asset per system (Windows `_x64-setup.exe`, Linux x86_64
+  `_amd64.AppImage`, nothing for macOS/arm64), reads the `sha256:` digest, and
+  compares versions with prerelease ordering because every release is a beta.
+- `src/main/services/recomplauncher/recomplauncher-app.ts`: download → SHA-256
+  → extract into `staging-<version>` → rename the old install aside → rename
+  staging into place → write `gnf-recomplauncher.json`. Any failure removes the
+  staging folder and leaves the previous install, plus maps to a sentence
+  (`describeRecompLauncherInstallError`).
+- `recomplauncher-app-manager.ts` wires axios/`downloadToFile`, `SevenZip` and
+  `SystemPath.getPath("userData")` (`recomplauncher/` for the install,
+  `recomplauncher-downloads/` for scratch), caches the release check for 10
+  minutes and emits progress.
+- IPC: `getRecompLauncherAppStatus`, `installRecompLauncherApp`,
+  `isRecompLauncherAppInstalling`, `on-recomplauncher-app-progress`. UI:
+  `pages/settings/recomplauncher-app-section.tsx` in Settings → Integrations.
+- RecompLauncher ships only an NSIS installer on Windows, so GNF unpacks the
+  payload with the bundled 7-Zip instead of running it: the install stays
+  portable, has no registry entries or shortcuts, and can be swapped atomically.
+  macOS is refused with a sentence until a dmg path exists.
+- Offline tests: `src/main/services/recomplauncher/recomplauncher-app.test.ts`
+  (**9/9**: asset selection, beta ordering, install, update, checksum mismatch,
+  missing executable, status, error sentences).
+- Packaged proof: `tools/_gnf-recomp-install.mjs` (**14/14** on CI
+  `47518809340`, EXE `7015654887149b85…`). Observed: install of
+  `0.95.0-beta.1` in ~3.5 s, `recomplauncher.exe` 39,602,176 bytes, the build
+  starts (window title `RecompLauncher`), a seeded `0.90.0-beta.70` record
+  flips to update-available, and the update replaces the folder and advances the
+  record. `tools/_shots/10-…`/`11-…` are the plain and themed screenshots.
+- The harness clicks the settings rail button
+  (`.settings__sidebar-button`), not the first `Integrations` button: the global
+  nav has the same label. A `textContent` leading newline also means card
+  matching must use `trim().startsWith(...)`.
+- Not verified: an update from a genuinely older **published** build (the
+  packaged run simulates it by writing an older version into the install
+  record), and the Linux AppImage install path (no Linux desktop here).
+
 ## Tester readiness — 2026-12-05
 
 A fresh profile is now usable without the owner's key:
