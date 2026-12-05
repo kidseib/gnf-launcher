@@ -419,6 +419,18 @@
     &[data-state="missing"] {
       border-color: color-mix(in srgb, var(--gnf-warning) 26%, transparent);
     }
+
+    // A failed read is not a call to action: dashed and neutral, not warning.
+    &[data-state="unavailable"] {
+      border-style: dashed;
+      border-color: var(--gnf-line-strong);
+      color: var(--gnf-text-faint);
+
+      .home__hub-chip-dot {
+        background: transparent;
+        box-shadow: inset 0 0 0 1px var(--gnf-text-faint);
+      }
+    }
   }
 
   &__hub-pill {

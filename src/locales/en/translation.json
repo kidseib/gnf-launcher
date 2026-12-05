@@ -44,7 +44,7 @@
     "hub_downloads": "{{count}} downloading · {{progress}}%",
     "hub_downloads_other": "{{count}} downloading · {{progress}}%",
     "hub_no_downloads": "No downloads running",
-    "hub_sync_title": "Open GNF Sync settings",
+    "hub_sync_title": "Open Extensions to configure GNF Sync",
     "hub_sync_on": "Sync folder set",
     "hub_sync_off": "Sync off",
     "hub_sync_unavailable": "Sync unavailable"

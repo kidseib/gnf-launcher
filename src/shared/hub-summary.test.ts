@@ -42,7 +42,7 @@ test("a signed-out profile asks for setup without inventing state", () => {
     [
       ["missing", "signed_out"],
       ["missing", "signed_out"],
-      ["missing", "unavailable"],
+      ["unavailable", "unavailable"],
     ]
   );
 });

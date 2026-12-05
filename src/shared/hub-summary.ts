@@ -7,7 +7,11 @@
 
 export type HubProviderId = "gog" | "itch" | "recomplauncher";
 
-export type HubProviderState = "connected" | "missing" | "loading";
+export type HubProviderState =
+  | "connected"
+  | "missing"
+  | "loading"
+  | "unavailable";
 
 /** A translatable detail; the renderer owns the actual copy. */
 export type HubProviderDetail =
@@ -68,7 +72,7 @@ const accountChip = (
   if (account === null) {
     // A provider whose status could not be read is not a signed-out one:
     // never tell the user to sign in when the read failed.
-    return { id, label, detail: { kind: "unavailable" }, state: "missing" };
+    return { id, label, detail: { kind: "unavailable" }, state: "unavailable" };
   }
   if (!account.connected) {
     return { id, label, detail: { kind: "signed_out" }, state: "missing" };
@@ -95,7 +99,7 @@ const recompChip = (
     return { id, label, detail: { kind: "loading" }, state: "loading" };
   }
   if (recomp === null) {
-    return { id, label, detail: { kind: "unavailable" }, state: "missing" };
+    return { id, label, detail: { kind: "unavailable" }, state: "unavailable" };
   }
   if (!recomp.supported) {
     return { id, label, detail: { kind: "not_supported" }, state: "missing" };

@@ -275,3 +275,47 @@
     transform: none;
   }
 }
+
+// A slow gradient light travels around the featured card's border. It is the
+// one piece of the animated theme that is always visible on Home, because the
+// card itself covers the ambient backdrop. Token-driven, so themes recolour it.
+@property --gnf-hero-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--gnf-hero-angle),
+    color-mix(in srgb, var(--gnf-purple) 92%, transparent),
+    color-mix(in srgb, var(--gnf-sapphire) 80%, transparent),
+    color-mix(in srgb, var(--gnf-pink) 82%, transparent),
+    color-mix(in srgb, var(--gnf-purple) 92%, transparent)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.85;
+  pointer-events: none;
+  animation: gnf-hero-edge 16s linear infinite;
+}
+
+@keyframes gnf-hero-edge {
+  to {
+    --gnf-hero-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero::before {
+    animation: none;
+  }
+}
