@@ -30,6 +30,7 @@ export const normalizePublisherRing = (
   definitions: readonly PublisherKeyDefinition[]
 ): OfficialPublisher[] => {
   const seen = new Set<string>();
+  const seenKeys = new Set<string>();
   const normalized = definitions.map((definition) => {
     if (
       typeof definition.keyId !== "string" ||
@@ -51,10 +52,15 @@ export const normalizePublisherRing = (
     ) {
       throw new Error("plugin/publisher-ring-invalid");
     }
+    const publicKeyPem = validateTrustedPluginKey(definition.publicKeyPem);
+    if (seenKeys.has(publicKeyPem)) {
+      throw new Error("plugin/publisher-ring-invalid");
+    }
     seen.add(definition.keyId);
+    seenKeys.add(publicKeyPem);
     return {
       keyId: definition.keyId,
-      publicKeyPem: validateTrustedPluginKey(definition.publicKeyPem),
+      publicKeyPem,
       status: definition.status,
       ...(definition.maxPackageVersion
         ? { maxPackageVersion: definition.maxPackageVersion }

@@ -46,6 +46,23 @@ test("rejects duplicate and malformed ring entries", () => {
     () => normalizePublisherRing([duplicate, duplicate]),
     /plugin\/publisher-ring-invalid/
   );
+  const sharedKey = key();
+  assert.throws(
+    () =>
+      normalizePublisherRing([
+        {
+          keyId: "gg.gamesnotfound.one",
+          publicKeyPem: sharedKey,
+          status: "legacy",
+        },
+        {
+          keyId: "gg.gamesnotfound.two",
+          publicKeyPem: sharedKey,
+          status: "active",
+        },
+      ]),
+    /plugin\/publisher-ring-invalid/
+  );
   assert.throws(
     () =>
       normalizePublisherRing([
