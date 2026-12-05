@@ -1,0 +1,124 @@
+name: Package provider
+
+# Manual, artifact-only signing run. This workflow never publishes an index or a
+# release. The private key is read from the GNF_PLUGIN_PRIVATE_KEY repository
+# secret, written to an ephemeral 0600 file, and deleted when the job ends. It is
+# never printed. The existing trusted public key must match the private key.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Provider source to package
+        required: true
+        default: sync-provider
+        type: choice
+        options:
+          - sync-provider
+          - itch-provider
+          - recomplauncher-provider
+          - gog-provider
+      extensions_ref:
+        description: GNF Extensions ref containing source and trusted public key
+        required: true
+        default: beta7/gnf-sync-provider
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ inputs.provider }} artifact
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout launcher signing tool
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout extensions
+        uses: actions/checkout@v4
+        with:
+          repository: kidseib/gnf-extensions
+          ref: ${{ inputs.extensions_ref }}
+          path: extensions
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+
+      - name: Verify provider tests
+        working-directory: extensions
+        run: node --test tests/*.test.cjs
+
+      - name: Stage signing-ready source
+        shell: bash
+        working-directory: extensions
+        run: |
+          set -euo pipefail
+          source_dir="source/${{ inputs.provider }}"
+          version=$(node -p 'require(process.argv[1]).version' "$source_dir/manifest.json")
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          archive="$GITHUB_WORKSPACE/dist/gnf-${{ inputs.provider }}-${version}.unsigned.zip"
+          zip -q -j -X "$archive" "$source_dir/manifest.json" "$source_dir/index.js"
+          sha256sum "$archive" | tee "$archive.sha256"
+
+      - name: Check signing credential
+        id: signing
+        shell: bash
+        env:
+          GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
+        run: |
+          if [ -z "${GNF_PLUGIN_PRIVATE_KEY:-}" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GNF_PLUGIN_PRIVATE_KEY is not configured; only the unsigned staging archive will be uploaded."
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sign package with the trusted publisher key
+        if: steps.signing.outputs.present == 'true'
+        shell: bash
+        env:
+          GNF_PLUGIN_PRIVATE_KEY: ${{ secrets.GNF_PLUGIN_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_file="$RUNNER_TEMP/gnf-plugin-key.pem"
+          printf '%s\n' "$GNF_PLUGIN_PRIVATE_KEY" > "$key_file"
+          trap 'rm -f "$key_file"' EXIT
+          GNF_PLUGIN_PRIVATE_KEY="$key_file" ./extensions/scripts/package-provider.sh \
+            "${{ inputs.provider }}" \
+            "$GITHUB_WORKSPACE" \
+            "$GITHUB_WORKSPACE/dist"
+          archive=$(find dist -maxdepth 1 -name 'gnf-${{ inputs.provider }}-*.gnfplugin' -print -quit)
+          if [ -z "$archive" ]; then echo 'No signed archive was produced'; exit 1; fi
+          sha256sum "$archive" | tee "$archive.sha256"
+
+      - name: Remove temporary signing key
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/gnf-plugin-key.pem"
+
+      - name: Upload unsigned staging artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.provider }}-unsigned-staging
+          path: |
+            dist/*.unsigned.zip
+            dist/*.unsigned.zip.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload signed package artifact
+        if: steps.signing.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.provider }}-signed
+          path: |
+            dist/*.gnfplugin
+            dist/*.gnfplugin.sha256
+          if-no-files-found: error
+          retention-days: 14
