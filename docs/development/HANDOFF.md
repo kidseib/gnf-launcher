@@ -69,13 +69,13 @@ bridge. The plugin is **unsigned and unpublished**, the source is not merged to
 extensions `main`, and no packaged GUI or real two-PC recovery run exists. Do not
 describe M2 as complete or publish Beta.7.
 
-Launcher work is on `gnf-sync-beta7` (`d4543e65`): per-game opt-in is
+Launcher work is on `gnf-sync-beta7` (`66361d6b`): per-game opt-in is
 authoritative, migrated legacy toggles reach the provider, a disabled or removed
 provider keeps Hydra Cloud paused for games it owned, safety snapshots are never
 pruned, and the provider lifecycle is covered by a signed-package test. The
 saves bridge now wraps game arguments and forwards the post-exit running-state
-option, unsnapshotted local saves count as a conflict, and a restore resets the
-local sync baseline. The
+option, unsnapshotted local saves count as a conflict, a failed scan fails
+closed, and a restore resets the local sync baseline. The
 full suite passes 3145/3167 with 22 skipped; extensions tests pass 21/21.
 Signing remains blocked on the official plugin key, and the private key is not
 present in this workspace.

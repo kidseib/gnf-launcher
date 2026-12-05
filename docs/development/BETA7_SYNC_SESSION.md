@@ -130,6 +130,8 @@ sandbox deletion cannot lose unpublished work.
   never overwrites unsnapshotted progress, even under the `pull` policy.
 - A successful restore (manual or pre-launch) resets `freeSaveSyncLastAt`, so
   the freshly restored files are not reported as new local changes.
+- A failed local-save scan is treated as a conflict, not as "no changes", so a
+  transient Ludusavi or filesystem error cannot trigger an automatic pull.
 - Provider hooks are only invoked for games whose effective launcher policy is
   enabled. A game still on Hydra Cloud is never handed to the plugin, and a
   plugin-disabled game cannot suppress Hydra's automatic path.
