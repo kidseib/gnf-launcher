@@ -115,7 +115,7 @@ async function fixture(t: TestContext, apiUrl = "http://localhost:3000") {
       closeChatWindow: () => {},
     },
     logger: Object.fromEntries(
-      ["log", "info", "error"].map((method) => [
+      ["log", "info", "warn", "error"].map((method) => [
         method,
         (...args: unknown[]) => logs.push(args),
       ])
@@ -138,12 +138,14 @@ async function fixture(t: TestContext, apiUrl = "http://localhost:3000") {
     "./library-sync": "export const uploadGamesBatch = async () => {};",
     "./library-sync/clear-games-remote-id":
       "export const clearGamesRemoteIds = async () => {};",
-    "./logger": "export const networkLogger = harness.logger;",
+    "./logger":
+      "export const networkLogger = harness.logger; export const logger = harness.logger;",
     "../logger": "export const logger = harness.logger;",
     "@shared":
-      "export class UserNotLoggedInError extends Error {} export class SubscriptionRequiredError extends Error {}",
+      "export class UserNotLoggedInError extends Error {} export class SubscriptionRequiredError extends Error {} export class HydraServicesDisabledError extends Error {} export const HYDRA_SERVICES = { id: 'gg.gamesnotfound.hydra-services', domains: [] };",
     "@main/constants": "export const appVersion = 'test';",
-    "@main/level": "export const db = harness.db;",
+    "@main/level":
+      "export const db = harness.db; export const levelKeys = { auth: 'auth', user: 'user', userPreferences: 'userPreferences' };",
     "@main/level/sublevels":
       "export const levelKeys = { auth: 'auth', user: 'user' };",
     "./sse":
