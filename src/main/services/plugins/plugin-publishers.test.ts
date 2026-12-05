@@ -114,6 +114,18 @@ test("allows bounded legacy first installs but refuses retired keys", () => {
       }),
     /plugin\/publisher-not-active/
   );
+  const uncapped = definition("gg.gamesnotfound.extensions.uncapped", "legacy");
+  const uncappedRing = normalizePublisherRing([uncapped, active]);
+  assert.throws(
+    () =>
+      assertPublisherInstallAllowed({
+        ring: uncappedRing,
+        publisherKeyId: uncapped.keyId,
+        version: "1.0.0",
+        existing: null,
+      }),
+    /plugin\/publisher-not-active/
+  );
 });
 
 test("allows a forward move from a legacy key to the active key", () => {

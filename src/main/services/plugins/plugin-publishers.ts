@@ -117,10 +117,13 @@ export const assertPublisherInstallAllowed = (input: {
 
   if (!input.existing?.publisherKeyId) {
     // A fresh install may use the active key or an official legacy key that is
-    // still inside its version cutoff. This keeps packages published before a
-    // rotation installable while the index moves to the new key. Retired keys
-    // cannot start new installs.
-    if (publisher?.status === "retired") {
+    // still inside a declared version cutoff. This keeps packages published
+    // before a rotation installable while the index moves to the new key.
+    // Retired and uncapped legacy keys cannot start new installs.
+    if (
+      publisher?.status === "retired" ||
+      (publisher?.status === "legacy" && !publisher.maxPackageVersion)
+    ) {
       throw new Error("plugin/publisher-not-active");
     }
     return;

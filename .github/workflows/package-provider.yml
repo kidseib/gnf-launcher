@@ -21,7 +21,7 @@ on:
       publisher_key_id:
         description: Registered publisher key id used for this package
         required: true
-        default: gg.gamesnotfound.extensions
+        default: gg.gamesnotfound.extensions.2026
         type: string
       extensions_ref:
         description: GNF Extensions ref containing source and the registered public key
@@ -75,6 +75,16 @@ jobs:
             exit 1
           fi
 
+      - name: Require the extensions key to match the active launcher ring
+        shell: bash
+        env:
+          PUBLISHER_KEY_ID: ${{ inputs.publisher_key_id }}
+        run: |
+          set -euo pipefail
+          node scripts/verify-publisher-key.mjs \
+            "$PUBLISHER_KEY_ID" \
+            "extensions/keys/$PUBLISHER_KEY_ID.pem"
+
       - name: Sign package with the registered publisher key
         shell: bash
         env:
@@ -94,7 +104,8 @@ jobs:
             "$PUBLISHER_KEY_ID"
           archive=$(find dist -maxdepth 1 -name "gnf-$PROVIDER-*.gnfplugin" -print -quit)
           if [ -z "$archive" ]; then echo 'No signed archive was produced'; exit 1; fi
-          sha256sum "$archive" | tee "$archive.sha256"
+          name=$(basename "$archive")
+          (cd dist && sha256sum "$name" | tee "$name.sha256")
           unzip -p "$archive" signature.json
 
       - name: Remove temporary signing key
