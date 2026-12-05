@@ -719,7 +719,10 @@ shell inside `<article class="container">` (before the update header). Three
 colour fields drift on 44–68 s loops, a wide aurora ribbon crosses the top, a
 faint starfield twinkles and a slow sheen passes behind the content. Every
 colour is a `--gnf-*` token, so a custom theme recolours it without touching the
-component. The fields use gradient falloff instead of `filter: blur()`, so the
+component. Because the featured card covers the top of the backdrop, the card
+itself carries a 2 px slow conic-gradient edge (`hero.scss`,
+`--gnf-hero-angle`), so the animated theme is visible on Home even at rest. The
+fields use gradient falloff instead of `filter: blur()`, so the
 animation stays on the compositor; the layer is `pointer-events: none`,
 `aria-hidden`, `contain: paint`, and the stylesheet's
 `prefers-reduced-motion: reduce` rule sets every animation to `none` (all
@@ -746,8 +749,9 @@ content `position: relative; z-index: 1`, and the update sub-header
 - provider chips, the ready pill, the plugin pill, the download pill and the
   sync pill are buttons that deep-link to `/settings?tab=integrations`,
   `/settings?tab=plugins`, `/downloads` (the existing `tab` handling in
-  `settings.context.tsx`). There is no duplicated Library/Catalogue/Settings
-  action row; the sidebar already owns navigation.
+  `settings.context.tsx`). The sync pill's title names Extensions as its target,
+  since that is where the GNF Sync plugin is configured. There is no duplicated
+  Library/Catalogue/Settings action row; the sidebar already owns navigation.
 
 Hub copy lives in the `home` namespace of `src/locales/en/translation.json`
 (`hub_*` keys) with i18next's English fallback; the 35 other locales show these
@@ -756,8 +760,8 @@ labels in English until they are translated. Wording and state logic are
 `hub-summary.test.ts` (5 tests). Provider details are structured states
 (`loading`, `unavailable`, `signed_out`, `connected`, `username`,
 `not_supported`, `not_installed`, `version`), so the component localises them
-and a failed IPC read shows `Unavailable` rather than telling the user to sign
-in. A provider still loading says `Checking…` while the rest of the strip is
+and a failed IPC read shows a dashed neutral `Unavailable` chip rather than a
+warning-styled one that tells the user to sign in. A provider still loading says `Checking…` while the rest of the strip is
 usable. `download-summary.test.ts` covers the filter, the average, clamping and
 unusable progress values (4 tests).
 
@@ -770,15 +774,16 @@ unusable progress values (4 tests).
   11/11, plugin service 16/16, RecompLauncher app/library 14/14.
 - `tools/_gnf-hub-visual.mjs` (built app, disposable profile): **10/10** — layer
   mounted behind content with three orbs, the aurora and a running 52 s
-  animation, content at `z-index: 1`, hub chips and four pills
+  animation and the hero's running gradient edge, content at `z-index: 1`, hub
+  chips and four pills
   (ready/plugins/downloads/sync) present, hero intact, the strip fits an
   820×700 window with no horizontal overflow, a custom palette recolours the
   layer, reduced motion stops every animation, a provider chip opens the
   Integrations tab with 6 cards, the layer survives page navigation, and Home
   re-renders on return. Screenshots `tools/_shots/25-home-hub-ambient.png` and
   `26-custom-theme-ambient.png` (viewed).
-- Portable EXE rebuilt and verified: 213,805,181 bytes, SHA-256
-  `83ebfdb99f1d06541132ebb94cf31ab033d94e3dbeae14ec0e33fa152d8a8e2d`,
+- Portable EXE rebuilt and verified: 213,805,681 bytes, SHA-256
+  `3315deaef9c92dfceb2d8371b9db3ee8a922515e1555e2c25331549fce726a0c`,
   unsigned; **6/6** `tools/_gnf-portable-smoke.mjs` on a disposable profile —
   launch + IPC, ambient layer + hub strip with four pills in the packaged Home,
   itch.io fixture connect, exactly one GOG/itch/RecompLauncher card, no
@@ -791,5 +796,5 @@ the NSIS `7za` archive step on this machine with `The system cannot find the
 file specified` (the same command succeeds by hand, and `--dir` packaging is
 fine). `npx electron-builder --win portable --publish never
 --config.compression=normal` succeeds and produces essentially the same size
-(213,805,181 bytes for this pass). Use `compression=normal` for local portable
+(213,805,681 bytes for this pass). Use `compression=normal` for local portable
 builds.
