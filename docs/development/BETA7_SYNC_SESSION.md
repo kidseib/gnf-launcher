@@ -171,3 +171,42 @@ sandbox deletion cannot lose unpublished work.
   tests, seams, real-file sync E2E); Build success on Ubuntu and Windows,
   regular and production. Extensions `006a58c4a`, 23/23 provider tests.
   Signing remains blocked; no packaged GUI or live account run.
+
+### Checkpoint 10 — real two-profile pulls, path remap and restore compatibility
+
+Three defects surfaced while exercising the packaged AppImage between two
+isolated profiles sharing one Syncthing-style folder:
+
+- A fresh machine has no local saves, so the pre-pull safety snapshot failed
+  with `save-sync/no-saves` and the hook aborted before restoring. The provider
+  now skips only that expected error and continues; any other backup failure
+  still aborts the pull. Extension `6315898` and its test cover the case.
+- Bundled Ludusavi 0.29 accepts `--wine-prefix` for `backup` but not `restore`,
+  so every restore failed with "unexpected argument". The restore command no
+  longer passes the flag (`9991c23ee`).
+- Ludusavi records absolute source paths in its backup mapping. Restoring a
+  snapshot taken on PC A while running on PC B wrote into PC A's folder. Each
+  snapshot now records the custom save root, and restore copies that subtree
+  into this machine's configured custom path, rejecting paths outside the
+  recorded drive tree (`db3cf3e22`).
+
+Validation on the rebuilt AppImage (`db3cf3e22`):
+
+| Check | Result |
+| --- | --- |
+| PC A first backup | one snapshot `2026-12-05T04-35-25-169Z`, metadata includes `customSavePath=/tmp/gnf-pc-a-save` |
+| PC B fresh-machine pull | restored `A-original` then the game wrote `B-change`; no safety snapshot because B had no local saves |
+| PC A pulls PC B snapshot | restored B content into `/tmp/gnf-pc-a-save`, wrote `Before GNF Sync pull` and `Before restore` safety snapshots |
+| Cross-machine manual restore | PC B snapshot `2026-12-05T04-35-59-647Z` restored byte-for-byte to PC A's path |
+| Conflict detection | PC B had newer local progress and a newer PC A snapshot: automatic pull was refused, local file kept, no new safety snapshot |
+| Plugin unit tests | 11/11 |
+| `npm run test:sync` | 46/46 |
+| `typecheck:node` | 0 |
+
+The provider still creates two safety snapshots for one automatic pull: one
+from the provider policy and one from the engine's restore guard. Both are
+protected from pruning; deduplicating them is a follow-up, not a correctness
+blocker.
+
+Screenshots and raw JSON are in `/tmp/two-*-fix5.json`; they are test artifacts,
+not repository content.

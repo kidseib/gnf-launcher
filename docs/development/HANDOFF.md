@@ -26,7 +26,7 @@ not recreated.
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                                      |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                                      |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                              |
-| Extensions `main`                                | `006a58c4a`                  | Signed packages; GNF Sync and RecompLauncher 1.0.3 sources staged |
+| Extensions `main`                                | `6315898`                    | Signed packages; GNF Sync source fixed for fresh-machine pulls    |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive                          |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch                         |
 | Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive                           |
@@ -128,6 +128,34 @@ M5 remains blocked on the official plugin signing key: no signed 1.0.2
 RecompLauncher package or itch credential-declaring package was produced, and
 verification was not bypassed. The Windows/Linux Beta.7 assets are not built or
 published from this development state.
+
+## Beta.7 hands-on continuation (2026-12-05)
+
+Three packaged-runtime sync defects were found and fixed while running two
+isolated profiles against one shared folder:
+
+- `6315898` (extensions) ignores only `save-sync/no-saves` when creating the
+  pre-pull safety snapshot, so a machine that has never run the game can pull.
+- `9991c23ee` stops passing `--wine-prefix` to `ludusavi restore`; bundled
+  Ludusavi 0.29 rejects it.
+- `db3cf3e22` records each snapshot's custom save root and copies the recorded
+  subtree into the local custom path on restore. Without this, PC B restored
+  into PC A's folder because Ludusavi's mapping stores absolute paths.
+
+Validated on the AppImage built from `db3cf3e22`: PC A backup, PC B
+fresh-machine pull, PC A pull of PC B's snapshot with safety snapshots,
+cross-machine manual restore, and a local-progress conflict that refused the
+pull. `typecheck:node` passed, `test:sync` passed 46/46 and plugin tests 11/11.
+Raw evidence is summarized in `BETA7_SYNC_SESSION.md` checkpoint 10 and
+`BETA7_TESTING.md`.
+
+The official publisher private key is still absent. Repository-secret listing
+returns 403 for the current token, and workflow run `47475263414` shows the
+signing step skipped because `GNF_PLUGIN_PRIVATE_KEY` is unset. The existing
+backward-compatible rotation plan in `BETA7_KEY_ROTATION.md` still needs owner
+approval for key generation/custody and the key-ring trust-root change. GNF Sync
+was signed and validated only with a throwaway local test key; that package is
+not distributable.
 
 ## Beta.7 M4 — provider installs and save-hook hardening (2026-12-04)
 
