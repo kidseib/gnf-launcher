@@ -2375,6 +2375,7 @@ export class PluginService {
         job.status === "cancelling" ||
         job.status === "cancelled" ||
         job.status === "interrupted" ||
+        job.status === "completed" ||
         job.status === "failed"
       ) {
         throw new Error("plugin/provider-job-cancelled");

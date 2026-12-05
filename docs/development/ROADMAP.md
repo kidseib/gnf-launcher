@@ -59,9 +59,11 @@ Status meanings:
 - Beta.7 Save Sync extraction: the folder-backed engine, UI, pre-launch pull
   and automatic-sync exclusion work, and `gg.gamesnotfound.sync` now exists as
   an SDK 4 save-provider source in `gnf-extensions` with a real signed-package
-  lifecycle test. The folder engine still lives in the launcher, the plugin is
-  not signed or published, and a packaged two-profile recovery run remains
-  open.
+  lifecycle test. Post-exit hooks are claimed once per game session across the
+  process, emulator and Recompilation watchers, and only GNF Sync can activate
+  the save-provider config. The folder engine still lives in the launcher, the
+  plugin is not signed or published, and a packaged two-profile recovery run
+  remains open.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
@@ -70,11 +72,11 @@ Status meanings:
   only in the unsigned, unpublished 0.2.0 source. Interactive sign-in, refresh,
   native download/install, update and real-account enumeration are not complete.
 - RecompLauncher: the published signed 1.0.1 package imports installed
-  recompilations, but it predates the declarative data-folder setting and
-  catalogue. Catalogue browse, provider launch and the `libraryPath` setting
-  are in the unsigned, unpublished 1.0.2 source; installation and update
-  transactions are not exposed by RecompLauncher. The host keeps native
-  auto-detection as a fallback for the signed 1.0.1 package.
+  recompilations, but it predates the declarative data-folder setting,
+  catalogue and provider jobs. Catalogue browse, provider launch,
+  `libraryPath`, and install/update jobs are in the unsigned, unpublished 1.0.3
+  source. The host keeps native auto-detection as a fallback for the signed
+  1.0.1 package. A live release install was not exercised.
 - Signed itch.io 1.0.1: its manifest has no credential field, so the host
   exposes the existing `itch-api-key` vault entry through the shared provider
   card using the declared `integration:itch` capability. A future signed

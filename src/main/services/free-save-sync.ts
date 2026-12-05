@@ -725,13 +725,6 @@ export const runFreeSaveSyncOnGameClose = async (game: {
   freeSaveSyncEnabled?: boolean;
   sessionToken?: string | null;
 }) => {
-  if (!closeOnceGate.claim(game.sessionToken)) {
-    logger.info("GNF Sync close hook already ran for this session", {
-      shop: game.shop,
-      objectId: game.objectId,
-    });
-    return;
-  }
   const runtime = await getSaveSyncRuntimeState();
   if (!runtime.engineActive) return;
   const record = await gamesSublevel.get(
@@ -741,6 +734,13 @@ export const runFreeSaveSyncOnGameClose = async (game: {
     ? await getGameConfig(record)
     : { enabled: game.freeSaveSyncEnabled === true };
   if (config.enabled !== true) return;
+  if (!closeOnceGate.claim(game.sessionToken)) {
+    logger.info("GNF Sync close hook already ran for this session", {
+      shop: game.shop,
+      objectId: game.objectId,
+    });
+    return;
+  }
   if (await runProviderSaveHook("post-exit-backup", game)) return;
   try {
     await createBackup(game.shop, game.objectId, "After playing", {

@@ -17,19 +17,19 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                       | Meaning                                             |
-| ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `fa9559db0`                  | Beta.7 development; only active launcher branch     |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `00cf28490`                  | Signed packages unchanged; GNF Sync source staged   |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive             |
+| Ref                                              | Commit                       | Meaning                                                           |
+| ------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force                    |
+| `development`                                    | `5f8621613`                  | Beta.7 development; only active launcher branch                   |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance               |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                                      |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                                      |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                                      |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                              |
+| Extensions `main`                                | `7764a73d`                   | Signed packages; GNF Sync and RecompLauncher 1.0.3 sources staged |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive                          |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch                         |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive                           |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. `main`,
@@ -128,6 +128,25 @@ M5 remains blocked on the official plugin signing key: no signed 1.0.2
 RecompLauncher package or itch credential-declaring package was produced, and
 verification was not bypassed. The Windows/Linux Beta.7 assets are not built or
 published from this development state.
+
+## Beta.7 M4 — provider installs and save-hook hardening (2026-12-04)
+
+`5f8621613` adds the real provider install path and closes the remaining Save
+Sync races. RecompLauncher 1.0.3 declares `provider:install:custom` and
+`provider:update:custom` jobs; the host downloads each release asset into the
+existing install folder, verifies the declared byte size and SHA-256, extracts
+with 7-Zip and reports byte progress. A paused provider job now pauses the
+transfer instead of failing it. The post-exit Save Sync path is claimed once per
+game session token, so the process watcher, emulator tracker and Recompilation
+session cannot create duplicate backups or run provider hooks twice. Only
+`gg.gamesnotfound.sync` can activate the save-provider config; another SDK 4
+save provider cannot inherit its folder, per-game choices or legacy retirement.
+
+Verification: `typecheck` (node+web) exit 0; `test:sync` 35/35; focused
+save-sync/plugin tests 19/19; extensions Node tests 23/23. Text Integrity passed;
+Fork CI and Build were still running when this note was written. No packaged GUI,
+live provider account or signed GNF Sync package was verified. Signing remains
+blocked on `GNF_PLUGIN_PRIVATE_KEY`.
 
 ## Preserved unique work
 
