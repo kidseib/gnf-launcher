@@ -74,18 +74,6 @@ jobs:
             exit 1
           fi
 
-      - name: Stage signing-ready source
-        shell: bash
-        working-directory: extensions
-        run: |
-          set -euo pipefail
-          source_dir="source/${{ inputs.provider }}"
-          version=$(node -p 'require(require("path").resolve(process.argv[1])).version' "$source_dir/manifest.json")
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          archive="$GITHUB_WORKSPACE/dist/gnf-${{ inputs.provider }}-${version}.unsigned.zip"
-          zip -q -j -X "$archive" "$source_dir/manifest.json" "$source_dir/index.js"
-          sha256sum "$archive" | tee "$archive.sha256"
-
       - name: Sign package with the registered publisher key
         shell: bash
         env:
@@ -118,7 +106,5 @@ jobs:
           path: |
             dist/*.gnfplugin
             dist/*.gnfplugin.sha256
-            dist/*.unsigned.zip
-            dist/*.unsigned.zip.sha256
           if-no-files-found: error
           retention-days: 14
