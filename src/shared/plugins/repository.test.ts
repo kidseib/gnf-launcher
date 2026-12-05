@@ -93,6 +93,25 @@ test("rejects malformed indexes, duplicate ids and downgrade-prone bounds", () =
   );
 });
 
+test("binds an entry to an optional publisher key id", () => {
+  const parsed = parsePluginRepositoryIndex(
+    index({
+      plugins: [entry({ publisherKeyId: "gg.gamesnotfound.extensions.2026" })],
+    })
+  );
+  assert.equal(
+    parsed.plugins[0]?.publisherKeyId,
+    "gg.gamesnotfound.extensions.2026"
+  );
+  assert.throws(
+    () =>
+      parsePluginRepositoryIndex(
+        index({ plugins: [entry({ publisherKeyId: "not a key id" })] })
+      ),
+    /plugin\/repository-invalid:publisherKeyId/
+  );
+});
+
 test("enforces Hydra compatibility bounds", () => {
   const plugin = parsePluginRepositoryIndex(index()).plugins[0]!;
   assert.doesNotThrow(() => assertPluginCompatible(plugin, "4.4.2-mi.13"));

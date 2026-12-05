@@ -1082,6 +1082,48 @@ test("seeds the default publisher key once and respects removal", async () => {
   }
 });
 
+test("seeds each publisher ring key once and never resurrects a removal", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-publisher-ring-"));
+  try {
+    const oldPublisher = generateKeyPairSync("ed25519");
+    const newPublisher = generateKeyPairSync("ed25519");
+    const oldKeyId = "gg.gamesnotfound.test.legacy";
+    const newKeyId = "gg.gamesnotfound.test.active";
+    const options = {
+      baseDirectory: path.join(root, "store"),
+      hostPath: "unused",
+      defaultPublishers: [
+        {
+          keyId: oldKeyId,
+          publicKeyPem: oldPublisher.publicKey
+            .export({ type: "spki", format: "pem" })
+            .toString(),
+          status: "legacy" as const,
+        },
+        {
+          keyId: newKeyId,
+          publicKeyPem: newPublisher.publicKey
+            .export({ type: "spki", format: "pem" })
+            .toString(),
+          status: "active" as const,
+        },
+      ],
+    };
+    const service = new (loadPluginService())(options);
+    assert.deepEqual(await service.listTrustedPluginKeys(), [
+      newKeyId,
+      oldKeyId,
+    ]);
+    await service.removeTrustedPluginKey(newKeyId);
+    assert.deepEqual(await service.listTrustedPluginKeys(), [oldKeyId]);
+
+    const restarted = new (loadPluginService())(options);
+    assert.deepEqual(await restarted.listTrustedPluginKeys(), [oldKeyId]);
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("seeds the default repository once and respects removal", async () => {
   const root = await fsp.mkdtemp(
     path.join(os.tmpdir(), "gnf-repository-seed-")
