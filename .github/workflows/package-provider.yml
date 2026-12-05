@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           source_dir="source/${{ inputs.provider }}"
-          version=$(node -p 'require(process.argv[1]).version' "$source_dir/manifest.json")
+          version=$(node -p 'require(require("path").resolve(process.argv[1])).version' "$source_dir/manifest.json")
           mkdir -p "$GITHUB_WORKSPACE/dist"
           archive="$GITHUB_WORKSPACE/dist/gnf-${{ inputs.provider }}-${version}.unsigned.zip"
           zip -q -j -X "$archive" "$source_dir/manifest.json" "$source_dir/index.js"
