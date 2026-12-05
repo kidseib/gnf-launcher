@@ -52,6 +52,33 @@ test("copies the recorded custom save subtree into the local path", async () => 
   );
 });
 
+test("maps a Windows snapshot even when restoring on another platform", async () => {
+  const backupDirectory = path.join(root, "windows-snapshot");
+  const gameDirectory = path.join(backupDirectory, "hydra_custom_game");
+  await fsp.mkdir(
+    path.join(gameDirectory, "drive-C", "Users", "player", "Saves"),
+    {
+      recursive: true,
+    }
+  );
+  await fsp.writeFile(
+    path.join(gameDirectory, "drive-C", "Users", "player", "Saves", "slot.dat"),
+    "windows-save"
+  );
+  const destination = path.join(root, "linux-profile", "saves");
+
+  await restoreCustomSnapshot({
+    backupDirectory,
+    sourceRoot: "C:\\Users\\player\\Saves",
+    destination,
+  });
+
+  assert.equal(
+    await fsp.readFile(path.join(destination, "slot.dat"), "utf8"),
+    "windows-save"
+  );
+});
+
 test("refuses a source outside the recorded drive tree", async () => {
   const backupDirectory = path.join(root, "bad-snapshot");
   const gameDirectory = path.join(backupDirectory, "hydra_custom_game");

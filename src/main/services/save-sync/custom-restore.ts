@@ -24,12 +24,10 @@ export const restoreCustomSnapshot = async (input: {
     (entry) => entry.isDirectory() && entry.name.startsWith("drive-")
   );
 
-  const normalized = path.resolve(input.sourceRoot);
-  const windows = /^([A-Za-z]):[\\/](.*)$/.exec(normalized);
+  const normalized = input.sourceRoot.trim().replace(/\\/g, "/");
+  const windows = /^([A-Za-z]):\/(.*)$/.exec(normalized);
   const driveName = windows ? `drive-${windows[1].toUpperCase()}` : "drive-0";
-  const relative = windows
-    ? windows[2].replace(/\\/g, "/")
-    : normalized.replace(/^[/\\]+/, "");
+  const relative = windows ? windows[2] : normalized.replace(/^\/+/, "");
   const drive = drives.find((entry) => entry.name === driveName);
   if (!drive) throw new Error("save-sync/backup-source-missing");
 

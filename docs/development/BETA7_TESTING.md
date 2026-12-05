@@ -91,7 +91,7 @@ save path differed between profiles to exercise path remapping.
 | Manual restore of PC B snapshot on PC A | file contents matched the snapshot                                    |
 | Local progress plus newer remote        | pull refused, local file retained                                     |
 | Plugin tests                            | 11/11                                                                 |
-| Launcher `test:sync`                    | 46/46                                                                 |
+| Launcher `test:sync`                    | 47/47                                                                 |
 | Full suite                              | 3177 tests / 3163 pass / 0 fail / 14 skipped                          |
 | `typecheck:node`                        | exit 0                                                                |
 | Linux packages                          | AppImage, deb, snap and rpm built from `db3cf3e22`                    |

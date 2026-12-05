@@ -188,7 +188,9 @@ isolated profiles sharing one Syncthing-style folder:
   snapshot taken on PC A while running on PC B wrote into PC A's folder. Each
   snapshot now records the custom save root, and restore copies that subtree
   into this machine's configured custom path, rejecting paths outside the
-  recorded drive tree (`db3cf3e22`).
+  recorded drive tree (`db3cf3e22`). The drive mapping is parsed from the
+  recorded string rather than the host path module, so a Windows snapshot can
+  restore on Linux or macOS and the reverse.
 
 Validation on the rebuilt AppImage (`db3cf3e22`):
 
@@ -200,7 +202,7 @@ Validation on the rebuilt AppImage (`db3cf3e22`):
 | Cross-machine manual restore | PC B snapshot `2026-12-05T04-35-59-647Z` restored byte-for-byte to PC A's path                                               |
 | Conflict detection           | PC B had newer local progress and a newer PC A snapshot: automatic pull was refused, local file kept, no new safety snapshot |
 | Plugin unit tests            | 11/11                                                                                                                        |
-| `npm run test:sync`          | 46/46                                                                                                                        |
+| `npm run test:sync`          | 47/47                                                                                                                        |
 | Full suite                   | **3177 tests / 3163 pass / 0 fail / 14 skipped**                                                                             |
 | CI Fork CI `47479879503`     | typecheck, unit tests, seams and GNF Sync E2E success                                                                        |
 | `typecheck:node`             | 0                                                                                                                            |
