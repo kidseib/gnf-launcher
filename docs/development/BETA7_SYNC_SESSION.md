@@ -159,3 +159,15 @@ sandbox deletion cannot lose unpublished work.
   `test:sync` 43/43; extensions provider tests 10/10; node+web typecheck clean;
   Prettier clean. Launcher `dd2e10ea5`, extensions `006a58c4a`. Signing remains
   blocked; no packaged GUI or live account run.
+
+### Checkpoint 9 — single-flight close path and full CI green
+
+- A close claim is held for the whole provider or built-in backup, so a second
+  watcher for the same game cannot start another backup even after the overlap
+  window. The claim is released in `finally`.
+- Hydra API seam stubs now export the Hydra Services symbols used by the gated
+  official-services facade, fixing 14 full-suite failures.
+- Verification at launcher `b90fcd7c1`: Fork CI success (typecheck, 3,175 unit
+  tests, seams, real-file sync E2E); Build success on Ubuntu and Windows,
+  regular and production. Extensions `006a58c4a`, 23/23 provider tests.
+  Signing remains blocked; no packaged GUI or live account run.

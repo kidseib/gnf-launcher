@@ -20,7 +20,7 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                                           |
 | ------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force                    |
-| `development`                                    | `dd2e10ea5`                  | Beta.7 development; only active launcher branch                   |
+| `development`                                    | `b90fcd7c1`                  | Beta.7 development; only active launcher branch                   |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance               |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                                      |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                                      |
@@ -131,7 +131,7 @@ published from this development state.
 
 ## Beta.7 M4 — provider installs and save-hook hardening (2026-12-04)
 
-`dd2e10ea5` adds the real provider install path and closes the remaining Save
+`b90fcd7c1` adds the real provider install path and closes the remaining Save
 Sync races. RecompLauncher 1.0.3 declares `provider:install:custom` and
 `provider:update:custom` jobs; the host downloads each release asset into the
 existing install folder, verifies the declared byte size and SHA-256, extracts
