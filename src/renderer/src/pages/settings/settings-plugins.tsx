@@ -9,6 +9,7 @@ import {
   UploadIcon,
 } from "@primer/octicons-react";
 import { useLibrary, useToast } from "@renderer/hooks";
+import { comparePluginVersions } from "@shared";
 import type {
   InstalledPlugin,
   PluginRepositoryIndexEntry,
@@ -699,11 +700,23 @@ export function SettingsPlugins() {
                   const isPending =
                     pendingCatalogInstall?.entry.id === entry.id &&
                     pendingCatalogInstall.source.url === source.url;
-                  const versionLabel = installed
-                    ? installed.manifest.version === entry.version
-                      ? "Reinstall"
-                      : `Update from ${installed.manifest.version}`
-                    : "Install";
+                  // A bundled plugin can be newer than the published index
+                  // entry; offering that as an "update" only produced a
+                  // downgrade error, so say what is actually true.
+                  const versionOrder = installed
+                    ? comparePluginVersions(
+                        entry.version,
+                        installed.manifest.version
+                      )
+                    : 1;
+                  const isDowngrade = versionOrder < 0;
+                  const versionLabel = !installed
+                    ? "Install"
+                    : isDowngrade
+                      ? `Bundled ${installed.manifest.version} is newer`
+                      : versionOrder === 0
+                        ? "Reinstall"
+                        : `Update from ${installed.manifest.version}`;
                   return (
                     <article
                       key={`${source.url}:${entry.id}`}
@@ -722,7 +735,12 @@ export function SettingsPlugins() {
                         <button
                           type="button"
                           className="settings-plugins__button"
-                          disabled={catalogInstalling}
+                          disabled={catalogInstalling || isDowngrade}
+                          title={
+                            isDowngrade
+                              ? `The version bundled with this build is newer than the published index entry. Roll back from the installed plugin list if you need an older build.`
+                              : undefined
+                          }
                           onClick={() => beginCatalogInstall(source, entry)}
                         >
                           {versionLabel}

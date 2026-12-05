@@ -419,6 +419,7 @@ export const generateAchievementCustomNotificationTest = (
   };
 };
 export * from "./emulator-systems";
+export { comparePluginVersions } from "./plugins/manifest";
 export * from "./plugins/integrations";
 export * from "./plugins/itch";
 export * from "./plugins/recomplauncher";
