@@ -123,6 +123,9 @@ sandbox deletion cannot lose unpublished work.
 - The `hydra.saves` bootstrap now wraps `overview`, `listBackups` and
   `gameSettings.get` as `{ game }`, matching the IPC handlers. Before this, the
   plugin's own core calls failed validation with `plugin/saves-invalid-game`.
+- Provider hooks are only invoked for games whose effective launcher policy is
+  enabled. A game still on Hydra Cloud is never handed to the plugin, and a
+  plugin-disabled game cannot suppress Hydra's automatic path.
 - Migration keeps an existing legacy opt-in working: if any game was enabled
   under the old manager and the provider has no stored global choice yet, the
   provider master switch is armed once. A fresh install with no enabled games
