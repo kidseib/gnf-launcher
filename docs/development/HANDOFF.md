@@ -922,15 +922,20 @@ asserts neither changed.
 
 **Play and stale installs.** `open-game.ts` resolves the GOG product id from the
 provider library key and passes `getGogInstallDestination` for a first install, so
-Play uses the same managed root as the card. `getGogLibraryEntries` checks the
-recorded folder and executable before reporting Installed, so an install deleted
-outside GNF shows Not installed instead of a stale badge. A 401 on the owned
-library (with a clock-valid token) clears the session and records the expiry for
-the honest status, and Retry clears a previous red read error.
+Play uses the same managed root as the card. Every record must point at exactly
+`<root>/<productId>` (not merely a descendant), and its executable must be
+inside that folder; `getGogLibraryEntries` checks both before reporting
+Installed, so an install deleted outside GNF shows Not installed instead of a
+stale badge. A 401 on the owned library (with a clock-valid token) clears the
+session and records the expiry for the honest status, Sync refreshes the card
+after a failed read, and Retry clears a previous red read error. A 404 or
+malformed refresh response stays a recoverable read error rather than signing
+the account out. `lastSyncedAt` is only written by a real network sync, not a
+cached library read.
 
-**Verification.** Packaged portable EXE (213,800,136 bytes, SHA-256
-`3de3080248e29d3f74d9b0d82bae182863d0b08be77a5939e001bbd9f150940e`, unsigned)
-on a disposable profile: **25/25** harness checks. Offline GOG/provider/shared
+**Verification.** Packaged portable EXE (213,810,262 bytes, SHA-256
+`dbb5da5e6e56ec363c53d6c47d49fc5e5c096744c857fb7dfd5ac72d88a3746f`, unsigned)
+on a disposable profile: **26/26** harness checks. Offline GOG/provider/shared
 suites **41/41**; typecheck node+web exit 0; `electron-vite build` exit 0;
 Prettier clean. Real launcher profile (`%APPDATA%/GNFLauncher`) existed before
 and after with an identical file-size/mtime snapshot; the real Downloads fixture

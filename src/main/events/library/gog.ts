@@ -90,7 +90,7 @@ registerEvent("syncGogLibrary", async (event): Promise<GogSyncResult> => {
     return {
       imported: result.added + result.updated,
       skipped: result.skipped,
-      games: withGames(await getGogLibraryEntries()),
+      games: withGames(await getGogLibraryEntries({ refresh: true })),
     };
   } catch (error) {
     throw new Error(describeGogError(error));

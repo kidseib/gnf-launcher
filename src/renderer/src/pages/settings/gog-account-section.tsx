@@ -136,6 +136,13 @@ export function GogAccountSection() {
       );
     } catch (cause) {
       setError(cleanError(cause));
+      // A Sync can be the read that discovers a rejected session. Refresh the
+      // heading from the main process so it cannot keep saying Connected.
+      try {
+        setStatus(await window.electron.getGogAccountStatus());
+      } catch {
+        // The sync error already explains the failure.
+      }
     } finally {
       setSyncing(false);
     }

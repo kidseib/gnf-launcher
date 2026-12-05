@@ -28,6 +28,7 @@ import {
   describeGogInstallError,
   gogInstallDestination,
   installGogGame,
+  isGogInstallFolder,
   isGogManagedFolder,
   mergeGogLibrary,
   normalizeGogInstallRecords,
@@ -176,8 +177,8 @@ export const readGogInstallRecords = async (): Promise<GogInstallRecords> => {
     // ignored instead of being allowed to delete something else.
     const root = getGogInstallRoot();
     return Object.fromEntries(
-      Object.entries(records).filter(([, record]) =>
-        isGogManagedFolder(root, record.installFolder)
+      Object.entries(records).filter(([objectId, record]) =>
+        isGogInstallFolder(root, objectId, record.installFolder)
       )
     );
   } catch {
@@ -292,6 +293,7 @@ const readSession = async (): Promise<GogSession | null> => {
   if (!isGogSessionExpired(session)) return session;
   if (!session.refreshToken) {
     await sessionStore.clear();
+    await markSessionExpired();
     return null;
   }
   try {
@@ -488,6 +490,18 @@ const isHealthyInstall = async (record: GogInstallRecord) => {
     const folder = await fsp.stat(record.installFolder);
     if (!folder.isDirectory()) return false;
     if (!record.executablePath) return true;
+    const relative = path.relative(
+      path.resolve(record.installFolder),
+      path.resolve(record.executablePath)
+    );
+    if (
+      relative.length === 0 ||
+      relative === ".." ||
+      relative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relative)
+    ) {
+      return false;
+    }
     const executable = await fsp.stat(record.executablePath);
     return executable.isFile();
   } catch {
@@ -513,14 +527,18 @@ export const getGogLibraryEntries = async ({
     records: healthy,
     latestVersions: versions,
   });
-  const state: GogState = {
-    lastSyncedAt: new Date().toISOString(),
-    libraryCount: entries.length,
-    // A library read only succeeds with a live session, so this is also a
-    // natural point to drop a stale expiry marker.
-    expiredAt: null,
-  };
-  await writeState(state);
+  // A cached read is not a sync. Only a real network read records Last
+  // synced; a cached read must not make that timestamp look fresh.
+  if (refresh) {
+    const state: GogState = {
+      lastSyncedAt: new Date().toISOString(),
+      libraryCount: entries.length,
+      // A network read only succeeds with a live session, so this is also a
+      // natural point to drop a stale expiry marker.
+      expiredAt: null,
+    };
+    await writeState(state);
+  }
   return entries;
 };
 
@@ -536,7 +554,10 @@ export const installGogProduct = async ({
   onProgress?: (progress: GogInstallProgress) => void;
 }): Promise<GogInstallRecord> => {
   const session = await requireSession();
-  if (!isGogManagedFolder(getGogInstallRoot(), destination)) {
+  if (
+    destination !== getGogInstallDestination(productId) ||
+    !isGogManagedFolder(getGogInstallRoot(), destination)
+  ) {
     throw new GogError(
       "gog/managed-folder",
       describeGogErrorCode("gog/managed-folder")
@@ -580,7 +601,9 @@ export const uninstallGogProduct = async ({
   const records = await readGogInstallRecords();
   const record = records[objectId];
   if (!record) return false;
-  if (!isGogManagedFolder(getGogInstallRoot(), record.installFolder)) {
+  if (
+    !isGogInstallFolder(getGogInstallRoot(), objectId, record.installFolder)
+  ) {
     throw new GogError(
       "gog/managed-folder",
       describeGogErrorCode("gog/managed-folder")

@@ -8,6 +8,7 @@ import path from "node:path";
 import {
   gogInstallDestination,
   installGogGame,
+  isGogInstallFolder,
   isGogManagedFolder,
   mergeGogLibrary,
   normalizeGogInstallRecords,
@@ -32,6 +33,15 @@ test("installs are addressed inside the managed root only", () => {
   assert.throws(() => gogInstallDestination(root, "../escape"), /failed/);
   assert.equal(isGogManagedFolder(root, path.join(root, "1443370743")), true);
   assert.equal(isGogManagedFolder(root, root), false, "the root is not a game");
+  assert.equal(
+    isGogInstallFolder(root, "1443370743", path.join(root, "1443370743")),
+    true
+  );
+  assert.equal(
+    isGogInstallFolder(root, "1443370743", path.join(root, "999")),
+    false,
+    "a record cannot own a sibling game's folder"
+  );
   assert.equal(
     isGogManagedFolder(root, path.join(root, "..", "escape")),
     false

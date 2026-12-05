@@ -126,6 +126,24 @@ test("only a rejected refresh signs the account out; an outage does not", async 
     /could not be reached/,
     "a GOG outage must stay recoverable instead of expiring the session"
   );
+  await assert.rejects(
+    refreshGogTokens({
+      refreshToken: "refresh-1",
+      fetchJson: fakeFetch([[/\/token\?/, () => json({}, 404)]]),
+      endpoints: ENDPOINTS,
+    }),
+    /could not read/,
+    "a missing endpoint is not proof that the user's session expired"
+  );
+  await assert.rejects(
+    refreshGogTokens({
+      refreshToken: "refresh-1",
+      fetchJson: fakeFetch([[/\/token\?/, () => json("not json")]]),
+      endpoints: ENDPOINTS,
+    }),
+    /could not read/,
+    "a malformed response must stay recoverable"
+  );
 });
 
 test("an expired token is reported as a session problem, and offline as offline", async () => {

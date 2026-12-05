@@ -54,6 +54,22 @@ export const isGogManagedFolder = (
   );
 };
 
+/** A record may only describe its own `<root>/<productId>` folder. */
+export const isGogInstallFolder = (
+  installRoot: string,
+  objectId: string,
+  folder: string
+): boolean => {
+  try {
+    return (
+      path.resolve(folder) ===
+      path.resolve(gogInstallDestination(installRoot, objectId))
+    );
+  } catch {
+    return false;
+  }
+};
+
 export type GogInstallRecord = StagedInstallRecord;
 export type GogInstallRecords = StagedInstallRecords;
 export type GogInstallProgress = StagedInstallProgress;

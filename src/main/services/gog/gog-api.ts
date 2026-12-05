@@ -177,7 +177,11 @@ const readJson = async (
     throw new GogError("gog/offline", SENTENCES["gog/offline"]);
   }
   if (response.status < 200 || response.status >= 300) {
-    throw classifyStatus(response.status);
+    // Keep the HTTP status so a caller can tell invalid_grant (400) from a
+    // missing route or a GOG outage instead of treating them the same.
+    throw Object.assign(classifyStatus(response.status), {
+      status: response.status,
+    });
   }
   let parsed: unknown;
   try {
@@ -329,10 +333,11 @@ export const refreshGogTokens = async ({
     // GOG answers an invalid or revoked refresh token with 400 invalid_grant,
     // not 401. Only that class of answer means the session is gone; a network
     // or server failure must keep the stored credentials for a retry.
+    const status = (error as { status?: unknown } | null)?.status;
     if (
       error instanceof GogError &&
-      (error.code === "gog/bad-response" ||
-        error.code === "gog/session-expired")
+      (error.code === "gog/session-expired" ||
+        (error.code === "gog/bad-response" && status === 400))
     ) {
       throw new GogError(
         "gog/session-expired",
