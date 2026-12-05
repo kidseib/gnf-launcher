@@ -117,5 +117,8 @@ sandbox deletion cannot lose unpublished work.
   extensions **21/21**; node+web typecheck clean; Prettier clean.
 - The provider now receives the effective per-game policy, including a
   migrated legacy opt-in, instead of an empty settings object.
+- Save hooks and the per-game schema are rechecked against their declared
+  `saves:hooks` / `ui:settings-panel` permissions at runtime, not only when the
+  manifest is parsed.
 - Remote commits: launcher `804db6de` (plus docs follow-ups), extensions
   `16defb70f`. No tag, release or stable-branch change.
