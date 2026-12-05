@@ -606,10 +606,10 @@ const setGameSettings = async (
  * Copies legacy launcher state into the plugin config exactly once. Called
  * when the plugin activates and again lazily when a game is first touched.
  */
-export const migrateLegacySaveSyncConfig = async (): Promise<void> => {
+export const migrateLegacySaveSyncConfig = async (): Promise<boolean> => {
   const store = getConfigStore();
   const config = await store.read();
-  if (config.legacyMigratedAt) return;
+  if (config.legacyMigratedAt) return true;
 
   const legacyFolder = await selectedFolderFromPreferences();
   const games: Array<{
@@ -638,9 +638,13 @@ export const migrateLegacySaveSyncConfig = async (): Promise<void> => {
       "GNF Sync legacy game migration could not enumerate games",
       error
     );
+    // Do not mark the migration complete or retire the legacy manager: retry
+    // on the next activation instead of silently dropping the user's choices.
+    return false;
   }
 
   await store.migrateLegacy({ folderPath: legacyFolder, games });
+  return true;
 };
 
 /**
@@ -734,7 +738,9 @@ export const runFreeSaveSyncOnGameClose = async (game: {
     ? await getGameConfig(record)
     : { enabled: game.freeSaveSyncEnabled === true };
   if (config.enabled !== true) return;
-  if (!closeOnceGate.claim(game.sessionToken)) {
+  if (
+    !closeOnceGate.claim(game.sessionToken, `${game.shop}:${game.objectId}`)
+  ) {
     logger.info("GNF Sync close hook already ran for this session", {
       shop: game.shop,
       objectId: game.objectId,

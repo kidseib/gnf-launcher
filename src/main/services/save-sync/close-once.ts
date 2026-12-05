@@ -6,20 +6,29 @@
  */
 export class SaveCloseOnceGate {
   private readonly seen = new Map<string, number>();
+  private readonly lastByGame = new Map<string, number>();
 
   constructor(
     private readonly ttlMs = 10 * 60_000,
+    private readonly overlapMs = 10_000,
     private readonly now: () => number = Date.now
   ) {}
 
-  claim(token: string | null | undefined): boolean {
-    if (!token) return true;
+  claim(token: string | null | undefined, gameKey?: string): boolean {
     const now = this.now();
     for (const [key, at] of this.seen) {
       if (now - at >= this.ttlMs) this.seen.delete(key);
     }
-    if (this.seen.has(token)) return false;
-    this.seen.set(token, now);
+    for (const [key, at] of this.lastByGame) {
+      if (now - at >= this.ttlMs) this.lastByGame.delete(key);
+    }
+    if (token && this.seen.has(token)) return false;
+    if (gameKey) {
+      const last = this.lastByGame.get(gameKey);
+      if (last !== undefined && now - last < this.overlapMs) return false;
+      this.lastByGame.set(gameKey, now);
+    }
+    if (token) this.seen.set(token, now);
     return true;
   }
 }

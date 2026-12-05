@@ -225,7 +225,7 @@ const loadPluginService = (): new (
         setGameSettings: async () => undefined,
         getFolderSuggestions: async () => ({ suggestions: [] }),
       },
-      migrateLegacySaveSyncConfig: async () => undefined,
+      migrateLegacySaveSyncConfig: async () => true,
       setSaveHookRunner: () => undefined,
     },
     "@main/services/save-sync/config": {

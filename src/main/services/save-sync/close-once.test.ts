@@ -5,9 +5,17 @@ import { SaveCloseOnceGate } from "./close-once.ts";
 
 test("claims a close session once and allows a new session", () => {
   const gate = new SaveCloseOnceGate();
-  assert.equal(gate.claim("steam:1:100"), true);
-  assert.equal(gate.claim("steam:1:100"), false);
-  assert.equal(gate.claim("steam:1:200"), true);
+  assert.equal(gate.claim("steam:1:100", "steam:1"), true);
+  assert.equal(gate.claim("steam:1:100", "steam:1"), false);
+  assert.equal(gate.claim("steam:1:200", "steam:1"), false);
+});
+
+test("allows a new session after the watcher overlap window", () => {
+  let now = 1_000;
+  const gate = new SaveCloseOnceGate(10 * 60_000, 5_000, () => now);
+  assert.equal(gate.claim("steam:1:100", "steam:1"), true);
+  now += 5_000;
+  assert.equal(gate.claim("steam:1:200", "steam:1"), true);
 });
 
 test("does not deduplicate calls without a session token", () => {
@@ -18,8 +26,8 @@ test("does not deduplicate calls without a session token", () => {
 
 test("forgets tokens after the retention window", () => {
   let now = 1_000;
-  const gate = new SaveCloseOnceGate(5_000, () => now);
-  assert.equal(gate.claim("steam:1:100"), true);
+  const gate = new SaveCloseOnceGate(5_000, 0, () => now);
+  assert.equal(gate.claim("steam:1:100", "steam:1"), true);
   now += 5_000;
-  assert.equal(gate.claim("steam:1:100"), true);
+  assert.equal(gate.claim("steam:1:100", "steam:1"), true);
 });

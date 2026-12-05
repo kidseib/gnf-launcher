@@ -1940,15 +1940,23 @@ export class PluginService {
     }
 
     await this.restorePreservedSaveSettings(chosen);
+    const migrated = await migrateLegacySaveSyncConfig().catch((error) => {
+      logger.warn("[plugins] GNF Sync legacy migration failed", error);
+      return false;
+    });
+    if (!migrated) {
+      // Keep the legacy manager authoritative until the migration can read the
+      // library. Activating here would retire it without its per-game choices.
+      this.activeSaveProviderPluginId = null;
+      configStore.setRuntimeActive(null);
+      return;
+    }
     await configStore.activatePlugin(
       chosen.manifest.id,
       chosen.manifest.saveProvider!.backend
     );
     configStore.setRuntimeActive(chosen.manifest.id);
     this.activeSaveProviderPluginId = chosen.manifest.id;
-    await migrateLegacySaveSyncConfig().catch((error) => {
-      logger.warn("[plugins] GNF Sync legacy migration failed", error);
-    });
     await this.armProviderForMigratedGames(chosen);
   }
 
