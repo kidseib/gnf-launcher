@@ -32,7 +32,7 @@ instructions are in
 | Publisher key id     | `gg.gamesnotfound.extensions`                                             |
 | Public key           | `MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=`            |
 | SHA-256 of SPKI DER  | `8744013ea5c0284ac7c1b847edd2374707e16097b452e67336ea5d1cefc8749b`        |
-| Embedded in launcher | `src/main/branding.ts` (`extensions.publisherPublicKeyPem`)               |
+| Embedded in launcher | `src/main/branding.ts` (`extensions.publishers`)                          |
 | Public key file      | `kidseib/gnf-extensions` `keys/gg.gamesnotfound.extensions.pem`           |
 | Private key path     | GitHub Actions secret `GNF_PLUGIN_PRIVATE_KEY` (currently unset)          |
 | Signing workflow     | `.github/workflows/package-provider.yml` (artifact-only; never publishes) |
@@ -45,7 +45,7 @@ the secret is not configured, because its signing step is skipped.
 
 ## Why a rotation is not a key replacement
 
-Installed packages bind to a publisher key id. The launcher currently:
+Installed packages bind to a publisher key id. Before the key ring, the launcher:
 
 - embeds one official publisher key;
 - seeds that key into a profile once, and records the seed so a deliberate
@@ -61,7 +61,7 @@ Replacing the single key would make existing signed packages fail verification
 or make their updates impossible. The rotation therefore needs a key ring and
 an explicit overlap window, not a swap.
 
-## Approved sequence (for owner review)
+## Implementation sequence (gates 1 and 2 approved)
 
 ### 1. Create the new key offline
 
@@ -76,36 +76,40 @@ an explicit overlap window, not a swap.
 
 ### 2. Ship a key-ring launcher before signing with the new key
 
-- Replace the single `publisherKeyId` / `publisherPublicKeyPem` fields with an
-  ordered list of official publishers, each with `keyId`, `publicKeyPem`,
+Implemented:
+
+- The single `publisherKeyId` / `publisherPublicKeyPem` fields are replaced by
+  an ordered list of official publishers, each with `keyId`, `publicKeyPem`,
   `status` (`active`, `legacy`, `retired`) and optional version bounds.
-- Seed every official key into `trusted-keys.json`. Keep the existing
-  seed-once marker semantics for each key id.
+- Every official key is seeded into `trusted-keys.json` once per key id, so a
+  deliberate removal survives restarts while a newly added ring key is seeded.
 - `assertManagedPublisher` accepts an active key for new installs and a
-  `legacy` key for already installed packages. It must not accept a key that
-  is absent from the ring or whose PEM does not match the ring.
-- Keep `plugin/publisher-mismatch` for non-official keys. Add a narrowly scoped
-  transition rule: an update may move from a `legacy` official key to the
-  `active` official key only when both key ids are official, the plugin id is
-  unchanged, and the new package version is greater. The registry records both
-  key ids for audit.
-- Add an optional `publisherKeyId` to repository index entries and require the
-  downloaded package signature to match it. This lets the index state which
-  official key signed a version without weakening package verification.
-- This launcher release must still verify and run every package signed by the
-  old key. It can be released without any new signed package.
+  legacy/retired key for already installed packages. It refuses a key absent
+  from the ring or with a mismatched PEM.
+- Official migration is forward-only: a package may move to the active key only
+  for the same plugin id, and only to a greater version. Non-official keys still
+  cannot take over an official plugin id.
+- Repository index entries may bind a version to `publisherKeyId`; a signature
+  mismatch is refused.
+- Rollback rebinds the restored package to its actual signature key.
+- The old-signature compatibility test installs a real package signed by the
+  original key through the ring.
 
 ### 3. Configure the new signing secret and prove the workflow
 
-- Update `scripts/package-provider.sh` and
-  `.github/workflows/package-provider.yml` to accept a key id and the matching
-  public-key path instead of hardcoding the old id.
-- Run the workflow in artifact-only mode with a throwaway package. Verify:
-  - the workflow fails closed if the secret is absent;
-  - the signature verifies against the new public key;
-  - the workflow never writes an index or release.
-- Do not enable publication from this workflow. Publication remains a separate,
-  reviewed step.
+Implemented:
+
+- `scripts/package-provider.sh` and `.github/workflows/package-provider.yml`
+  accept any registered key id and the matching `keys/<key-id>.pem`.
+- The workflow verifies the Actions secret against that public key before
+  signing, then checks the emitted signature key id.
+- It fails closed when the secret or public key is missing, never writes an
+  index and never creates a release.
+
+Pending owner setup:
+
+- Generate the key, commit only the public PEM, add `GNF_PLUGIN_PRIVATE_KEY`
+  and run the workflow once with a throwaway package.
 
 ### 4. Sign the staged packages
 
@@ -132,7 +136,10 @@ packages available for rollback.
 
 ## Backward-compatibility tests
 
-Add tests before any trust-root change ships:
+The launcher tests cover the old-signature install, key-ring seeding, one-way
+migration, reverse transition refusal, repository key binding, rollback
+rebinding and revocation across restart. The workflow fail-closed path remains
+to be exercised once the owner configures the secret.
 
 - old signed package installs and runs with the key-ring launcher;
 - new signed package installs with the active key;
@@ -150,18 +157,18 @@ Add tests before any trust-root change ships:
 
 ## Approval gates
 
-No code or release change should happen until the owner approves:
+1. **Key generation and custody.** Approved. The owner generates the key outside
+   the repository, keeps the private PEM in the Actions secret, and commits only
+   the public PEM.
+2. **Trust-root change.** Approved and implemented. The ring shape, forward-only
+   transition and retirement cutoff are in the launcher.
+3. **Signing and publication.** GNF Sync signing is approved in principle and
+   blocked on the owner's secret. Index publication remains a separate reviewed
+   step.
+4. **Old-key retirement.** Not yet scheduled. The old key stays `legacy` until
+   testers have the key-ring launcher.
 
-1. **Key generation and custody.** Who generates the key, where the private PEM
-   is stored, and who can read the secret.
-2. **Trust-root change.** The key-ring shape, the transition rule and the
-   retirement cutoff.
-3. **Signing and publication.** Which packages and index versions are approved
-   for the active key.
-4. **Old-key retirement.** The date and the minimum launcher version that must
-   be in use before repository installs from the old key are refused.
-
-Until gates 1 and 2 are approved, GNF Sync remains unsigned. Installing an
-unsigned package requires the explicit `allowUnsigned` setting, and repository
-installs still require a verified signature. No test or local key may be
-presented as the official publisher key.
+GNF Sync remains unsigned by the official key. Installing an unsigned package
+requires the explicit `allowUnsigned` setting, and repository installs still
+require a verified signature. No test or local key may be presented as the
+official publisher key.
