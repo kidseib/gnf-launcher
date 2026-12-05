@@ -86,6 +86,14 @@ export const BRAND = {
 MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=
 -----END PUBLIC KEY-----
 `,
+        status: "legacy" as const,
+      },
+      {
+        keyId: "gg.gamesnotfound.extensions.2026",
+        publicKeyPem: `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAG+N+uNk2n89IR5Uk9TuYUgdtuekuyvLgmzMSwraf+yk=
+-----END PUBLIC KEY-----
+`,
         status: "active" as const,
       },
     ],
