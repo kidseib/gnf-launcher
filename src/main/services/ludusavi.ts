@@ -88,7 +88,7 @@ export class Ludusavi {
     _shop: GameShop,
     objectId: string,
     backupPath: string,
-    winePrefix?: string | null
+    _winePrefix?: string | null
   ): Promise<LudusaviBackup> {
     return new Promise((resolve, reject) => {
       const args = [
@@ -103,8 +103,8 @@ export class Ludusavi {
         backupPath,
       ];
 
-      if (winePrefix) args.push("--wine-prefix", winePrefix);
-
+      // Ludusavi 0.29 only accepts --wine-prefix for backup, not restore.
+      // Restoring a custom game targets its recorded path directly.
       cp.execFile(
         this.binaryPath,
         args,
