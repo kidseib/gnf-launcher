@@ -33,6 +33,8 @@ if [[ ! -f "$source_dir/manifest.json" || ! -f "$source_dir/index.js" ]]; then
   exit 1
 fi
 
+node "$launcher/scripts/check-provider-manifest.mjs" "$provider" "$source_dir/manifest.json"
+
 version=$(node -p 'require(require("path").resolve(process.argv[1])).version' "$source_dir/manifest.json")
 archive="$output/gnf-$provider-$version.gnfplugin"
 if [[ -e "$archive" ]]; then

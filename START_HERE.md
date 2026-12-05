@@ -140,7 +140,7 @@ existing signed packages and approved rollbacks still verify.
 | Public key      | `MCowBQYDK2VwAyEAG+N+uNk2n89IR5Uk9TuYUgdtuekuyvLgmzMSwraf+yk=`     |
 | SPKI SHA-256    | `c956bd04702b70dbcc5b46f028b26ab2c22563c5e1d969085b6c4f7c251c202c` |
 | Public key file | `gnf-extensions` `keys/gg.gamesnotfound.extensions.2026.pem`       |
-| Actions secret  | `GNF_PLUGIN_PRIVATE_KEY` configured in `kidseib/gnf-launcher`      |
+| Signing secret  | `GNF_PLUGIN_PRIVATE_KEY` in the `publisher-signing` environment    |
 | Legacy key id   | `gg.gamesnotfound.extensions` (still embedded and seeded)          |
 
 The private half was generated on the owner's PC outside both repositories with
@@ -171,8 +171,9 @@ For a future rotation, the required sequence is:
    stored in a password manager. Enable BitLocker as defense in depth.
 3. Commit only the public PEM to the extensions repository at exactly
    `keys/<new-key-id>.pem`.
-4. Add the private PEM as the launcher repository secret
-   `GNF_PLUGIN_PRIVATE_KEY` (Settings → Secrets and variables → Actions).
+4. Add the private PEM as an environment secret `GNF_PLUGIN_PRIVATE_KEY` on
+   the branch-restricted `publisher-signing` environment (Settings →
+   Environments), never as a repository secret.
 5. Update `src/main/branding.ts` so the ring contains the previous active key as
    `legacy` and the new key as the only `active` key. Keep every public PEM.
 6. Run `yarn typecheck:node` and the publisher/plugin tests before merging the
@@ -207,11 +208,14 @@ gh workflow run package-provider.yml \
 Dispatch only from `development`. The `publisher-signing` environment has a
 branch policy that rejects every other ref, and the workflow repeats that check
 before reading the secret. Extensions source is always checked out from `main`
-at the exact commit tested in the secret-free test job.
+at the exact commit tested in the secret-free test job. The key secret is scoped
+to that environment, not the whole repository. The source manifest must match
+the approved provider id/version table in `scripts/provider-identities.mjs`.
 
 Required GitHub configuration:
 
-- Secret `GNF_PLUGIN_PRIVATE_KEY` in `kidseib/gnf-launcher`.
+- Environment secret `GNF_PLUGIN_PRIVATE_KEY` on `publisher-signing` (not a
+  repository-wide secret).
 - Public key file `keys/gg.gamesnotfound.extensions.2026.pem` in
   `kidseib/gnf-extensions`.
 - The new key id present as `active` in the launcher ring.

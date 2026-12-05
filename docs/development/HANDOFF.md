@@ -153,10 +153,10 @@ output and are not published as a release.
 
 The artifact-only signing workflow
 `.github/workflows/package-provider.yml` is on `development`. It reads
-`GNF_PLUGIN_PRIVATE_KEY` from repository secrets only, verifies it against the
-trusted public key, and never publishes an index. The secret is configured and
-the 2026-key runs succeeded; the earlier unsigned run `47463440376` is retained
-only as history. Never commit or paste a private key into chat.
+`GNF_PLUGIN_PRIVATE_KEY` from the `publisher-signing` environment secret only,
+verifies it against the trusted public key, and never publishes an index. The
+secret is configured and the 2026-key runs succeeded; the earlier unsigned run
+`47463440376` is retained only as history. Never commit or paste a private key into chat.
 
 Launcher work is on `gnf-sync-beta7` (`66361d6b`): per-game opt-in is
 authoritative, migrated legacy toggles reach the provider, a disabled or removed

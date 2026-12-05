@@ -13,7 +13,8 @@ and was never printed, committed, uploaded as an artifact or logged. The
 backup passphrase is DPAPI-protected in the primary key folder. **One owner
 action remains:** run `show-backup-passphrase.ps1` there and record the
 passphrase in a password manager before storing the removable drive offline.
-`GNF_PLUGIN_PRIVATE_KEY` is configured on `kidseib/gnf-launcher`; the public key
+`GNF_PLUGIN_PRIVATE_KEY` is configured as an environment secret on
+`kidseib/gnf-launcher`; the public key
 is on extensions `main`; and the launcher ring has the new key `active` with the
 original `legacy`.
 

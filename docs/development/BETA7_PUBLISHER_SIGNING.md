@@ -3,7 +3,7 @@
 Status: **configured and proven on 2026-12-05.** The owner authorized generation
 on their Windows PC; the private key stayed outside both repositories, was
 never printed, committed, uploaded as an artifact or logged, and is now the
-`GNF_PLUGIN_PRIVATE_KEY` Actions secret. The original private key remains
+`GNF_PLUGIN_PRIVATE_KEY` secret on the `publisher-signing` environment. The original private key remains
 unavailable. The owner keeps custody of every private key.
 
 This is the operating guide for signing GNF Sync, RecompLauncher and every
@@ -88,29 +88,32 @@ workflow refuses to run if this file is absent.
 
 ## 4. Configure the GitHub Actions secret
 
-The secret is configured: `GNF_PLUGIN_PRIVATE_KEY` was set on
-`kidseib/gnf-launcher` on 2026-12-05 and verified through the Actions secrets
-API. The value was piped from the protected file into `gh secret set`; it was
-never printed. The commands below remain the procedure for a future rotation.
+The secret is configured: `GNF_PLUGIN_PRIVATE_KEY` was set on the
+`publisher-signing` environment on `kidseib/gnf-launcher` on 2026-12-05 and
+verified through the Actions secrets API. It is deliberately not a
+repository-wide secret, so a workflow that does not attach to that branch-
+restricted environment cannot read it. The value was piped from the protected
+file into `gh secret set`; it was never printed. The commands below remain the
+procedure for a future rotation.
 
-Repository: `kidseib/gnf-launcher`.
+Repository: `kidseib/gnf-launcher`; environment: `publisher-signing`.
 
 ### GitHub web UI
 
-1. Open **Settings → Secrets and variables → Actions**.
-2. Select **New repository secret**.
+1. Open **Settings → Environments → publisher-signing**.
+2. Under **Environment secrets**, select **Add secret**.
 3. Name: `GNF_PLUGIN_PRIVATE_KEY`.
 4. Value: the complete contents of `private.pem`, including the
    `BEGIN PRIVATE KEY` and `END PRIVATE KEY` lines.
-5. Save.
+5. Save. Do not add it as a repository secret.
 
 ### GitHub CLI on Windows
 
 ```powershell
 Get-Content "$keyDir\private.pem" -Raw |
-  gh secret set GNF_PLUGIN_PRIVATE_KEY --repo kidseib/gnf-launcher
+  gh secret set GNF_PLUGIN_PRIVATE_KEY --repo kidseib/gnf-launcher --env publisher-signing
 
-gh secret list --repo kidseib/gnf-launcher
+gh secret list --repo kidseib/gnf-launcher --env publisher-signing
 ```
 
 The list command shows only the secret name and update time. It never prints the
@@ -141,9 +144,10 @@ key id:
 | `recomplauncher-provider` | `47577231283` | 1.0.3   | `461c13f1aa7c0efa5d8d40375617fc7e8eac82b9dedb08660fbf58867136f3f0` |
 | `gog-provider`            | `47577235126` | 0.2.0   | `efc750f62d4d23fc9c88adc4ed9cc5b46ac05ea0839e466a9587f28920d013eb` |
 
-Each artifact verified against the registered public key, matched its staged
-source after line-ending normalization, contained only `manifest.json`,
-`index.js` and `signature.json`, and passed its recorded SHA-256. No index or
+Each artifact verified against the registered public key, matched its approved
+provider identity, matched its staged source after line-ending normalization,
+contained only `manifest.json`, `index.js` and `signature.json`, and passed its
+recorded SHA-256. No index or
 release was published. The same check is reproducible with
 `scripts/verify-provider-artifact.mjs` in the launcher repository.
 
@@ -169,6 +173,8 @@ secret is read. The workflow:
 - runs provider tests in a separate job with no secret;
 - checks out the exact extensions commit that passed those tests;
 - fails closed when the secret or registered public key is missing;
+- checks the source manifest against the approved provider id/version table in
+  `scripts/provider-identities.mjs`;
 - requires `keys/<key-id>.pem` to match the **active** embedded ring key;
 - writes the private key to an ephemeral `0600` file;
 - runs the launcher-owned `scripts/package-provider.sh`, never a packager from

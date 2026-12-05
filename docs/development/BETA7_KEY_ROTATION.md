@@ -39,7 +39,7 @@ public key is retained as `legacy`. Setup and evidence are in
 | Legacy public key    | `MCowBQYDK2VwAyEAgYEh4IsoWMnYADI97DmU+WfWHo6cysTktoYv6zneMMo=`            |
 | Embedded in launcher | `src/main/branding.ts` (`extensions.publishers`)                          |
 | Public key files     | `kidseib/gnf-extensions` `keys/gg.gamesnotfound.extensions{,.2026}.pem`   |
-| Private key path     | GitHub Actions secret `GNF_PLUGIN_PRIVATE_KEY` (configured)               |
+| Private key path     | `publisher-signing` environment secret `GNF_PLUGIN_PRIVATE_KEY`           |
 | Signing workflow     | `.github/workflows/package-provider.yml` (artifact-only; never publishes) |
 | Verification code    | `src/main/services/plugins/plugin-service.ts` (`assertManagedPublisher`)  |
 
@@ -114,8 +114,9 @@ Implemented:
   its matching `keys/<key-id>.pem`; the original `legacy` key cannot sign.
 - Tests run in a secret-free job. The signing job runs only from `development`
   (enforced by the `publisher-signing` environment and a pre-secret check),
-  uses the launcher-owned `scripts/package-provider.sh`, and verifies the
-  emitted signature, checksum and source match before upload.
+  uses the launcher-owned `scripts/package-provider.sh`, checks the approved
+  provider id/version table, and verifies the emitted signature, checksum and
+  source match before upload.
 - It fails closed when the secret or public key is missing, never writes an
   index and never creates a release.
 

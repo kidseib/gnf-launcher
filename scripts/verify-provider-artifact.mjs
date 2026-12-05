@@ -13,12 +13,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { assertProviderManifest } from "./provider-identities.mjs";
 
-const [archiveArg, sourceArg, publicKeyArg, expectedKeyId] =
+const [archiveArg, sourceArg, publicKeyArg, expectedKeyId, provider] =
   process.argv.slice(2);
-if (!archiveArg || !sourceArg || !publicKeyArg || !expectedKeyId) {
+if (!archiveArg || !sourceArg || !publicKeyArg || !expectedKeyId || !provider) {
   throw new Error(
-    "usage: node verify-provider-artifact.mjs <archive> <source-dir> <public-key.pem> <key-id>"
+    "usage: node verify-provider-artifact.mjs <archive> <source-dir> <public-key.pem> <key-id> <provider>"
   );
 }
 
@@ -66,6 +67,7 @@ try {
   const signature = JSON.parse(
     readFileSync(join(directory, "signature.json"), "utf8")
   );
+  const approved = assertProviderManifest(provider, manifest);
   if (
     signature.algorithm !== "ed25519" ||
     signature.keyId !== expectedKeyId ||
@@ -125,8 +127,10 @@ try {
 
   console.log(`PACKAGE ${basename(archive)}`);
   console.log(`BYTES ${statSync(archive).size}`);
+  console.log(`PROVIDER ${provider}`);
   console.log(`ID ${manifest.id}`);
   console.log(`VERSION ${manifest.version}`);
+  console.log(`APPROVED_ID ${approved.id}`);
   console.log(`KEY_ID ${signature.keyId}`);
   console.log(`KEY_FINGERPRINT ${fingerprint}`);
   console.log(`PAYLOAD_BYTES ${payloadBytes}`);

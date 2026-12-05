@@ -52,14 +52,14 @@ jobs:
         with:
           node-version: 22.21.0
 
-      - name: Verify provider tests
-        working-directory: extensions
-        run: node --test tests/*.test.cjs
-
       - name: Record tested commit
         id: commit
         working-directory: extensions
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Verify provider tests
+        working-directory: extensions
+        run: node --test tests/*.test.cjs
 
   sign:
     name: Sign ${{ inputs.provider }} with ${{ inputs.publisher_key_id }}
@@ -163,7 +163,8 @@ jobs:
             "$archive" \
             "extensions/source/$PROVIDER" \
             "extensions/keys/$PUBLISHER_KEY_ID.pem" \
-            "$PUBLISHER_KEY_ID" | tee dist/verification.txt
+            "$PUBLISHER_KEY_ID" \
+            "$PROVIDER" | tee dist/verification.txt
 
       - name: Remove temporary signing key
         if: always()
