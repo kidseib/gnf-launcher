@@ -115,5 +115,7 @@ sandbox deletion cannot lose unpublished work.
 - Formatting drift in five Beta.7 files was cleared.
 - Verification: full suite **3164 tests / 3142 pass / 0 fail / 22 skipped**;
   extensions **21/21**; node+web typecheck clean; Prettier clean.
-- Remote commits: launcher `d4b644fbc` (docs follow-up), extensions
+- The provider now receives the effective per-game policy, including a
+  migrated legacy opt-in, instead of an empty settings object.
+- Remote commits: launcher `804db6de` (plus docs follow-ups), extensions
   `16defb70f`. No tag, release or stable-branch change.
