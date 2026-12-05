@@ -201,7 +201,7 @@ Raw evidence is summarized in `BETA7_SYNC_SESSION.md` checkpoint 10 and
 `BETA7_TESTING.md`.
 
 The publisher key rotation is complete through signing. `GNF_PLUGIN_PRIVATE_KEY`
-is configured as a `publisher-signing` environment secret, and four official
+is configured as a `publisher-signing` environment secret, and the official
 runs produced new-key packages, including the final hardened GNF Sync run. The
 earlier test-signed GNF Sync package is superseded by the official 1.0.0
 artifact; it is not published or indexed yet.

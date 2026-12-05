@@ -89,7 +89,7 @@ It was pushed to extensions `main` in `9a436fc`. Only the public PEM is in the
 repository. The filename must match the key id used when signing; the signing
 workflow refuses to run if this file is absent.
 
-## 4. Configure the GitHub Actions secret
+## 4. Configure the environment secret
 
 The secret is configured: `GNF_PLUGIN_PRIVATE_KEY` was set on the
 `publisher-signing` environment on `kidseib/gnf-launcher` on 2026-12-05 and
@@ -184,6 +184,9 @@ secret is read. The workflow:
   the extensions checkout;
 - verifies the emitted signature key id, archive checksum, source match and
   Ed25519 signature with `scripts/verify-provider-artifact.mjs` before upload;
+- fails closed unless the source manifest matches the approved id/version entry
+  in `scripts/provider-identities.mjs` (update that table deliberately when a
+  provider release changes);
 - uploads only the signed package, checksum and verification log;
 - never publishes an index, a release or a package.
 
