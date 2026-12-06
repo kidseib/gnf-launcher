@@ -1173,3 +1173,51 @@ exercise (backup, pull, conflict, restore, reinstall) and the two-PC check.
 Deliberately left alone: `maxPackageVersion: "1.0.1"` in `src/main/branding.ts`
 is the legacy publisher-key cutoff; and the nine local Windows-only failures
 listed above need developer mode or a longer timeout to clear.
+
+## GNF Launcher 1.0.2 — live feedback round, 2026-12-06
+
+Testers reported four live failures from the published 1.0.1 portable: GOG
+returned a grey page with `redirect_uri_mismatch`, Steam linked and then Sync
+asked to sign in on every attempt, there was no save-sync settings page, and
+imported games still had no art, metadata or update button.
+
+| Ref                                       | Commit                                      | Meaning                                      |
+| ----------------------------------------- | ------------------------------------------- | -------------------------------------------- |
+| `development` (1.0.2 source)              | `faf2da71fa03cba52d5ff5718c194ba03647cf22`  | Version bump + notes, pushed                  |
+| `development` parent (Steam card copy)    | `ad613f4ea9de032b070e6638f86e3919d98e890d`  | Reconnect path + translations                |
+| `development` parent (saves + art)        | `97cb230a79e74830db0f541b1e46b8bfc1cec186`  | Save sync page, art refresh, blurb           |
+| `development` parent (GOG + version gate) | `f613cac21cb1949caa5332eecd791fc6050bb368`  | `?origin=client`, relayed errors, bounds     |
+| Extensions `main` (GNF Sync indexed)      | `0fdd60b227988277db85554a9495df164e0e0c48`  | Signed provider 1.0.0 in `index.json`        |
+
+Commits in this round:
+
+- `97cb230a7` — Settings → Save sync (`free-save-sync-settings` IPC, summary type
+  moved to `src/shared/plugins/save-sync-settings.ts` so the renderer does not
+  pull main-process modules). "Update art & metadata" on the RecompLauncher
+  card and on each game page (`refresh-recomplauncher-metadata`), which fills
+  missing cover/icon/logo for every RecompLauncher record and changes nothing
+  on a second run. Catalogue blurb on the game page via
+  `recomp-catalogue-description.ts`, and provider imports keep a description.
+- `ad613f4ea` — the Steam card states that GNF has no Steam sign-in stored on
+  the PC, offers Reconnect inside the message, and keeps Reconnect beside Sync
+  after a sync that asked for one. en + pt-BR.
+- `faf2da71f` — `package.json` and `branding.ts` `target` are `1.0.2`,
+  `docs/release-notes/1.0.2.md`.
+
+Verified locally: 76/76 recomplauncher + provider-contract + plugin-service,
+186/186 steam-integration + settings-steam-state + integration-translations,
+and the GOG / version-gate / plugin-service suites pass; `tsc -p
+tsconfig.node.json` clean; `tsc -p tsconfig.web.json` clean apart from the
+pre-existing `src/big-picture` errors. The whole-suite background run produced
+no TAP lines locally (hung before the first file), so the full suite gate is
+the CI run below.
+
+**Candidate CI (1.0.2).** [`Release (Windows)` run
+47620333000](https://github.com/kidseib/gnf-launcher/actions/runs/47620333000),
+dispatched on `development`, head `faf2da71f`. Not yet finished when this
+section was written.
+
+**Not verified.** GOG's registered redirect is taken from Heroic/gogdl and the
+GOG client, not from a live account in this build. The Steam reconnect copy
+was not exercised against a live account. No live RecompLauncher catalogue
+fetch was run here; the merge and blurb parsing are fixture tests.
