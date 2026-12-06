@@ -1409,14 +1409,61 @@ reported that 1.0.3 still failed to import a Steam library.
   because every write restarts the plugin host.
 
 **Verification.** Targeted suites: steam-integration + recomplauncher +
-provider contract + library-sync + save-sync 254 tests (253 pass, 1 pre-existing
+provider contract + library-sync + save-sync 379 tests (378 pass, 1 pre-existing
 skip). Both typechecks clean (web apart from the pre-existing `src/big-picture`
-errors). CI: see the 1.0.4 release section below.
+errors), ESLint clean on touched files. Fork CI:
+[run 47634372301](https://github.com/kidseib/gnf-launcher/actions/runs/47634372301)
+on `e031eec42ce25a73e066af9e5645abdc707abbdd` — **success** (typecheck, unit
+tests, seams, GNF Sync two-profile real-file end-to-end).
 
 **Known limit to repeat to testers.** A first sync with no GNF Steam session
 imports installed, queued and updating games only. Connecting Steam inside GNF
 is what brings the rest of the owned library and achievements. A library that
 1.0.3 already hid is restored only by that full sync, not by a local read.
+
+**Not verified.** The client publishes the stored imports with a local snapshot;
+whether the server echoes them back unchanged before the hide step runs is a
+server-side assumption (a full web sync is the safe recovery). A local snapshot
+also omits achievements, and the server's meaning for an absent field is unknown.
+
+### 1.0.4 shipped for Windows testing
+
+**Direct download:**
+<https://github.com/kidseib/gnf-launcher/releases/download/v1.0.4/GNF-Launcher-1.0.4-Windows-Portable.exe>
+
+Release `471074686`, title “GNF Launcher 1.0.4”, tag `v1.0.4` →
+`e031eec42ce25a73e066af9e5645abdc707abbdd`, **prerelease only**, not the latest
+release. The 1.0.2 and 1.0.3 releases are untouched. `latest.yml` in the
+artifacts reports `version: 1.0.4`; About and the updater read the same number.
+
+| Asset                                   | Size (B)  | SHA-256                                                            |
+| --------------------------------------- | --------- | ------------------------------------------------------------------ |
+| GNF-Launcher-1.0.4-Windows-Portable.exe | 229780597 | `0aa2feae0e4a59c2322c1de19553ea98da35dc3d04a9e54694a6dd8399c44ab6` |
+| gnf-launcher-1.0.4-setup.exe            | 257170292 | `5a5432b6a2631574924e56153ff8170aaf4434d0f549dc8db6c92371436b0191` |
+| gnf-launcher-1.0.4-setup.exe.blockmap   | 269346    | `d101942e1d594cf06282d688d9999a92f8d28e0af0a09f52a901b6e0a67cde6f` |
+| latest.yml                              | 353       | `cd1e9762afbc274f682e4c79e0e15807a5bee6d3785e573ca6c7699528d9dcb4` |
+| SHA256SUMS-release.txt                  | 382       | —                                                                  |
+
+Build: [`Release (Windows)` run 47634374370](https://github.com/kidseib/gnf-launcher/actions/runs/47634374370)
+on `e031eec42` — success, including the unpacked, portable-executable and
+installed runtime smoke tests. The portable was copied to the release asset name
+(not rebuilt), uploaded, then downloaded back from the release; the downloaded
+file is 229,780,597 bytes and hashes to `0aa2feae…` above, byte for byte.
+GitHub's own asset digest matches. Local packaging was not used: this machine has
+no Rust toolchain (`spawn cargo ENOENT`), so the workflow built it.
+
+**Five manual checks for the tester.**
+
+1. Steam: with games already in Library, press Sync twice. The second finishes
+   with no duplicates and nothing hidden, including uninstalled titles.
+2. Steam: press Reconnect, sign in, then Sync. The full owned library should
+   import and the completion message should stop saying the library came from
+   this PC.
+3. Recomp: **Update art & metadata** on an imported game fills a missing cover
+   and description and keeps a cover chosen earlier.
+4. Save sync: change a text setting, wait, leave and return; the value is saved
+   once and the plugin is not restarted per keystroke.
+5. About shows 1.0.4.
 
 **First unfinished task after 1.0.4.** Live test on a real Windows Steam
 install: confirm a local-only sync keeps uninstalled imports, then sign in to
