@@ -12,7 +12,7 @@
  *   node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked/hydra
  *   node scripts/smoke-packaged-runtime.mjs --app "dist/win-unpacked/...exe"
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import net from "node:net";
@@ -132,6 +132,58 @@ const getFreePort = () =>
       server.close(() => resolve(port));
     });
   });
+
+const waitForExit = async (child, timeoutMs) => {
+  if (child.exitCode !== null || child.signalCode !== null) return true;
+  return Promise.race([
+    new Promise((resolve) => child.once("exit", () => resolve(true))),
+    delay(timeoutMs).then(() => false),
+  ]);
+};
+
+const launcherPids = (port) => {
+  const result = spawnSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-EncodedCommand",
+      Buffer.from(
+        `@(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'GNF Launcher.exe' -and $_.CommandLine -and $_.CommandLine.Contains('--remote-debugging-port=${port}') }).ProcessId`,
+        "utf16le"
+      ).toString("base64"),
+    ],
+    { encoding: "utf8", windowsHide: true }
+  );
+  return (result.stdout ?? "")
+    .split(/\s+/)
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isInteger(value) && value > 0);
+};
+
+const closeLauncherPort = async (port) => {
+  if (!port) return;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const pids = launcherPids(port);
+    if (pids.length === 0) return;
+    for (const pid of pids) {
+      // Ask the whole tree to close before force-terminating it. The portable
+      // wrapper can only remove its extraction after the Electron child exits.
+      spawnSync("taskkill", ["/PID", String(pid), "/T"], {
+        stdio: "ignore",
+        windowsHide: true,
+      });
+    }
+    await delay(1_000);
+    if (launcherPids(port).length === 0) return;
+  }
+  for (const pid of launcherPids(port)) {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+  }
+  await delay(1_000);
+};
 
 const waitForPageTarget = async (url, timeoutMs) => {
   const deadline = Date.now() + timeoutMs;
@@ -467,12 +519,19 @@ const main = async () => {
     } catch {
       // ignore
     }
-    child.kill();
-    await delay(500);
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      // already gone
+    // Close the Electron process first. The portable wrapper owns the
+    // extraction and removes it when its child exits; killing the wrapper
+    // first can leave both a mapped launcher and its temporary directory.
+    if (process.platform === "win32") await closeLauncherPort(port);
+    if (!(await waitForExit(child, 5_000))) {
+      child.kill();
+      if (!(await waitForExit(child, 5_000))) {
+        spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+          stdio: "ignore",
+          windowsHide: true,
+        });
+        await waitForExit(child, 5_000);
+      }
     }
     await fs.rm(profileDir, { recursive: true, force: true }).catch(() => {});
     if (portableTempSnapshot) {
@@ -483,7 +542,7 @@ const main = async () => {
         );
       }
       if (cleanup.remaining.length > 0) {
-        console.warn(
+        throw new Error(
           `Portable extraction cleanup left ${cleanup.remaining.join(", ")}`
         );
       }
