@@ -17,14 +17,14 @@ not create a GitHub release, move a tag, replace an existing asset, or publish
 | Extensions     | https://github.com/kidseib/gnf-extensions | Canonical plugin source, keys and indexes |
 | Upstream Hydra | https://github.com/hydralauncher/hydra    | Read-only compatibility reference         |
 
-Verified on 2026-12-05:
+Verified on 2026-12-06:
 
-| Ref                                   | Commit                                                  | Meaning                                              |
-| ------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- |
-| Launcher `development`                | `5161a9710` (candidate source; docs `e16a9663f` pushed) | Beta.7 code with hardened signing and local ASAR fix |
-| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946`              | Stable Beta.6 promotion line; untouched              |
-| Extensions `main`                     | `483b796`                                               | Two staged updates; GOG archive; key ring            |
-| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756`              | Archived pre-merge key-ring branch                   |
+| Ref                                   | Commit                                         | Meaning                                              |
+| ------------------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
+| Launcher `development`                | `5161a9710` app source; guard/docs `b2b7cb053` | Beta.7 code with hardened signing and local ASAR fix |
+| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946`     | Stable Beta.6 promotion line; untouched              |
+| Extensions `main`                     | `483b796`                                      | Two staged updates; GOG archive; key ring            |
+| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756`     | Archived pre-merge key-ring branch                   |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
 commit; `development` contains its full history. The remote work branch was
@@ -286,7 +286,7 @@ The canonical manifest is
 [`docs/development/BETA7_CANDIDATE.md`](docs/development/BETA7_CANDIDATE.md).
 Windows source `development` `5161a9710`, built locally with
 `electron-vite build` and `electron-builder --win portable`; the candidate docs
-commit `e16a9663f` was pushed and verified on `origin/development`. Linux comes from CI
+commit `b2b7cb053` was pushed and verified on `origin/development`. Linux comes from CI
 [47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426)
 at `720db4f8e`. Retained under `release-candidate/beta.7/` (git-ignored):
 

@@ -18,20 +18,20 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                                                  | Meaning                                             |
-| ------------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                                             | Validated beta.6 source promoted without force      |
-| `development`                                    | `5161a9710` (candidate source; docs `e16a9663f` pushed) | Beta.7 candidate source with local ASAR fix         |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD                            | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                                             | Published current prerelease                        |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                                             | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                                             | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                                             | First GNF prerelease                                |
-| Extensions `main`                                | `483b796`                                               | Two staged updates; GOG archive; public key         |
-| `archive/beta7-publisher-keyring` tag            | `4865f4303`                                             | Archived pre-merge key-ring branch                  |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                                             | Reconciled Beta.7 working branch archive            |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                                             | Retired short-lived plugin session branch           |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                                             | Retired extension source branch archive             |
+| Ref                                              | Commit                                         | Meaning                                             |
+| ------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                                    | Validated beta.6 source promoted without force      |
+| `development`                                    | `5161a9710` app source; guard/docs `b2b7cb053` | Beta.7 candidate source with local ASAR fix         |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD                   | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                                    | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                                    | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                                    | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                                    | First GNF prerelease                                |
+| Extensions `main`                                | `483b796`                                      | Two staged updates; GOG archive; public key         |
+| `archive/beta7-publisher-keyring` tag            | `4865f4303`                                    | Archived pre-merge key-ring branch                  |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                                    | Reconciled Beta.7 working branch archive            |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                                    | Retired short-lived plugin session branch           |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                                    | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. On 2026-12-05,

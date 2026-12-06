@@ -10,13 +10,15 @@ release gate and the five manual checks remain in
 
 | Repository               | Ref                                                                             | Role                                        |
 | ------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------- |
-| `kidseib/gnf-launcher`   | `5161a9710`                                                                     | Beta.7 source and the local-build ASAR fix  |
+| `kidseib/gnf-launcher`   | `5161a9710` app source; guard/docs `b2b7cb053`                                  | Beta.7 source and the local-build ASAR fix  |
 | `kidseib/gnf-extensions` | `483b796`                                                                       | Two installable staged updates; GOG archive |
 | Windows build            | Local `electron-vite build` + `electron-builder --win portable` at `5161a9710`  | Retained Windows portable                   |
 | Linux build              | [47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426) | CI production Linux builds at `720db4f8e`   |
 | CI artifacts             | `15960492474` (Linux)                                                           | Authenticated GitHub artifact download      |
 
-The Windows portable below is a local source build from `5161a9710`. The Linux
+The Windows portable below is a local source build from `5161a9710`; the
+subsequent guard/docs commits do not change `src/` or `resources/`, so the
+application source is the exact Beta.7 application tree. The Linux
 entries remain from the CI run at `720db4f8e`; they were not rebuilt in this
 pass. This host has no Rust or MSVC toolchain, so `hydra-native.node` and its
 VC runtime DLLs were taken from the CI artifact after confirming that
@@ -54,7 +56,9 @@ The retained Windows portable is `217,395,538` bytes. It was produced locally
 from the `5161a9710` tree with `electron-vite build` and
 `electron-builder --win portable --publish never`; the local host has no Rust
 toolchain, so the unchanged native binary noted under Sources was reused. No
-CI-built application or `app.asar` was reused.
+CI-built application or `app.asar` was reused. The installer build uses
+`scripts/build-win.cjs`, which forwards every Yarn-supplied argument (including
+`--publish never`) to electron-builder before running the guard.
 
 The earlier local failure was a truncated ASAR, not a fuse or signing mismatch:
 retained candidate and output trees were not excluded from `files`, making the

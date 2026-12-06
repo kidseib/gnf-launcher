@@ -27,7 +27,14 @@ const locate = async (outputDir) => {
         const portable = (await fs.readdir(outputDir))
           .filter((name) => /-portable\.exe$/i.test(name))
           .map((name) => path.join(outputDir, name));
-        return { executable: candidate, portable: portable.at(-1) ?? null };
+        if (portable.length > 1) {
+          throw new Error(
+            `More than one portable executable found in ${outputDir}: ${portable.join(
+              ", "
+            )}`
+          );
+        }
+        return { executable: candidate, portable: portable[0] ?? null };
       }
     } catch {
       /* try the next layout */
@@ -270,7 +277,7 @@ const launchCheck = async (executable) => {
       const cleanup =
         await cleanupModule.cleanupNewPortableExtractions(snapshot);
       if (cleanup.remaining.length > 0) {
-        console.warn(
+        throw new Error(
           `Portable extraction cleanup left ${cleanup.remaining.join(", ")}`
         );
       }
