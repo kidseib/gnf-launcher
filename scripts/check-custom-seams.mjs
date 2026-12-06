@@ -19,8 +19,12 @@ const seams = [
   },
   {
     file: "src/main/branding.ts",
-    marker: 'channel: "beta"',
-    description: "GNF beta update channel",
+    // The channel follows the version: the beta line published beta.yml under
+    // "beta", a plain numeric version reads latest.yml and must say "latest".
+    // check-release-channel enforces that pairing; this seam only catches the
+    // feed being dropped or left pointing at another project.
+    marker: 'channel: "latest"',
+    description: "GNF update channel (latest for numeric releases)",
   },
   {
     file: "src/main/update-policy.ts",
