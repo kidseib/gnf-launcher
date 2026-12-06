@@ -212,7 +212,11 @@ export const parseSteamLibraryFolders = (content: string, steamDir: string) => {
 
   for (const { key, value } of readVdfPairs(content)) {
     if (key !== "path" && !/^\d+$/.test(key)) continue;
-    if (!path.isAbsolute(value)) continue;
+    // Steam paths are written by the platform that wrote the file, not by the
+    // platform GNF happens to run on (a Windows library can be inspected from
+    // a Linux build and vice versa). Check both flavours instead of only the
+    // host's `path.isAbsolute`.
+    if (!path.isAbsolute(value) && !path.win32.isAbsolute(value)) continue;
     folders.add(path.normalize(value));
   }
 
