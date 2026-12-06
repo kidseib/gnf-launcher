@@ -60,8 +60,12 @@ export const BRAND = {
   version: {
     /** Product line; Hydra upstream is tracked separately. */
     line: "GNF",
-    /** Current branded beta line; keep package.json in sync. */
-    target: "1.0.0-beta.7",
+    /**
+     * Current product version, plain numeric from 1.0.1 on; keep package.json
+     * in sync. Extensions gate on `minHydraVersion 1.0.0-beta.7`, which every
+     * newer release satisfies, so signed packages keep installing.
+     */
+    target: "1.0.1",
     /** Hydra base this fork was cut from (not the GNF version). */
     upstreamBase: "4.4.2",
   },
@@ -109,8 +113,12 @@ MCowBQYDK2VwAyEAG+N+uNk2n89IR5Uk9TuYUgdtuekuyvLgmzMSwraf+yk=
     provider: "github" as const,
     owner: "kidseib",
     repo: "gnf-launcher",
-    /** Standard electron-updater prerelease channel for the beta line. */
-    channel: "beta",
+    /**
+     * electron-updater channel. A plain numeric version has no prerelease tag,
+     * so the updater reads `latest.yml`; the retired beta installs keep their
+     * own `beta` feed and are never offered this build automatically.
+     */
+    channel: "latest",
   },
 } as const;
 

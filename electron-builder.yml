@@ -156,6 +156,8 @@ publish:
   provider: github
   owner: kidseib
   repo: gnf-launcher
-  channel: beta
+  # Plain numeric versions (1.0.1) publish latest.yml; see
+  # scripts/check-release-channel.mjs. The beta line keeps its own feed.
+  channel: latest
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/

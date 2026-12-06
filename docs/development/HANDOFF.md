@@ -1039,3 +1039,52 @@ at `4d62c570` also completed success; its authenticated Windows log shows
 flag, and a passing packaged launch assertion. This
 table names verified source and evidence commits, not necessarily the live tip;
 confirm `origin/development` before release work.
+
+## GNF Launcher 1.0.1 — tester fixes, 2026-12-06
+
+**Why.** The Beta.7 Windows pass reported four things testers could not use
+through the portable app: Steam login worked but the library import failed, GOG
+email verification ended on a white page, imported RecompLauncher games had no
+artwork, and save backup was not findable in Extensions. The product version
+moves to plain numeric `1.0.1` from here on.
+
+**Steam.** Steam's owned-games API answers a private profile with an empty body,
+which the orchestrator read as `steam-profile-private` and stopped. `readLibrary`
+now falls back to `steam-local-library.ts`, which reads `config/loginusers.vdf`
+for the signed-in SteamID64 and the `appmanifest_*.acf` records of every
+`libraryfolders.vdf` entry. Games whose `StateFlags` are not "fully installed"
+are skipped; each game keeps its existing playtime because the merge path only
+fills the snapshot fields. The fallback is used only for a refused library: an
+expired session, account mismatch, rate limit or outage keeps its own message,
+and no failure deletes an imported game.
+
+**GOG.** GOG redirects to `embed.gog.com/on_login_success`, which never shows the
+code, so the browser step dead-ended. `startGogSignIn` now opens
+`gog-auth-window.ts`, and `gog-auth-callback.ts` (pure, tested) decides whether a
+navigation is GOG's return. The window closes, focus returns to GNF, and the
+exchange runs in main; `notifyGogSignInFinished` tells the card. Production keeps
+GOG's registered redirect; a fixture run uses the loopback callback. Codes and
+tokens never cross an IPC boundary, and cancelling the window changes nothing.
+
+**RecompLauncher.** Installed records and the public catalogue now join on the
+stable catalogue id (`recomplauncher-<id>`). The join runs during an import and
+again on detection through `enrichRecompLauncherGames`, which writes only empty
+artwork fields and never touches launch paths, folders, favourites, playtime or
+user artwork. A catalogue failure yields an empty index, so imports still work.
+
+**Saves.** Extensions has one search (Browse and Installed) matching name,
+description, id, permissions and capabilities, so "save", "backup" and "sync"
+all find GNF Sync; the save panel names the owning manager. The published
+`staging-beta7/gnf-sync-provider-1.0.0.gnfplugin` on extensions `main` was
+downloaded and its SHA-256 matched the recorded `2d05eb3b…`.
+
+**Version.** `package.json`, `branding.version.target` and
+`publish.channel: latest` are plain `1.0.1`; `check-release-channel` passes and
+`release-metadata.mjs` reports tag `v1.0.1`. Extensions gate on
+`minHydraVersion 1.0.0-beta.7`, which `1.0.1` satisfies.
+
+**Not verified:** live Steam and GOG accounts, an Electron GUI click-through of
+the new sign-in window, the portable build of this commit, and two physical PCs
+for save sync. Run the five checks in
+[`1.0.1.md`](../release-notes/1.0.1.md) on the packaged portable before calling
+any of it accepted.
