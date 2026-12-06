@@ -1113,3 +1113,63 @@ because the seam still pinned `channel: "beta"`; that is fixed at `3f48ab17f`
 (`check:seams` 22/22 locally). The portable it produces is
 `gnf-launcher-1.0.1-portable.exe`, renamed to
 `GNF-Launcher-1.0.1-Windows-Portable.exe` for the release asset.
+
+### 1.0.1 shipped for Windows testing
+
+**Download (direct, public):**
+<https://github.com/kidseib/gnf-launcher/releases/download/v1.0.1/GNF-Launcher-1.0.1-Windows-Portable.exe>
+
+Release `470945617`, title “GNF Launcher 1.0.1”, tag `v1.0.1` →
+`3f48ab17f911bde86a3cb2724db5ce1c57b12897` (the sha CI built and tested), GitHub
+prerelease checkbox on, not a draft.
+
+| Asset                                   | Size          | SHA-256                                                            |
+| --------------------------------------- | ------------- | ------------------------------------------------------------------ |
+| GNF-Launcher-1.0.1-Windows-Portable.exe | 229,746,912 B | `3d4f7855475df641cca810227f36e21f702d255e0a1cb6fc94731a05bde51968` |
+| gnf-launcher-1.0.1-setup.exe            | 257,148,766 B | `36b4faefaf05ae35e6ce663b46aa20b9f91cf468f6ad25a524e1195985bd6d8e` |
+| gnf-launcher-1.0.1-setup.exe.blockmap   | 269,398 B     | —                                                                  |
+| latest.yml                              | 353 B         | —                                                                  |
+
+The portable EXE was downloaded back from the release and its SHA-256 matches
+the built file byte for byte. `latest.yml` says `version: 1.0.1` and carries
+the setup EXE's sha512, so numeric-channel updates resolve. `v1.0.0-beta.7`
+(id `470885981`, 10 assets, `beta.yml`) was not modified: beta installs keep
+the `beta` feed. `main` was not touched.
+
+CI: [Release (Windows) run 47613473111](https://github.com/kidseib/gnf-launcher/actions/runs/47613473111)
+— Windows x64 installer + portable, every step green: dependency install,
+verify custom seams, typecheck, unit tests, package, and the portable
+executable runtime smoke test. The tag-gated publish job was skipped because
+the run was dispatched on a branch; assets were uploaded from the verified
+artifact. The earlier dispatch `47612787361` failed only at _Verify custom
+seams_ on the stale beta-channel marker, fixed at `3f48ab17f`.
+
+**Not verified.** Nothing below was exercised on real accounts or hardware in
+this session; it is unit and fixture coverage under `src/**/*.test.ts` plus the
+packaged runtime smoke. No live Steam, GOG, RecompLauncher or extension-site
+round trip was performed. The binary is unsigned, so Windows SmartScreen will
+warn on first run.
+
+**Five manual checks for the tester.**
+
+1. Steam → Sync: your attached games appear, a second Sync adds no duplicates,
+   and they are still listed after restarting the launcher.
+2. GOG → Sign in: the in-app window finishes and returns focus to GNF with your
+   owned games and artwork; cancelling it leaves the account untouched.
+3. RecompLauncher: a previously imported game now shows its cover art, keeps
+   its launch path, favourites and playtime, and can be found in global search.
+4. Extensions: typing “save”, “backup” and “sync” each finds GNF Sync, and it
+   installs disabled.
+5. About shows 1.0.1 and Check for updates on a 1.0.0-beta.7 portable offers
+   1.0.1.
+
+**First unfinished task for the next session.**
+
+Live end-to-end checks on real accounts from the published portable: the
+Steam private-library fallback against an actually private profile, the GOG
+in-app sign-in against production's registered redirect, and the RecompLauncher
+enrichment against the live catalogue. Then the two-profile real-file save
+exercise (backup, pull, conflict, restore, reinstall) and the two-PC check.
+Deliberately left alone: `maxPackageVersion: "1.0.1"` in `src/main/branding.ts`
+is the legacy publisher-key cutoff; and the nine local Windows-only failures
+listed above need developer mode or a longer timeout to clear.
