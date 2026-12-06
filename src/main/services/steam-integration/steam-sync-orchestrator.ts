@@ -361,8 +361,15 @@ class SteamSyncOrchestrator {
     steamAppId: string,
     signal: AbortSignal
   ): Promise<SteamGameSyncPayload> {
-    const token = await this.resolveSteamSession(signal);
+    const account = await this.resolveSteamSyncAccount(signal);
     throwIfAborted(signal);
+    const token = account.web;
+
+    if (!token) {
+      // No GNF session: Steam's own files still say whether the game is there
+      // and how long it was played, which is what a single game's sync needs.
+      return this.collectLocalGameSyncPayload(account, steamAppId);
+    }
 
     const ownedPayload = await fetchWithRetry(
       `game ${steamAppId}`,
@@ -427,6 +434,38 @@ class SteamSyncOrchestrator {
       playTimeInSeconds: game.playTimeInSeconds,
       lastPlayedAt: game.lastPlayedAt,
       ...(achievements ? { achievements } : {}),
+    };
+  }
+
+  /** One game's playtime from Steam's local records. */
+  private async collectLocalGameSyncPayload(
+    account: Awaited<
+      ReturnType<SteamSyncOrchestrator["resolveSteamSyncAccount"]>
+    >,
+    steamAppId: string
+  ): Promise<SteamGameSyncPayload> {
+    if (account.local.kind !== "signed-in") {
+      throw new SteamLocalLibraryError(
+        account.local.kind === "no-installation"
+          ? "no-steam-installation"
+          : "steam-signed-out"
+      );
+    }
+
+    const local = account.local;
+    if (!local.session.matchesLinked) throw new SteamAccountMismatchError();
+
+    const game = local.games.find((entry) => entry.steamAppId === steamAppId);
+    if (!game) throw new Error(`steam-game-not-found:${steamAppId}`);
+
+    const minutes = await readSteamLocalPlaytimeMinutes({
+      steamDir: local.steamDir,
+      steamId64: local.session.steamId64,
+    });
+
+    return {
+      playTimeInSeconds: (minutes.get(steamAppId) ?? 0) * 60,
+      lastPlayedAt: null,
     };
   }
 
@@ -513,30 +552,6 @@ class SteamSyncOrchestrator {
     } catch (error) {
       steamSyncLogger.error("Failed to cancel pending run", syncRunId, error);
     }
-  }
-
-  private async resolveSteamSession(signal: AbortSignal) {
-    const status = await HydraApi.get<SteamIntegrationStatus>(
-      INTEGRATION_ENDPOINT,
-      undefined,
-      { signal }
-    );
-
-    if (!status.connected) {
-      throw new SteamSessionRequiredError();
-    }
-
-    const token = await getSteamWebApiToken(signal);
-    if (token.steamId64 !== status.steamId64) {
-      steamSyncLogger.error(
-        "Steam store session does not match linked SteamID64",
-        token.steamId64,
-        status.steamId64
-      );
-      throw new SteamAccountMismatchError();
-    }
-
-    return token;
   }
 
   /**
