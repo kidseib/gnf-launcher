@@ -89,6 +89,11 @@ import {
   uploadSteamSnapshotChunks,
 } from "./steam-sync-snapshot";
 import { linkImportedSteamGameExecutables } from "./link-imported-steam-executables";
+import {
+  readSteamLocalLibrary,
+  readSteamLocalSession,
+} from "./steam-local-library";
+import { getSteamLibraryFolders, getSteamLocation } from "../steam";
 import { watchSteamLibraries } from "./steam-install-watcher";
 import { AchievementWatcherManager } from "../achievements/achievement-watcher-manager";
 
@@ -577,11 +582,82 @@ class SteamSyncOrchestrator {
       }
 
       if (isSteamSourceLibraryFatal(error)) {
-        steamSyncLogger.error("Steam library is private");
+        steamSyncLogger.error(
+          "Steam answered the owned-games request as a private profile"
+        );
         throw new SteamPrivateProfileError();
       }
 
       throw error;
+    }
+  }
+
+  /**
+   * The API answers a private profile with an empty body, which reads exactly
+   * like an account that owns nothing. Steam's own manifests on this PC still
+   * list the installed games for the signed-in account, so the sync uses them
+   * instead of failing; anything the merge already knows keeps its playtime.
+   */
+  private async fetchLocalLibrary(token: SteamWebApiToken) {
+    const [steamDir, libraryFolders] = await Promise.all([
+      getSteamLocation().catch(() => null),
+      getSteamLibraryFolders().catch(() => [] as string[]),
+    ]);
+    const session = await readSteamLocalSession({
+      steamDir,
+      linkedSteamId64: token.steamId64,
+    });
+    if (!session) {
+      steamSyncLogger.error(
+        "Steam library is private and no Steam install found"
+      );
+      throw new SteamPrivateProfileError();
+    }
+    if (!session.matchesLinked) {
+      steamSyncLogger.error(
+        "Steam library is private and Steam is signed into another account"
+      );
+      throw new SteamAccountMismatchError();
+    }
+
+    const games = (await readSteamLocalLibrary({ libraryFolders })).filter(
+      (game) => !isSkippedSteamLibraryTitle(game.name)
+    );
+    steamSyncLogger.log(
+      "Steam library is private; using installed Steam games",
+      games.length
+    );
+    if (games.length === 0) {
+      throw new SteamPrivateProfileError();
+    }
+    return games;
+  }
+
+  /**
+   * A library Steam refuses to show is read from Steam's own manifests on this
+   * PC when they belong to the linked account. Other failures (network, rate
+   * limit, expired session) keep their own message so the card can say what
+   * happened; none of them touches the library that is already imported.
+   */
+  private async readLibrary(token: SteamWebApiToken, signal: AbortSignal) {
+    try {
+      return await this.fetchLibrary(token, signal);
+    } catch (error) {
+      throwIfAborted(signal);
+      const refused =
+        isSteamSourceLibraryFatal(error) ||
+        error instanceof SteamPrivateProfileError;
+      // A rejected token, a rate limit or an outage is not a private profile;
+      // those keep their own message instead of a local read that would look
+      // like a successful, but incomplete, import.
+      if (
+        !refused ||
+        error instanceof SteamAccountMismatchError ||
+        error instanceof SteamSessionRequiredError
+      ) {
+        throw error;
+      }
+      return this.fetchLocalLibrary(token);
     }
   }
 
@@ -1018,7 +1094,7 @@ class SteamSyncOrchestrator {
         throw new SteamAccountMismatchError();
       }
 
-      const games = await this.fetchLibrary(token, signal);
+      const games = await this.readLibrary(token, signal);
       throwIfAborted(signal);
 
       this.setState({
