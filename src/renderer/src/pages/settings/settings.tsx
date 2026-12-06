@@ -29,6 +29,7 @@ import { SettingsContextCompatibility } from "./settings-context-compatibility";
 import { SettingsContextBigPicture } from "./settings-context-big-picture";
 import { SettingsContextEmulation } from "./emulation/settings-context-emulation";
 import { SettingsPlugins } from "./settings-plugins";
+import { SettingsContextSaveSync } from "./settings-context-save-sync";
 import { SettingsHydraServices } from "./settings-hydra-services";
 
 interface SettingsSidebarButtonProps {
@@ -118,6 +119,11 @@ export default function Settings() {
         icon: <CloudIcon size={16} />,
       },
       {
+        id: "save_sync" as const,
+        label: "Save sync",
+        icon: <CloudIcon size={16} />,
+      },
+      {
         id: "plugins" as const,
         label: t("extensions"),
         icon: <Puzzle size={16} />,
@@ -191,6 +197,10 @@ export default function Settings() {
 
             if (selectedCategoryId === "integrations") {
               return <SettingsContextIntegrations />;
+            }
+
+            if (selectedCategoryId === "save_sync") {
+              return <SettingsContextSaveSync />;
             }
 
             if (selectedCategoryId === "plugins") {

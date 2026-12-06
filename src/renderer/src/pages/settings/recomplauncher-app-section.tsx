@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertIcon, CheckCircleFillIcon } from "@primer/octicons-react";
-import { Boxes, Download, RefreshCw } from "lucide-react";
+import { Boxes, Download, ImageDown, RefreshCw } from "lucide-react";
 
 import { Button } from "@renderer/components";
 import type {
@@ -73,6 +73,41 @@ export function RecompLauncherAppSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [artState, setArtState] = useState<{
+    busy: boolean;
+    message: string | null;
+  }>({ busy: false, message: null });
+
+  /**
+   * Fills missing art and metadata on games already in the library. Import
+   * and detection both do this, but a game imported while the catalogue was
+   * down (or through an older build) keeps no cover until someone asks.
+   */
+  const updateArt = async () => {
+    setArtState({ busy: true, message: null });
+    try {
+      const { scanned, updated } =
+        await window.electron.refreshRecompLauncherMetadata();
+      setArtState({
+        busy: false,
+        message:
+          updated > 0
+            ? `Updated art and metadata for ${updated} of ${scanned} RecompLauncher ${scanned === 1 ? "game" : "games"}.`
+            : scanned === 0
+              ? "No RecompLauncher games are in your library yet."
+              : "Every RecompLauncher game already has its art and metadata.",
+      });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      setArtState({
+        busy: false,
+        message: message.replace(
+          /^Error invoking remote method '[^']+': Error: /,
+          ""
+        ),
+      });
+    }
+  };
 
   const load = useCallback(async (refresh = false) => {
     try {
@@ -355,6 +390,12 @@ export function RecompLauncherAppSection() {
           </p>
         )}
 
+        {artState.message && (
+          <p className="recomplauncher-app__meta" role="status">
+            {artState.message}
+          </p>
+        )}
+
         <div className="recomplauncher-app__actions">
           <Button
             type="button"
@@ -363,6 +404,15 @@ export function RecompLauncherAppSection() {
             onClick={() => void load(true)}
           >
             <RefreshCw size={14} /> Check for releases
+          </Button>
+          <Button
+            type="button"
+            theme="outline"
+            disabled={artState.busy}
+            onClick={() => void updateArt()}
+          >
+            <ImageDown size={14} />
+            {artState.busy ? "Updating art…" : "Update art & metadata"}
           </Button>
           <button
             type="button"

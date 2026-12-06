@@ -18,6 +18,11 @@ export {
 } from "./recomplauncher-catalogue.js";
 export { enrichRecompLauncherGames } from "./recomplauncher-enrich.js";
 export {
+  recompCatalogueKeyForObjectId,
+  mergeRecompCatalogueEntry,
+  recompMetadataChanged,
+} from "./recomplauncher-metadata.js";
+export {
   getRecompLauncherLibraryPath,
   setRecompLauncherLibraryPath,
 } from "./recomplauncher-preferences.js";

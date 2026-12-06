@@ -17,6 +17,7 @@ import type {
   PluginProviderProgress,
   PluginRepositorySource,
   PluginSettingValue,
+  SaveSyncSettingsSummary,
   DownloadProgress,
   UserPreferences,
   ScreenshotInputStatus,
@@ -327,6 +328,13 @@ contextBridge.exposeInMainWorld("electron", {
       objectId,
       pullBeforeLaunch
     ) as Promise<FreeSaveSyncOverview>,
+  getSaveSyncSettings: () =>
+    ipcRenderer.invoke("getSaveSyncSettings") as Promise<SaveSyncSettingsSummary>,
+
+  setSaveSyncSettings: (values: Record<string, PluginSettingValue>) =>
+    ipcRenderer.invoke("setSaveSyncSettings", values) as Promise<SaveSyncSettingsSummary>,
+  setSaveSyncEnabled: (enabled: boolean) =>
+    ipcRenderer.invoke("setSaveSyncEnabled", enabled) as Promise<SaveSyncSettingsSummary>,
   setFreeSaveSyncPluginSettings: (
     shop: GameShop,
     objectId: string,
@@ -1265,6 +1273,11 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke(
       "importRecompLauncherLibrary"
     ) as Promise<RecompLauncherImportResult>,
+  refreshRecompLauncherMetadata: () =>
+    ipcRenderer.invoke("refreshRecompLauncherMetadata") as Promise<{
+      scanned: number;
+      updated: number;
+    }>,
   selectRecompLauncherLibraryPath: () =>
     ipcRenderer.invoke(
       "selectRecompLauncherLibraryPath"

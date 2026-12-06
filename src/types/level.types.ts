@@ -121,6 +121,14 @@ export interface Game extends LibraryCatalogueMetadata {
   itchUpdateAvailable?: boolean;
   /** True when an independent provider reports a newer version. */
   providerUpdateAvailable?: boolean;
+  /**
+   * Short blurb a provider catalogue supplied on import (RecompLauncher).
+   * GNF has no shop-details backend for these shops, so the game page reads
+   * this when there is nothing richer to show.
+   */
+  description?: string;
+  developers?: string[];
+  tags?: string[];
   /** Version reported by the provider that installed this copy. */
   providerVersion?: string | null;
   steamShortcutAppId?: number;

@@ -295,6 +295,12 @@ export const mergeProviderGame = (
     objectId,
     title: title.length > 0 ? title : existing.title,
     iconUrl: incoming.iconUrl ?? existing.iconUrl,
+    // A provider catalogue's blurb is the only text a shop without a details
+    // backend has; it is filled on import and kept when the provider stops
+    // sending one.
+    ...(incoming.description?.trim()
+      ? { description: incoming.description.trim().slice(0, 2_000) }
+      : {}),
     executablePath,
     installFolderPath,
     installedSizeInBytes: itchUninstalled
@@ -336,6 +342,9 @@ export const createProviderLibraryGame = (
   iconUrl: incoming.iconUrl ?? null,
   logoImageUrl: null,
   libraryHeroImageUrl: incoming.coverImageUrl ?? null,
+  ...(incoming.description?.trim()
+    ? { description: incoming.description.trim().slice(0, 2_000) }
+    : {}),
   remoteId: null,
   isDeleted: false,
   playTimeInMilliseconds: 0,

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { PencilIcon } from "@primer/octicons-react";
+import { ImageDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
@@ -22,6 +23,10 @@ import { GameLogo } from "./game-logo";
 import { CloudSaveWidget } from "./cloud-save-v2";
 import { getCloudSaveVisibility } from "./cloud-save-visibility";
 import { SimilarGames } from "./similar-games/similar-games";
+import {
+  fetchRecompCatalogueDescription,
+  recompCatalogueIdForGame,
+} from "./recomp-catalogue-description";
 
 import { AuthPage, getDisplayedPlayTimeInMilliseconds } from "@shared";
 import { cloudSyncContext, gameDetailsContext } from "@renderer/context";
@@ -99,6 +104,7 @@ export function GameDetailsContent() {
     shop,
     setShowGameOptionsModal,
     setGameOptionsInitialCategory,
+    refreshGameDetails,
   } = useContext(gameDetailsContext);
 
   const { userDetails } = useUserDetails();
@@ -109,7 +115,46 @@ export function GameDetailsContent() {
     ? getCloudSaveVisibility(game.shop, game.platform)
     : null;
 
+  // Shops GNF has no details backend for (custom imports, RecompLauncher)
+  // carry their catalogue blurb on the library record, or in the catalogue
+  // itself when the record predates it. Showing that beats an empty page.
+  const [fetchedCatalogueAbout, setFetchedCatalogueAbout] = useState<
+    string | null
+  >(null);
+
+  useEffect(() => {
+    setFetchedCatalogueAbout(null);
+    if (!game || shopDetails?.about_the_game || game.description?.trim()) {
+      return;
+    }
+    const catalogueId = recompCatalogueIdForGame(game);
+    if (!catalogueId) return;
+
+    let cancelled = false;
+    void fetchRecompCatalogueDescription(catalogueId).then((blurb) => {
+      if (!cancelled) setFetchedCatalogueAbout(blurb);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [game, shopDetails]);
+
+  const catalogueAbout = useMemo(() => {
+    if (shopDetails?.about_the_game) return null;
+    if (game?.description?.trim()) return game.description;
+    return fetchedCatalogueAbout;
+  }, [shopDetails, game, fetchedCatalogueAbout]);
+
   const aboutTheGame = useMemo(() => {
+    if (catalogueAbout) {
+      const document = new DOMParser().parseFromString(
+        catalogueAbout,
+        "text/html"
+      );
+      processMediaElements(document);
+      return document.body.outerHTML;
+    }
+
     const aboutTheGame = shopDetails?.about_the_game;
     if (aboutTheGame) {
       const document = new DOMParser().parseFromString(
@@ -127,7 +172,43 @@ export function GameDetailsContent() {
     }
 
     return t("no_shop_details");
-  }, [shopDetails, t, game?.shop]);
+  }, [shopDetails, t, game?.shop, catalogueAbout]);
+
+  const isRecompLauncherGame =
+    game?.shop === "custom" && game.objectId.startsWith("recomplauncher-");
+  const [recompArtBusy, setRecompArtBusy] = useState(false);
+
+  /** Pulls this game's art and metadata from the catalogue, then reloads. */
+  const updateRecompArt = async () => {
+    setRecompArtBusy(true);
+    try {
+      const { scanned, updated } =
+        await window.electron.refreshRecompLauncherMetadata();
+      await refreshGameDetails();
+      if (updated === 0) {
+        showSuccessToast(
+          scanned === 0
+            ? "No RecompLauncher games to update."
+            : "Art and metadata are already up to date."
+        );
+      } else {
+        showSuccessToast(
+          `Updated art and metadata for ${updated} ${updated === 1 ? "game" : "games"}.`
+        );
+      }
+    } catch (error) {
+      showErrorToast(
+        error instanceof Error
+          ? error.message.replace(
+              /^Error invoking remote method '[^']+': Error: /,
+              ""
+            )
+          : "Could not reach the RecompLauncher catalogue."
+      );
+    } finally {
+      setRecompArtBusy(false);
+    }
+  };
 
   const [backdropOpacity, setBackdropOpacity] = useState(1);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
@@ -268,7 +349,7 @@ export function GameDetailsContent() {
   const hideClassicsBookmark = userPreferences?.hideClassicsBookmark ?? false;
   const classicsUseHeroLayout = userPreferences?.classicsUseHeroLayout ?? false;
 
-  const { showErrorToast } = useToast();
+  const { showErrorToast, showSuccessToast } = useToast();
   const isCustomGame = game?.shop === "custom";
   const isLaunchboxGame = shop === "launchbox";
   const renderClassicsHero = isLaunchboxGame && !classicsUseHeroLayout;
@@ -468,6 +549,22 @@ export function GameDetailsContent() {
               )}
 
               <div className="game-details__hero-buttons game-details__hero-buttons--right">
+                {isRecompLauncherGame && (
+                  <button
+                    type="button"
+                    className="game-details__edit-custom-game-button"
+                    onClick={() => void updateRecompArt()}
+                    title={
+                      recompArtBusy
+                        ? "Updating art…"
+                        : "Update art & metadata from the RecompLauncher catalogue"
+                    }
+                    disabled={recompArtBusy}
+                  >
+                    <ImageDown size={16} />
+                  </button>
+                )}
+
                 {game && (
                   <button
                     type="button"

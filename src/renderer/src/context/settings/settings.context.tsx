@@ -1,4 +1,10 @@
-import { createContext, useCallback, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 import { setUserPreferences } from "@renderer/features";
 import { useAppDispatch } from "@renderer/hooks";
@@ -17,6 +23,7 @@ export type SettingsCategoryId =
   | "screenshots"
   | "integrations"
   | "hydra_services"
+  | "save_sync"
   | "plugins"
   | "compatibility"
   | "account_privacy"
@@ -42,6 +49,7 @@ const isSettingsCategoryId = (value: string): value is SettingsCategoryId => {
     "screenshots",
     "integrations",
     "hydra_services",
+    "save_sync",
     "plugins",
     "compatibility",
     "account_privacy",
@@ -86,6 +94,9 @@ export const settingsContext = createContext<SettingsContext>({
 
 const { Provider } = settingsContext;
 export const { Consumer: SettingsContextConsumer } = settingsContext;
+
+/** Reads the settings context; a page outside a provider gets the defaults. */
+export const useSettingsContext = () => useContext(settingsContext);
 
 export interface SettingsContextProviderProps {
   children: React.ReactNode;

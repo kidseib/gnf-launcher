@@ -1212,3 +1212,5 @@ export type ExtractionFailure =
 export type { SystemPowerAction } from "./system-power";
 
 export * from "./gog.types";
+
+export type { SaveSyncSettingsSummary } from "../shared/plugins/save-sync-settings";

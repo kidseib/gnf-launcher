@@ -1,6 +1,7 @@
 import "./add-custom-game-to-library";
 import "./itch-library";
 import "./recomplauncher-library";
+import "./refresh-recomplauncher-metadata";
 import "./recomplauncher-app";
 import "./gog";
 import "./itch-account";

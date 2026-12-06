@@ -517,6 +517,10 @@ declare global {
     ) => Promise<ItchImportResult | null>;
     getRecompLauncherLibraryStatus: () => Promise<RecompLauncherLibraryStatus>;
     importRecompLauncherLibrary: () => Promise<RecompLauncherImportResult>;
+    refreshRecompLauncherMetadata: () => Promise<{
+      scanned: number;
+      updated: number;
+    }>;
     selectRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
     clearRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
     getRecompLauncherInstalledStatus: () => Promise<RecompLauncherInstalledStatus>;
@@ -578,6 +582,13 @@ declare global {
       pluginId: string,
       values: Record<string, PluginSettingValue>
     ) => Promise<Record<string, PluginSettingValue>>;
+    getSaveSyncSettings: () => Promise<SaveSyncSettingsSummary>;
+    setSaveSyncSettings: (
+      values: Record<string, PluginSettingValue>
+    ) => Promise<SaveSyncSettingsSummary>;
+    setSaveSyncEnabled: (
+      enabled: boolean
+    ) => Promise<SaveSyncSettingsSummary>;
     browsePluginProvider: (
       pluginId: string,
       providerId: string,

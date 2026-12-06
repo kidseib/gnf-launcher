@@ -100,6 +100,12 @@ export const indexRecompCatalogue = (
 
 export type RecompCatalogueFetch = () => Promise<unknown>;
 
+export {
+  mergeRecompCatalogueEntry,
+  recompCatalogueKeyForObjectId,
+  recompMetadataChanged,
+} from "./recomplauncher-metadata.js";
+
 /**
  * Fetches the catalogue once. Any failure yields an empty index: an import or
  * a metadata pass must still succeed without artwork rather than fail, and the
