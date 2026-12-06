@@ -1034,6 +1034,8 @@ cleanup leak seen in run `47598829190` was fixed by closing the debug-port
 process tree before deletion; the rerun has no cleanup warning. The earlier
 `Build` run
 [`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
-at `4d62c570` also completed success, including its Windows build step. This
+at `4d62c570` also completed success; its authenticated Windows log shows
+`yarn build:win`, the wrapper invoking electron-builder without the release
+flag, and a passing packaged launch assertion. This
 table names verified source and evidence commits, not necessarily the live tip;
 confirm `origin/development` before release work.

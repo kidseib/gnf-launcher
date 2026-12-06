@@ -95,7 +95,10 @@ Fuses, signing configuration and the CI workflow are unchanged.
   `47601769239` passed with no cleanup warning.
 - **Earlier CI run:** `Build` run
   [`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
-  at `4d62c570` completed success, including its Windows `Build Windows` step.
+  at `4d62c570` completed success. Its authenticated Windows job log shows
+  `Run yarn build:win`, the wrapper invoking `electron-builder --win` without
+  the release flag, and a passing packaged launch assertion (30,888 files,
+  299,686,946 bytes).
 - **Local wrapper check:** `node scripts/build-win.cjs --publish never` on this
   checkout exited **0**, logged the forwarded flag, passed the unpacked guard
   and a separate `--portable` guard; an invalid builder argument exited 1 and
