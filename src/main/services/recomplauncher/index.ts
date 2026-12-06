@@ -6,8 +6,17 @@ export {
 } from "./recomplauncher-library.js";
 export {
   collectRecompLauncherGames,
+  fetchRecompCatalogue,
   importRecompLauncherLibrary,
 } from "./recomplauncher-import.js";
+export {
+  indexRecompCatalogue,
+  loadRecompCatalogue,
+  RECOMP_CATALOGUE_URL,
+  resolveRecompArtwork,
+  type RecompCatalogueEntry,
+} from "./recomplauncher-catalogue.js";
+export { enrichRecompLauncherGames } from "./recomplauncher-enrich.js";
 export {
   getRecompLauncherLibraryPath,
   setRecompLauncherLibraryPath,

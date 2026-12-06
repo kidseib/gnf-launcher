@@ -8,15 +8,35 @@ import {
   toRecompLauncherProviderGames,
   type RecompLauncherDiscoveryOptions,
 } from "./recomplauncher-library.js";
+import {
+  RECOMP_CATALOGUE_URL,
+  loadRecompCatalogue,
+  type RecompCatalogueEntry,
+} from "./recomplauncher-catalogue.js";
 
 /**
  * Imports RecompLauncher's installed games as local Hydra entries. Existing
  * entries keep favourites, collections, artwork and playtime because the
  * provider importer merges by the stable `recomplauncher-<id>` identity.
  */
+/** The public PC catalogue, fetched once per operation; a failure is empty. */
+export const fetchRecompCatalogue = (): Promise<
+  Map<string, RecompCatalogueEntry>
+> =>
+  loadRecompCatalogue(async () => {
+    const response = await fetch(RECOMP_CATALOGUE_URL, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) throw new Error("recomplauncher/catalogue-unavailable");
+    return response.json();
+  });
+
 export const collectRecompLauncherGames = async (
   options: RecompLauncherDiscoveryOptions = {},
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** Skipped only when the caller already holds a fresh index. */
+  catalogue?: ReadonlyMap<string, RecompCatalogueEntry>
 ) => {
   const { library, path } = await readRecompLauncherLibrary(options);
   if (!library) throw new Error("recomplauncher/library-not-found");
@@ -24,7 +44,8 @@ export const collectRecompLauncherGames = async (
   signal?.throwIfAborted();
   const { games, skipped } = await toRecompLauncherProviderGames(
     library,
-    signal
+    signal,
+    catalogue ?? (await fetchRecompCatalogue())
   );
   if (games.length === 0) {
     throw new Error(

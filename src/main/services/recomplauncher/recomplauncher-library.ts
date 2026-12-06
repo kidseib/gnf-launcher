@@ -7,6 +7,7 @@ import type {
   RecompLauncherLibraryStatus,
 } from "@types";
 import type { ProviderGame } from "../providers/provider-contract.js";
+import type { RecompCatalogueEntry } from "./recomplauncher-catalogue.js";
 
 const APP_ID = "com.recomplauncher.app";
 const FLATPAK_APP_ID = "com.recomplauncher.RecompLauncher";
@@ -166,7 +167,9 @@ const objectIdFor = (id: string) =>
  */
 export const toRecompLauncherProviderGames = async (
   library: RecompLauncherLibrary,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** Catalogue entries keyed by library object id; artwork and metadata. */
+  catalogue: ReadonlyMap<string, RecompCatalogueEntry> = new Map()
 ): Promise<{ games: ProviderGame[]; skipped: number }> => {
   const games: ProviderGame[] = [];
   let skipped = 0;
@@ -190,6 +193,7 @@ export const toRecompLauncherProviderGames = async (
       executablePath,
       installFolder: entry.path,
       updateAvailable: false,
+      ...catalogue.get(objectId),
     });
   }
 

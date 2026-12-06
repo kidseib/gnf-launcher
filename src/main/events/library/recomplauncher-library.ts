@@ -9,10 +9,54 @@ import { registerEvent } from "../register-event";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import {
   importRecompLauncherLibrary,
+  enrichRecompLauncherGames,
+  fetchRecompCatalogue,
   getRecompLauncherLibraryPath,
   getRecompLauncherLibraryStatus,
+  readRecompLauncherLibrary,
   setRecompLauncherLibraryPath,
+  toRecompLauncherProviderGames,
 } from "@main/services/recomplauncher";
+import { gamesSublevel } from "@main/level";
+import { logger } from "@main/services/logger";
+import { WindowManager } from "@main/services/window-manager";
+
+/**
+ * Games imported before the catalogue join had no artwork. Detection runs on
+ * every visit to the integration card, so it is the natural place to fill the
+ * gaps in place: empty fields only, never a path, favourite or playtime.
+ */
+const enrichFromCatalogue = async () => {
+  try {
+    const { library } = await readRecompLauncherLibrary({
+      libraryPath: await getRecompLauncherLibraryPath(),
+    });
+    if (!library) return 0;
+    const { games } = await toRecompLauncherProviderGames(library);
+    const { enriched } = await enrichRecompLauncherGames({
+      games,
+      catalogue: await fetchRecompCatalogue(),
+      store: {
+        existingEntries: () => gamesSublevel.iterator().all(),
+        put: (key, game) => gamesSublevel.put(key, game),
+      },
+    });
+    if (enriched > 0) {
+      WindowManager.sendToAppWindows("on-library-batch-complete");
+    }
+    return enriched;
+  } catch (error) {
+    // Enrichment is a bonus: a catalogue or library outage must not replace
+    // the status or import result the user asked for.
+    logger.warn("[recomplauncher] enrichment skipped", error);
+    return 0;
+  }
+};
+
+/** Lets the Library and search show the new records without a manual reload. */
+const updateLibraryAfterImport = () => {
+  WindowManager.sendToAppWindows("on-library-batch-complete");
+};
 
 const getRecompMode = async () => {
   const mode = await pluginService.getManagedIntegration(
@@ -30,9 +74,11 @@ registerEvent("getRecompLauncherLibraryStatus", async (event) => {
     errorMessage: "recomplauncher-ipc-untrusted",
   });
   await getRecompMode();
-  return getRecompLauncherLibraryStatus({
+  const status = await getRecompLauncherLibraryStatus({
     libraryPath: await getRecompLauncherLibraryPath(),
   });
+  if (status.found) void enrichFromCatalogue();
+  return status;
 });
 
 registerEvent("selectRecompLauncherLibraryPath", async (event) => {
@@ -87,11 +133,15 @@ registerEvent("importRecompLauncherLibrary", async (event) => {
         RECOMP_PLUGIN_ID,
         RECOMP_PROVIDER_ID
       );
+      await enrichFromCatalogue();
+      await updateLibraryAfterImport();
       return { ...result, path: null };
     }
-    return await importRecompLauncherLibrary({
+    const result = await importRecompLauncherLibrary({
       libraryPath: await getRecompLauncherLibraryPath(),
     });
+    await updateLibraryAfterImport();
+    return result;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message === "recomplauncher/library-not-found") {
