@@ -20,8 +20,13 @@ The Windows portable below is a local source build from `5161a9710`. The Linux
 entries remain from the CI run at `720db4f8e`; they were not rebuilt in this
 pass. This host has no Rust or MSVC toolchain, so `hydra-native.node` and its
 VC runtime DLLs were taken from the CI artifact after confirming that
-`native/` had not changed between `720db4f8e` and `5161a9710`. All JavaScript,
-renderer, preload and Electron packaging ran locally.
+`native/` had not changed between `720db4f8e` and `5161a9710`. The reused
+Windows addon is pinned at SHA-256
+`0d8fd10ea33789e4a1b9c03d2d2021dc0042875714baf21a080bdc9ace75fb46`, with the
+VC runtime DLLs from the same artifact. All JavaScript, renderer, preload and
+Electron packaging ran locally. A checkout without a Rust/MSVC toolchain must
+provide that same native input; `build:native` is the only step that needs the
+toolchain.
 
 ## Retained artifacts
 
@@ -57,15 +62,19 @@ local `app.asar` about 1.2 GB, and electron-builder could exit before its ASAR
 stream finished. `files` now excludes those trees and `afterPack` waits for the
 archive, then verifies every packed-file integrity hash. The post-build
 assertion verifies the embedded header hash and opens a renderer with a
-disposable profile. Fuses, signing configuration and the CI workflow are
-unchanged.
+disposable profile. `build:win:portable` passes `--portable`, so the guard
+launches the actual portable wrapper rather than only `win-unpacked`;
+`build:win` and `build:unpack` guard the unpacked executable. Each guard uses a
+disposable profile and removes the extracted portable tree after the run.
+Fuses, signing configuration and the CI workflow are unchanged.
 
 ## Verification actually performed
 
 - The local Windows build at `5161a9710` completed with `app.asar` at
-  30,089 files and 300,082,044 bytes. Every embedded per-file ASAR integrity
+  30,889 files and 300,082,044 bytes. Every embedded per-file ASAR integrity
   hash matched, and the post-build launch assertion opened a renderer with a
-  disposable profile.
+  disposable profile. A deliberately truncated copy of the archive made the
+  assertion exit **1** with `app.asar is incomplete`, so the guard fails closed.
 - The locally built Windows portable launched with a disposable profile and no
   ASAR integrity error. Staged repository:
   GNF Sync 1.0.0 and RecompLauncher 1.0.3 both installed with

@@ -18,20 +18,20 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                       | Meaning                                             |
-| ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `5161a9710`                  | Beta.7 candidate source with local ASAR fix         |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `483b796`                    | Two staged updates; GOG archive; public key         |
-| `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive             |
+| Ref                                              | Commit                                                  | Meaning                                             |
+| ------------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                                             | Validated beta.6 source promoted without force      |
+| `development`                                    | `5161a9710` (candidate source; docs `e16a9663f` pushed) | Beta.7 candidate source with local ASAR fix         |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD                            | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                                             | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                                             | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                                             | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                                             | First GNF prerelease                                |
+| Extensions `main`                                | `483b796`                                               | Two staged updates; GOG archive; public key         |
+| `archive/beta7-publisher-keyring` tag            | `4865f4303`                                             | Archived pre-merge key-ring branch                  |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                                             | Reconciled Beta.7 working branch archive            |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                                             | Retired short-lived plugin session branch           |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                                             | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. On 2026-12-05,
@@ -444,9 +444,10 @@ environment is deliberately portable and repo-clean:
 
 Gap: `postinstall` builds the Rust `hydra-native` addon and needs Cargo plus MSVC,
 neither of which is installed. Source work, tests, typecheck and the renderer
-build are unaffected, but this PC cannot produce a local packaged build. Packages
-for validation come from CI artifacts, which is also how the release workflow
-builds them.
+build are unaffected. This PC can still produce the packaged Windows candidate
+by reusing the unchanged CI-built native input (see the 2026-12-06 section
+below); a completely clean checkout must install Rust and MSVC for
+`build:native` before running the packaged build script.
 
 ## RecompLauncher native install — 2026-12-05
 
@@ -701,9 +702,11 @@ third-party provider is listed, and `hasNativeIntegrationCard` is true only for
 the bundled ids) and the provider-listing/credential tests now use a
 third-party id, so a regression that re-lists a native-backed package fails.
 
-**Portable packaging.** `cargo` is still absent here, so
-`yarn build:win:portable` (which runs `build:native`) cannot run. The portable
-target itself does not need it: the repo already carries
+**Portable packaging (historical).** At that point `cargo` was absent here, so
+`yarn build:win:portable` (which runs `build:native`) could not run. The later
+2026-12-06 pass built the portable with the unchanged CI native input and fixed
+the ASAR truncation; see the section at the end of this file. The portable
+target itself does not need it: the repo carries
 `hydra-native/hydra-native.node`, so
 `npx electron-vite build && npx electron-builder --win portable --publish never`
 produces `dist/gnf-launcher-1.0.0-beta.7-portable.exe` (213,799,777 bytes,
@@ -1011,9 +1014,10 @@ missing renderer. The fuses (`enableEmbeddedAsarIntegrityValidation`,
 
 **Verification.** Local portable `217,395,538` bytes, SHA-256
 `0fa2a6e46e1861c89b263d1192fb01cd95bd4f1b5078d6a46d03a81bace2dd64`;
-`app.asar` 30,089 files / 300,082,044 bytes with 0 integrity mismatches. The
-post-build assertion opened a renderer, the portable launched with a disposable
-profile, and the signed-provider lifecycle passed **10/10**. The host has no
+`app.asar` 30,889 files / 300,082,044 bytes with 0 integrity mismatches. The
+post-build assertion opened a renderer for both `win-unpacked` and the actual
+portable wrapper, a deliberately truncated archive made it exit **1**, and the
+portable signed-provider lifecycle passed **10/10**. The host has no
 Rust toolchain; `hydra-native.node` and its VC DLLs were reused from the CI
 artifact after confirming `native/` is unchanged from `720db4f8e`. Linux
 runtime execution and the five manual acceptance checks remain pending.

@@ -23,7 +23,12 @@ const locate = async (outputDir) => {
   ];
   for (const candidate of candidates) {
     try {
-      if ((await fs.stat(candidate)).isFile()) return candidate;
+      if ((await fs.stat(candidate)).isFile()) {
+        const portable = (await fs.readdir(outputDir))
+          .filter((name) => /-portable\.exe$/i.test(name))
+          .map((name) => path.join(outputDir, name));
+        return { executable: candidate, portable: portable.at(-1) ?? null };
+      }
     } catch {
       /* try the next layout */
     }
@@ -115,36 +120,94 @@ const waitForExit = async (child, timeoutMs) => {
   ]);
 };
 
+const powershell = (script) =>
+  spawnSync(
+    "powershell",
+    [
+      "-NoProfile",
+      "-EncodedCommand",
+      Buffer.from(script, "utf16le").toString("base64"),
+    ],
+    { encoding: "utf8" }
+  );
+
+const launcherPids = (port) => {
+  const needle = port
+    ? `--remote-debugging-port=${port}`
+    : "--remote-debugging-port=";
+  const result = powershell(
+    `@(Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'GNF Launcher.exe' -and $_.CommandLine -and $_.CommandLine.Contains('${needle}') }).ProcessId`
+  );
+  return (result.stdout ?? "")
+    .split(/\s+/)
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isInteger(value) && value > 0);
+};
+
+const closeLauncherPort = async (port) => {
+  if (!port) return;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const pids = launcherPids(port);
+    if (pids.length === 0) return;
+    for (const pid of pids) {
+      // First ask the whole tree to close; only force it if it is still alive.
+      spawnSync("taskkill", ["/PID", String(pid), "/T"], {
+        stdio: "ignore",
+      });
+    }
+    await delay(1_000);
+    if (launcherPids(port).length === 0) return;
+  }
+  for (const pid of launcherPids(port)) {
+    spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
+      stdio: "ignore",
+    });
+  }
+  await delay(1_000);
+};
+
 const launchCheck = async (executable) => {
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), "gnf-build-launch-"));
-  const port = await freePort();
-  const child = spawn(
-    executable,
-    [
-      `--remote-debugging-port=${port}`,
-      "--disable-gpu",
-      "--no-sandbox",
-      "--disable-dev-shm-usage",
-    ],
-    {
-      env: {
-        ...process.env,
-        GNF_PORTABLE_NO_IMPORT: "1",
-        MI_PROFILE_DIR: profile,
-        MI_PROFILE_MODE: "separate",
-        ELECTRON_ENABLE_LOGGING: "1",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-    }
-  );
+  const portable = /-portable\.exe$/i.test(executable);
+  const cleanupModule = portable
+    ? await import("./portable-temp-cleanup.mjs")
+    : null;
+  const snapshot = cleanupModule?.snapshotPortableExtractions() ?? null;
+  let child = null;
+  let port = null;
   let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk.toString()));
-  child.stderr.on("data", (chunk) => (output += chunk.toString()));
-  let target = null;
-  const deadline = Date.now() + 60_000;
 
   try {
+    port = await freePort();
+    child = spawn(
+      executable,
+      [
+        `--remote-debugging-port=${port}`,
+        "--disable-gpu",
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+      ],
+      {
+        env: {
+          ...process.env,
+          GNF_PORTABLE_NO_IMPORT: "1",
+          MI_PROFILE_DIR: profile,
+          MI_PROFILE_MODE: "separate",
+          ELECTRON_ENABLE_LOGGING: "1",
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+        windowsHide: true,
+      }
+    );
+    const append = (chunk) => {
+      output += chunk.toString();
+      if (output.length > 64_000) output = output.slice(-64_000);
+    };
+    child.stdout.on("data", append);
+    child.stderr.on("data", append);
+    let target = null;
+    const deadline = Date.now() + 60_000;
+
     while (Date.now() < deadline) {
       if (/ASAR Integrity Violation/i.test(output)) {
         throw new Error(
@@ -158,7 +221,9 @@ const launchCheck = async (executable) => {
         );
       }
       try {
-        const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+        const response = await fetch(`http://127.0.0.1:${port}/json/list`, {
+          signal: AbortSignal.timeout(2_000),
+        });
         const targets = await response.json();
         target = targets.find(
           (entry) => entry.type === "page" && entry.webSocketDebuggerUrl
@@ -190,14 +255,26 @@ const launchCheck = async (executable) => {
     }
     return { port, target: target.url };
   } finally {
-    child.kill();
-    if (!(await waitForExit(child, 5_000))) {
-      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
-        stdio: "ignore",
-      });
-      await waitForExit(child, 5_000);
+    if (child) {
+      child.kill();
+      if (!(await waitForExit(child, 5_000))) {
+        spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+          stdio: "ignore",
+        });
+        await waitForExit(child, 5_000);
+      }
     }
+    await closeLauncherPort(port);
     await fs.rm(profile, { recursive: true, force: true }).catch(() => {});
+    if (snapshot && cleanupModule) {
+      const cleanup =
+        await cleanupModule.cleanupNewPortableExtractions(snapshot);
+      if (cleanup.remaining.length > 0) {
+        console.warn(
+          `Portable extraction cleanup left ${cleanup.remaining.join(", ")}`
+        );
+      }
+    }
   }
 };
 
@@ -207,16 +284,28 @@ const main = async () => {
     return;
   }
   const outputFlag = process.argv.indexOf("--output");
+  const portableFlag = process.argv.includes("--portable");
   const outputDir = path.resolve(
     outputFlag >= 0 && process.argv[outputFlag + 1]
       ? process.argv[outputFlag + 1]
       : (process.env.GNF_BUILD_OUTPUT ?? "dist")
   );
-  const executable = await locate(outputDir);
+  const { executable, portable } = await locate(outputDir);
+  const stray = launcherPids(null);
+  if (stray.length > 0) {
+    throw new Error(
+      `Another launcher test instance is still running (PID ${stray.join(
+        ", "
+      )}). Close it before running the packaged launch assertion.`
+    );
+  }
+  if (portableFlag && !portable) {
+    throw new Error(`No portable executable found in ${outputDir}`);
+  }
   const archive = await staticCheck(executable);
-  const launched = await launchCheck(executable);
+  const launched = await launchCheck(portableFlag ? portable : executable);
   console.log(
-    `Packaged launch assertion passed: ${executable} launched with a ` +
+    `Packaged launch assertion passed: ${portableFlag ? portable : executable} launched with a ` +
       `disposable profile (${archive.files} packed files, ${archive.bytes} bytes; ` +
       `renderer ${launched.target}).`
   );
