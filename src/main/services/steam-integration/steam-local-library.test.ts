@@ -30,8 +30,8 @@ const LOGIN_USERS = `"users"
 
 test("the account Steam opens with is the one marked MostRecent", () => {
   assert.deepEqual(parseSteamLoginUsers(LOGIN_USERS), [
-    { steamId64: OTHER, mostRecent: false },
-    { steamId64: LINKED, mostRecent: true },
+    { steamId64: OTHER, mostRecent: false, allowAutoLogin: false },
+    { steamId64: LINKED, mostRecent: true, allowAutoLogin: false },
   ]);
 });
 

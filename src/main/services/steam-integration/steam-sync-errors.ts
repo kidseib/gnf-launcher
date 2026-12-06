@@ -19,6 +19,24 @@ export class SteamPrivateProfileError extends Error {
   }
 }
 
+/**
+ * Steam's own installation could not supply a library, and GNF had no web
+ * session to try instead. Each case has its own message so the card can name
+ * the problem: nothing installed, nobody signed in, or an account that owns
+ * nothing locally.
+ */
+export type SteamLocalLibraryFailure =
+  | "no-steam-installation"
+  | "steam-signed-out"
+  | "steam-library-empty";
+
+export class SteamLocalLibraryError extends Error {
+  constructor(public readonly failure: SteamLocalLibraryFailure) {
+    super(failure);
+    this.name = "SteamLocalLibraryError";
+  }
+}
+
 export class SteamRateLimitedError extends Error {
   constructor() {
     super("profile/steam-rate-limited");

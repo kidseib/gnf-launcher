@@ -39,36 +39,14 @@ const readVdfNumber = (content: string, key: string): number | null => {
  * recent first. The newest block is the account Steam will open with, which is
  * the one the local library belongs to.
  */
-export const parseSteamLoginUsers = (content: string) => {
-  const accounts: { steamId64: string; mostRecent: boolean }[] = [];
+import { parseSteamLoginUsers as parseLoginUsersWithRules } from "./steam-local-source.js";
 
-  let current: { steamId64: string; mostRecent: boolean } | null = null;
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("//")) continue;
-
-    if (line === "{") continue;
-    if (line === "}") {
-      if (current) accounts.push(current);
-      current = null;
-      continue;
-    }
-
-    if (line.startsWith('"')) {
-      const idMatch = /^"(\d{17})"\s*$/.exec(line);
-      if (idMatch && !current) {
-        current = { steamId64: idMatch[1], mostRecent: false };
-        continue;
-      }
-      if (current) {
-        const flags = readVdfValue(line, "MostRecent");
-        if (flags === "1") current.mostRecent = true;
-      }
-    }
-  }
-
-  return accounts;
-};
+export const parseSteamLoginUsers = (content: string) =>
+  parseLoginUsersWithRules(content).map((account) => ({
+    steamId64: account.steamId64,
+    mostRecent: account.mostRecent,
+    allowAutoLogin: account.allowAutoLogin,
+  }));
 
 export const readSteamLocalSession = async ({
   steamDir,
@@ -90,11 +68,15 @@ export const readSteamLocalSession = async ({
     return null;
   }
 
-  const parsed = parseSteamLoginUsers(content);
-  // MostRecent is only set on one block; fall back to Steam's order when an
-  // older client leaves it out.
+  const parsed = parseLoginUsersWithRules(content);
+  // Steam sets MostRecent on the account it will open with and AllowAutoLogin
+  // on a kept sign-in. Older clients leave both out, so the first block (the
+  // most recent one) is the fallback.
   const active =
-    parsed.find((account) => account.mostRecent) ?? parsed[0] ?? null;
+    parsed.find((account) => account.allowAutoLogin) ??
+    parsed.find((account) => account.mostRecent) ??
+    parsed[0] ??
+    null;
   if (!active) return null;
 
   const accounts = parsed.map((account) => account.steamId64);
