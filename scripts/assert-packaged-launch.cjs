@@ -22,23 +22,25 @@ const locate = async (outputDir) => {
     path.join(outputDir, "GNF Launcher.exe"),
   ];
   for (const candidate of candidates) {
+    let exists = false;
     try {
-      if ((await fs.stat(candidate)).isFile()) {
-        const portable = (await fs.readdir(outputDir))
-          .filter((name) => /-portable\.exe$/i.test(name))
-          .map((name) => path.join(outputDir, name));
-        if (portable.length > 1) {
-          throw new Error(
-            `More than one portable executable found in ${outputDir}: ${portable.join(
-              ", "
-            )}`
-          );
-        }
-        return { executable: candidate, portable: portable[0] ?? null };
-      }
+      exists = (await fs.stat(candidate)).isFile();
     } catch {
       /* try the next layout */
     }
+    if (!exists) continue;
+
+    const portable = (await fs.readdir(outputDir))
+      .filter((name) => /-portable\.exe$/i.test(name))
+      .map((name) => path.join(outputDir, name));
+    if (portable.length > 1) {
+      throw new Error(
+        `More than one portable executable found in ${outputDir}: ${portable.join(
+          ", "
+        )}`
+      );
+    }
+    return { executable: candidate, portable: portable[0] ?? null };
   }
   throw new Error(
     `Packaged Windows executable not found. Looked in:\n${candidates.join("\n")}`
