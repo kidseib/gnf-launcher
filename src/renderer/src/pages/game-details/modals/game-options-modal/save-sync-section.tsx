@@ -256,6 +256,21 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         </div>
       </section>
 
+      {/* One line says who is responsible for this game's saves, so a
+          paused or disabled engine is never mistaken for "nobody". */}
+      <div className="save-sync__status-row" aria-label="Save manager">
+        <span className="save-sync__status">
+          <span className="save-sync__status-dot" />
+          {!overview?.enabled
+            ? "Hydra Cloud"
+            : overview.legacyRetired && !overview.pluginActive
+              ? "GNF Sync paused: its extension is off"
+              : overview.managedByPlugin
+                ? "Owned by GNF Sync (extension)"
+                : "Owned by GNF Sync (built in)"}
+        </span>
+      </div>
+
       <div className="save-sync__status-row">
         <span
           className={`save-sync__status ${

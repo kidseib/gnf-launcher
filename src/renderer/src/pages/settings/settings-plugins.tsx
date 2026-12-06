@@ -7,7 +7,9 @@ import {
   SyncIcon,
   TrashIcon,
   UploadIcon,
+  XIcon,
 } from "@primer/octicons-react";
+import { matchesExtensionSearch } from "./extension-search";
 import { useLibrary, useToast } from "@renderer/hooks";
 import { comparePluginVersions } from "@shared";
 import type {
@@ -243,6 +245,14 @@ export function SettingsPlugins() {
   const { updateLibrary } = useLibrary();
   const { showSuccessToast, showErrorToast } = useToast();
   const [plugins, setPlugins] = useState<InstalledPlugin[]>([]);
+  const [search, setSearch] = useState("");
+  // Searching narrows both views, so "save", "backup" and "sync" find the
+  // extension the user wants without knowing what it is called.
+  const matchesSearch = useCallback(
+    (fields: Parameters<typeof matchesExtensionSearch>[1]) =>
+      matchesExtensionSearch(search, fields),
+    [search]
+  );
   const [view, setView] = useState<"browse" | "installed">("browse");
   const [allowUnsigned, setAllowUnsigned] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -535,6 +545,26 @@ export function SettingsPlugins() {
         </div>
       </section>
 
+      <div className="settings-plugins__search">
+        <input
+          type="search"
+          value={search}
+          placeholder="Search extensions by name or purpose, e.g. save, backup, sync"
+          aria-label="Search extensions"
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        {search.trim().length > 0 && (
+          <button
+            type="button"
+            className="settings-plugins__icon-button"
+            title="Clear search"
+            onClick={() => setSearch("")}
+          >
+            <XIcon size={14} />
+          </button>
+        )}
+      </div>
+
       <div
         className="settings-plugins__views"
         role="group"
@@ -694,129 +724,140 @@ export function SettingsPlugins() {
                     This repository lists no plugins.
                   </p>
                 )}
+                {source.index &&
+                  source.index.plugins.length > 0 &&
+                  !source.index.plugins.some((entry) =>
+                    matchesSearch(entry)
+                  ) && (
+                    <p className="settings-plugins__repository-empty">
+                      Nothing in this repository matches “{search.trim()}”.
+                    </p>
+                  )}
 
-                {source.index?.plugins.map((entry) => {
-                  const installed = installedById.get(entry.id);
-                  const isPending =
-                    pendingCatalogInstall?.entry.id === entry.id &&
-                    pendingCatalogInstall.source.url === source.url;
-                  // A bundled plugin can be newer than the published index
-                  // entry; offering that as an "update" only produced a
-                  // downgrade error, so say what is actually true.
-                  const versionOrder = installed
-                    ? comparePluginVersions(
-                        entry.version,
-                        installed.manifest.version
-                      )
-                    : 1;
-                  const isDowngrade = versionOrder < 0;
-                  const versionLabel = !installed
-                    ? "Install"
-                    : isDowngrade
-                      ? `Bundled ${installed.manifest.version} is newer`
-                      : versionOrder === 0
-                        ? "Reinstall"
-                        : `Update from ${installed.manifest.version}`;
-                  return (
-                    <article
-                      key={`${source.url}:${entry.id}`}
-                      className="settings-plugins__catalog-entry"
-                    >
-                      <header className="settings-plugins__catalog-title">
-                        <div>
-                          <strong>{entry.name}</strong>
-                          <span>v{entry.version}</span>
-                          {installed && (
-                            <span className="settings-plugins__catalog-installed">
-                              installed {installed.manifest.version}
-                            </span>
+                {source.index?.plugins
+                  .filter((entry) => matchesSearch(entry))
+                  .map((entry) => {
+                    const installed = installedById.get(entry.id);
+                    const isPending =
+                      pendingCatalogInstall?.entry.id === entry.id &&
+                      pendingCatalogInstall.source.url === source.url;
+                    // A bundled plugin can be newer than the published index
+                    // entry; offering that as an "update" only produced a
+                    // downgrade error, so say what is actually true.
+                    const versionOrder = installed
+                      ? comparePluginVersions(
+                          entry.version,
+                          installed.manifest.version
+                        )
+                      : 1;
+                    const isDowngrade = versionOrder < 0;
+                    const versionLabel = !installed
+                      ? "Install"
+                      : isDowngrade
+                        ? `Bundled ${installed.manifest.version} is newer`
+                        : versionOrder === 0
+                          ? "Reinstall"
+                          : `Update from ${installed.manifest.version}`;
+                    return (
+                      <article
+                        key={`${source.url}:${entry.id}`}
+                        className="settings-plugins__catalog-entry"
+                      >
+                        <header className="settings-plugins__catalog-title">
+                          <div>
+                            <strong>{entry.name}</strong>
+                            <span>v{entry.version}</span>
+                            {installed && (
+                              <span className="settings-plugins__catalog-installed">
+                                installed {installed.manifest.version}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="settings-plugins__button"
+                            disabled={catalogInstalling || isDowngrade}
+                            title={
+                              isDowngrade
+                                ? `The version bundled with this build is newer than the published index entry. Roll back from the installed plugin list if you need an older build.`
+                                : undefined
+                            }
+                            onClick={() => beginCatalogInstall(source, entry)}
+                          >
+                            {versionLabel}
+                          </button>
+                        </header>
+
+                        {entry.description && <p>{entry.description}</p>}
+
+                        <div className="settings-plugins__permissions">
+                          {entry.permissions.length === 0 ? (
+                            <span>No permissions requested</span>
+                          ) : (
+                            entry.permissions.map((permission) => (
+                              <span key={permission}>
+                                {permissionLabel(permission)}
+                              </span>
+                            ))
                           )}
                         </div>
-                        <button
-                          type="button"
-                          className="settings-plugins__button"
-                          disabled={catalogInstalling || isDowngrade}
-                          title={
-                            isDowngrade
-                              ? `The version bundled with this build is newer than the published index entry. Roll back from the installed plugin list if you need an older build.`
-                              : undefined
-                          }
-                          onClick={() => beginCatalogInstall(source, entry)}
-                        >
-                          {versionLabel}
-                        </button>
-                      </header>
 
-                      {entry.description && <p>{entry.description}</p>}
+                        <small className="settings-plugins__catalog-meta">
+                          {entry.minHydraVersion || entry.maxHydraVersion
+                            ? `GNF ${entry.minHydraVersion ?? "*"} – ${entry.maxHydraVersion ?? "*"}`
+                            : "No GNF version restriction"}
+                          {entry.changelog ? ` · ${entry.changelog}` : ""}
+                        </small>
 
-                      <div className="settings-plugins__permissions">
-                        {entry.permissions.length === 0 ? (
-                          <span>No permissions requested</span>
-                        ) : (
-                          entry.permissions.map((permission) => (
-                            <span key={permission}>
-                              {permissionLabel(permission)}
-                            </span>
-                          ))
-                        )}
-                      </div>
-
-                      <small className="settings-plugins__catalog-meta">
-                        {entry.minHydraVersion || entry.maxHydraVersion
-                          ? `GNF ${entry.minHydraVersion ?? "*"} – ${entry.maxHydraVersion ?? "*"}`
-                          : "No GNF version restriction"}
-                        {entry.changelog ? ` · ${entry.changelog}` : ""}
-                      </small>
-
-                      {isPending && (
-                        <div className="settings-plugins__approval">
-                          <strong>Approve permissions</strong>
-                          <p>
-                            {entry.name} will run in a separate plugin process
-                            with the permissions listed above. Nothing is
-                            written until you approve.
-                          </p>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={permissionsApproved}
-                              disabled={catalogInstalling}
-                              onChange={(event) =>
-                                setPermissionsApproved(event.target.checked)
-                              }
-                            />
-                            I have reviewed and approve these permissions.
-                          </label>
-                          <div className="settings-plugins__approval-actions">
-                            <button
-                              type="button"
-                              className="settings-plugins__button"
-                              disabled={
-                                !permissionsApproved || catalogInstalling
-                              }
-                              onClick={() => void installFromRepository()}
-                            >
-                              {catalogInstalling
-                                ? "Installing…"
-                                : `Approve and ${versionLabel.toLowerCase()}`}
-                            </button>
-                            <button
-                              type="button"
-                              className="settings-plugins__button settings-plugins__button--secondary"
-                              disabled={catalogInstalling}
-                              onClick={() => {
-                                setPendingCatalogInstall(null);
-                                setPermissionsApproved(false);
-                              }}
-                            >
-                              Cancel
-                            </button>
+                        {isPending && (
+                          <div className="settings-plugins__approval">
+                            <strong>Approve permissions</strong>
+                            <p>
+                              {entry.name} will run in a separate plugin process
+                              with the permissions listed above. Nothing is
+                              written until you approve.
+                            </p>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={permissionsApproved}
+                                disabled={catalogInstalling}
+                                onChange={(event) =>
+                                  setPermissionsApproved(event.target.checked)
+                                }
+                              />
+                              I have reviewed and approve these permissions.
+                            </label>
+                            <div className="settings-plugins__approval-actions">
+                              <button
+                                type="button"
+                                className="settings-plugins__button"
+                                disabled={
+                                  !permissionsApproved || catalogInstalling
+                                }
+                                onClick={() => void installFromRepository()}
+                              >
+                                {catalogInstalling
+                                  ? "Installing…"
+                                  : `Approve and ${versionLabel.toLowerCase()}`}
+                              </button>
+                              <button
+                                type="button"
+                                className="settings-plugins__button settings-plugins__button--secondary"
+                                disabled={catalogInstalling}
+                                onClick={() => {
+                                  setPendingCatalogInstall(null);
+                                  setPermissionsApproved(false);
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
+                        )}
+                      </article>
+                    );
+                  })}
               </div>
             ))}
           </div>
@@ -845,205 +886,231 @@ export function SettingsPlugins() {
         <p className="settings-plugins__empty" hidden={view !== "installed"}>
           Loading plugins…
         </p>
-      ) : error ? null : plugins.length === 0 ? (
+      ) : error ? null : plugins.filter((plugin) =>
+          matchesSearch({
+            ...plugin.manifest,
+            hasSaveProvider: Boolean(plugin.manifest.saveProvider),
+          })
+        ).length === 0 ? (
         <div className="settings-plugins__empty" hidden={view !== "installed"}>
           <PlugIcon size={24} />
-          <strong>No plugins installed</strong>
-          <p>
-            Install a signed <code>.gnfplugin</code> package to add a provider
-            without replacing GNF. The package format and SDK are documented in{" "}
-            <code>docs/PLUGINS.md</code>.
-          </p>
+          {search.trim() ? (
+            <>
+              <strong>No installed extension matches “{search.trim()}”</strong>
+              <p>
+                Search Browse for the extension, or clear the search to see
+                everything installed.
+              </p>
+            </>
+          ) : (
+            <>
+              <strong>No plugins installed</strong>
+              <p>
+                Install a signed <code>.gnfplugin</code> package to add a
+                provider without replacing GNF. The package format and SDK are
+                documented in <code>docs/PLUGINS.md</code>.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="settings-plugins__list" hidden={view !== "installed"}>
-          {plugins.map((plugin) => {
-            const isBusy = busyPluginId === plugin.manifest.id;
-            return (
-              <article
-                key={plugin.manifest.id}
-                className={`settings-plugins__card ${
-                  plugin.enabled ? "" : "settings-plugins__card--disabled"
-                }`}
-              >
-                <header className="settings-plugins__card-header">
-                  <div className="settings-plugins__card-title">
-                    <h4>{plugin.manifest.name}</h4>
-                    <span>v{plugin.manifest.version}</span>
-                    <span
-                      className={`settings-plugins__trust settings-plugins__trust--${plugin.trust}`}
-                    >
-                      {plugin.trust === "unsigned" ? (
-                        <AlertIcon size={12} />
-                      ) : (
-                        <ShieldLockIcon size={12} />
-                      )}
-                      {plugin.trust === "bundled" ? "built in" : plugin.trust}
-                    </span>
-                  </div>
-                  <div className="settings-plugins__card-controls">
-                    <label className="settings-plugins__switch">
-                      <input
-                        type="checkbox"
-                        checked={plugin.enabled}
-                        disabled={isBusy}
-                        onChange={() => void togglePlugin(plugin)}
-                      />
-                      <span>{plugin.enabled ? "Enabled" : "Disabled"}</span>
-                    </label>
-                    {plugin.canRollback && (
-                      <button
-                        type="button"
-                        className="settings-plugins__icon-button"
-                        title="Roll back to the previous version"
-                        disabled={isBusy}
-                        onClick={() => void rollback(plugin.manifest.id)}
+          {plugins
+            .filter((plugin) =>
+              matchesSearch({
+                ...plugin.manifest,
+                hasSaveProvider: Boolean(plugin.manifest.saveProvider),
+              })
+            )
+            .map((plugin) => {
+              const isBusy = busyPluginId === plugin.manifest.id;
+              return (
+                <article
+                  key={plugin.manifest.id}
+                  className={`settings-plugins__card ${
+                    plugin.enabled ? "" : "settings-plugins__card--disabled"
+                  }`}
+                >
+                  <header className="settings-plugins__card-header">
+                    <div className="settings-plugins__card-title">
+                      <h4>{plugin.manifest.name}</h4>
+                      <span>v{plugin.manifest.version}</span>
+                      <span
+                        className={`settings-plugins__trust settings-plugins__trust--${plugin.trust}`}
                       >
-                        <SyncIcon size={16} />
-                      </button>
-                    )}
-                    {pendingRemoval === plugin.manifest.id ? (
-                      <button
-                        type="button"
-                        className="settings-plugins__button settings-plugins__button--danger"
-                        disabled={isBusy}
-                        onClick={() => void uninstall(plugin.manifest.id)}
-                      >
-                        Confirm remove
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="settings-plugins__icon-button"
-                        title="Remove plugin"
-                        disabled={isBusy}
-                        onClick={() => setPendingRemoval(plugin.manifest.id)}
-                      >
-                        <TrashIcon size={16} />
-                      </button>
-                    )}
-                  </div>
-                </header>
-
-                <p className="settings-plugins__plugin-id">
-                  {plugin.manifest.id}
-                </p>
-                {plugin.manifest.description && (
-                  <p>{plugin.manifest.description}</p>
-                )}
-
-                {plugin.error && (
-                  <p className="settings-plugins__plugin-error">
-                    <AlertIcon size={14} />
-                    {plugin.error}
-                  </p>
-                )}
-
-                <div className="settings-plugins__permissions">
-                  {plugin.manifest.permissions.map((permission) => (
-                    <span key={permission}>{permissionLabel(permission)}</span>
-                  ))}
-                </div>
-
-                <PluginSettingsForm
-                  plugin={plugin}
-                  onSaved={load}
-                  onError={(message) => {
-                    setError(message);
-                    showErrorToast(message);
-                  }}
-                />
-
-                {plugin.manifest.providers &&
-                  plugin.manifest.providers.length > 0 && (
-                    <div className="settings-plugins__providers">
-                      {plugin.manifest.providers.map((provider) => (
-                        <div
-                          key={provider.id}
-                          className="settings-plugins__provider"
-                        >
-                          <div>
-                            <strong>{provider.name}</strong>
-                            <small>
-                              {provider.shop} provider
-                              {provider.actions?.length
-                                ? ` · ${provider.actions.join(", ")} actions`
-                                : ""}
-                              {plugin.activeProviders.includes(provider.id)
-                                ? " · running"
-                                : " · idle"}
-                            </small>
-                            {(() => {
-                              const refresh = plugin.backgroundRefresh?.find(
-                                (entry) => entry.providerId === provider.id
-                              );
-                              if (!refresh) return null;
-                              return (
-                                <small>
-                                  Auto-refresh every {refresh.intervalMinutes}{" "}
-                                  minutes · last{" "}
-                                  {formatRefresh(refresh.lastRefreshAt)}
-                                  {refresh.nextRefreshAt
-                                    ? ` · next ${formatRefresh(refresh.nextRefreshAt)}`
-                                    : ""}
-                                </small>
-                              );
-                            })()}
-                            {plugin.backgroundRefresh
-                              ?.filter(
-                                (entry) => entry.providerId === provider.id
-                              )
-                              .map((entry) =>
-                                entry.lastError ? (
-                                  <small
-                                    key={`${provider.id}-refresh-error`}
-                                    className="settings-plugins__plugin-error"
-                                  >
-                                    Refresh failed: {entry.lastError}
-                                  </small>
-                                ) : null
-                              )}
-                          </div>
-                          <button
-                            type="button"
-                            className="settings-plugins__button"
-                            disabled={!plugin.enabled || isBusy}
-                            onClick={() =>
-                              void importProvider(
-                                plugin.manifest.id,
-                                provider.id
-                              )
-                            }
-                          >
-                            {isBusy ? (
-                              <SyncIcon size={16} />
-                            ) : (
-                              <DownloadIcon size={16} />
-                            )}
-                            {isBusy ? "Importing…" : "Import library"}
-                          </button>
-                        </div>
-                      ))}
+                        {plugin.trust === "unsigned" ? (
+                          <AlertIcon size={12} />
+                        ) : (
+                          <ShieldLockIcon size={12} />
+                        )}
+                        {plugin.trust === "bundled" ? "built in" : plugin.trust}
+                      </span>
                     </div>
+                    <div className="settings-plugins__card-controls">
+                      <label className="settings-plugins__switch">
+                        <input
+                          type="checkbox"
+                          checked={plugin.enabled}
+                          disabled={isBusy}
+                          onChange={() => void togglePlugin(plugin)}
+                        />
+                        <span>{plugin.enabled ? "Enabled" : "Disabled"}</span>
+                      </label>
+                      {plugin.canRollback && (
+                        <button
+                          type="button"
+                          className="settings-plugins__icon-button"
+                          title="Roll back to the previous version"
+                          disabled={isBusy}
+                          onClick={() => void rollback(plugin.manifest.id)}
+                        >
+                          <SyncIcon size={16} />
+                        </button>
+                      )}
+                      {pendingRemoval === plugin.manifest.id ? (
+                        <button
+                          type="button"
+                          className="settings-plugins__button settings-plugins__button--danger"
+                          disabled={isBusy}
+                          onClick={() => void uninstall(plugin.manifest.id)}
+                        >
+                          Confirm remove
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="settings-plugins__icon-button"
+                          title="Remove plugin"
+                          disabled={isBusy}
+                          onClick={() => setPendingRemoval(plugin.manifest.id)}
+                        >
+                          <TrashIcon size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </header>
+
+                  <p className="settings-plugins__plugin-id">
+                    {plugin.manifest.id}
+                  </p>
+                  {plugin.manifest.description && (
+                    <p>{plugin.manifest.description}</p>
                   )}
 
-                <footer className="settings-plugins__footer">
-                  <span>
-                    Installed{" "}
-                    {new Date(plugin.installedAt).toLocaleDateString()}
-                  </span>
-                  <code title="Package SHA-256">
-                    {plugin.digest.slice(0, 16)}…
-                  </code>
-                  {plugin.enabled && plugin.activeProviders.length === 0 && (
-                    <span className="settings-plugins__hint">
-                      Host starts on the first import.
-                    </span>
+                  {plugin.error && (
+                    <p className="settings-plugins__plugin-error">
+                      <AlertIcon size={14} />
+                      {plugin.error}
+                    </p>
                   )}
-                </footer>
-              </article>
-            );
-          })}
+
+                  <div className="settings-plugins__permissions">
+                    {plugin.manifest.permissions.map((permission) => (
+                      <span key={permission}>
+                        {permissionLabel(permission)}
+                      </span>
+                    ))}
+                  </div>
+
+                  <PluginSettingsForm
+                    plugin={plugin}
+                    onSaved={load}
+                    onError={(message) => {
+                      setError(message);
+                      showErrorToast(message);
+                    }}
+                  />
+
+                  {plugin.manifest.providers &&
+                    plugin.manifest.providers.length > 0 && (
+                      <div className="settings-plugins__providers">
+                        {plugin.manifest.providers.map((provider) => (
+                          <div
+                            key={provider.id}
+                            className="settings-plugins__provider"
+                          >
+                            <div>
+                              <strong>{provider.name}</strong>
+                              <small>
+                                {provider.shop} provider
+                                {provider.actions?.length
+                                  ? ` · ${provider.actions.join(", ")} actions`
+                                  : ""}
+                                {plugin.activeProviders.includes(provider.id)
+                                  ? " · running"
+                                  : " · idle"}
+                              </small>
+                              {(() => {
+                                const refresh = plugin.backgroundRefresh?.find(
+                                  (entry) => entry.providerId === provider.id
+                                );
+                                if (!refresh) return null;
+                                return (
+                                  <small>
+                                    Auto-refresh every {refresh.intervalMinutes}{" "}
+                                    minutes · last{" "}
+                                    {formatRefresh(refresh.lastRefreshAt)}
+                                    {refresh.nextRefreshAt
+                                      ? ` · next ${formatRefresh(refresh.nextRefreshAt)}`
+                                      : ""}
+                                  </small>
+                                );
+                              })()}
+                              {plugin.backgroundRefresh
+                                ?.filter(
+                                  (entry) => entry.providerId === provider.id
+                                )
+                                .map((entry) =>
+                                  entry.lastError ? (
+                                    <small
+                                      key={`${provider.id}-refresh-error`}
+                                      className="settings-plugins__plugin-error"
+                                    >
+                                      Refresh failed: {entry.lastError}
+                                    </small>
+                                  ) : null
+                                )}
+                            </div>
+                            <button
+                              type="button"
+                              className="settings-plugins__button"
+                              disabled={!plugin.enabled || isBusy}
+                              onClick={() =>
+                                void importProvider(
+                                  plugin.manifest.id,
+                                  provider.id
+                                )
+                              }
+                            >
+                              {isBusy ? (
+                                <SyncIcon size={16} />
+                              ) : (
+                                <DownloadIcon size={16} />
+                              )}
+                              {isBusy ? "Importing…" : "Import library"}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                  <footer className="settings-plugins__footer">
+                    <span>
+                      Installed{" "}
+                      {new Date(plugin.installedAt).toLocaleDateString()}
+                    </span>
+                    <code title="Package SHA-256">
+                      {plugin.digest.slice(0, 16)}…
+                    </code>
+                    {plugin.enabled && plugin.activeProviders.length === 0 && (
+                      <span className="settings-plugins__hint">
+                        Host starts on the first import.
+                      </span>
+                    )}
+                  </footer>
+                </article>
+              );
+            })}
         </div>
       )}
       {error && (
