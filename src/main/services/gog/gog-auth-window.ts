@@ -89,6 +89,10 @@ export const openGogSignInWindow = async ({
   closeActive();
 
   const parent = WindowManager.mainWindow;
+  // The popup GOG opens for social sign-in must share the sign-in window's
+  // disposable cookies, or the provider would come back to a different
+  // session and never complete the hand-off.
+  const partition = `gog-auth-${Date.now()}`;
   const window = new BrowserWindow({
     width: 640,
     height: 820,
@@ -99,7 +103,7 @@ export const openGogSignInWindow = async ({
     title: "GOG sign-in — GNF Launcher",
     webPreferences: {
       // A disposable partition keeps GOG cookies out of the launcher profile.
-      partition: `gog-auth-${Date.now()}`,
+      partition,
       sandbox: true,
       nodeIntegration: false,
       contextIsolation: true,
@@ -248,6 +252,21 @@ export const openGogSignInWindow = async ({
     contents.on("will-redirect", (navigationEvent, url) =>
       intercept(navigationEvent, url)
     );
+    // `will-navigate` is not emitted for every programmatic renderer
+    // navigation. GOG's login can hand off with `location.replace`, so the
+    // start of the navigation is checked too: the return page is caught even
+    // if it was already committing, and the window is closed before the user
+    // can ever see GOG's blank page.
+    contents.on(
+      "did-start-navigation",
+      (_event, url, isInPlace, isMainFrame) => {
+        if (!isMainFrame || isInPlace) return;
+        handleNavigation(url);
+      }
+    );
+    contents.on("will-frame-navigate", (details) => {
+      if (!details.isMainFrame) handleNavigation(details.url);
+    });
     contents.on("did-navigate", (_event, url) => handleNavigation(url));
 
     contents.on(
@@ -288,6 +307,7 @@ export const openGogSignInWindow = async ({
           height: 720,
           autoHideMenuBar: true,
           webPreferences: {
+            partition,
             sandbox: true,
             nodeIntegration: false,
             contextIsolation: true,

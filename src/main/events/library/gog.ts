@@ -23,6 +23,7 @@ import {
 } from "@main/services/gog/gog-auth-window";
 import { logger } from "@main/services/logger";
 import { pluginService } from "@main/services/plugins/plugin-service";
+import { WindowManager } from "@main/services/window-manager";
 import {
   GOG_LIBRARY_PREFIX,
   GOG_PLUGIN_ID,
@@ -42,8 +43,17 @@ const guard = (event: Electron.IpcMainInvokeEvent) =>
  * it right after linking is what puts the games (with their artwork and
  * install actions) in Library and search without a second click.
  */
-const importGogProvider = () =>
-  pluginService.importProvider(GOG_PLUGIN_ID, GOG_PROVIDER_ID);
+const importGogProvider = async () => {
+  const result = await pluginService.importProvider(
+    GOG_PLUGIN_ID,
+    GOG_PROVIDER_ID
+  );
+  // The provider writes straight to the games store; Library and search only
+  // reload on this event, so without it a freshly linked account would look
+  // empty until the next manual navigation.
+  WindowManager.sendToAppWindows("on-library-batch-complete");
+  return result;
+};
 
 const completeAndImport = async (code: string) => {
   const status = await completeGogSignIn(code);
