@@ -65,7 +65,7 @@ export const BRAND = {
      * in sync. Extensions gate on `minHydraVersion 1.0.0-beta.7`, which every
      * newer release satisfies, so signed packages keep installing.
      */
-    target: "1.0.1",
+    target: "1.0.2",
     /** Hydra base this fork was cut from (not the GNF version). */
     upstreamBase: "4.4.2",
   },
