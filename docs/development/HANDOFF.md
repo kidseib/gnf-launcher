@@ -21,7 +21,7 @@ not recreated.
 | Ref                                              | Commit                                   | Meaning                                             |
 | ------------------------------------------------ | ---------------------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                              | Validated beta.6 source promoted without force      |
-| `development`                                    | `095409251` app source; docs `4d62c570a` | Beta.7 candidate source with local ASAR fix         |
+| `development`                                    | `095409251` app source; docs `2c0fe9914` | Beta.7 candidate source with local ASAR fix         |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD             | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                              | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                              | Earlier published prerelease                        |
@@ -1022,15 +1022,15 @@ Rust toolchain; `hydra-native.node` and its VC DLLs were reused from the CI
 artifact after confirming `native/` is unchanged from `720db4f8e`. Linux
 runtime execution and the five manual acceptance checks remain pending.
 
-**CI build-path evidence.** GitHub Actions `Build` run
+**CI build-path evidence.** GitHub Actions `Release (Windows)` run
+[`47598829190`](https://github.com/kidseib/gnf-launcher/actions/runs/47598829190)
+on `development` at `2c0fe9914` completed **success** for `workflow_dispatch`.
+Its build step ran `yarn build:win --publish never`; the log shows
+`node scripts/build-win.cjs --publish never`, then
+`[build-win] electron-builder --win --publish never`, then a passing packaged
+launch assertion. The unpacked, portable and installed runtime smokes passed,
+and the tag-gated publish job was skipped. The earlier `Build` run
 [`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
-at `4d62c570` completed **success**; the public Actions API reports the
-`build (windows-2022)` job and `Build Windows` step successful. That run uses
-`yarn build:win` without extra arguments. Locally,
-`node scripts/build-win.cjs --publish never` exited **0**, forwarded
-`--publish never` to electron-builder, passed the unpacked guard and a separate
-portable guard, and an invalid builder argument exited 1 before the guard.
-The exact `release-windows.yml` invocation was not dispatched; this host has no
-Cargo/MSVC for the full Yarn chain, and the run's raw logs were not readable
-anonymously (`403`). Do not claim the release workflow's `--publish never` path
-was proven in CI.
+at `4d62c570` also completed success, including its Windows build step. The CI
+portable smoke logged one leftover-extraction warning after its 13 checks
+passed; the runner is ephemeral, and no local process or profile remains.

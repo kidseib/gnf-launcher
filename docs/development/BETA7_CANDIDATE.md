@@ -73,28 +73,30 @@ Fuses, signing configuration and the CI workflow are unchanged.
 
 ## CI build-path evidence
 
-- **Real CI run observed:** GitHub Actions `Build` run
+- **Exact CI invocation observed:** GitHub Actions `Release (Windows)` run
+  [`47598829190`](https://github.com/kidseib/gnf-launcher/actions/runs/47598829190)
+  on `development` at `2c0fe9914` completed **success** for
+  `workflow_dispatch`. Its `Build installer and portable executable` step ran
+  `yarn build:win --publish never`; the authenticated step log shows
+  `node scripts/build-win.cjs --publish never` and
+  `[build-win] electron-builder --win --publish never`, then
+  `Packaged launch assertion passed` with 30,889 packed files and 300,518,654
+  bytes. The unpacked, portable and installed runtime smoke steps all passed
+  (13/13 checks each), as did checksums and artifact upload. The
+  `Publish release assets` job was **skipped** because the ref was a branch,
+  not a tag. This is the exact release-workflow invocation with the argument
+  reaching electron-builder rather than the guard.
+- **Earlier CI run:** `Build` run
   [`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
-  at `4d62c570a1f157aced7c94d13125f206525ab2e0` completed **success**. The
-  public Actions API reports the `build (windows-2022)` job and its
-  `Build Windows` step as successful. That workflow invokes `yarn build:win`
-  (no extra argument), which reaches `scripts/build-win.cjs` after the
-  unchanged native/build steps.
-- **Exact wrapper arguments exercised locally:**
-  `node scripts/build-win.cjs --publish never` on this checkout exited **0**.
-  Its log records `[build-win] electron-builder --win --publish never`; the
-  unpacked guard passed and a separate `--portable` guard passed on the
-  produced portable. An invalid electron-builder argument exited the wrapper
-  with code 1 and never reached the guard, so argument leakage and exit-code
-  propagation are covered. No application or wrapper source edit was needed for
-  this parity pass.
-- **Unverified:** the `release-windows.yml` exact `yarn build:win --publish
-never` workflow was not dispatched, and the host lacks Cargo/MSVC so the
-  complete Yarn command (including `build:native`) could not run here. The
-  GitHub run's raw log archive could not be read anonymously (`403`); its
-  conclusion and step results are from the public Actions API. No CI run
-  exercised the `--publish never` path; that path is proven locally through the
-  wrapper stage only.
+  at `4d62c570` completed success, including its Windows `Build Windows` step.
+- **Local wrapper check:** `node scripts/build-win.cjs --publish never` on this
+  checkout exited **0**, logged the forwarded flag, passed the unpacked guard
+  and a separate `--portable` guard; an invalid builder argument exited 1 and
+  never reached the guard. No application or wrapper source edit was needed.
+- **Known test-harness warning:** the CI portable smoke step logged one
+  `Portable extraction cleanup left 3N…` warning after its 13 checks passed.
+  The runner is ephemeral and no local process/profile remains; this is a smoke
+  harness cleanup warning, not a build-path failure.
 
 ## Verification actually performed
 
