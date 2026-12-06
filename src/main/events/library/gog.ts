@@ -14,8 +14,11 @@ import {
   getGogInstallDestination,
   getGogLibraryEntries,
   isGogFixtureMode,
+  notifyGogSignInFinished,
   signOutGog,
 } from "@main/services/gog";
+import { openGogSignInWindow } from "@main/services/gog/gog-auth-window";
+import { logger } from "@main/services/logger";
 import { pluginService } from "@main/services/plugins/plugin-service";
 import {
   GOG_LIBRARY_PREFIX,
@@ -44,15 +47,33 @@ registerEvent("getGogAccountStatus", async (event) => {
 });
 
 /**
- * Opens GOG's sign-in page in the user's browser. The page shows a code; the
- * user pastes it back into GNF, which exchanges it for tokens in the main
- * process only.
+ * Starts GOG sign-in. GOG's own success page never shows the code, so a
+ * browser tab dead-ends on it (a white page) while GNF waits. GNF opens the
+ * sign-in in a window it controls, catches GOG's return itself, exchanges the
+ * code in the main process and brings GNF back to the front. The code box
+ * stays as a fallback for a sign-in finished in another browser.
  */
 registerEvent("startGogSignIn", async (event): Promise<GogSignInStart> => {
   guard(event);
   const authUrl = getGogAuthUrl();
-  // A fixture run has no real browser step, so no window is opened for it.
-  if (!isGogFixtureMode()) await shell.openExternal(authUrl);
+  // A fixture run delivers the code to the fixture server, not to a window.
+  if (isGogFixtureMode()) return { authUrl };
+
+  try {
+    void openGogSignInWindow({
+      authUrl,
+      complete: (code) => completeGogSignIn(code),
+      notifyConnected: () => notifyGogSignInFinished({ ok: true }),
+      notifyError: (message) => notifyGogSignInFinished({ ok: false, message }),
+    }).catch((error) => {
+      logger.warn("[gog] sign-in window could not open", error);
+    });
+  } catch (error) {
+    // Without an in-app window the code box is the only way in, so the page
+    // is opened in the user's browser for them to finish there and paste back.
+    logger.warn("[gog] falling back to the system browser", error);
+    await shell.openExternal(authUrl);
+  }
   return { authUrl };
 });
 

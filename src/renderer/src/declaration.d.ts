@@ -1647,6 +1647,9 @@ declare global {
     onSteamConnectError: (
       cb: (code: SteamConnectErrorCode) => void
     ) => () => Electron.IpcRenderer;
+    onGogSignInFinished: (
+      cb: (result: { ok: true } | { ok: false; message: string }) => void
+    ) => () => Electron.IpcRenderer;
     onSignOut: (cb: () => void) => () => Electron.IpcRenderer;
 
     /* User */

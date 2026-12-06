@@ -8,10 +8,10 @@ import { safeStorage } from "electron";
 
 import { downloadToFile } from "@main/services/download-to-file";
 import { logger } from "@main/services/logger";
+import { WindowManager } from "@main/services/window-manager";
 import { SystemPath } from "@main/services/system-path";
 import { SevenZip } from "@main/services/7zip";
 import {
-  buildGogAuthUrl,
   describeGogError,
   exchangeGogCode,
   fetchGogAccount,
@@ -24,6 +24,10 @@ import {
   type GogFetchJson,
   type GogOwnedGame,
 } from "./gog-api.js";
+import {
+  buildGogAuthUrlWithRedirect,
+  resolveGogRedirectUri,
+} from "./gog-auth-callback.js";
 import {
   describeGogInstallError,
   gogInstallDestination,
@@ -373,7 +377,16 @@ export const getGogAccountStatus = async (): Promise<GogAccountStatus> => {
   }
 };
 
-export const getGogAuthUrl = () => buildGogAuthUrl(endpoints());
+/**
+ * `callbackUrl` is the loopback page GNF's sign-in window listens on. A normal
+ * launch keeps GOG's registered redirect, so the flow stays the one GOG
+ * documents; a fixture run uses the loopback end to end.
+ */
+export const getGogAuthUrl = (callbackUrl: string | null = null) =>
+  buildGogAuthUrlWithRedirect(
+    endpoints(),
+    resolveGogRedirectUri({ callbackUrl, auth: endpoints().auth })
+  );
 
 export const completeGogSignIn = async (
   code: string
@@ -400,6 +413,20 @@ export const completeGogSignIn = async (
   libraryCache = undefined;
   logger.info(`[gog] account connected as ${account.username}`);
   return getGogAccountStatus();
+};
+
+/**
+ * Sign-in started outside the renderer (the window GNF opens) finishes in the
+ * main process. Telling the app windows lets the GOG card refresh itself
+ * instead of waiting for a focus event, and withdrawing focus from the
+ * sign-in window is what "return to GNF" means here.
+ */
+export const notifyGogSignInFinished = (
+  result: { ok: true } | { ok: false; message: string }
+) => {
+  WindowManager.sendToAppWindows("on-gog-sign-in-finished", result);
+  WindowManager.mainWindow?.show();
+  WindowManager.mainWindow?.focus();
 };
 
 export const signOutGog = async (): Promise<GogAccountStatus> => {

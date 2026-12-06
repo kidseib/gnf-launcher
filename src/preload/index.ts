@@ -2661,6 +2661,22 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.on("on-steam-connected", listener);
     return () => ipcRenderer.removeListener("on-steam-connected", listener);
   },
+  /**
+   * The GOG sign-in window finishes in the main process, so the card learns
+   * the outcome here instead of polling. The message is already user-safe:
+   * no code or token ever crosses this bridge.
+   */
+  onGogSignInFinished: (
+    cb: (result: { ok: true } | { ok: false; message: string }) => void
+  ) => {
+    const listener = (
+      _event: Electron.IpcRendererEvent,
+      result: { ok: true } | { ok: false; message: string }
+    ) => cb(result);
+    ipcRenderer.on("on-gog-sign-in-finished", listener);
+    return () =>
+      ipcRenderer.removeListener("on-gog-sign-in-finished", listener);
+  },
   onSteamConnectError: (cb: (code: SteamConnectErrorCode) => void) => {
     const listener = (
       _event: Electron.IpcRendererEvent,

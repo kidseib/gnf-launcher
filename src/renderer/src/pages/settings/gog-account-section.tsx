@@ -74,6 +74,28 @@ export function GogAccountSection() {
     void refreshStatus();
   }, [refreshStatus]);
 
+  // The sign-in window closes GOG's exchange in the main process; this is how
+  // the card learns whether GNF linked the account or needs a retry.
+  useEffect(
+    () =>
+      window.electron.onGogSignInFinished(async (result) => {
+        setSigningIn(false);
+        setAuthUrl(null);
+        setCode("");
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+        const next = await refreshStatus();
+        if (next?.connected) {
+          setNotice(
+            `Connected as ${next.username ?? "your GOG account"}. Your GOG games are in your Library.`
+          );
+        }
+      }),
+    [refreshStatus]
+  );
+
   const signIn = async () => {
     setError(null);
     setNotice(null);
@@ -232,8 +254,9 @@ export function GogAccountSection() {
         {signingIn && (
           <div className="gog-account__signin">
             <p className="gog-account__copy">
-              Your browser opened GOG's sign-in page. Finish signing in there,
-              copy the code it shows, and paste it here.
+              GNF opened GOG's sign-in window. Finish signing in there and GNF
+              links the account by itself. If you signed in somewhere else, the
+              code box still works: paste GOG's code and finish here.
             </p>
             <div className="gog-account__signin-row">
               <input

@@ -13,6 +13,7 @@ export {
   getGogProviderGames,
   gogFetchJson,
   installGogProduct,
+  notifyGogSignInFinished,
   readGogInstallRecords,
   resetGogCaches,
   signOutGog,
