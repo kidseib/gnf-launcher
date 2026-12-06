@@ -18,20 +18,20 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                       | Meaning                                             |
-| ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `095409251`                  | Beta.7 candidate source with local ASAR fix         |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `483b796`                    | Two staged updates; GOG archive; public key         |
-| `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive             |
+| Ref                                              | Commit                                   | Meaning                                             |
+| ------------------------------------------------ | ---------------------------------------- | --------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                              | Validated beta.6 source promoted without force      |
+| `development`                                    | `095409251` app source; docs `4d62c570a` | Beta.7 candidate source with local ASAR fix         |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD             | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                              | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                              | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                              | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                              | First GNF prerelease                                |
+| Extensions `main`                                | `483b796`                                | Two staged updates; GOG archive; public key         |
+| `archive/beta7-publisher-keyring` tag            | `4865f4303`                              | Archived pre-merge key-ring branch                  |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                              | Reconciled Beta.7 working branch archive            |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                              | Retired short-lived plugin session branch           |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                              | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. On 2026-12-05,
@@ -1021,3 +1021,16 @@ portable signed-provider lifecycle passed **10/10**. The host has no
 Rust toolchain; `hydra-native.node` and its VC DLLs were reused from the CI
 artifact after confirming `native/` is unchanged from `720db4f8e`. Linux
 runtime execution and the five manual acceptance checks remain pending.
+
+**CI build-path evidence.** GitHub Actions `Build` run
+[`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
+at `4d62c570` completed **success**; the public Actions API reports the
+`build (windows-2022)` job and `Build Windows` step successful. That run uses
+`yarn build:win` without extra arguments. Locally,
+`node scripts/build-win.cjs --publish never` exited **0**, forwarded
+`--publish never` to electron-builder, passed the unpacked guard and a separate
+portable guard, and an invalid builder argument exited 1 before the guard.
+The exact `release-windows.yml` invocation was not dispatched; this host has no
+Cargo/MSVC for the full Yarn chain, and the run's raw logs were not readable
+anonymously (`403`). Do not claim the release workflow's `--publish never` path
+was proven in CI.

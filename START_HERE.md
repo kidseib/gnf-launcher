@@ -21,7 +21,7 @@ Verified on 2026-12-06:
 
 | Ref                                   | Commit                                     | Meaning                                              |
 | ------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
-| Launcher `development`                | `095409251` app source and guard           | Beta.7 code with hardened signing and local ASAR fix |
+| Launcher `development`                | `095409251` app source; docs `4d62c570a`   | Beta.7 code with hardened signing and local ASAR fix |
 | Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched              |
 | Extensions `main`                     | `483b796`                                  | Two staged updates; GOG archive; key ring            |
 | Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch                   |
@@ -285,8 +285,9 @@ remain disallowed.
 The canonical manifest is
 [`docs/development/BETA7_CANDIDATE.md`](docs/development/BETA7_CANDIDATE.md).
 Windows source `development` `095409251`, built locally with
-`electron-vite build` and `electron-builder --win portable`; the candidate docs
-source `095409251` was pushed and verified on `origin/development`. Linux comes from CI
+`electron-vite build` and `electron-builder --win portable`; candidate source
+`095409251` and docs `4d62c570a` were pushed and verified on
+`origin/development`. Linux comes from CI
 [47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426)
 at `720db4f8e`. Retained under `release-candidate/beta.7/` (git-ignored):
 

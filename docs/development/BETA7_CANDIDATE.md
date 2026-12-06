@@ -71,6 +71,31 @@ launches the actual portable wrapper rather than only `win-unpacked`;
 disposable profile and removes the extracted portable tree after the run.
 Fuses, signing configuration and the CI workflow are unchanged.
 
+## CI build-path evidence
+
+- **Real CI run observed:** GitHub Actions `Build` run
+  [`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
+  at `4d62c570a1f157aced7c94d13125f206525ab2e0` completed **success**. The
+  public Actions API reports the `build (windows-2022)` job and its
+  `Build Windows` step as successful. That workflow invokes `yarn build:win`
+  (no extra argument), which reaches `scripts/build-win.cjs` after the
+  unchanged native/build steps.
+- **Exact wrapper arguments exercised locally:**
+  `node scripts/build-win.cjs --publish never` on this checkout exited **0**.
+  Its log records `[build-win] electron-builder --win --publish never`; the
+  unpacked guard passed and a separate `--portable` guard passed on the
+  produced portable. An invalid electron-builder argument exited the wrapper
+  with code 1 and never reached the guard, so argument leakage and exit-code
+  propagation are covered. No application or wrapper source edit was needed for
+  this parity pass.
+- **Unverified:** the `release-windows.yml` exact `yarn build:win --publish
+never` workflow was not dispatched, and the host lacks Cargo/MSVC so the
+  complete Yarn command (including `build:native`) could not run here. The
+  GitHub run's raw log archive could not be read anonymously (`403`); its
+  conclusion and step results are from the public Actions API. No CI run
+  exercised the `--publish never` path; that path is proven locally through the
+  wrapper stage only.
+
 ## Verification actually performed
 
 - The local Windows build at `095409251` completed with `app.asar` at
