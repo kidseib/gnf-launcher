@@ -190,11 +190,13 @@ export const openGogSignInWindow = async ({
   ) => {
     try {
       const target = new URL(url);
-      // Never render GOG's code-less success page: that is the white screen.
-      if (
+      const isReturnPage =
         target.hostname === "embed.gog.com" &&
-        target.pathname.startsWith("/on_login_success")
-      ) {
+        target.pathname.startsWith("/on_login_success");
+      // Never render GOG's code-less success page: that is the white screen.
+      // An error page is kept so the user can read GOG's own message; it is
+      // still reported through `handleNavigation`.
+      if (isReturnPage && !target.searchParams.has("error")) {
         navigationEvent.preventDefault();
       }
     } catch {

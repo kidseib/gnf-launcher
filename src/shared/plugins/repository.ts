@@ -4,6 +4,7 @@ import {
   comparePluginVersions,
   isPluginPermission,
 } from "./manifest.js";
+import { isWithinBounds } from "./version-gate.js";
 import {
   supportsPluginSdk,
   type PluginPermission,
@@ -236,15 +237,13 @@ export const assertPluginCompatible = (
   >,
   currentVersion: string
 ): void => {
+  // Uses the product-lines-aware comparison: a package that asks for
+  // `1.0.0-beta.7` is satisfied by the numeric 1.0.1 that replaced it.
   if (
-    plugin.minHydraVersion &&
-    comparePluginVersions(currentVersion, plugin.minHydraVersion) < 0
-  ) {
-    throw new Error("plugin/repository-incompatible-hydra");
-  }
-  if (
-    plugin.maxHydraVersion &&
-    comparePluginVersions(currentVersion, plugin.maxHydraVersion) > 0
+    !isWithinBounds(currentVersion, {
+      min: plugin.minHydraVersion,
+      max: plugin.maxHydraVersion,
+    })
   ) {
     throw new Error("plugin/repository-incompatible-hydra");
   }

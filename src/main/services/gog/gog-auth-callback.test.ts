@@ -9,9 +9,45 @@ import {
   resolveGogCallbackAction,
   resolveGogRedirectUri,
 } from "./gog-auth-callback.js";
-import { GOG_CLIENT_ID } from "./gog-api.js";
+import { GOG_CLIENT_ID, GOG_REDIRECT_URI } from "./gog-api.js";
 
 const CALLBACK = buildGogCallbackUrl(51234);
+
+test("the registered redirect keeps GOG's origin=client suffix", () => {
+  // GOG compares redirect_uri byte for byte; the bare path was answered with
+  // redirect_uri_mismatch in a grey window after a successful sign-in.
+  assert.equal(GOG_CLIENT_REDIRECT, GOG_REDIRECT_URI);
+  const url = new URL(
+    buildGogAuthUrlWithRedirect(
+      { auth: "https://auth.gog.com" },
+      GOG_CLIENT_REDIRECT
+    )
+  );
+  assert.equal(
+    url.searchParams.get("redirect_uri"),
+    "https://embed.gog.com/on_login_success?origin=client"
+  );
+});
+
+test("GOG's relayed redirect_uri_mismatch is reported, not silently dropped", () => {
+  const action = resolveGogCallbackAction(
+    "https://embed.gog.com/on_login_success?origin=client&error=redirect_uri_mismatch&error_description=The%20redirect%20URI%20provided%20does%20not%20match%20registered%20URI(s)."
+  );
+  assert.equal(action?.kind, "error");
+  assert.match(
+    action?.kind === "error" ? action.message : "",
+    /redirect_uri_mismatch/
+  );
+});
+
+test("a cancelled sign-in keeps its own message", () => {
+  assert.deepEqual(
+    resolveGogCallbackAction(
+      "https://embed.gog.com/on_login_success?origin=client&error=access_denied"
+    ),
+    { kind: "error", message: "GOG sign-in was cancelled." }
+  );
+});
 
 test("a normal launch keeps GOG's registered redirect", () => {
   assert.equal(

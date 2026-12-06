@@ -14,8 +14,14 @@ import { GOG_CLIENT_ID } from "./gog-api.js";
  */
 
 export const GOG_AUTH_CALLBACK_HOST = "127.0.0.1";
-/** GOG only accepts its own registered redirect; a variant opens a white page. */
-export const GOG_CLIENT_REDIRECT = "https://embed.gog.com/on_login_success";
+/**
+ * GOG matches redirect_uri byte for byte against the one registered to the
+ * Galaxy client, query string included. Sending the bare path made GOG answer
+ * `redirect_uri_mismatch` in a grey window after sign-in; the `?origin=client`
+ * suffix is part of the registered value, exactly as Heroic and gogdl send it.
+ */
+export const GOG_CLIENT_REDIRECT =
+  "https://embed.gog.com/on_login_success?origin=client";
 export const GOG_AUTH_WINDOW_TIMEOUT_MS = 10 * 60 * 1000;
 /** Books answer with a very long code; refuse anything absurd first. */
 export const GOG_MAX_AUTH_CODE_LENGTH = 4_096;
@@ -113,6 +119,17 @@ export const parseGogCallbackCode = (
   return code;
 };
 
+const describeGogRelayedError = (error: string, url: URL): string => {
+  if (error === "access_denied") return "GOG sign-in was cancelled.";
+  if (error === "redirect_uri_mismatch") {
+    return "GOG rejected the return address GNF sends (redirect_uri_mismatch). Update GNF Launcher, then start the sign-in again.";
+  }
+  const detail = url.searchParams.get("error_description")?.trim();
+  return detail
+    ? `GOG sign-in did not complete (${error}: ${detail}).`
+    : `GOG sign-in did not complete (${error}).`;
+};
+
 /**
  * Turns the page GOG sends the user back to into one of three outcomes, with
  * GOG's own wording when it reports a problem (`error=access_denied` and the
@@ -129,6 +146,18 @@ export const resolveGogCallbackAction = (
     return null;
   }
 
+  // GOG reports a refused grant (most often a redirect_uri it does not
+  // recognise) by loading its own page with error=… . Checked before the host
+  // gate below, and deliberately not clearing the local path, so the page is
+  // rendered instead of showing nothing.
+  const relayedError = url.searchParams.get("error")?.trim();
+  if (relayedError && url.hostname === "embed.gog.com") {
+    return {
+      kind: "error",
+      message: describeGogRelayedError(relayedError, url),
+    };
+  }
+
   const code = parseGogCallbackCode(href, callbackUrl);
   if (code) return { kind: "exchange", code };
 
@@ -140,13 +169,7 @@ export const resolveGogCallbackAction = (
 
   const error = url.searchParams.get("error")?.trim();
   if (error) {
-    return {
-      kind: "error",
-      message:
-        error === "access_denied"
-          ? "GOG sign-in was cancelled."
-          : `GOG sign-in did not complete (${error}).`,
-    };
+    return { kind: "error", message: describeGogRelayedError(error, url) };
   }
 
   // The success page loaded without a code: GOG never delivered one, so the
