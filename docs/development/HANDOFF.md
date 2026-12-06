@@ -1275,3 +1275,60 @@ before Sync, or reading `appmanifest_*.acf` from the Steam install directory
 without any session. Then: GOG sign-in against a live account, a live
 RecompLauncher catalogue fetch, and the two-profile real-file save exercise
 (backup, pull, conflict, restore, reinstall) with the physical two-PC check.
+
+## GNF Launcher 1.0.3 — Steam reads its own sign-in, 2026-12-06
+
+The tester's Steam loop came from the sync depending on a Steam web session GNF
+had to capture itself, and from a Community-page check that failed the whole
+run when it was missing. Being signed in to the Steam app counted for nothing.
+
+| Ref                              | Commit                                       | Meaning                              |
+| -------------------------------- | -------------------------------------------- | ------------------------------------ |
+| `development` local Steam source | `40cb10078013977a01fff151af552bfe8cfd9f29`   | local account + library source       |
+| `development` status and retry   | `8ba4d7bbc0661e93ae62b1f2e919ff0d966dc02f`   | three new failure messages + Retry   |
+| `development` per-game sync      | `6159da8bd717ad918d3c8d2d48bc83aaaf2ca7bb`   | single game from local records       |
+| `development` (1.0.3 source)     | `9d0890951dee6a6725332db19d41c6322cd7402e`   | version bump + notes                 |
+| Extensions `main` (unchanged)    | `0fdd60b227988277db85554a9495df164e0e0c48`   | GNF Sync 1.0.0 indexed               |
+
+**What changed**
+
+- `src/main/services/steam-integration/steam-local-source.ts` reads
+  `loginusers.vdf` (account, `MostRecent`, `AllowAutoLogin`),
+  `libraryfolders.vdf`, every `appmanifest_*.acf` (installed, queued and
+  updating games) and `userdata/<id>/config/localconfig.vdf` (playtime).
+- `resolveSteamSyncAccount` in `steam-sync-orchestrator.ts` prefers Steam's
+  local account and treats GNF's own store session as optional; that store-page
+  load was what produced "sign in again". A web session that exists is still
+  used first for the library (full account, family sharing) and for
+  achievements.
+- The Community session no longer fails a sync; achievements are skipped when
+  it is absent.
+- New failures: `no-steam-installation`, `steam-signed-out`,
+  `steam-library-empty`, alongside the existing private-profile case. The card
+  keeps the last failure and shows a **Retry** that starts a real sync
+  (en + pt-BR).
+- Per-game sync (`collectGameSyncPayload`) uses the same resolution.
+
+**Verification (fixtures, not a live account).**
+`steam-local-source.test.ts` builds a simulated Steam tree — two library
+folders, installed/queued/updating manifests, a `localconfig.vdf` with
+playtime, and `loginusers.vdf` variants — and asserts: the SteamID64 resolves
+without any GNF session, all library folders are used, playtime converts to
+seconds, each of no-installation/nobody-signed-in/empty-library arrives as its
+own outcome, a different account is flagged, and two reads produce identical
+libraries with no repeated appid. `steam-local-library`, orchestrator-adjacent,
+settings-steam-state and integration-translation suites all pass
+(steam-integration: 191 passing, 1 pre-existing skip, 0 failures). Node
+typecheck clean; web typecheck clean apart from the pre-existing
+`src/big-picture` errors.
+
+**Candidate CI (1.0.3).**
+[`Release (Windows)` run 47624139933](https://github.com/kidseib/gnf-launcher/actions/runs/47624139933),
+head `9d0890951dee6a6725332db19d41c6322cd7402e`.
+
+**Not yet done.** Publish `v1.0.3` as a prerelease with
+`GNF-Launcher-1.0.3-Windows-Portable.exe`, then download it back and compare
+its SHA-256 with the built artifact. Not live-tested against a real Steam
+account: the local path is proven on a simulated tree only. The save-sync
+two-profile real-file exercise and the live GOG/Recomp account checks are left
+for the next pass.
