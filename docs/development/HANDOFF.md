@@ -1104,3 +1104,12 @@ developer mode in the RPCS3, RetroArch, emulator-destination, restore-batch and
 plugin-package suites, plus a 30 s timeout in `legendary-managed.test.mjs`).
 The suites for this session's changes pass: Steam 180, GOG 41 + 9 callback,
 recomplauncher 33, extension search 6, save-sync 22.
+
+**Candidate CI, current run.** `Release (Windows)` run
+[47613473111](https://github.com/kidseib/gnf-launcher/actions/runs/47613473111)
+on `development` at `3f48ab17f911bde86a3cb2724db5ce1c57b12897`. The previous
+dispatch, run `47612787361` at `67bf72a6b`, failed in _Verify custom seams_
+because the seam still pinned `channel: "beta"`; that is fixed at `3f48ab17f`
+(`check:seams` 22/22 locally). The portable it produces is
+`gnf-launcher-1.0.1-portable.exe`, renamed to
+`GNF-Launcher-1.0.1-Windows-Portable.exe` for the release asset.
