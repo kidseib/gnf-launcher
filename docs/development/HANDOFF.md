@@ -1221,3 +1221,57 @@ section was written.
 GOG client, not from a live account in this build. The Steam reconnect copy
 was not exercised against a live account. No live RecompLauncher catalogue
 fetch was run here; the merge and blurb parsing are fixture tests.
+
+### 1.0.2 shipped for Windows testing
+
+**Direct download:**
+<https://github.com/kidseib/gnf-launcher/releases/download/v1.0.2/GNF-Launcher-1.0.2-Windows-Portable.exe>
+
+Release `470987112`, title “GNF Launcher 1.0.2”, tag `v1.0.2` →
+`faf2da71fa03cba52d5ff5718c194ba03647cf22`, published as a **prerelease**
+(not the latest release). `latest.yml` reports `version: 1.0.2`, so an
+installed 1.0.1 offers this build.
+
+| Asset                                   | Size (B)  | SHA-256                                                            |
+| --------------------------------------- | --------- | ------------------------------------------------------------------ |
+| GNF-Launcher-1.0.2-Windows-Portable.exe  | 229760134 | `c2b3e2bef01ae7750663b526576155ca29a541f6318bfa4ceda7b7ff14b59351` |
+| gnf-launcher-1.0.2-setup.exe            | 257119082 | `808296ab99a4c3e139f8c578daf44da416f2b20b763780803f4c9254a63c40b5` |
+| gnf-launcher-1.0.2-setup.exe.blockmap   | 269599    | —                                                                  |
+| latest.yml                              | 353       | —                                                                  |
+| SHA256SUMS-release.txt                  | 382       | —                                                                  |
+
+The portable was renamed from `gnf-launcher-1.0.2-portable.exe` to
+`GNF-Launcher-1.0.2-Windows-Portable.exe` by copy, not rebuild. The asset was
+downloaded back from the release and hashes to the built file's SHA-256 above,
+byte for byte.
+
+CI: [`Release (Windows)` run 47620333000](https://github.com/kidseib/gnf-launcher/actions/runs/47620333000)
+on `faf2da71f` — every step success, including typecheck, **unit tests**,
+build, the unpacked, portable-executable and installed runtime smoke tests, and
+checksums.
+
+**Five manual checks for the tester.**
+
+1. GOG → sign in. The GOG window closes by itself, GNF comes to the front, and
+   owned games show in Library and search with artwork. Cancel a second attempt
+   and confirm nothing is left half-linked.
+2. Steam → Reconnect (not Sync) and sign in in the window GNF opens; then Sync.
+   Imported games appear, a second Sync adds no duplicates, and they survive a
+   restart.
+3. A previously imported RecompLauncher game → **Update art & metadata**. Cover
+   and icon appear and the page explains the game; pressing it again changes
+   nothing.
+4. Settings → Save sync names the extension that owns save sync, its switches
+   change that extension's settings, and Hydra Cloud still appears in a game's
+   saves.
+5. About shows 1.0.2.
+
+**First unfinished task for the next session.**
+
+Close the Steam loop for real if Reconnect still is not enough: the library
+import needs Steam's own session, so a person who never signs in inside GNF's
+Steam window can still fail. Options are a dedicated in-app Steam sign-in step
+before Sync, or reading `appmanifest_*.acf` from the Steam install directory
+without any session. Then: GOG sign-in against a live account, a live
+RecompLauncher catalogue fetch, and the two-profile real-file save exercise
+(backup, pull, conflict, restore, reinstall) with the physical two-PC check.
