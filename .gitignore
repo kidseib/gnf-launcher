@@ -35,6 +35,9 @@ src/renderer/public/*.local/
 # Local signing material; never commit or package.
 .gnf-secrets/
 
+# Retained Beta.7 candidate binaries; keep local, never commit.
+release-candidate/
+
 # Brand assets are rendered from brand/*.svg by `npm run brand:render`.
 brand/exports/
 build/icon.png

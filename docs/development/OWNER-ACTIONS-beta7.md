@@ -19,9 +19,11 @@ is on extensions `main`; and the launcher ring has the new key `active` with the
 original `legacy`.
 
 The official workflow signed GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0
-with the new key. The packages are **not indexed or published** yet. A launcher
-build containing the new ring must ship before those index entries are offered.
-No further key generation or signing setup is needed; only record the backup
+with the new key. GNF Sync and RecompLauncher are staged as installable updates
+in `gnf-extensions/index-beta.7.json`; GOG 0.2.0 is retained as a signed archive
+but not indexed because bundled GOG 0.3.0 is newer. Nothing is published. A
+launcher build containing the new ring must ship before those index entries are
+offered. No further key generation or signing setup is needed; record the backup
 passphrase described above.
 
 ## 2. Default download source (needs your decision)

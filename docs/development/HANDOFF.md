@@ -21,13 +21,13 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `019264e1c`                  | Beta.7 code with hardened publisher signing         |
+| `development`                                    | `720db4f8e`                  | Beta.7 candidate source with hardened signing       |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
-| Extensions `main`                                | `d1e9505`                    | Signed packages, public key and active-only signing |
+| Extensions `main`                                | `483b796`                    | Two staged updates; GOG archive; public key         |
 | `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
 | `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
 | `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
@@ -402,10 +402,11 @@ disabled`, and turning it back on restored the API;
   `publisherKeyId=gg.gamesnotfound.extensions`.
 
 The GNF Sync package in that lifecycle run used a throwaway local test key
-trusted only inside the temporary profile. It is not an official signature. The
-official 2026 key is now configured and has signed the three staged providers.
-This earlier test-key run remains historical evidence only. Do not publish
-Beta.7 or the test-signed package.
+trusted only inside the temporary profile. It is not an official signature. The official 2026 key is now configured and has signed all three provider
+archives; GNF Sync and RecompLauncher are the two indexed updates, while GOG
+0.2.0 is retained as an archive because bundled 0.3.0 supersedes it. This earlier
+test-key run remains historical evidence only. Do not publish Beta.7 or the
+test-signed package.
 
 The approved key-ring implementation and owner setup steps are in
 [`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md) and
@@ -962,10 +963,12 @@ publisher rotation or the earlier packaged audits.
   repository points its homepage at the launcher README. Repository names,
   history, releases, redirects, secrets, signing environments and legacy
   identifiers were not changed.
-- The official 2026-signed GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0
-  packages are staged in `gnf-extensions` under `index-beta.7.json` and
-  `staging-beta7/`. The default `index.json` is deliberately unchanged; the
-  staged index is for review and packaged testing, not publication.
+- The official 2026-signed GNF Sync 1.0.0 and RecompLauncher 1.0.3 updates are
+  staged in `gnf-extensions/index-beta.7.json`; all three archives, including
+  GOG 0.2.0, are retained in `staging-beta7/`. GOG 0.2.0 is not indexed because
+  bundled GOG 0.3.0 supersedes it. The default `index.json` is deliberately
+  unchanged; the staged index is for review and packaged testing, not
+  publication.
 - `scripts/portable-temp-cleanup.mjs` and its tests fix the repeated orphaned
   `%TEMP%` extraction directories left when a portable smoke harness force-stops
   the launcher. Cleanup is limited to launcher-bearing directories created after
@@ -973,7 +976,10 @@ publisher rotation or the earlier packaged audits.
 - The candidate README, roadmap, handoff and start page distinguish the
   published Beta.6 line from the unpublished Beta.7 candidate. Release notes
   retain the five manual acceptance checks and rollback statement.
-- **Release gate:** install the staged packages on the current packaged
-  candidate, run the five manual checks on Windows and Linux where possible, and
-  obtain owner approval before promoting the default index or publishing any
-  asset. No live-account or two-PC compatibility is claimed.
+- **Release gate:** the retained CI candidate is
+  `release-candidate/beta.7/`; see
+  [`BETA7_CANDIDATE.md`](BETA7_CANDIDATE.md) for exact refs, checksums and the
+  **10/10** Windows signed-provider lifecycle. Run the five manual checks on
+  Windows and Linux where possible, and obtain owner approval before promoting
+  the default index or publishing any asset. No live-account or two-PC
+  compatibility is claimed.

@@ -22,6 +22,7 @@ integrations.
 
 [Download the current prerelease](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.0-beta.6) ·
 [Beta.7 candidate notes](./docs/release-notes/1.0.0-beta.7.md) ·
+[Candidate manifest](./docs/development/BETA7_CANDIDATE.md) ·
 [Local agent start](./START_HERE.md) ·
 [Agent handoff](./docs/development/HANDOFF.md)
 
@@ -89,12 +90,14 @@ Packages use the `.gnfplugin` extension; legacy `.hydraplugin` archives remain
 installable. The default index ships the current itch.io, RecompLauncher and GOG
 providers, so a fresh profile does not need a manual repository URL.
 
-GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0 were signed by the official
-2026 key and are staged for review in
-[`index-beta.7.json`](https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index-beta.7.json)
-and [`staging-beta7`](https://github.com/kidseib/gnf-extensions/tree/main/staging-beta7).
-They are deliberately **not active in `index.json`** until a Beta.7 launcher is
-approved; the existing signed packages stay available for rollback.
+GNF Sync 1.0.0 and RecompLauncher 1.0.3 were signed by the official 2026 key
+and are staged as installable updates in
+[`index-beta.7.json`](https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index-beta.7.json).
+The signed GOG 0.2.0 archive is retained in
+[`staging-beta7`](https://github.com/kidseib/gnf-extensions/tree/main/staging-beta7)
+but is not indexed because the launcher bundles newer GOG 0.3.0. The staged
+updates are deliberately **not active in `index.json`** until a Beta.7 launcher
+is approved; the existing signed packages stay available for rollback.
 
 Open **Settings → Extensions** to browse the catalogue, review permissions,
 install a package, change its settings, disable it or roll back an update.

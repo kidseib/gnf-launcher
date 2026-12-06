@@ -21,9 +21,9 @@ Verified on 2026-12-05:
 
 | Ref                                   | Commit                                     | Meaning                                   |
 | ------------------------------------- | ------------------------------------------ | ----------------------------------------- |
-| Launcher `development`                | `528f20b650c7adfc4ecd03716efa235e13634722` | Beta.7 code with hardened signing         |
+| Launcher `development`                | `720db4f8e` (candidate source)             | Beta.7 code with hardened signing         |
 | Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched   |
-| Extensions `main`                     | `d1e9505a68a712bbc97205dfb387ece932d3c3fc` | Signed packages, rotation key and sources |
+| Extensions `main`                     | `483b796`                                  | Two staged updates; GOG archive; key ring |
 | Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch        |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
@@ -40,9 +40,11 @@ release instruction.
 - Both GitHub repositories now carry consistent GNF/GamesNotFound topics,
   homepages and descriptions; the repositories were not recreated and old URLs
   remain redirects.
-- The three 2026-signed packages are staged in `gnf-extensions` at
-  `index-beta.7.json` and `staging-beta7/`. They are deliberately **not active**
-  in the default `index.json`; activation is an owner-reviewed step.
+- The 2026-signed GNF Sync 1.0.0 and RecompLauncher 1.0.3 updates are staged in
+  `gnf-extensions/index-beta.7.json`; the signed GOG 0.2.0 archive remains in
+  `staging-beta7/` but is not indexed because bundled GOG 0.3.0 supersedes it.
+  Nothing is active in the default `index.json`; activation is an owner-reviewed
+  step.
 - `scripts/portable-temp-cleanup.mjs` removes only launcher-bearing portable
   extraction directories created by a test run, fixing the repeated `%TEMP%`
   leak found after interrupted Windows smoke runs. Existing user/test copies are
@@ -257,11 +259,11 @@ remain disallowed.
 
 - **Signed packages are staged, not active.** The official workflow produced
   GNF Sync 1.0.0 (`2d05eb3b…`), RecompLauncher 1.0.3 (`461c13f1…`) and GOG 0.2.0
-  (`efc750f6…`) signed by `gg.gamesnotfound.extensions.2026`. They now live in
-  `gnf-extensions/index-beta.7.json` and `staging-beta7/` for review, but the
-  default `index.json` is unchanged and no release was published. Activation
-  remains an owner-reviewed step and must follow a launcher containing the key
-  ring.
+  (`efc750f6…`) signed by `gg.gamesnotfound.extensions.2026`. The two installable
+  upgrades live in `gnf-extensions/index-beta.7.json`; all three archives remain
+  in `staging-beta7/`. GOG 0.2.0 is deliberately not indexed because the
+  Beta.7 launcher bundles GOG 0.3.0. The default `index.json` is unchanged and
+  no release was published.
 - No interactive Windows manual run has been performed. CI built and exercised
   the portable package, but real Windows GUI acceptance is still required.
 - No real two-PC Syncthing/cloud-client recovery has been run; the validated
@@ -269,36 +271,38 @@ remain disallowed.
 - Windows binaries are unsigned.
 - GOG interactive sign-in, refresh, native download/install and
   real-account enumeration are incomplete.
-- RecompLauncher 1.0.3 and GOG 0.2.0 are signed and staged, but their
-  catalogue/provider jobs are not active in the default index and a live
-  provider-account install has not been verified.
+- RecompLauncher 1.0.3 is a staged update; GOG 0.2.0 is signed but archived
+  because bundled GOG 0.3.0 is newer. Neither provider has a live-account
+  install verified.
 - Some GNF surfaces still use explicit neutral colours rather than every theme
   token. Do not claim complete theme parity.
 - Local environments without a display cannot perform Electron GUI
   click-through. The packaged smoke harness is not a substitute for the five
   manual checks below.
 
-## 8. Latest test artifacts
+## 8. Current candidate artifacts
 
-Final consolidated source: `6b7b59532`. Builds:
-[Linux](https://github.com/kidseib/gnf-launcher/actions/runs/47496205139),
-[Windows](https://github.com/kidseib/gnf-launcher/actions/runs/47496207036).
-Both runs succeeded; publish jobs were skipped.
+The canonical manifest is
+[`docs/development/BETA7_CANDIDATE.md`](docs/development/BETA7_CANDIDATE.md).
+Source `development` `720db4f8e`; production CI
+[47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426).
+Retained under `release-candidate/beta.7/` (git-ignored):
 
-| Platform             | Artifact                     | Link                                                                                | SHA-256                                                            |
-| -------------------- | ---------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Linux AppImage       | `gnf-launcher-linux-x64`     | <https://github.com/kidseib/gnf-launcher/suites/128434237647/artifacts/15923334245> | `e41c9fe727d66efac4f93b6eddebd29dea8bfe7be20b20a5ce5a643bebfe8e61` |
-| Linux DEB            | same artifact                | same                                                                                | `fb49311025444c322bd4a447daa63daf05467ef037ab5140387845371ddff4ec` |
-| Linux RPM            | same artifact                | same                                                                                | `d7037bb60507b1fc94a32add1d23bba636a406614accf7b3e91e2fcee40e8c1d` |
-| Windows portable EXE | `hydra-windows-x64-portable` | <https://github.com/kidseib/gnf-launcher/suites/128434242582/artifacts/15923167547> | `d0e1430793e94e96225f9d0cf533dbef689fa670a975ba55b254f99cc4a29f4b` |
+| Platform             | File                                         | SHA-256                                                            |
+| -------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
+| Windows portable EXE | `gnf-launcher-1.0.0-beta.7-portable.exe`     | `f0101838dc6d303470f3976187cb6882b5fa7131927c1709e11e76236c704911` |
+| Linux AppImage       | `linux/gnf-launcher-1.0.0-beta.7.AppImage`   | `34ac3aad62635db4076a0393bfee03e4120b708e239fb2de274f4e61807c3ec9` |
+| Linux DEB            | `linux/gnf-launcher_1.0.0-beta.7_amd64.deb`  | `e6f9e1c5930223db4a6c2eef71ce121d5133d31ba0b93912e13b966aacf0ca3f` |
+| Linux RPM            | `linux/gnf-launcher-1.0.0-beta.7.x86_64.rpm` | `c8338985dc948ba5d36f4c5460dd048f239992f6a5af8d9b0f02eda76b5542f9` |
 
-The AppImage passed all 13 packaged-runtime checks locally with
-`--disable-dev-shm-usage`; CI ran the AppImage, deb, rpm and Windows portable
-smoke tests. Artifacts expire after a few days and require a signed-in GitHub
-account. They are not a release. Full evidence is in
-`docs/development/BETA7_TESTING.md`.
-
-Do not distribute a test-signed GNF Sync package as an official package.
+Windows packaged signed-provider lifecycle: **10/10** (Sync and RecompLauncher
+verified with the 2026 key; no per-game sync enabled; disable and uninstall
+preserved bundled providers; GOG 0.2.0 also verified with a temporary index
+after removing bundled GOG in the disposable profile). Linux packages were
+checksummed and archive-tested but not executed on this Windows host. The local
+`electron-builder` output from this pass had an ASAR integrity mismatch and was
+discarded; use the CI candidate. No GitHub release, tag or default-index change
+exists. Do not distribute a test-signed GNF Sync package as an official package.
 
 ## 9. Manual acceptance checks (maximum five)
 

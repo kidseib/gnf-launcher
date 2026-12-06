@@ -88,10 +88,12 @@ Status meanings:
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
 - GOG provider: the published signed 0.1.0 package browses the owned catalogue
-  and imports it. Installed-copy detection and a declared launch action are in
-  the officially signed 0.2.0 artifact, staged in `index-beta.7.json` but not
-  active. The account/install/update plumbing is fixture-tested; a live GOG
-  account, refresh and native real-account enumeration remain unverified.
+  and imports it. The Beta.7 launcher bundles GOG 0.3.0 with installed-copy
+  detection and a launch action. The officially signed 0.2.0 archive is retained
+  in `staging-beta7/` for provenance but deliberately not indexed, because it
+  would be a downgrade. The account/install/update plumbing is fixture-tested; a
+  live GOG account, refresh and native real-account enumeration remain
+  unverified.
 - RecompLauncher: the published signed 1.0.1 package imports installed
   recompilations, but it predates the declarative data-folder setting,
   catalogue and provider jobs. Catalogue browse, provider launch, `libraryPath`,
