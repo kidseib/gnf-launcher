@@ -1,5 +1,9 @@
 # Beta.7 package validation (2026-12-05)
 
+> **Historical staging evidence.** The current candidate is recorded in
+> [`BETA7_CANDIDATE.md`](./BETA7_CANDIDATE.md) and built at `720db4f8e`;
+> this file describes the earlier `6b7b59532` staging run and its hashes.
+
 > **Signing update:** the permanent rotation key was configured later on
 > 2026-12-05. See [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md)
 > for the signed GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0 artifacts.

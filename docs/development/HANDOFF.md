@@ -67,7 +67,7 @@ merge commit `6b7b59532`, based on `development` at `202f5c914`.
   provider tests passed, the key/secret gate failed, signing was skipped and no
   artifact was uploaded.
 
-Extensions `main` at `d1e9505` registers both publisher keys. The workflow now
+Extensions `main` at `483b796` registers both publisher keys. The workflow now
 signs only with the key marked `active`, runs from `development` behind the
 `publisher-signing` environment, packages with the launcher-owned script, and
 verifies the artifact before upload. It still never publishes an index or a
@@ -376,7 +376,8 @@ agent should follow `START_HERE.md` in order.
 
 ## Packaged Beta.7 validation (2026-12-05)
 
-The validated package source is consolidated `development` at `6b7b59532`.
+The validated historical package source was consolidated `development` at
+`6b7b59532`; the current retained candidate source is `720db4f8e`.
 Linux run
 [`47496205139`](https://github.com/kidseib/gnf-launcher/actions/runs/47496205139)
 built the AppImage, deb and rpm and passed all three runtime smoke tests;
@@ -411,7 +412,7 @@ test-signed package.
 The approved key-ring implementation and owner setup steps are in
 [`BETA7_KEY_ROTATION.md`](./BETA7_KEY_ROTATION.md) and
 [`BETA7_PUBLISHER_SIGNING.md`](./BETA7_PUBLISHER_SIGNING.md). No release asset
-or `main` branch was changed. Extensions `main` is at `d1e9505`.
+or `main` branch was changed. Extensions `main` is at `483b796`.
 
 Windows packaged evidence now exists. The Beta.7 candidate EXE was run on the
 owner's Windows PC with **13/13** packaged-runtime checks and the portable
@@ -956,7 +957,7 @@ unsigned and is not a release artifact; remove `dist/` when done.
 
 ## External Beta.7 candidate pass — 2026-12-05
 
-This pass resumes from `development` at `528f20b65`; it does not repeat the
+This pass resumes from `development` at `720db4f8e`; it does not repeat the
 publisher rotation or the earlier packaged audits.
 
 - Both GitHub repositories now have GNF/GamesNotFound topics and the extensions
