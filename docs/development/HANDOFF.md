@@ -1088,3 +1088,19 @@ the new sign-in window, the portable build of this commit, and two physical PCs
 for save sync. Run the five checks in
 [`1.0.1.md`](../release-notes/1.0.1.md) on the packaged portable before calling
 any of it accepted.
+
+**Candidate CI (1.0.1).** `Release (Windows)` workflow_dispatch run
+[47612787361](https://github.com/kidseib/gnf-launcher/actions/runs/47612787361)
+on `development` at `67bf72a6b5ca926a13d951c20ca26df09bd23b64` builds the
+unsigned installer and portable EXE with the packaged runtime smokes. Its
+tag-gated publish job is skipped for a branch ref, so the run produces
+artifacts only. Download `GNF-Launcher-1.0.1-Windows-Portable.exe` from the run
+and verify the SHA-256 printed by CI before handing it to a tester.
+
+The full local suite at this commit: **3307 tests / 3275 pass / 9 fail /
+22 skipped / 1 cancelled**. All nine failures are Windows-only environment
+limits in code this session did not touch (`EPERM` on `fs.symlink` without
+developer mode in the RPCS3, RetroArch, emulator-destination, restore-batch and
+plugin-package suites, plus a 30 s timeout in `legendary-managed.test.mjs`).
+The suites for this session's changes pass: Steam 180, GOG 41 + 9 callback,
+recomplauncher 33, extension search 6, save-sync 22.
