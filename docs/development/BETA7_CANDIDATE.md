@@ -10,19 +10,18 @@ release gate and the five manual checks remain in
 
 | Repository               | Ref                                                                             | Role                                        |
 | ------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------- |
-| `kidseib/gnf-launcher`   | `5161a9710` app source; guard/docs `b2b7cb053`                                  | Beta.7 source and the local-build ASAR fix  |
+| `kidseib/gnf-launcher`   | `095409251`                                                                     | Beta.7 app source and local-build guard     |
 | `kidseib/gnf-extensions` | `483b796`                                                                       | Two installable staged updates; GOG archive |
-| Windows build            | Local `electron-vite build` + `electron-builder --win portable` at `5161a9710`  | Retained Windows portable                   |
+| Windows build            | Local `electron-vite build` + `electron-builder --win portable` at `095409251`  | Retained Windows portable                   |
 | Linux build              | [47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426) | CI production Linux builds at `720db4f8e`   |
 | CI artifacts             | `15960492474` (Linux)                                                           | Authenticated GitHub artifact download      |
 
-The Windows portable below is a local source build from `5161a9710`; the
-subsequent guard/docs commits do not change `src/` or `resources/`, so the
-application source is the exact Beta.7 application tree. The Linux
+The Windows portable below is a local source build from `095409251`; it is the
+exact tree that produced the retained executable and its guard. The Linux
 entries remain from the CI run at `720db4f8e`; they were not rebuilt in this
 pass. This host has no Rust or MSVC toolchain, so `hydra-native.node` and its
 VC runtime DLLs were taken from the CI artifact after confirming that
-`native/` had not changed between `720db4f8e` and `5161a9710`. The reused
+`native/` had not changed between `720db4f8e` and `095409251`. The reused
 Windows addon is pinned at SHA-256
 `0d8fd10ea33789e4a1b9c03d2d2021dc0042875714baf21a080bdc9ace75fb46`, with the
 VC runtime DLLs from the same artifact. All JavaScript, renderer, preload and
@@ -37,7 +36,7 @@ owner releases or discards it).
 
 | Platform             | File                                         | SHA-256                                                            |
 | -------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
-| Windows x64 portable | `gnf-launcher-1.0.0-beta.7-portable.exe`     | `0fa2a6e46e1861c89b263d1192fb01cd95bd4f1b5078d6a46d03a81bace2dd64` |
+| Windows x64 portable | `gnf-launcher-1.0.0-beta.7-portable.exe`     | `e571fade4a87942804ca8f815522d210dfeaf94c8af2450dc8c1a349892a8e4c` |
 | Linux AppImage       | `linux/gnf-launcher-1.0.0-beta.7.AppImage`   | `34ac3aad62635db4076a0393bfee03e4120b708e239fb2de274f4e61807c3ec9` |
 | Linux DEB            | `linux/gnf-launcher_1.0.0-beta.7_amd64.deb`  | `e6f9e1c5930223db4a6c2eef71ce121d5133d31ba0b93912e13b966aacf0ca3f` |
 | Linux RPM            | `linux/gnf-launcher-1.0.0-beta.7.x86_64.rpm` | `c8338985dc948ba5d36f4c5460dd048f239992f6a5af8d9b0f02eda76b5542f9` |
@@ -52,8 +51,8 @@ sha256sum -c SHA256SUMS-linux.txt
 
 ## Local Windows build path
 
-The retained Windows portable is `217,395,538` bytes. It was produced locally
-from the `5161a9710` tree with `electron-vite build` and
+The retained Windows portable is `217,396,248` bytes. It was produced locally
+from the `095409251` tree with `electron-vite build` and
 `electron-builder --win portable --publish never`; the local host has no Rust
 toolchain, so the unchanged native binary noted under Sources was reused. No
 CI-built application or `app.asar` was reused. The installer build uses
@@ -74,8 +73,8 @@ Fuses, signing configuration and the CI workflow are unchanged.
 
 ## Verification actually performed
 
-- The local Windows build at `5161a9710` completed with `app.asar` at
-  30,889 files and 300,082,044 bytes. Every embedded per-file ASAR integrity
+- The local Windows build at `095409251` completed with `app.asar` at
+  30,890 files and 300,096,876 bytes. Every embedded per-file ASAR integrity
   hash matched, and the post-build launch assertion opened a renderer with a
   disposable profile. A deliberately truncated copy of the archive made the
   assertion exit **1** with `app.asar is incomplete`, so the guard fails closed.

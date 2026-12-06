@@ -121,7 +121,7 @@ Status meanings:
 
 ## Planned
 
-- Beta.7 external candidate is built from `development` at `5161a9710`; the
+- Beta.7 external candidate is built from `development` at `095409251`; the
   product version is `1.0.0-beta.7`, but no Beta.7 tag or release exists. The
   candidate includes the 2026 publisher ring, the staged signed providers, the
   portable-test cleanup fix and a verified local Windows build path. The five

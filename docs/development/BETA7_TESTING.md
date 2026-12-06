@@ -1,7 +1,7 @@
 # Beta.7 package validation (2026-12-05)
 
 > **Historical staging evidence.** The current candidate is recorded in
-> [`BETA7_CANDIDATE.md`](./BETA7_CANDIDATE.md) and built at `5161a9710`;
+> [`BETA7_CANDIDATE.md`](./BETA7_CANDIDATE.md) and built at `095409251`;
 > this file describes the earlier `6b7b59532` staging run and its hashes.
 
 > **Signing update:** the permanent rotation key was configured later on

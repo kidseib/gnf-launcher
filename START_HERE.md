@@ -19,12 +19,12 @@ not create a GitHub release, move a tag, replace an existing asset, or publish
 
 Verified on 2026-12-06:
 
-| Ref                                   | Commit                                         | Meaning                                              |
-| ------------------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
-| Launcher `development`                | `5161a9710` app source; guard/docs `b2b7cb053` | Beta.7 code with hardened signing and local ASAR fix |
-| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946`     | Stable Beta.6 promotion line; untouched              |
-| Extensions `main`                     | `483b796`                                      | Two staged updates; GOG archive; key ring            |
-| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756`     | Archived pre-merge key-ring branch                   |
+| Ref                                   | Commit                                     | Meaning                                              |
+| ------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| Launcher `development`                | `095409251` app source and guard           | Beta.7 code with hardened signing and local ASAR fix |
+| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched              |
+| Extensions `main`                     | `483b796`                                  | Two staged updates; GOG archive; key ring            |
+| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch                   |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
 commit; `development` contains its full history. The remote work branch was
@@ -284,15 +284,15 @@ remain disallowed.
 
 The canonical manifest is
 [`docs/development/BETA7_CANDIDATE.md`](docs/development/BETA7_CANDIDATE.md).
-Windows source `development` `5161a9710`, built locally with
+Windows source `development` `095409251`, built locally with
 `electron-vite build` and `electron-builder --win portable`; the candidate docs
-commit `b2b7cb053` was pushed and verified on `origin/development`. Linux comes from CI
+source `095409251` was pushed and verified on `origin/development`. Linux comes from CI
 [47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426)
 at `720db4f8e`. Retained under `release-candidate/beta.7/` (git-ignored):
 
 | Platform             | File                                         | SHA-256                                                            |
 | -------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
-| Windows portable EXE | `gnf-launcher-1.0.0-beta.7-portable.exe`     | `0fa2a6e46e1861c89b263d1192fb01cd95bd4f1b5078d6a46d03a81bace2dd64` |
+| Windows portable EXE | `gnf-launcher-1.0.0-beta.7-portable.exe`     | `e571fade4a87942804ca8f815522d210dfeaf94c8af2450dc8c1a349892a8e4c` |
 | Linux AppImage       | `linux/gnf-launcher-1.0.0-beta.7.AppImage`   | `34ac3aad62635db4076a0393bfee03e4120b708e239fb2de274f4e61807c3ec9` |
 | Linux DEB            | `linux/gnf-launcher_1.0.0-beta.7_amd64.deb`  | `e6f9e1c5930223db4a6c2eef71ce121d5133d31ba0b93912e13b966aacf0ca3f` |
 | Linux RPM            | `linux/gnf-launcher-1.0.0-beta.7.x86_64.rpm` | `c8338985dc948ba5d36f4c5460dd048f239992f6a5af8d9b0f02eda76b5542f9` |

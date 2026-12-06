@@ -18,20 +18,20 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                                         | Meaning                                             |
-| ------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                                    | Validated beta.6 source promoted without force      |
-| `development`                                    | `5161a9710` app source; guard/docs `b2b7cb053` | Beta.7 candidate source with local ASAR fix         |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD                   | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                                    | Published current prerelease                        |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                                    | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                                    | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                                    | First GNF prerelease                                |
-| Extensions `main`                                | `483b796`                                      | Two staged updates; GOG archive; public key         |
-| `archive/beta7-publisher-keyring` tag            | `4865f4303`                                    | Archived pre-merge key-ring branch                  |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                                    | Reconciled Beta.7 working branch archive            |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                                    | Retired short-lived plugin session branch           |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                                    | Retired extension source branch archive             |
+| Ref                                              | Commit                       | Meaning                                             |
+| ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
+| `development`                                    | `095409251`                  | Beta.7 candidate source with local ASAR fix         |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                  | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                  | First GNF prerelease                                |
+| Extensions `main`                                | `483b796`                    | Two staged updates; GOG archive; public key         |
+| `archive/beta7-publisher-keyring` tag            | `4865f4303`                  | Archived pre-merge key-ring branch                  |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                  | Reconciled Beta.7 working branch archive            |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                  | Retired short-lived plugin session branch           |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                  | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. On 2026-12-05,
@@ -377,7 +377,7 @@ agent should follow `START_HERE.md` in order.
 ## Packaged Beta.7 validation (2026-12-05)
 
 The validated historical package source was consolidated `development` at
-`6b7b59532`; the retained Windows candidate source is `5161a9710`, and the
+`6b7b59532`; the retained Windows candidate source is `095409251`, and the
 retained Linux packages come from CI at `720db4f8e`.
 Linux run
 [`47496205139`](https://github.com/kidseib/gnf-launcher/actions/runs/47496205139)
@@ -1012,9 +1012,9 @@ app with a disposable profile; it fails the build on an ASAR violation or a
 missing renderer. The fuses (`enableEmbeddedAsarIntegrityValidation`,
 `onlyLoadAppFromAsar`), signing configuration and CI workflow were not changed.
 
-**Verification.** Local portable `217,395,538` bytes, SHA-256
-`0fa2a6e46e1861c89b263d1192fb01cd95bd4f1b5078d6a46d03a81bace2dd64`;
-`app.asar` 30,889 files / 300,082,044 bytes with 0 integrity mismatches. The
+**Verification.** Local portable `217,396,248` bytes, SHA-256
+`e571fade4a87942804ca8f815522d210dfeaf94c8af2450dc8c1a349892a8e4c`;
+`app.asar` 30,890 files / 300,096,876 bytes with 0 integrity mismatches. The
 post-build assertion opened a renderer for both `win-unpacked` and the actual
 portable wrapper, a deliberately truncated archive made it exit **1**, and the
 portable signed-provider lifecycle passed **10/10**. The host has no
