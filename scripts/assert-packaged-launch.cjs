@@ -9,10 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { readAsarHeader } = require("app-builder-lib/out/asar/asar");
 const ResEdit = require("resedit");
-const {
-  inspect,
-  verifyContents,
-} = require("./verify-app-asar.cjs");
+const { inspect, verifyContents } = require("./verify-app-asar.cjs");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -119,9 +116,7 @@ const waitForExit = async (child, timeoutMs) => {
 };
 
 const launchCheck = async (executable) => {
-  const profile = await fs.mkdtemp(
-    path.join(os.tmpdir(), "gnf-build-launch-")
-  );
+  const profile = await fs.mkdtemp(path.join(os.tmpdir(), "gnf-build-launch-"));
   const port = await freePort();
   const child = spawn(
     executable,
@@ -152,7 +147,9 @@ const launchCheck = async (executable) => {
   try {
     while (Date.now() < deadline) {
       if (/ASAR Integrity Violation/i.test(output)) {
-        throw new Error(`Packaged executable hit an ASAR violation:\n${tail(output)}`);
+        throw new Error(
+          `Packaged executable hit an ASAR violation:\n${tail(output)}`
+        );
       }
       if (child.exitCode !== null) {
         throw new Error(
@@ -181,7 +178,9 @@ const launchCheck = async (executable) => {
     // ASAR validation failure before declaring the package launchable.
     await delay(3_000);
     if (/ASAR Integrity Violation/i.test(output)) {
-      throw new Error(`Packaged executable hit an ASAR violation:\n${tail(output)}`);
+      throw new Error(
+        `Packaged executable hit an ASAR violation:\n${tail(output)}`
+      );
     }
     if (child.exitCode !== null) {
       throw new Error(
@@ -211,7 +210,7 @@ const main = async () => {
   const outputDir = path.resolve(
     outputFlag >= 0 && process.argv[outputFlag + 1]
       ? process.argv[outputFlag + 1]
-      : process.env.GNF_BUILD_OUTPUT ?? "dist"
+      : (process.env.GNF_BUILD_OUTPUT ?? "dist")
   );
   const executable = await locate(outputDir);
   const archive = await staticCheck(executable);

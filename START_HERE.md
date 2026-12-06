@@ -1,6 +1,6 @@
 # START HERE — GNF Launcher Beta.7 handoff
 
-Last updated: 2026-12-05 (external Beta.7 candidate pass). This file is the
+Last updated: 2026-12-06 (local Windows candidate build verified). This file is the
 entry point for the local Freebuff agent. Read it, then `AGENTS.md`, `docs/development/HANDOFF.md`,
 `docs/development/ROADMAP.md` and `docs/development/CHECKPOINTS.md`.
 
@@ -19,12 +19,12 @@ not create a GitHub release, move a tag, replace an existing asset, or publish
 
 Verified on 2026-12-05:
 
-| Ref                                   | Commit                                     | Meaning                                   |
-| ------------------------------------- | ------------------------------------------ | ----------------------------------------- |
-| Launcher `development`                | `720db4f8e` (candidate source)             | Beta.7 code with hardened signing         |
-| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched   |
-| Extensions `main`                     | `483b796`                                  | Two staged updates; GOG archive; key ring |
-| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch        |
+| Ref                                   | Commit                                     | Meaning                                              |
+| ------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| Launcher `development`                | `5161a9710` (candidate source)             | Beta.7 code with hardened signing and local ASAR fix |
+| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched              |
+| Extensions `main`                     | `483b796`                                  | Two staged updates; GOG archive; key ring            |
+| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch                   |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
 commit; `development` contains its full history. The remote work branch was
@@ -284,13 +284,14 @@ remain disallowed.
 
 The canonical manifest is
 [`docs/development/BETA7_CANDIDATE.md`](docs/development/BETA7_CANDIDATE.md).
-Source `development` `720db4f8e`; production CI
-[47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426).
-Retained under `release-candidate/beta.7/` (git-ignored):
+Windows source `development` `5161a9710`, built locally with
+`electron-vite build` and `electron-builder --win portable`; Linux comes from CI
+[47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426)
+at `720db4f8e`. Retained under `release-candidate/beta.7/` (git-ignored):
 
 | Platform             | File                                         | SHA-256                                                            |
 | -------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
-| Windows portable EXE | `gnf-launcher-1.0.0-beta.7-portable.exe`     | `f0101838dc6d303470f3976187cb6882b5fa7131927c1709e11e76236c704911` |
+| Windows portable EXE | `gnf-launcher-1.0.0-beta.7-portable.exe`     | `0fa2a6e46e1861c89b263d1192fb01cd95bd4f1b5078d6a46d03a81bace2dd64` |
 | Linux AppImage       | `linux/gnf-launcher-1.0.0-beta.7.AppImage`   | `34ac3aad62635db4076a0393bfee03e4120b708e239fb2de274f4e61807c3ec9` |
 | Linux DEB            | `linux/gnf-launcher_1.0.0-beta.7_amd64.deb`  | `e6f9e1c5930223db4a6c2eef71ce121d5133d31ba0b93912e13b966aacf0ca3f` |
 | Linux RPM            | `linux/gnf-launcher-1.0.0-beta.7.x86_64.rpm` | `c8338985dc948ba5d36f4c5460dd048f239992f6a5af8d9b0f02eda76b5542f9` |
@@ -298,11 +299,15 @@ Retained under `release-candidate/beta.7/` (git-ignored):
 Windows packaged signed-provider lifecycle: **10/10** (Sync and RecompLauncher
 verified with the 2026 key; no per-game sync enabled; disable and uninstall
 preserved bundled providers; GOG 0.2.0 also verified with a temporary index
-after removing bundled GOG in the disposable profile). Linux packages were
-checksummed and archive-tested but not executed on this Windows host. The local
-`electron-builder` output from this pass had an ASAR integrity mismatch and was
-discarded; use the CI candidate. No GitHub release, tag or default-index change
-exists. Do not distribute a test-signed GNF Sync package as an official package.
+after removing bundled GOG in the disposable profile). The locally packaged
+portable passed the same **10/10** run after a post-build ASAR integrity and
+disposable-profile launch assertion. The Windows host has no Rust toolchain, so
+the unchanged `hydra-native` binary was reused from the CI artifact; see the
+[candidate manifest](docs/development/BETA7_CANDIDATE.md) for provenance. Linux
+packages were checksummed and archive-tested but not executed on this Windows
+host. Both checksum files verify from inside `release-candidate/beta.7/`. No
+GitHub release, tag or default-index change exists. Do not distribute a
+test-signed GNF Sync package as an official package.
 
 ## 9. Manual acceptance checks (maximum five)
 

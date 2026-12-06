@@ -21,7 +21,7 @@ not recreated.
 | Ref                                              | Commit                       | Meaning                                             |
 | ------------------------------------------------ | ---------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                  | Validated beta.6 source promoted without force      |
-| `development`                                    | `720db4f8e`                  | Beta.7 candidate source with hardened signing       |
+| `development`                                    | `5161a9710`                  | Beta.7 candidate source with local ASAR fix         |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD | Non-release recovery checkpoint for the maintenance |
 | `v1.0.0-beta.6` tag                              | `011abed7a`                  | Published current prerelease                        |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                  | Earlier published prerelease                        |
@@ -377,7 +377,8 @@ agent should follow `START_HERE.md` in order.
 ## Packaged Beta.7 validation (2026-12-05)
 
 The validated historical package source was consolidated `development` at
-`6b7b59532`; the current retained candidate source is `720db4f8e`.
+`6b7b59532`; the retained Windows candidate source is `5161a9710`, and the
+retained Linux packages come from CI at `720db4f8e`.
 Linux run
 [`47496205139`](https://github.com/kidseib/gnf-launcher/actions/runs/47496205139)
 built the AppImage, deb and rpm and passed all three runtime smoke tests;
@@ -957,7 +958,8 @@ unsigned and is not a release artifact; remove `dist/` when done.
 
 ## External Beta.7 candidate pass — 2026-12-05
 
-This pass resumes from `development` at `720db4f8e`; it does not repeat the
+This earlier candidate-staging pass resumes from `development` at `720db4f8e`;
+it does not repeat the
 publisher rotation or the earlier packaged audits.
 
 - Both GitHub repositories now have GNF/GamesNotFound topics and the extensions
@@ -977,10 +979,41 @@ publisher rotation or the earlier packaged audits.
 - The candidate README, roadmap, handoff and start page distinguish the
   published Beta.6 line from the unpublished Beta.7 candidate. Release notes
   retain the five manual acceptance checks and rollback statement.
-- **Release gate:** the retained CI candidate is
+- **Release gate:** the retained candidate is
   `release-candidate/beta.7/`; see
   [`BETA7_CANDIDATE.md`](BETA7_CANDIDATE.md) for exact refs, checksums and the
   **10/10** Windows signed-provider lifecycle. Run the five manual checks on
   Windows and Linux where possible, and obtain owner approval before promoting
   the default index or publishing any asset. No live-account or two-PC
   compatibility is claimed.
+
+## Local Windows ASAR fix and verified candidate — 2026-12-06
+
+**Why.** A local `electron-builder` Windows package could fail at launch with
+`ASAR Integrity Violation: got a hash mismatch`. The retained
+`release-candidate/` tree and previous local `dist-local/` output were inside
+the project and were not excluded by `files`, so a local `app.asar` grew to
+about 1.2 GB instead of the CI-sized 300 MB. Electron-builder's ASAR writer
+returns before its output stream has flushed; a fast local build could exit
+with the tail of `app.asar` still unwritten. The packaged `package.json` then
+had a valid header hash but corrupt packed bytes (the observed `96a2…` vs
+`f501…`), which Electron rejects at startup.
+
+**Fix.** `files` now excludes `release-candidate/**`, `dist/**` and
+`dist-local/**` (and transient logs). `scripts/verify-app-asar.cjs` waits in
+`afterPack` for the declared archive size and verifies every packed-file
+integrity hash, so packaging cannot finish on a partial ASAR.
+`scripts/assert-packaged-launch.cjs` runs after the local portable build,
+checks the executable's embedded header hash and packed files, and launches the
+app with a disposable profile; it fails the build on an ASAR violation or a
+missing renderer. The fuses (`enableEmbeddedAsarIntegrityValidation`,
+`onlyLoadAppFromAsar`), signing configuration and CI workflow were not changed.
+
+**Verification.** Local portable `217,395,538` bytes, SHA-256
+`0fa2a6e46e1861c89b263d1192fb01cd95bd4f1b5078d6a46d03a81bace2dd64`;
+`app.asar` 30,089 files / 300,082,044 bytes with 0 integrity mismatches. The
+post-build assertion opened a renderer, the portable launched with a disposable
+profile, and the signed-provider lifecycle passed **10/10**. The host has no
+Rust toolchain; `hydra-native.node` and its VC DLLs were reused from the CI
+artifact after confirming `native/` is unchanged from `720db4f8e`. Linux
+runtime execution and the five manual acceptance checks remain pending.

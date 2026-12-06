@@ -121,11 +121,12 @@ Status meanings:
 
 ## Planned
 
-- Beta.7 external candidate is built from `development` at `720db4f8e`; the
+- Beta.7 external candidate is built from `development` at `5161a9710`; the
   product version is `1.0.0-beta.7`, but no Beta.7 tag or release exists. The
-  candidate includes the 2026 publisher ring, the staged signed providers and
-  the portable-test cleanup fix. The five manual acceptance checks and owner
-  publication approval remain the release gate.
+  candidate includes the 2026 publisher ring, the staged signed providers, the
+  portable-test cleanup fix and a verified local Windows build path. The five
+  manual acceptance checks and owner publication approval remain the release
+  gate.
 - GOG account/session flow, native download/install/update and a provider job
   adapter with real-account validation.
 - RecompLauncher catalogue discovery, installation and update support when a
