@@ -51,6 +51,7 @@ import {
   type GogSession,
   type GogSessionIo,
 } from "./gog-session.js";
+import type { GogSignInResult } from "@types";
 
 const LIBRARY_CACHE_MS = 10 * 60 * 1000;
 
@@ -421,9 +422,7 @@ export const completeGogSignIn = async (
  * instead of waiting for a focus event, and withdrawing focus from the
  * sign-in window is what "return to GNF" means here.
  */
-export const notifyGogSignInFinished = (
-  result: { ok: true } | { ok: false; message: string }
-) => {
+export const notifyGogSignInFinished = (result: GogSignInResult) => {
   WindowManager.sendToAppWindows("on-gog-sign-in-finished", result);
   WindowManager.mainWindow?.show();
   WindowManager.mainWindow?.focus();

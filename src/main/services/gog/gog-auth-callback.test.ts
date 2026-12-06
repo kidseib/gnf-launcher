@@ -3,11 +3,16 @@ import test from "node:test";
 
 import {
   GOG_CLIENT_REDIRECT,
+  buildGogWindowMessagePage,
   buildGogCallbackUrl,
   buildGogAuthUrlWithRedirect,
+  createGogAuthState,
   parseGogCallbackCode,
+  parseGogCallbackState,
+  redactGogSecrets,
   resolveGogCallbackAction,
   resolveGogRedirectUri,
+  withGogAuthState,
 } from "./gog-auth-callback.js";
 import { GOG_CLIENT_ID, GOG_REDIRECT_URI } from "./gog-api.js";
 
@@ -150,4 +155,149 @@ test("any unrelated page is ignored", () => {
     null
   );
   assert.equal(resolveGogCallbackAction("not a url", CALLBACK), null);
+});
+
+test("the auth URL carries a per-attempt state GOG sends back", () => {
+  const state = createGogAuthState();
+  assert.match(state, /^[A-Za-z0-9_-]{24,}$/);
+  assert.notEqual(createGogAuthState(), state);
+
+  const url = new URL(
+    buildGogAuthUrlWithRedirect(
+      { auth: "https://auth.gog.com" },
+      GOG_CLIENT_REDIRECT,
+      state
+    )
+  );
+  assert.equal(url.searchParams.get("state"), state);
+
+  const returned = `https://embed.gog.com/on_login_success?origin=client&state=${state}&code=abc123`;
+  assert.equal(parseGogCallbackState(returned), state);
+  assert.deepEqual(resolveGogCallbackAction(returned, null, state), {
+    kind: "exchange",
+    code: "abc123",
+  });
+});
+
+test("a state from another attempt is refused instead of linking it", () => {
+  const action = resolveGogCallbackAction(
+    "https://embed.gog.com/on_login_success?origin=client&state=stale&code=abc123",
+    null,
+    "expected"
+  );
+  assert.equal(action?.kind, "error");
+  assert.match(
+    action?.kind === "error" ? action.message : "",
+    /different attempt/
+  );
+  assert.equal(
+    action?.kind === "error" ? action.retryInWindow : undefined,
+    true
+  );
+});
+
+test("GOG omitting the state still completes, as its Galaxy client does", () => {
+  // GOG has shipped the return page without state; requiring one would break
+  // the only live flow we can use, so a missing value is accepted while a
+  // mismatched one is not.
+  assert.deepEqual(
+    resolveGogCallbackAction(
+      "https://embed.gog.com/on_login_success?origin=client&code=abc123",
+      null,
+      "expected"
+    ),
+    { kind: "exchange", code: "abc123" }
+  );
+});
+
+test("withGogAuthState adds the state without dropping the redirect", () => {
+  const url = new URL(
+    withGogAuthState(
+      buildGogAuthUrlWithRedirect(
+        { auth: "https://auth.gog.com" },
+        GOG_CLIENT_REDIRECT
+      ),
+      "state-1"
+    )
+  );
+  assert.equal(url.searchParams.get("state"), "state-1");
+  assert.equal(url.searchParams.get("redirect_uri"), GOG_CLIENT_REDIRECT);
+});
+
+test("a code can arrive in the fragment as well as the query", () => {
+  assert.equal(
+    parseGogCallbackCode(
+      "https://embed.gog.com/on_login_success?origin=client#code=frag123"
+    ),
+    "frag123"
+  );
+  assert.equal(
+    parseGogCallbackCode(
+      "https://embed.gog.com/on_login_success?origin=client&code=query123#code=frag123"
+    ),
+    "query123",
+    "the query value is GOG's documented one"
+  );
+});
+
+test("codes and tokens never survive redaction", () => {
+  const redactedUrl = redactGogSecrets(
+    "https://embed.gog.com/on_login_success?origin=client&code=SECRET-CODE&state=SECRET-STATE"
+  );
+  assert.ok(!redactedUrl.includes("SECRET-CODE"));
+  assert.ok(!redactedUrl.includes("SECRET-STATE"));
+  assert.match(redactedUrl, /origin=client/);
+
+  const redactedToken = redactGogSecrets(
+    "token?access_token=SECRET-ACCESS&refresh_token=SECRET-REFRESH"
+  );
+  assert.ok(!redactedToken.includes("SECRET-ACCESS"));
+  assert.ok(!redactedToken.includes("SECRET-REFRESH"));
+  assert.ok(
+    !redactGogSecrets("Authorization: Bearer SECRET-TOKEN").includes(
+      "SECRET-TOKEN"
+    )
+  );
+  assert.equal(
+    redactGogSecrets("GOG could not be reached."),
+    "GOG could not be reached."
+  );
+});
+
+test("the terminal page tells the user what happened and cannot be blank", () => {
+  const html = buildGogWindowMessagePage(
+    "GOG sent no code. <script>alert(1)</script>"
+  );
+  assert.match(html, /GOG sign-in did not finish/);
+  assert.match(html, /GOG sent no code\./);
+  assert.match(html, /window\.close\(\)/);
+  assert.ok(!html.includes("<script>alert(1)</script>"), "message is escaped");
+});
+
+test("a code-less success asks the window to stay with a retry message", () => {
+  const action = resolveGogCallbackAction(
+    "https://embed.gog.com/on_login_success?origin=client"
+  );
+  assert.equal(action?.kind, "error");
+  assert.equal(
+    action?.kind === "error" ? action.retryInWindow : undefined,
+    true
+  );
+});
+
+test("a custom protocol cannot inject a GOG code", () => {
+  // GOG only redirects to its registered https return page. A deep link must
+  // not become an account-linking oracle for another app or a website.
+  assert.equal(
+    resolveGogCallbackAction(
+      "hydralauncher://gog/callback?code=abc123",
+      CALLBACK,
+      "expected"
+    ),
+    null
+  );
+  assert.equal(
+    parseGogCallbackCode("hydralauncher://gog/callback?code=abc123"),
+    null
+  );
 });

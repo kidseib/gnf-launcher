@@ -1,5 +1,5 @@
 import http from "node:http";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, type WebContents } from "electron";
 
 import { logger } from "../logger";
 import { WindowManager } from "../window-manager";
@@ -8,8 +8,12 @@ import {
   GOG_AUTH_WINDOW_TIMEOUT_MS,
   GOG_CALLBACK_PAGE,
   buildGogCallbackUrl,
+  buildGogWindowMessagePage,
+  createGogAuthState,
   parseGogCallbackCode,
+  redactGogSecrets,
   resolveGogCallbackAction,
+  withGogAuthState,
 } from "./gog-auth-callback.js";
 
 type GogAuthWindowDeps = {
@@ -18,20 +22,37 @@ type GogAuthWindowDeps = {
   complete: (code: string) => Promise<unknown>;
   notifyConnected: () => void;
   notifyError: (message: string) => void;
+  /** The user closed the window themselves: nothing changed, no red error. */
+  notifyCancelled?: () => void;
+  /**
+   * Runs after the window closes and the card has been told the link worked.
+   * The owned-library import can take a while on large accounts, so it must
+   * not keep the GOG page in front of the user.
+   */
+  afterConnected?: () => Promise<unknown> | unknown;
 };
 
 let activeWindow: BrowserWindow | null = null;
 let activeServer: http.Server | null = null;
+let activeChildren: BrowserWindow[] = [];
+
+const closeServer = () => {
+  const server = activeServer;
+  activeServer = null;
+  if (!server) return;
+  server.close();
+  server.closeAllConnections?.();
+};
 
 const closeActive = () => {
-  const server = activeServer;
-  const window = activeWindow;
-  activeServer = null;
-  activeWindow = null;
-  if (server) {
-    server.close();
-    server.closeAllConnections?.();
+  closeServer();
+  const children = activeChildren;
+  activeChildren = [];
+  for (const child of children) {
+    if (!child.isDestroyed()) child.destroy();
   }
+  const window = activeWindow;
+  activeWindow = null;
   if (window && !window.isDestroyed()) window.destroy();
 };
 
@@ -62,6 +83,8 @@ export const openGogSignInWindow = async ({
   complete,
   notifyConnected,
   notifyError,
+  notifyCancelled,
+  afterConnected,
 }: GogAuthWindowDeps) => {
   closeActive();
 
@@ -85,7 +108,11 @@ export const openGogSignInWindow = async ({
   activeWindow = window;
   window.removeMenu();
 
+  const state = createGogAuthState();
+  const signInUrl = withGogAuthState(authUrl, state);
+
   let settled = false;
+  let exchanging = false;
   let exchangeTimer: NodeJS.Timeout | null = null;
 
   const focusLauncher = () => {
@@ -95,12 +122,16 @@ export const openGogSignInWindow = async ({
     main.focus();
   };
 
+  const clearTimer = () => {
+    if (exchangeTimer) clearTimeout(exchangeTimer);
+    exchangeTimer = null;
+  };
+
   /** Runs once: closes the window and listener, then tells the launcher. */
   const settle = (outcome: () => void) => {
     if (settled) return;
     settled = true;
-    if (exchangeTimer) clearTimeout(exchangeTimer);
-    exchangeTimer = null;
+    clearTimer();
     closeActive();
     focusLauncher();
     outcome();
@@ -111,77 +142,82 @@ export const openGogSignInWindow = async ({
     settle(() => notifyError(message));
   };
 
+  /**
+   * GOG itself dropped the return code (or the code was already used). Closing
+   * silently would look like the app swallowed the sign-in, so the window keeps
+   * a GNF page that says what happened and has an explicit Close button.
+   */
+  const showTerminalPage = (message: string) => {
+    if (settled) return;
+    settled = true;
+    clearTimer();
+    closeServer();
+    focusLauncher();
+    notifyError(message);
+    const page = buildGogWindowMessagePage(message);
+    void window
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`)
+      .catch(() => {
+        if (!window.isDestroyed()) window.destroy();
+      });
+  };
+
   const exchange = async (code: string) => {
     try {
+      exchanging = true;
       await complete(code);
       settle(() => notifyConnected());
+      if (afterConnected) {
+        void Promise.resolve()
+          .then(afterConnected)
+          .catch((error) => {
+            logger.warn(
+              `[gog] library import after sign-in failed: ${redactGogSecrets(
+                error instanceof Error ? error.message : String(error)
+              )}`
+            );
+          });
+      }
     } catch (error) {
       logger.warn("[gog] code exchange failed");
-      // The exchange is in flight, so `settle` closes the window once it is
-      // done and reports the retryable message the card shows.
+      const message =
+        error instanceof Error && error.message
+          ? redactGogSecrets(error.message)
+          : "GOG accepted the sign-in but GNF could not finish linking. Sign in again.";
+      // A rejected code is a retry, not a crash: show the reason in the window
+      // the user is already looking at, then let them close it.
+      if (error instanceof Error && /not accepted|expired/i.test(message)) {
+        showTerminalPage(message);
+        return;
+      }
       if (!settled) {
         settled = true;
-        if (exchangeTimer) clearTimeout(exchangeTimer);
-        exchangeTimer = null;
+        clearTimer();
         closeActive();
         focusLauncher();
-        notifyError(
-          error instanceof Error && error.message
-            ? error.message
-            : "GOG accepted the sign-in but GNF could not finish linking. Sign in again."
-        );
+        notifyError(message);
       }
+    } finally {
+      exchanging = false;
     }
   };
 
   const finish = (code: string) => {
-    if (settled) return;
+    if (settled || exchanging) return;
     void exchange(code);
   };
 
-  const server = http.createServer((request, response) => {
-    const requestUrl = new URL(
-      request.url ?? "/",
-      `http://${GOG_AUTH_CALLBACK_HOST}`
-    );
-    // Fixture runs forward GOG's redirect here; a blocked navigation from the
-    // sign-in page is forwarded the same way through `handleNavigation`.
-    const forwarded =
-      requestUrl.searchParams.get("redirect") ??
-      requestUrl.searchParams.get("url");
-    response.writeHead(200, {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-    });
-    response.end(GOG_CALLBACK_PAGE);
-    if (!forwarded) return;
-
-    try {
-      const action = resolveGogCallbackAction(forwarded, callbackUrl);
-      if (action?.kind === "exchange") finish(action.code);
-      else if (action?.kind === "error") fail(action.message);
-    } catch {
-      // A malformed forwarding URL is not a GOG return.
-    }
-  });
-
-  let callbackUrl: string;
-  try {
-    const port = await listen(server);
-    callbackUrl = buildGogCallbackUrl(port);
-  } catch (error) {
-    logger.warn("[gog] sign-in callback listener unavailable");
-    if (!window.isDestroyed()) window.destroy();
-    throw error;
-  }
-  activeServer = server;
+  let callbackUrl: string | null = null;
 
   const handleNavigation = (href: string) => {
     if (settled) return;
-    const action = resolveGogCallbackAction(href, callbackUrl);
+    const action = resolveGogCallbackAction(href, callbackUrl, state);
     if (!action) return;
     if (action.kind === "exchange") finish(action.code);
-    else if (action.kind === "error") fail(action.message);
+    else if (action.kind === "error") {
+      if (action.retryInWindow) showTerminalPage(action.message);
+      else fail(action.message);
+    }
   };
 
   const intercept = (
@@ -205,32 +241,117 @@ export const openGogSignInWindow = async ({
     handleNavigation(url);
   };
 
-  window.webContents.on("will-navigate", (navigationEvent, url) =>
-    intercept(navigationEvent, url)
-  );
-  window.webContents.on("will-redirect", (navigationEvent, url) =>
-    intercept(navigationEvent, url)
-  );
-  window.webContents.on("did-navigate", (_event, url) => handleNavigation(url));
+  const attachPage = (contents: WebContents, primary: boolean) => {
+    contents.on("will-navigate", (navigationEvent, url) =>
+      intercept(navigationEvent, url)
+    );
+    contents.on("will-redirect", (navigationEvent, url) =>
+      intercept(navigationEvent, url)
+    );
+    contents.on("did-navigate", (_event, url) => handleNavigation(url));
 
-  window.webContents.on(
-    "did-fail-load",
-    (_event, errorCode, description, url, isMainFrame) => {
-      // ERR_ABORTED is the success-page navigation cancelled above.
-      if (!isMainFrame || errorCode === -3 || settled) return;
-      logger.warn(`[gog] sign-in page load failed (${errorCode}) ${url}`);
-      fail(
-        description
-          ? `GOG's sign-in page could not be loaded (${description}). Check the connection and try again.`
-          : "GOG's sign-in page could not be loaded. Check the connection and try again."
-      );
+    contents.on(
+      "did-fail-load",
+      (_event, errorCode, description, url, isMainFrame) => {
+        // ERR_ABORTED is the success-page navigation cancelled above, and a
+        // popup that closes during a social hand-off is not a failure of the
+        // whole sign-in.
+        if (!isMainFrame || errorCode === -3 || settled) return;
+        logger.warn(
+          `[gog] sign-in page load failed (${errorCode}) ${redactGogSecrets(url)}`
+        );
+        if (!primary) return;
+        fail(
+          description
+            ? `GOG's sign-in page could not be loaded (${description}). Check the connection and try again.`
+            : "GOG's sign-in page could not be loaded. Check the connection and try again."
+        );
+      }
+    );
+
+    contents.setWindowOpenHandler(({ url }) => {
+      if (settled) return { action: "deny" };
+      // A callback opened as a popup is handled exactly like a navigation.
+      if (resolveGogCallbackAction(url, callbackUrl, state)) {
+        handleNavigation(url);
+        return { action: "deny" };
+      }
+      if (!/^https?:\/\//i.test(url)) return { action: "deny" };
+      // Social sign-in (Google, Steam, Discord, Xbox) happens in a popup.
+      // Denying it stranded the user on GOG's spinner; open it in a child we
+      // can see and inspect instead.
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: {
+          parent: window,
+          width: 520,
+          height: 720,
+          autoHideMenuBar: true,
+          webPreferences: {
+            sandbox: true,
+            nodeIntegration: false,
+            contextIsolation: true,
+          },
+        },
+      };
+    });
+
+    contents.on("did-create-window", (child) => {
+      if (settled) {
+        if (!child.isDestroyed()) child.destroy();
+        return;
+      }
+      activeChildren.push(child);
+      attachPage(child.webContents, false);
+      child.once("closed", () => {
+        activeChildren = activeChildren.filter(
+          (candidate) => candidate !== child
+        );
+      });
+    });
+  };
+
+  attachPage(window.webContents, true);
+
+  const server = http.createServer((request, response) => {
+    const requestUrl = new URL(
+      request.url ?? "/",
+      `http://${GOG_AUTH_CALLBACK_HOST}`
+    );
+    // Fixture runs forward GOG's redirect here; a blocked navigation from the
+    // sign-in page is forwarded the same way through `handleNavigation`.
+    const forwarded =
+      requestUrl.searchParams.get("redirect") ??
+      requestUrl.searchParams.get("url");
+    response.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+    });
+    response.end(GOG_CALLBACK_PAGE);
+    if (!forwarded) return;
+
+    try {
+      const action = resolveGogCallbackAction(forwarded, callbackUrl, state);
+      if (action?.kind === "exchange") finish(action.code);
+      else if (action?.kind === "error") {
+        if (action.retryInWindow) showTerminalPage(action.message);
+        else fail(action.message);
+      }
+    } catch {
+      // A malformed forwarding URL is not a GOG return.
     }
-  );
-
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    handleNavigation(url);
-    return { action: "deny" };
   });
+
+  try {
+    const port = await listen(server);
+    callbackUrl = buildGogCallbackUrl(port);
+  } catch (error) {
+    logger.warn("[gog] sign-in callback listener unavailable");
+    if (!window.isDestroyed()) window.destroy();
+    activeWindow = null;
+    throw error;
+  }
+  activeServer = server;
 
   window.once("closed", () => {
     activeWindow = null;
@@ -238,13 +359,15 @@ export const openGogSignInWindow = async ({
     // Closing the window is the user's cancel: nothing is exchanged, nothing
     // is reported as an error, and the stored session is left untouched.
     settled = true;
-    if (exchangeTimer) clearTimeout(exchangeTimer);
-    exchangeTimer = null;
-    activeServer?.close();
-    activeServer?.closeAllConnections?.();
-    activeServer = null;
+    clearTimer();
+    closeServer();
+    for (const child of activeChildren) {
+      if (!child.isDestroyed()) child.destroy();
+    }
+    activeChildren = [];
     logger.log("[gog] sign-in window closed before GOG returned");
     focusLauncher();
+    notifyCancelled?.();
   });
 
   window.once("ready-to-show", () => {
@@ -257,8 +380,13 @@ export const openGogSignInWindow = async ({
   );
 
   try {
-    await window.loadURL(authUrl);
-  } catch {
+    await window.loadURL(signInUrl);
+  } catch (error) {
+    // A cancelled navigation (the return page above) also rejects loadURL;
+    // it is the expected end of a successful hand-off, not a load failure.
+    if (settled || exchanging) return;
+    const code = (error as { code?: unknown } | null)?.code;
+    if (code === "ERR_ABORTED" || code === -3) return;
     fail(
       "GOG's sign-in page could not be loaded. Check the connection and try again."
     );

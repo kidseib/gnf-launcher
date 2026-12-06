@@ -55,6 +55,7 @@ import type {
   ItchLibraryGame,
   ItchSyncResult,
   GogSignInStart,
+  GogSignInResult,
   GogSyncResult,
   RecompilationInstallProgress,
   RecompilationPrepareProgress,
@@ -1331,6 +1332,8 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("getGogAccountStatus") as Promise<GogAccountStatus>,
   startGogSignIn: () =>
     ipcRenderer.invoke("startGogSignIn") as Promise<GogSignInStart>,
+  cancelGogSignIn: () =>
+    ipcRenderer.invoke("cancelGogSignIn") as Promise<boolean>,
   completeGogSignIn: (code: string) =>
     ipcRenderer.invoke("completeGogSignIn", code) as Promise<GogAccountStatus>,
   signOutGog: () =>
@@ -2688,12 +2691,10 @@ contextBridge.exposeInMainWorld("electron", {
    * the outcome here instead of polling. The message is already user-safe:
    * no code or token ever crosses this bridge.
    */
-  onGogSignInFinished: (
-    cb: (result: { ok: true } | { ok: false; message: string }) => void
-  ) => {
+  onGogSignInFinished: (cb: (result: GogSignInResult) => void) => {
     const listener = (
       _event: Electron.IpcRendererEvent,
-      result: { ok: true } | { ok: false; message: string }
+      result: GogSignInResult
     ) => cb(result);
     ipcRenderer.on("on-gog-sign-in-finished", listener);
     return () =>

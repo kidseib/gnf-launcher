@@ -101,10 +101,57 @@ test("a rejected code reads as an actionable sentence, not an HTTP status", asyn
       endpoints: ENDPOINTS,
     }),
     (error: Error) => {
-      assert.match(error.message, /could not read|not accepted/);
+      assert.match(error.message, /not accepted or has already been used/);
+      assert.match(error.message, /Start the sign-in again/);
       assert.doesNotMatch(error.message, /\b400\b/);
       return true;
     }
+  );
+});
+
+test("GOG's invalid_grant on an already-used code is a retry, not an outage", async () => {
+  const fetchJson = fakeFetch([
+    [
+      /\/token\?/,
+      () =>
+        json(
+          { error: "invalid_grant", error_description: "Code already used" },
+          400
+        ),
+    ],
+  ]);
+  await assert.rejects(
+    exchangeGogCode({
+      code: "AbCdEf0123456789",
+      fetchJson,
+      endpoints: ENDPOINTS,
+    }),
+    (error: Error & { code?: string }) => {
+      assert.equal(error.code, "gog/bad-code");
+      assert.match(error.message, /Start the sign-in again/);
+      assert.doesNotMatch(error.message, /invalid_grant|Code already used/);
+      return true;
+    }
+  );
+});
+
+test("a token endpoint that rejects the request is not reported as offline", async () => {
+  await assert.rejects(
+    exchangeGogCode({
+      code: "AbCdEf0123456789",
+      fetchJson: fakeFetch([[/\/token\?/, () => json({}, 401)]]),
+      endpoints: ENDPOINTS,
+    }),
+    /not accepted or has already been used/
+  );
+  await assert.rejects(
+    exchangeGogCode({
+      code: "AbCdEf0123456789",
+      fetchJson: fakeFetch([[/\/token\?/, () => json({}, 503)]]),
+      endpoints: ENDPOINTS,
+    }),
+    /could not be reached/,
+    "a GOG outage stays distinct from a bad code"
   );
 });
 

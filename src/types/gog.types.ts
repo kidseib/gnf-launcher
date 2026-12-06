@@ -34,6 +34,11 @@ export interface GogSignInStart {
   authUrl: string;
 }
 
+/** Result of the in-app sign-in window, safe to cross the renderer bridge. */
+export type GogSignInResult =
+  | { ok: true }
+  | { ok: false; message: string; cancelled?: boolean };
+
 export interface GogSyncResult {
   imported: number;
   skipped: number;

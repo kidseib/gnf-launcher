@@ -4,7 +4,6 @@ import type {
   GogSignInStart,
   GogSyncResult,
 } from "@types";
-import { shell } from "electron";
 
 import {
   completeGogSignIn,
@@ -17,7 +16,11 @@ import {
   notifyGogSignInFinished,
   signOutGog,
 } from "@main/services/gog";
-import { openGogSignInWindow } from "@main/services/gog/gog-auth-window";
+import { redactGogSecrets } from "@main/services/gog/gog-auth-callback";
+import {
+  closeGogSignInWindow,
+  openGogSignInWindow,
+} from "@main/services/gog/gog-auth-window";
 import { logger } from "@main/services/logger";
 import { pluginService } from "@main/services/plugins/plugin-service";
 import {
@@ -32,6 +35,31 @@ export { GOG_PLUGIN_ID, GOG_PROVIDER_ID };
 
 const guard = (event: Electron.IpcMainInvokeEvent) =>
   assertTrustedRendererSender(event, { errorMessage: "gog-ipc-untrusted" });
+
+/**
+ * GOG's own provider pulls the owned catalogue through `hydra.gog.library`,
+ * which is the same main-process client used by the settings card. Importing
+ * it right after linking is what puts the games (with their artwork and
+ * install actions) in Library and search without a second click.
+ */
+const importGogProvider = () =>
+  pluginService.importProvider(GOG_PLUGIN_ID, GOG_PROVIDER_ID);
+
+const completeAndImport = async (code: string) => {
+  const status = await completeGogSignIn(code);
+  try {
+    await importGogProvider();
+  } catch (error) {
+    // Linking succeeded and is saved; a failed catalogue pull must not turn
+    // that into a failed sign-in. The card's Sync retries the import.
+    logger.warn(
+      `[gog] library import after sign-in failed: ${redactGogSecrets(
+        error instanceof Error ? error.message : String(error)
+      )}`
+    );
+  }
+  return status;
+};
 
 const withGames = (
   entries: Awaited<ReturnType<typeof getGogLibraryEntries>>
@@ -65,14 +93,39 @@ registerEvent("startGogSignIn", async (event): Promise<GogSignInStart> => {
       complete: (code) => completeGogSignIn(code),
       notifyConnected: () => notifyGogSignInFinished({ ok: true }),
       notifyError: (message) => notifyGogSignInFinished({ ok: false, message }),
+      notifyCancelled: () =>
+        notifyGogSignInFinished({
+          ok: false,
+          message: "GOG sign-in was cancelled.",
+          cancelled: true,
+        }),
+      afterConnected: importGogProvider,
     }).catch((error) => {
-      logger.warn("[gog] sign-in window could not open", error);
+      logger.warn(
+        `[gog] sign-in window could not open: ${redactGogSecrets(
+          error instanceof Error ? error.message : String(error)
+        )}`
+      );
+      notifyGogSignInFinished({
+        ok: false,
+        message:
+          "GNF could not open GOG's sign-in window. Try again from Integrations.",
+      });
     });
   } catch (error) {
-    // Without an in-app window the code box is the only way in, so the page
-    // is opened in the user's browser for them to finish there and paste back.
-    logger.warn("[gog] falling back to the system browser", error);
-    await shell.openExternal(authUrl);
+    // Opening GOG in the system browser always ends on GOG's white return
+    // page with no way to hand the code back, so there is no browser fallback:
+    // report the failure and let the user retry the in-app window.
+    logger.warn(
+      `[gog] sign-in window unavailable: ${redactGogSecrets(
+        error instanceof Error ? error.message : String(error)
+      )}`
+    );
+    notifyGogSignInFinished({
+      ok: false,
+      message:
+        "GNF could not open GOG's sign-in window. Try again from Integrations.",
+    });
   }
   return { authUrl };
 });
@@ -80,7 +133,7 @@ registerEvent("startGogSignIn", async (event): Promise<GogSignInStart> => {
 registerEvent("completeGogSignIn", async (event, code: string) => {
   guard(event);
   try {
-    return await completeGogSignIn(String(code ?? ""));
+    return await completeAndImport(String(code ?? ""));
   } catch (error) {
     throw new Error(describeGogError(error));
   }
@@ -89,6 +142,13 @@ registerEvent("completeGogSignIn", async (event, code: string) => {
 registerEvent("signOutGog", async (event): Promise<GogAccountStatus> => {
   guard(event);
   return signOutGog();
+});
+
+/** The card's Cancel button closes the window the main process opened. */
+registerEvent("cancelGogSignIn", async (event) => {
+  guard(event);
+  closeGogSignInWindow();
+  return true;
 });
 
 registerEvent("getGogLibrary", async (event, refresh?: boolean) => {
@@ -104,10 +164,7 @@ registerEvent("getGogLibrary", async (event, refresh?: boolean) => {
 registerEvent("syncGogLibrary", async (event): Promise<GogSyncResult> => {
   guard(event);
   try {
-    const result = await pluginService.importProvider(
-      GOG_PLUGIN_ID,
-      GOG_PROVIDER_ID
-    );
+    const result = await importGogProvider();
     return {
       imported: result.added + result.updated,
       skipped: result.skipped,

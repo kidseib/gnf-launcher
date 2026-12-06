@@ -81,7 +81,7 @@ const SENTENCES: Record<GogErrorCode, string> = {
   "gog/rate-limited":
     "GOG is limiting requests right now. Wait a minute and try again.",
   "gog/bad-code":
-    "That GOG sign-in code was not accepted. Start the sign-in again and paste the fresh code.",
+    "That GOG sign-in code was not accepted or has already been used. Start the sign-in again to get a fresh one.",
   "gog/bad-response":
     "GOG returned a response GNF could not read. Try again later.",
   "gog/no-installer":
@@ -299,11 +299,23 @@ export const exchangeGogCode = async ({
     client_id: GOG_CLIENT_ID,
     client_secret: GOG_CLIENT_SECRET,
   });
-  const payload = await readJson(
-    fetchJson,
-    `${endpoints.auth}/token?${params.toString()}`,
-    { headers: { accept: "application/json" } }
-  );
+  let payload: Record<string, unknown>;
+  try {
+    payload = await readJson(
+      fetchJson,
+      `${endpoints.auth}/token?${params.toString()}`,
+      { headers: { accept: "application/json" } }
+    );
+  } catch (error) {
+    // GOG answers a used or expired authorization code with 400 invalid_grant.
+    // That is a retry, not an unreadable response: the user must be told to
+    // start the sign-in again rather than shown a generic error.
+    const status = (error as { status?: unknown } | null)?.status;
+    if (status === 400 || status === 401) {
+      throw new GogError("gog/bad-code", SENTENCES["gog/bad-code"]);
+    }
+    throw error;
+  }
   return toTokens(payload);
 };
 

@@ -32,7 +32,6 @@ export function GogAccountSection() {
   const [busy, setBusy] = useState<Busy>(null);
   const [syncing, setSyncing] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
-  const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,16 +79,20 @@ export function GogAccountSection() {
     () =>
       window.electron.onGogSignInFinished(async (result) => {
         setSigningIn(false);
-        setAuthUrl(null);
         setCode("");
         if (!result.ok) {
+          if (result.cancelled) {
+            setError(null);
+            setNotice("Sign-in cancelled. Nothing was changed.");
+            return;
+          }
           setError(result.message);
           return;
         }
         const next = await refreshStatus();
         if (next?.connected) {
           setNotice(
-            `Connected as ${next.username ?? "your GOG account"}. Your GOG games are in your Library.`
+            `Connected as ${next.username ?? "your GOG account"}. GOG is adding your games to your Library.`
           );
         }
       }),
@@ -99,11 +102,14 @@ export function GogAccountSection() {
   const signIn = async () => {
     setError(null);
     setNotice(null);
+    // Mark the panel before the call: a window that fails or is cancelled
+    // immediately can report back before the invoke resolves, and a later
+    // `setSigningIn(true)` would hide that outcome again.
+    setSigningIn(true);
     try {
-      const { authUrl: url } = await window.electron.startGogSignIn();
-      setAuthUrl(url);
-      setSigningIn(true);
+      await window.electron.startGogSignIn();
     } catch (cause) {
+      setSigningIn(false);
       setError(cleanError(cause));
     }
   };
@@ -115,7 +121,6 @@ export function GogAccountSection() {
       const next = await window.electron.completeGogSignIn(code);
       setStatus(next);
       setSigningIn(false);
-      setAuthUrl(null);
       setCode("");
       setNotice(`Connected as ${next.username ?? "your GOG account"}.`);
       await loadLibrary();
@@ -131,7 +136,6 @@ export function GogAccountSection() {
       setStatus(await window.electron.signOutGog());
       setLibrary([]);
       setSigningIn(false);
-      setAuthUrl(null);
       setNotice("GOG credentials were removed from this computer.");
     } catch (cause) {
       setError(cleanError(cause));
@@ -255,17 +259,18 @@ export function GogAccountSection() {
           <div className="gog-account__signin">
             <p className="gog-account__copy">
               GNF opened GOG's sign-in window. Finish signing in there and GNF
-              links the account by itself. If you signed in somewhere else, the
-              code box still works: paste GOG's code and finish here.
+              links the account by itself, imports your games and returns here.
+              Keep the sign-in inside GNF; GOG's own return page cannot hand a
+              code back to a normal browser tab.
             </p>
             <div className="gog-account__signin-row">
               <input
                 className="gog-account__input"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
-                placeholder="Paste the GOG code"
+                placeholder="Advanced: paste GOG's return URL"
                 spellCheck={false}
-                aria-label="GOG sign-in code"
+                aria-label="GOG sign-in code or return URL"
               />
               <Button
                 type="button"
@@ -279,22 +284,19 @@ export function GogAccountSection() {
                 type="button"
                 theme="outline"
                 onClick={() => {
-                  setSigningIn(false);
-                  setCode("");
+                  void window.electron.cancelGogSignIn();
                 }}
               >
                 Cancel
               </Button>
             </div>
-            {authUrl && (
-              <button
-                type="button"
-                className="gog-account__link"
-                onClick={() => void window.electron.openExternal(authUrl)}
-              >
-                Open the sign-in page again
-              </button>
-            )}
+            <button
+              type="button"
+              className="gog-account__link"
+              onClick={() => void signIn()}
+            >
+              Reopen the sign-in window
+            </button>
           </div>
         )}
 

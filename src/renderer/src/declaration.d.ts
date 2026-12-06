@@ -6,6 +6,7 @@ import type {
   ItchLibraryGame,
   ItchSyncResult,
   GogSignInStart,
+  GogSignInResult,
   GogSyncResult,
 } from "@types";
 import type {
@@ -547,6 +548,7 @@ declare global {
     clearStoredItchApiKey: () => Promise<void>;
     getGogAccountStatus: () => Promise<GogAccountStatus>;
     startGogSignIn: () => Promise<GogSignInStart>;
+    cancelGogSignIn: () => Promise<boolean>;
     completeGogSignIn: (code: string) => Promise<GogAccountStatus>;
     signOutGog: () => Promise<GogAccountStatus>;
     getGogLibrary: (refresh?: boolean) => Promise<GogLibraryGame[]>;
@@ -1658,7 +1660,7 @@ declare global {
       cb: (code: SteamConnectErrorCode) => void
     ) => () => Electron.IpcRenderer;
     onGogSignInFinished: (
-      cb: (result: { ok: true } | { ok: false; message: string }) => void
+      cb: (result: GogSignInResult) => void
     ) => () => Electron.IpcRenderer;
     onSignOut: (cb: () => void) => () => Electron.IpcRenderer;
 
