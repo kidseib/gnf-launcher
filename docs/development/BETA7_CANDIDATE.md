@@ -1,6 +1,11 @@
 # Beta.7 external candidate manifest
 
-Status: **candidate only — not published, not tagged, no GitHub release.**
+Status: **published 2026-12-06 as the GitHub prerelease
+[`v1.0.0-beta.7`](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.0-beta.7)
+at tag commit `fcd4ab107` — for external testing, not stable.** Assets are the
+CI builds listed below; the default extension index is unchanged and the
+acceptance gate in [`1.0.0-beta.7.md`](../release-notes/1.0.0-beta.7.md) still
+decides whether the staged provider updates are promoted.
 
 This is the single source of truth for the retained Beta.7 artifacts. The
 release gate and the five manual checks remain in
