@@ -112,6 +112,24 @@ export const createSteamCommunityCookieFetch = (
 
 let steamOpenIdWindow: BrowserWindow | null = null;
 
+/**
+ * Whether GNF holds any Steam store sign-in at all. Loading the store page to
+ * read its embedded token opens a hidden browser window and waits on Steam; a
+ * user who never signed in inside GNF should not pay that cost on every sync.
+ */
+export const hasSteamStoreSessionCookie = async (): Promise<boolean> => {
+  try {
+    const cookies = await session
+      .fromPartition(STEAM_SESSION_PARTITION)
+      .cookies.get({ url: "https://store.steampowered.com/" });
+    return cookies.some(
+      (cookie) => cookie.name === "steamLoginSecure" && cookie.value.length > 0
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const applySteamSessionUserAgent = () => {
   session
     .fromPartition(STEAM_SESSION_PARTITION)

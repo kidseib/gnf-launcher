@@ -23,10 +23,6 @@ import { GameLogo } from "./game-logo";
 import { CloudSaveWidget } from "./cloud-save-v2";
 import { getCloudSaveVisibility } from "./cloud-save-visibility";
 import { SimilarGames } from "./similar-games/similar-games";
-import {
-  fetchRecompCatalogueDescription,
-  recompCatalogueIdForGame,
-} from "./recomp-catalogue-description";
 
 import { AuthPage, getDisplayedPlayTimeInMilliseconds } from "@shared";
 import { cloudSyncContext, gameDetailsContext } from "@renderer/context";
@@ -116,34 +112,13 @@ export function GameDetailsContent() {
     : null;
 
   // Shops GNF has no details backend for (custom imports, RecompLauncher)
-  // carry their catalogue blurb on the library record, or in the catalogue
-  // itself when the record predates it. Showing that beats an empty page.
-  const [fetchedCatalogueAbout, setFetchedCatalogueAbout] = useState<
-    string | null
-  >(null);
-
-  useEffect(() => {
-    setFetchedCatalogueAbout(null);
-    if (!game || shopDetails?.about_the_game || game.description?.trim()) {
-      return;
-    }
-    const catalogueId = recompCatalogueIdForGame(game);
-    if (!catalogueId) return;
-
-    let cancelled = false;
-    void fetchRecompCatalogueDescription(catalogueId).then((blurb) => {
-      if (!cancelled) setFetchedCatalogueAbout(blurb);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [game, shopDetails]);
-
+  // carry their catalogue blurb on the library record, written by the import
+  // or by "Update art & metadata". Showing that beats an empty page, and it
+  // costs nothing on a page view.
   const catalogueAbout = useMemo(() => {
     if (shopDetails?.about_the_game) return null;
-    if (game?.description?.trim()) return game.description;
-    return fetchedCatalogueAbout;
-  }, [shopDetails, game, fetchedCatalogueAbout]);
+    return game?.description?.trim() ? game.description : null;
+  }, [shopDetails, game]);
 
   const aboutTheGame = useMemo(() => {
     if (catalogueAbout) {

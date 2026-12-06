@@ -6,50 +6,59 @@ import type { RecompCatalogueEntry } from "./recomplauncher-catalogue.js";
  * Filling a RecompLauncher game's missing artwork and metadata from the public
  * catalogue.
  *
- * Imported games can be missing art for two reasons: they were imported before
- * the catalogue join existed, or the import ran while the catalogue was
- * unreachable. Both leave a record with no cover, so the fix is a plain
- * "fill what is empty" merge that can run as often as the user likes.
+ * Imported games can be missing this for three reasons: they were imported
+ * before the catalogue join existed, the import ran while the catalogue was
+ * unreachable, or the plugin import path supplied none. The fix is one
+ * "fill what is empty" merge, used by the import, by discovery and by the
+ * explicit "Update art & metadata" action, so all three behave identically.
  *
- * Only the three artwork fields exist on a library record. A text blurb is
- * read from the catalogue at display time instead, because a library record
- * has nowhere to keep one and a description invented on the record would
- * replace a real shop description later.
- *
- * Nothing a user set is ever replaced: a non-empty cover, icon or logo is
- * kept. Launch paths, install folders, favourites and playtime are not part
- * of the merge at all.
+ * Nothing a user set is ever replaced: a cover, icon, logo, description,
+ * developer or tag list that already exists is kept. Launch paths, install
+ * folders, favourites and playtime are not part of the merge at all.
  */
 export const mergeRecompCatalogueEntry = (
   game: Game,
   entry: RecompCatalogueEntry
 ): Game => {
-  const next: Game = Object.assign({}, game) as Game;
-  const iconEmpty = !game.iconUrl;
-  const logoEmpty = !(game.logoImageUrl as string | null);
+  // Spread first, fields assigned: assigning through the interface type keeps
+  // these writes inside Game instead of creating loose keys.
+  const next: Game = { ...game };
 
   if (!game.libraryHeroImageUrl && entry.coverImageUrl) {
     next.libraryHeroImageUrl = entry.coverImageUrl;
   }
-  if (iconEmpty && entry.iconUrl) next.iconUrl = entry.iconUrl;
-  // Older records can hold null here even though the current type does not.
-  // A game that already shows a chosen icon must not also gain a logo.
-  if (iconEmpty && logoEmpty && entry.iconUrl) {
+
+  if (!game.iconUrl && entry.iconUrl) next.iconUrl = entry.iconUrl;
+  // Each field is filled independently. Older records can hold null here even
+  // though the current type does not, so the null check stays.
+  if (!(game.logoImageUrl as string | null) && entry.iconUrl) {
     next.logoImageUrl = entry.iconUrl;
+  }
+
+  if (!game.description?.trim() && entry.description) {
+    next.description = entry.description;
+  }
+  if (!game.developers?.length && entry.developers?.length) {
+    next.developers = [...entry.developers];
+  }
+  if (!game.tags?.length && entry.tags?.length) {
+    next.tags = [...entry.tags];
   }
 
   return next;
 };
 
-const ARTWORK_KEYS = [
-  "libraryHeroImageUrl",
-  "iconUrl",
-  "logoImageUrl",
-] as const;
+const sameList = (before?: string[], after?: string[]) =>
+  (before?.join("\u0000") ?? "") === (after?.join("\u0000") ?? "");
 
 /** True when the merge would change something worth writing. */
 export const recompMetadataChanged = (before: Game, after: Game) =>
-  ARTWORK_KEYS.some((key) => before[key] !== after[key]);
+  before.libraryHeroImageUrl !== after.libraryHeroImageUrl ||
+  before.iconUrl !== after.iconUrl ||
+  before.logoImageUrl !== after.logoImageUrl ||
+  (before.description ?? "") !== (after.description ?? "") ||
+  !sameList(before.developers, after.developers) ||
+  !sameList(before.tags, after.tags);
 
 /**
  * The catalogue id for a library object id. Imported games are stored as

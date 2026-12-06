@@ -520,6 +520,7 @@ declare global {
     refreshRecompLauncherMetadata: () => Promise<{
       scanned: number;
       updated: number;
+      failed: number;
     }>;
     selectRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
     clearRecompLauncherLibraryPath: () => Promise<RecompLauncherLibraryStatus>;
@@ -586,9 +587,7 @@ declare global {
     setSaveSyncSettings: (
       values: Record<string, PluginSettingValue>
     ) => Promise<SaveSyncSettingsSummary>;
-    setSaveSyncEnabled: (
-      enabled: boolean
-    ) => Promise<SaveSyncSettingsSummary>;
+    setSaveSyncEnabled: (enabled: boolean) => Promise<SaveSyncSettingsSummary>;
     browsePluginProvider: (
       pluginId: string,
       providerId: string,

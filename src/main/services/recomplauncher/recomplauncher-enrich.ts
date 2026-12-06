@@ -4,36 +4,20 @@ import {
   type ProviderGame,
 } from "../providers/provider-contract.js";
 import type { RecompCatalogueEntry } from "./recomplauncher-catalogue.js";
+import {
+  mergeRecompCatalogueEntry,
+  recompMetadataChanged,
+} from "./recomplauncher-metadata.js";
 
 /**
  * Artwork and metadata for games that were imported before the catalogue join
  * existed. The merge path only runs on import; a re-import is not something a
  * user should have to know about, so discovery fills the gaps in place.
  *
- * Only empty fields are written. A launch path, install folder, favourite,
- * playtime, collection or artwork a user set is never replaced, and a game with
- * everything already present is not rewritten at all.
+ * This is the same merge the update action uses: only empty fields are written,
+ * so a launch path, install folder, favourite, playtime, collection, artwork or
+ * description a user set is never replaced.
  */
-const mergeCatalogueEntry = (game: Game, entry: RecompCatalogueEntry): Game => {
-  const next: Game = { ...game };
-
-  if (!game.libraryHeroImageUrl && entry.coverImageUrl) {
-    next.libraryHeroImageUrl = entry.coverImageUrl;
-  }
-  if (!game.iconUrl && entry.iconUrl) next.iconUrl = entry.iconUrl;
-  // Older records can hold null here even though the current type does not.
-  if (!(game.logoImageUrl as string | null) && entry.iconUrl) {
-    next.logoImageUrl = entry.iconUrl;
-  }
-
-  return next;
-};
-
-const changed = (before: Game, after: Game) =>
-  before.iconUrl !== after.iconUrl ||
-  before.libraryHeroImageUrl !== after.libraryHeroImageUrl ||
-  before.logoImageUrl !== after.logoImageUrl;
-
 export interface RecompEnrichmentStore {
   existingEntries(): Promise<Array<[string, Game]>>;
   put(key: string, game: Game): Promise<void>;
@@ -79,8 +63,8 @@ export const enrichRecompLauncherGames = async ({
       wanted.get(providerIdentityKey(game.shop, game.objectId));
     if (!entry || game.isDeleted) continue;
 
-    const next = mergeCatalogueEntry(game, entry);
-    if (!changed(game, next)) continue;
+    const next = mergeRecompCatalogueEntry(game, entry);
+    if (!recompMetadataChanged(game, next)) continue;
     await target.put(storedKey, next);
     enriched += 1;
   }

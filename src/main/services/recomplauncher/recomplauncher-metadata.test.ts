@@ -36,7 +36,7 @@ const catalogue = indexRecompCatalogue({
   ],
 });
 
-test("an import without art is filled from the catalogue", () => {
+test("an import without art or metadata is filled from the catalogue", () => {
   const entry = catalogue.get("recomplauncher-zelda64recomp");
   assert.ok(entry);
   const next = mergeRecompCatalogueEntry(baseGame(), entry);
@@ -48,6 +48,9 @@ test("an import without art is filled from the catalogue", () => {
     next.iconUrl,
     "https://recomplauncher.com/media/pc-zelda64recomp-icon-9515132a.png"
   );
+  assert.equal(next.description, "Native Majora's Mask.");
+  assert.deepEqual(next.developers, ["Zelda64Recomp"]);
+  assert.deepEqual(next.tags, ["High FPS", "Widescreen"]);
   assert.equal(recompMetadataChanged(baseGame(), next), true);
 });
 
@@ -63,17 +66,40 @@ test("paths, favourites and playtime are never touched", () => {
   assert.equal(next.title, game.title);
 });
 
-test("art a user chose is kept over the catalogue", () => {
+test("art and metadata a user chose are kept over the catalogue", () => {
   const entry = catalogue.get("recomplauncher-zelda64recomp");
   assert.ok(entry);
   const game = baseGame({
     libraryHeroImageUrl: "https://example.test/mine.jpg",
     iconUrl: "https://example.test/icon.png",
+    logoImageUrl: "https://example.test/logo.png",
+    description: "My note",
+    developers: ["Me"],
+    tags: ["Mine"],
   });
   const next = mergeRecompCatalogueEntry(game, entry);
   assert.equal(next.libraryHeroImageUrl, "https://example.test/mine.jpg");
   assert.equal(next.iconUrl, "https://example.test/icon.png");
+  assert.equal(next.description, "My note");
+  assert.deepEqual(next.developers, ["Me"]);
+  assert.deepEqual(next.tags, ["Mine"]);
   assert.equal(recompMetadataChanged(game, next), false);
+});
+
+test("only empty metadata fields are filled", () => {
+  const entry = catalogue.get("recomplauncher-zelda64recomp");
+  assert.ok(entry);
+  const game = baseGame({
+    iconUrl: "https://example.test/icon.png",
+    logoImageUrl: "https://example.test/logo.png",
+    libraryHeroImageUrl: "https://example.test/cover.jpg",
+    description: "   ",
+  });
+  const next = mergeRecompCatalogueEntry(game, entry);
+  assert.equal(next.description, "Native Majora's Mask.");
+  assert.deepEqual(next.developers, ["Zelda64Recomp"]);
+  assert.equal(next.libraryHeroImageUrl, game.libraryHeroImageUrl);
+  assert.equal(next.logoImageUrl, game.logoImageUrl);
 });
 
 test("a second pass changes nothing", () => {
@@ -94,12 +120,16 @@ test("only recomplauncher object ids map to a catalogue id", () => {
   assert.equal(recompCatalogueKeyForObjectId("custom-abc"), null);
 });
 
-test("a chosen icon does not also gain a catalogue logo", () => {
+test("an existing icon is kept while an empty logo is filled", () => {
   const next = mergeRecompCatalogueEntry(
     baseGame({ iconUrl: "https://example.test/icon.png" }),
     catalogue.get("recomplauncher-zelda64recomp")!
   );
-  assert.equal(next.logoImageUrl, undefined);
+  assert.equal(next.iconUrl, "https://example.test/icon.png");
+  assert.equal(
+    next.logoImageUrl,
+    "https://recomplauncher.com/media/pc-zelda64recomp-icon-9515132a.png"
+  );
 });
 
 test("a null logo is filled from the catalogue icon", () => {

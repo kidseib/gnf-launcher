@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertIcon, CheckCircleFillIcon } from "@primer/octicons-react";
 import { CloudIcon, HardDriveIcon } from "lucide-react";
 
@@ -69,29 +69,62 @@ export function SettingsContextSaveSync() {
     void load();
   }, [load]);
 
-  const apply = async (
-    run: () => Promise<SaveSyncSettingsSummary>,
-    after?: (next: SaveSyncSettingsSummary) => void
-  ) => {
-    setBusy(true);
-    setSaved(false);
-    setError(null);
-    try {
-      const next = await run();
-      setSummary(next);
-      after?.(next);
-      setSaved(true);
-    } catch (applyError) {
-      setError(describeError(applyError));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const apply = useCallback(
+    async (
+      run: () => Promise<SaveSyncSettingsSummary>,
+      after?: (next: SaveSyncSettingsSummary) => void
+    ) => {
+      setBusy(true);
+      setSaved(false);
+      setError(null);
+      try {
+        const next = await run();
+        setSummary(next);
+        after?.(next);
+        setSaved(true);
+      } catch (applyError) {
+        setError(describeError(applyError));
+      } finally {
+        setBusy(false);
+      }
+    },
+    []
+  );
 
-  const update = (key: string, value: string | boolean) => {
+  // Every write restarts the plugin host, so a text field must not write once
+  // per keystroke. Pending text is flushed after a short pause, on blur and on
+  // leaving the page; switches and selects apply at once.
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingValues = useRef<Record<string, string | boolean> | null>(null);
+
+  const flushPending = useCallback(() => {
+    if (pendingTimer.current) {
+      clearTimeout(pendingTimer.current);
+      pendingTimer.current = null;
+    }
+    const next = pendingValues.current;
+    pendingValues.current = null;
+    if (!next) return;
+    void apply(() => window.electron.setSaveSyncSettings(next));
+  }, [apply]);
+
+  useEffect(() => () => flushPending(), [flushPending]);
+
+  const update = (key: string, value: string | boolean, deferred = false) => {
     const next = { ...values, [key]: value };
     setValues(next);
-    void apply(() => window.electron.setSaveSyncSettings(next));
+
+    if (!deferred) {
+      pendingValues.current = null;
+      if (pendingTimer.current) clearTimeout(pendingTimer.current);
+      pendingTimer.current = null;
+      void apply(() => window.electron.setSaveSyncSettings(next));
+      return;
+    }
+
+    pendingValues.current = next;
+    if (pendingTimer.current) clearTimeout(pendingTimer.current);
+    pendingTimer.current = setTimeout(flushPending, 600);
   };
 
   const renderSetting = (setting: PluginSettingDefinition) => {
@@ -131,7 +164,8 @@ export function SettingsContextSaveSync() {
             maxLength={2000}
             value={typeof value === "string" ? value : ""}
             disabled={busy || !summary?.active}
-            onChange={(event) => update(setting.key, event.target.value)}
+            onChange={(event) => update(setting.key, event.target.value, true)}
+            onBlur={flushPending}
           />
         )}
       </div>
@@ -145,9 +179,10 @@ export function SettingsContextSaveSync() {
         <div>
           <h3>Save sync</h3>
           <p>
-            Back up a game's saves to a folder you already sync — Syncthing,
-            Google Drive, OneDrive, a NAS — and restore them on another PC.
-            Hydra Cloud stays available and is never replaced by this page.
+            Back up a game&apos;s saves to a folder you already sync —
+            Syncthing, Google Drive, OneDrive, a NAS — and restore them on
+            another PC. Hydra Cloud stays available and is never replaced by
+            this page.
           </p>
         </div>
       </header>
@@ -259,7 +294,7 @@ export function SettingsContextSaveSync() {
         <p className="settings-context-save-sync__muted">
           Snapshots are stored in a folder you choose per game, so you can point
           them at any folder a sync client already watches. Choose that folder
-          from the game's options → Saves, next to the backup and restore
+          from the game&apos;s options → Saves, next to the backup and restore
           buttons.
         </p>
         <div className="settings-context-save-sync__providers">
@@ -272,8 +307,8 @@ export function SettingsContextSaveSync() {
       <section className="settings-context-save-sync__card">
         <h4>Which manager owns each game</h4>
         <p className="settings-context-save-sync__muted">
-          Each game's options show whether GNF Sync, another provider or Hydra
-          Cloud owns its saves, and every per-game switch lives there too.
+          Each game&apos;s options show whether GNF Sync, another provider or
+          Hydra Cloud owns its saves, and every per-game switch lives there too.
         </p>
         <button
           type="button"

@@ -310,6 +310,24 @@ test("merging provider data preserves a removed marker until the user adds it", 
   assert.equal(merged.isDeleted, true);
 });
 
+test("a provider blurb fills an empty description and survives resync", () => {
+  const created = createProviderLibraryGame({
+    shop: "custom",
+    objectId: "recomplauncher-zelda64recomp",
+    title: "Zelda",
+    description: "  A native port.  ",
+  });
+  assert.equal(created.description, "A native port.");
+
+  // A later import without a blurb must not blank the stored one.
+  const merged = mergeProviderGame(created, {
+    shop: "custom",
+    objectId: "recomplauncher-zelda64recomp",
+    title: "Zelda",
+  });
+  assert.equal(merged.description, "A native port.");
+});
+
 test("duplicate provider rows collapse to the most informative one", () => {
   const plan = planProviderImport(
     "itch",

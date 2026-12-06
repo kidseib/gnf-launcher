@@ -1,22 +1,49 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import type { SteamLocalSession } from "./steam-local-library.js";
-
 /**
- * Steam's own local state as the source for a library.
+ * Steam's own local state as the source for an account and its library.
  *
  * The owned-games API needs a web session GNF captured itself, so someone who
- * is signed in to the Steam app but never signed in inside GNF could see
- * "sign in to Steam again" forever. Steam already knows who is signed in and
- * what is installed: `config/loginusers.vdf` records the account (and whether
- * Steam keeps it signed in), `libraryfolders.vdf` lists the library folders,
- * `steamapps/appmanifest_*.acf` lists installed and updating games, and
- * `userdata/<account>/config/localconfig.vdf` records playtime per app.
+ * is signed in to the Steam app but never signed in inside GNF could see "sign
+ * in to Steam again" forever. Steam already knows who is signed in and what is
+ * installed:
  *
- * Everything here is pure reading of those files, through injectable readers
- * so tests can run against a simulated Steam tree.
+ * - `config/loginusers.vdf` records every account used on this PC. Older
+ *   clients mark the active one with `MostRecent`/`AllowAutoLogin`; current
+ *   ones write `AutoLogin` and a login `timestamp` instead (often with
+ *   lower-case keys), so all of them are read.
+ * - `steamapps/libraryfolders.vdf` (new clients also mirror
+ *   `config/libraryfolders.vdf`) lists every library folder. The old format
+ *   keys folders by number instead of `path`.
+ * - `steamapps/appmanifest_<appid>.acf` lists installed, queued and updating
+ *   games for every library.
+ * - `userdata/<account>/config/localconfig.vdf` records minutes played and the
+ *   last-played time for that account.
+ *
+ * Everything here reads files only: no network, no Steam process, no writes
+ * into Steam's folders. Readers are injectable so tests can use a simulated
+ * tree.
  */
+
+export interface SteamLocalSession {
+  steamId64: string;
+  /** False when the account Steam is signed into is not the GNF-linked one. */
+  matchesLinked: boolean;
+  accounts: string[];
+}
+
+export interface LocalSteamPlaytime {
+  minutes: number;
+  lastPlayedAt: string | null;
+}
+
+export interface LocalSteamGame {
+  steamAppId: string;
+  name: string;
+  /** StateFlags bit 4 ("fully installed") is set. */
+  installed: boolean;
+}
 
 export type LocalSteamOutcome =
   /** No Steam install found on this PC. */
@@ -29,71 +56,107 @@ export type LocalSteamOutcome =
       session: SteamLocalSession;
       /** Accounts Steam has used on this PC, most recent first. */
       accounts: string[];
-      /** False when playtime was not readable for the signed-in account. */
       playtimeAvailable: boolean;
+      playtime: Map<string, LocalSteamPlaytime>;
       games: LocalSteamGame[];
     };
-
-export interface LocalSteamGame {
-  steamAppId: string;
-  name: string;
-  /** StateFlags bit 4 ("fully installed") is set. */
-  installed: boolean;
-}
 
 export type SteamFileReader = {
   readFile: (file: string, encoding: "utf8") => Promise<string>;
   readdir: (dir: string) => Promise<string[]>;
-  isDirectory?: (dir: string) => Promise<boolean>;
 };
 
 const defaultReader: SteamFileReader = {
   readFile: (file, encoding) => fs.readFile(file, encoding),
   readdir: (dir) => fs.readdir(dir),
-  isDirectory: (dir) =>
-    fs
-      .stat(dir)
-      .then((stats) => stats.isDirectory())
-      .catch(() => false),
 };
 
 const STEAM_ID_64_PATTERN = /^7656119\d{10}$/;
 
 /**
- * `loginusers.vdf` blocks for every account Steam has used here. Steam marks
- * exactly one with `MostRecent "1"` and `AllowAutoLogin "1"`; the newest block
- * is listed first, which is the fallback for older clients that omit them.
+ * Valve's key-values format: quoted keys and values, `{` opening a block and
+ * `}` closing it. Everything outside quotes (whitespace, comments, brackets)
+ * is irrelevant, so this returns quoted strings and braces in order and lets
+ * the callers walk the structure.
  */
-export const parseSteamLoginUsers = (
-  content: string
-): { steamId64: string; mostRecent: boolean; allowAutoLogin: boolean }[] => {
-  const accounts: {
-    steamId64: string;
-    mostRecent: boolean;
-    allowAutoLogin: boolean;
-  }[] = [];
+const readVdfTokens = (content: string): string[] => {
+  const tokens: string[] = [];
+  for (const match of content.matchAll(/"(?:\\.|[^"\\])*"|[{}]/g)) {
+    tokens.push(match[0]);
+  }
+  return tokens;
+};
 
-  let current: (typeof accounts)[number] | null = null;
+const unquote = (token: string) =>
+  token
+    .slice(1, -1)
+    .replaceAll("\\\\", "\\")
+    .replaceAll('\\"', '"')
+    .replaceAll("\\n", "\n")
+    .replaceAll("\\t", "\t");
 
+/** Every `"key" "value"` pair in the file, whatever its block depth. */
+const readVdfPairs = (content: string): { key: string; value: string }[] => {
+  const tokens = readVdfTokens(content);
+  const pairs: { key: string; value: string }[] = [];
+
+  for (let index = 0; index < tokens.length - 1; index += 1) {
+    const keyToken = tokens[index];
+    const valueToken = tokens[index + 1];
+    if (!keyToken.startsWith('"') || !valueToken.startsWith('"')) continue;
+    pairs.push({ key: unquote(keyToken), value: unquote(valueToken) });
+    index += 1;
+  }
+
+  return pairs;
+};
+
+export interface SteamLoginUser {
+  steamId64: string;
+  /** Older clients: the account Steam last opened. */
+  mostRecent: boolean;
+  /** Older clients: the remembered sign-in. */
+  allowAutoLogin: boolean;
+  /** Current clients: the account Steam signs in automatically. */
+  autoLogin: boolean;
+  /** Login time in seconds, written by current clients. */
+  timestamp: number;
+}
+
+/**
+ * `loginusers.vdf` blocks for every account Steam has used here.
+ *
+ * The key names are compared in lower case because Valve's writers disagree:
+ * some versions emit `MostRecent`, others `mostrecent`. Steam marks its
+ * current account with `MostRecent "1"`, `AllowAutoLogin "1"` or the newer
+ * `AutoLogin "1"`; `timestamp` (the last login) is the fallback, because
+ * current clients stop writing the first two.
+ */
+export const parseSteamLoginUsers = (content: string): SteamLoginUser[] => {
+  const accounts: SteamLoginUser[] = [];
+
+  let current: SteamLoginUser | null = null;
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("//")) continue;
 
-    if (line === "{") continue;
     if (line === "}") {
       if (current) accounts.push(current);
       current = null;
       continue;
     }
-
-    if (!line.startsWith('"')) continue;
+    if (!line.startsWith('"') || line === "{") continue;
 
     const pair = /^"([^"]+)"\s+"([^"]*)"\s*$/.exec(line);
     if (pair) {
       if (current) {
-        if (pair[1] === "MostRecent") current.mostRecent = pair[2] === "1";
-        if (pair[1] === "AllowAutoLogin") {
-          current.allowAutoLogin = pair[2] === "1";
+        const key = pair[1].toLowerCase();
+        const value = pair[2];
+        if (key === "mostrecent") current.mostRecent = value === "1";
+        if (key === "allowautologin") current.allowAutoLogin = value === "1";
+        if (key === "autologin") current.autoLogin = value === "1";
+        if (key === "timestamp" && /^\d+$/.test(value)) {
+          current.timestamp = Number.parseInt(value, 10);
         }
       }
       continue;
@@ -107,6 +170,8 @@ export const parseSteamLoginUsers = (
         steamId64: blockKey,
         mostRecent: false,
         allowAutoLogin: false,
+        autoLogin: false,
+        timestamp: 0,
       };
     }
   }
@@ -114,74 +179,136 @@ export const parseSteamLoginUsers = (
   return accounts;
 };
 
-/** Library folders from `libraryfolders.vdf` (`"path" "D:\\SteamLibrary"`). */
+/**
+ * Library folders from either `libraryfolders.vdf` format:
+ *
+ *   "1" { "path" "D:\\SteamLibrary" }     (current clients)
+ *   "1"     "D:\\SteamLibrary"            (older clients)
+ *
+ * Only absolute paths are kept; the same file carries timestamps and a content
+ * id that must not become folders.
+ */
 export const parseSteamLibraryFolders = (content: string, steamDir: string) => {
   const folders = new Set<string>([path.normalize(steamDir)]);
 
-  for (const match of content.matchAll(/"path"\s+"([^"]+)"/gi)) {
-    const value = match[1].replaceAll("\\\\", "\\").trim();
-    if (value) folders.add(path.normalize(value));
+  for (const { key, value } of readVdfPairs(content)) {
+    if (key !== "path" && !/^\d+$/.test(key)) continue;
+    if (!path.isAbsolute(value)) continue;
+    folders.add(path.normalize(value));
   }
 
   return [...folders];
 };
 
 /**
- * Playtime per appid from `localconfig.vdf`. Steam records `"Playtime
- * "12345"` (minutes) beside each app; only apps that have been played carry
- * it, so a missing entry means zero rather than unknown.
+ * Playtime per appid from `localconfig.vdf`.
+ *
+ * Only app blocks directly under `"apps"` count. `localconfig.vdf` also keys
+ * other sections by appid (friends, music, broadcasting), and reading those
+ * would overwrite a real playtime with whatever they happen to record, so the
+ * walk tracks its path through the file instead of scanning every numeric key.
  */
 export const parseSteamLocalPlaytime = (
   content: string
-): Map<string, { minutes: number; lastPlayedUnix: number | null }> => {
-  const playtime = new Map<
-    string,
-    { minutes: number; lastPlayedUnix: number | null }
-  >();
-
-  const appsBlock = /"apps"\s*\{([\s\S]*)/i.exec(content)?.[1] ?? content;
+): Map<string, LocalSteamPlaytime> => {
+  const playtime = new Map<string, LocalSteamPlaytime>();
+  const tokens = readVdfTokens(content);
+  const stack: string[] = [];
   let currentAppId: string | null = null;
+  // Depth of `Steam > apps`, so the walk cannot wander into another section
+  // that happens to be keyed by appid.
+  let appsDepth: number | null = null;
 
-  for (const rawLine of appsBlock.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
 
-    const appBlock = /^"(\d+)"\s*$/.exec(line);
-    if (appBlock) {
-      currentAppId = appBlock[1];
-      if (!playtime.has(currentAppId)) {
-        playtime.set(currentAppId, { minutes: 0, lastPlayedUnix: null });
-      }
+    if (token === "{") continue;
+    if (token === "}") {
+      const closed = stack.pop();
+      if (closed !== undefined && closed === currentAppId) currentAppId = null;
+      if (appsDepth !== null && stack.length < appsDepth) appsDepth = null;
       continue;
     }
 
-    if (!currentAppId) continue;
+    const key = unquote(token);
+    const next = tokens[index + 1];
 
-    const pair = /^"([^"]+)"\s+"([^"]*)"\s*$/.exec(line);
-    if (!pair) continue;
+    if (next === "{") {
+      const parent = stack[stack.length - 1];
+      stack.push(key);
 
-    const entry = playtime.get(currentAppId);
+      if (key === "apps" && parent === "Steam") appsDepth = stack.length;
+
+      if (
+        appsDepth !== null &&
+        stack.length === appsDepth + 1 &&
+        /^\d+$/.test(key)
+      ) {
+        currentAppId = key;
+        if (!playtime.has(key)) {
+          playtime.set(key, { minutes: 0, lastPlayedAt: null });
+        }
+      }
+      index += 1;
+      continue;
+    }
+
+    if (next === undefined || next === "}" || stack.length === 0) continue;
+
+    const value = unquote(next);
+    index += 1;
+
+    const entry = currentAppId ? playtime.get(currentAppId) : undefined;
     if (!entry) continue;
 
-    if (pair[1] === "Playtime" && /^\d+$/.test(pair[2])) {
-      entry.minutes = Number.parseInt(pair[2], 10);
+    if (key === "Playtime" && /^\d+$/.test(value)) {
+      entry.minutes = Number.parseInt(value, 10);
     }
-    if (pair[1] === "LastPlayed" && /^\d+$/.test(pair[2])) {
-      const unix = Number.parseInt(pair[2], 10);
-      entry.lastPlayedUnix = unix > 0 ? unix : null;
+    if (key === "LastPlayed" && /^\d+$/.test(value)) {
+      const unix = Number.parseInt(value, 10);
+      entry.lastPlayedAt =
+        unix > 0 ? new Date(unix * 1000).toISOString() : null;
     }
   }
 
   return playtime;
 };
 
-/** Every app Steam has a manifest for, installed or not, keyed by appid. */
+/**
+ * App IDs Steam installs for its own machinery. The owned-games API never
+ * returns them, so a local import must not either: they would show up as games
+ * with no art, no store page and nothing to launch.
+ */
+export const STEAM_LOCAL_TOOL_APP_IDS = new Set([
+  "228980", // Steamworks Common Redistributables
+  "1070560", // Steam Linux Runtime 1.0 (scout)
+  "1391110", // Steam Linux Runtime 2.0 (soldier)
+  "1628350", // Steam Linux Runtime 3.0 (sniper)
+  "1493710", // Proton Experimental
+  "2348590", // Proton Hotfix
+  "2180100", // Proton EasyAntiCheat Runtime
+  "1826330", // Proton BattlEye Runtime
+]);
+
+const STEAM_LOCAL_TOOL_NAME =
+  /^(Steamworks Common Redistributables|Steam Linux Runtime.*|Proton(\s.*)?)$/i;
+
+export const isSteamLocalToolApp = (game: {
+  steamAppId: string;
+  name: string;
+}) =>
+  STEAM_LOCAL_TOOL_APP_IDS.has(game.steamAppId) ||
+  STEAM_LOCAL_TOOL_NAME.test(game.name.trim());
+
+/** Every app Steam has a manifest for, installed, queued or updating. */
 const readAppManifests = async ({
   libraryFolders,
   reader,
+  log,
 }: {
   libraryFolders: string[];
   reader: SteamFileReader;
+  log?: (message: string) => void;
 }) => {
   const games = new Map<string, LocalSteamGame>();
 
@@ -201,22 +328,27 @@ const readAppManifests = async ({
           path.join(appsDir, entry),
           "utf8"
         );
-        // Every manifest is a game this account has in its library, whether
-        // it is fully installed, queued or updating. The launcher's own
-        // "installed and launchable" check is deliberately not applied here.
-        const appId = /"appid"\s+"(\d+)"/i.exec(content)?.[1];
-        const name = /"name"\s+"([^"]*)"/i.exec(content)?.[1]?.trim() ?? "";
-        if (!appId || !/^[1-9]\d{0,9}$/.test(appId) || games.has(appId)) {
+        const pairs = new Map(
+          readVdfPairs(content).map((pair) => [pair.key, pair.value])
+        );
+        const appId = pairs.get("appid")?.trim() ?? "";
+        if (!/^[1-9]\d{0,9}$/.test(appId) || games.has(appId)) continue;
+        // A manifest with no name is not something to offer as a game.
+        const name = pairs.get("name")?.trim() ?? "";
+        if (!name) {
+          log?.(`Skipping unnamed Steam manifest ${entry}`);
           continue;
         }
-        const stateFlags = /"StateFlags"\s+"(\d+)"/i.exec(content)?.[1];
-        games.set(appId, {
+        const stateFlags = pairs.get("StateFlags");
+        const game: LocalSteamGame = {
           steamAppId: appId,
           name,
           installed:
             stateFlags === undefined ||
             (Number.parseInt(stateFlags, 10) & 4) !== 0,
-        });
+        };
+        if (isSteamLocalToolApp(game)) continue;
+        games.set(appId, game);
       } catch {
         // One unreadable manifest must not hide the rest of the library.
       }
@@ -226,56 +358,83 @@ const readAppManifests = async ({
   return games;
 };
 
+/** Both places Steam keeps the library list, newest first. */
+const readLibraryFolderList = async ({
+  steamDir,
+  reader,
+}: {
+  steamDir: string;
+  reader: SteamFileReader;
+}) => {
+  for (const relative of [
+    ["steamapps", "libraryfolders.vdf"],
+    ["config", "libraryfolders.vdf"],
+  ]) {
+    try {
+      const content = await reader.readFile(
+        path.join(steamDir, ...relative),
+        "utf8"
+      );
+      const folders = parseSteamLibraryFolders(content, steamDir);
+      if (folders.length > 1) return folders;
+    } catch {
+      // Try the next location.
+    }
+  }
+  return [path.normalize(steamDir)];
+};
+
 /**
- * Resolves who is signed in to Steam on this PC and what their local library
- * holds. Never throws: a missing or unreadable file is reported as one of the
- * outcome kinds so the card can say exactly what is wrong.
+ * Resolves who Steam is signed in as on this PC and what their library holds.
+ * Never throws: a missing or unreadable file is reported as one of the outcome
+ * kinds so the caller can say exactly what is wrong.
  */
 export const readLocalSteamSource = async ({
   steamDir,
   linkedSteamId64,
   reader = defaultReader,
+  log,
 }: {
   steamDir: string | null;
   linkedSteamId64?: string | null;
   reader?: SteamFileReader;
+  log?: (message: string) => void;
 }): Promise<LocalSteamOutcome> => {
   if (!steamDir) return { kind: "no-installation" };
 
-  const loginUsersPath = path.join(steamDir, "config", "loginusers.vdf");
-  let loginUsers: string;
+  let loginUsers = "";
   try {
-    loginUsers = await reader.readFile(loginUsersPath, "utf8");
+    loginUsers = await reader.readFile(
+      path.join(steamDir, "config", "loginusers.vdf"),
+      "utf8"
+    );
   } catch {
     loginUsers = "";
   }
 
   const accounts = parseSteamLoginUsers(loginUsers);
+  // Only an account Steam marked as its current sign-in counts. The file also
+  // lists accounts used in the past, and treating any of those as signed in
+  // would import a library for someone who is not logged in. Current clients
+  // write neither flag but keep the newer login `timestamp`, so the most
+  // recently used account is the fallback (the rule Lutris and DroidDeck use).
   const signedIn =
-    accounts.find((account) => account.mostRecent && account.allowAutoLogin) ??
-    accounts.find((account) => account.mostRecent) ??
+    accounts.find(
+      (account) =>
+        account.allowAutoLogin || account.mostRecent || account.autoLogin
+    ) ??
+    [...accounts]
+      .filter((account) => account.timestamp > 0)
+      .sort((left, right) => right.timestamp - left.timestamp)[0] ??
     null;
 
   if (!signedIn) {
     return { kind: "signed-out", steamDir };
   }
 
-  let libraryFolders = [path.normalize(steamDir)];
-  try {
-    const libraryContent = await reader.readFile(
-      path.join(steamDir, "config", "libraryfolders.vdf"),
-      "utf8"
-    );
-    libraryFolders = parseSteamLibraryFolders(libraryContent, steamDir);
-  } catch {
-    // The default library under the install folder is still usable.
-  }
+  const libraryFolders = await readLibraryFolderList({ steamDir, reader });
 
-  let playtime = new Map<
-    string,
-    { minutes: number; lastPlayedUnix: number | null }
-  >();
-  let playtimeAvailable = false;
+  let playtime = new Map<string, LocalSteamPlaytime>();
   try {
     playtime = parseSteamLocalPlaytime(
       await reader.readFile(
@@ -289,12 +448,11 @@ export const readLocalSteamSource = async ({
         "utf8"
       )
     );
-    playtimeAvailable = playtime.size > 0;
   } catch {
-    playtimeAvailable = false;
+    playtime = new Map();
   }
 
-  const games = await readAppManifests({ libraryFolders, reader });
+  const games = await readAppManifests({ libraryFolders, reader, log });
 
   return {
     kind: "signed-in",
@@ -305,7 +463,8 @@ export const readLocalSteamSource = async ({
       accounts: accounts.map((account) => account.steamId64),
     },
     accounts: accounts.map((account) => account.steamId64),
-    playtimeAvailable,
+    playtimeAvailable: playtime.size > 0,
+    playtime,
     games: [...games.values()],
   };
 };
@@ -316,39 +475,14 @@ export const localGamesToSourceLibrary = ({
   playtime,
 }: {
   games: LocalSteamGame[];
-  playtime: Map<string, number>;
+  playtime: Map<string, LocalSteamPlaytime>;
 }) =>
   games.map((game) => {
-    const minutes = playtime.get(game.steamAppId) ?? 0;
+    const entry = playtime.get(game.steamAppId);
     return {
       steamAppId: game.steamAppId,
       name: game.name,
-      playTimeInSeconds: minutes * 60,
-      lastPlayedAt: null as string | null,
+      playTimeInSeconds: (entry?.minutes ?? 0) * 60,
+      lastPlayedAt: entry?.lastPlayedAt ?? null,
     };
   });
-
-/** Playtime minutes per appid for the signed-in account, for the merge. */
-export const readSteamLocalPlaytimeMinutes = async ({
-  steamDir,
-  steamId64,
-  reader = defaultReader,
-}: {
-  steamDir: string;
-  steamId64: string;
-  reader?: SteamFileReader;
-}): Promise<Map<string, number>> => {
-  try {
-    const parsed = parseSteamLocalPlaytime(
-      await reader.readFile(
-        path.join(steamDir, "userdata", steamId64, "config", "localconfig.vdf"),
-        "utf8"
-      )
-    );
-    return new Map(
-      [...parsed.entries()].map(([appId, entry]) => [appId, entry.minutes])
-    );
-  } catch {
-    return new Map();
-  }
-};

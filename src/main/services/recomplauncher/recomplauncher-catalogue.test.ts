@@ -211,6 +211,9 @@ test("art the user already has is never replaced", async () => {
     libraryHeroImageUrl: "local://my-cover.png",
     iconUrl: "local://my-icon.png",
     logoImageUrl: "local://my-logo.png",
+    description: "My own note",
+    developers: ["Me"],
+    tags: ["Mine"],
   });
   const { rows, store } = memoryStore([
     ["custom:recomplauncher-zelda64recomp", owned],

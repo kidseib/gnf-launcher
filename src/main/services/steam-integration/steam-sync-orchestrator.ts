@@ -47,6 +47,7 @@ import {
 import type { SteamWebApiToken } from "./steam-store-session-config";
 import {
   getSteamWebApiToken,
+  hasSteamStoreSessionCookie,
   readSteamCommunitySession,
   type SteamCommunitySession,
 } from "./steam-store-session";
@@ -93,9 +94,8 @@ import { linkImportedSteamGameExecutables } from "./link-imported-steam-executab
 import {
   localGamesToSourceLibrary,
   readLocalSteamSource,
-  readSteamLocalPlaytimeMinutes,
 } from "./steam-local-source";
-import { getSteamLibraryFolders, getSteamLocation } from "../steam";
+import { getSteamLocation } from "../steam";
 import { watchSteamLibraries } from "./steam-install-watcher";
 import { AchievementWatcherManager } from "../achievements/achievement-watcher-manager";
 
@@ -458,14 +458,10 @@ class SteamSyncOrchestrator {
     const game = local.games.find((entry) => entry.steamAppId === steamAppId);
     if (!game) throw new Error(`steam-game-not-found:${steamAppId}`);
 
-    const minutes = await readSteamLocalPlaytimeMinutes({
-      steamDir: local.steamDir,
-      steamId64: local.session.steamId64,
-    });
-
+    const playtime = local.playtime.get(steamAppId);
     return {
-      playTimeInSeconds: (minutes.get(steamAppId) ?? 0) * 60,
-      lastPlayedAt: null,
+      playTimeInSeconds: (playtime?.minutes ?? 0) * 60,
+      lastPlayedAt: playtime?.lastPlayedAt ?? null,
     };
   }
 
@@ -565,25 +561,33 @@ class SteamSyncOrchestrator {
    * session of its own. Loading the store page above is what produced that
    * endless "sign in again"; it is now optional.
    */
-  private async resolveSteamSyncAccount(signal: AbortSignal) {
-    const status = await HydraApi.get<SteamIntegrationStatus>(
-      INTEGRATION_ENDPOINT,
-      undefined,
-      { signal }
-    );
-    const linkedSteamId64 = status.connected ? status.steamId64 : null;
+  private async resolveSteamSyncAccount(
+    signal: AbortSignal,
+    knownStatus?: SteamIntegrationStatus
+  ) {
+    const status =
+      knownStatus ??
+      (await HydraApi.get<SteamIntegrationStatus>(
+        INTEGRATION_ENDPOINT,
+        undefined,
+        { signal }
+      ));
 
-    const [steamDir, libraryFolders] = await Promise.all([
-      getSteamLocation().catch(() => null),
-      getSteamLibraryFolders().catch(() => [] as string[]),
-    ]);
+    // The linked account is what the server keeps a snapshot for; the local
+    // Steam client provides the session and library that used to be missing.
+    if (!status.connected) {
+      throw new SteamSessionRequiredError();
+    }
+    const linkedSteamId64 = status.steamId64;
+
+    const steamDir = await getSteamLocation().catch(() => null);
     const local = await readLocalSteamSource({
       steamDir,
       linkedSteamId64,
     });
 
     let web: SteamWebApiToken | null = null;
-    if (status.connected) {
+    if (status.connected && (await hasSteamStoreSessionCookie())) {
       try {
         web = await getSteamWebApiToken(signal);
         if (web.steamId64 !== status.steamId64) {
@@ -601,25 +605,22 @@ class SteamSyncOrchestrator {
       }
     }
 
-    const steamId64 =
+    const localSteamId64 =
       local.kind === "signed-in" ? local.session.steamId64 : null;
-    if (!status.connected && !steamId64) {
-      throw new SteamSessionRequiredError();
-    }
-    if (
-      status.connected &&
-      steamId64 &&
-      local.kind === "signed-in" &&
-      !local.session.matchesLinked
-    ) {
+
+    // A linked account with no GNF session falls back to Steam's local account,
+    // which must be the linked one: syncing another person's library into this
+    // account would be worse than an actionable error. When GNF's own session
+    // is available it already belongs to the linked account, so Steam being
+    // signed in as somebody else only means achievements are skipped.
+    if (!web && local.kind === "signed-in" && !local.session.matchesLinked) {
       throw new SteamAccountMismatchError();
     }
 
     return {
       status,
-      resolvedSteamId64: steamId64 ?? linkedSteamId64 ?? "",
+      resolvedSteamId64: web?.steamId64 ?? localSteamId64 ?? linkedSteamId64,
       local,
-      libraryFolders,
       web,
     };
   }
@@ -639,26 +640,48 @@ class SteamSyncOrchestrator {
     >,
     signal: AbortSignal
   ): Promise<SteamSourceLibraryGame[]> {
+    let refusal: unknown = null;
+
     if (account.web) {
       try {
         return await this.fetchLibrary(account.web, signal);
       } catch (error) {
         throwIfAborted(signal);
+        // A cookie can outlive the session it represents. A rejected web
+        // session (401/403) is exactly as actionable as a private profile:
+        // Steam's local sign-in still has the library, so use it rather than
+        // ending the sync with "log in again".
         if (
           !(
             isSteamSourceLibraryFatal(error) ||
-            error instanceof SteamPrivateProfileError
+            error instanceof SteamPrivateProfileError ||
+            error instanceof SteamSessionRequiredError
           )
         ) {
           throw error;
         }
+        refusal = error;
         steamSyncLogger.log(
           "Steam refused the owned-games request; reading Steam's local library"
         );
       }
     }
 
-    return this.readLocalLibrary(account, "local-library-used");
+    try {
+      return await this.readLocalLibrary(account, "local-library-used");
+    } catch (error) {
+      // "Steam is not installed here" explains why no fallback exists, but it
+      // hides the real reason the library was refused. Keep the private
+      // profile answer the user can act on.
+      if (
+        refusal &&
+        error instanceof SteamLocalLibraryError &&
+        error.failure === "no-steam-installation"
+      ) {
+        throw refusal;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -686,18 +709,9 @@ class SteamSyncOrchestrator {
       throw new SteamAccountMismatchError();
     }
 
-    const playtime = new Map<string, number>();
-    if (local.playtimeAvailable) {
-      const minutes = await readSteamLocalPlaytimeMinutes({
-        steamDir: local.steamDir,
-        steamId64: local.session.steamId64,
-      });
-      for (const [appId, value] of minutes) playtime.set(appId, value);
-    }
-
     const games = localGamesToSourceLibrary({
       games: local.games,
-      playtime,
+      playtime: local.playtime,
     }).filter((game) => !isSkippedSteamLibraryTitle(game.name));
 
     steamSyncLogger.log("Steam local library", {
@@ -892,6 +906,7 @@ class SteamSyncOrchestrator {
     >();
     let gamesProcessed = 0;
     let rateLimited = false;
+    let sessionExpired = false;
     let runGone = false;
 
     await mapPool(
@@ -902,9 +917,9 @@ class SteamSyncOrchestrator {
         throwIfAborted(signal);
 
         try {
-          if (rateLimited || runGone) {
+          if (rateLimited || sessionExpired || runGone) {
             steamSyncLogger.log(
-              `Skipping achievements for ${game.steamAppId} ${game.name} (HTTP ${runGone ? "409" : "429"})`
+              `Skipping achievements for ${game.steamAppId} ${game.name} (${runGone ? "HTTP 409" : rateLimited ? "HTTP 429" : "login page"})`
             );
             achievementsByAppId.set(game.steamAppId, undefined);
             return;
@@ -1007,6 +1022,9 @@ class SteamSyncOrchestrator {
           if (isSteamSyncAbortError(error)) throw error;
 
           // The account session is validated before this loop; one game's page must not fail the run.
+          const status = getSteamSourceHttpStatus(error);
+          const detail = formatAchievementHttpDetail(error, status);
+
           if (
             error instanceof Error &&
             error.name === "SteamSessionRequiredError"
@@ -1018,39 +1036,38 @@ class SteamSyncOrchestrator {
             return;
           }
 
-          const status = getSteamSourceHttpStatus(error);
-          const detail = formatAchievementHttpDetail(error, status);
-
           if (status === 401) {
-            throw new SteamSessionRequiredError();
-          }
-
-          if (isSteamSourceAchievementSkippable(error)) {
+            sessionExpired = true;
             steamSyncLogger.log(
-              `Skipping achievements for ${game.steamAppId} ${game.name} (${detail})`
+              `Steam Community rejected the session; achievements skipped for the rest of this sync (${detail})`
             );
             achievementsByAppId.set(game.steamAppId, undefined);
+            return;
+          }
 
-            if (isSteamRateLimitStatus(status)) {
-              rateLimited = true;
-              if (trackProgress) {
-                this.setState(idleState());
-                this.emitFinished({
-                  ok: false,
-                  message: "profile/steam-rate-limited",
-                  origin: this.origin,
-                });
-              }
-            }
+          if (status === 409) {
+            runGone = true;
+            achievementsByAppId.set(game.steamAppId, undefined);
+            return;
+          }
 
-            if (status === 409) {
-              runGone = true;
-            }
-          } else {
+          if (isSteamRateLimitStatus(status)) {
+            rateLimited = true;
+          }
+
+          // Achievements are decoration: a rate limit, a changed page or a
+          // single bad payload must never discard a library that already
+          // downloaded. Omitting a game's field leaves the stored unlocks
+          // alone; the next sync fills them in.
+          steamSyncLogger.log(
+            `Skipping achievements for ${game.steamAppId} ${game.name} (${detail})`
+          );
+          achievementsByAppId.set(game.steamAppId, undefined);
+          if (!isSteamSourceAchievementSkippable(error)) {
             steamSyncLogger.error(
-              `Failed achievements for ${game.steamAppId} ${game.name} (${detail})`
+              `Unexpected achievements error for ${game.steamAppId} ${game.name}`,
+              error
             );
-            throw error;
           }
         } finally {
           gamesProcessed += 1;
@@ -1072,7 +1089,9 @@ class SteamSyncOrchestrator {
     }
 
     if (rateLimited) {
-      throw new SteamRateLimitedError();
+      steamSyncLogger.log(
+        "Steam rate limited achievement pages; publishing the library without the rest"
+      );
     }
 
     return achievementsByAppId;
@@ -1171,6 +1190,17 @@ class SteamSyncOrchestrator {
     steamSyncLogger.log("Steam sync started");
 
     try {
+      // Check the linked account before asking the server for a run: an
+      // unlinked Steam used to fail deep inside the sync endpoint with a
+      // message nobody could act on.
+      const linkedStatus = await HydraApi.get<SteamIntegrationStatus>(
+        INTEGRATION_ENDPOINT,
+        undefined,
+        { signal }
+      );
+      if (!linkedStatus.connected) throw new SteamSessionRequiredError();
+      throwIfAborted(signal);
+
       syncRunId = await this.createOrResumeRun(signal);
       throwIfAborted(signal);
 
@@ -1183,31 +1213,35 @@ class SteamSyncOrchestrator {
         gamesProcessed: 0,
       });
 
-      const account = await this.resolveSteamSyncAccount(signal);
+      const account = await this.resolveSteamSyncAccount(signal, linkedStatus);
       throwIfAborted(signal);
 
       // The Community page gives achievement pages. It is not what decides
       // whether a sync may run: Steam's local sign-in has already answered
       // that. A signed-out or different Community session only means
       // achievements are skipped below.
+      // Achievements are the only thing that needs Steam's Community pages, so
+      // a sync without GNF's own session never opens that hidden window.
       let communitySession: SteamCommunitySession | null = null;
-      try {
-        communitySession = await readSteamCommunitySession(signal);
-        const communityLogin = communitySession.login;
-        if (
-          communityLogin.status === "logged-in" &&
-          account.resolvedSteamId64 &&
-          communityLogin.steamId64 !== account.resolvedSteamId64
-        ) {
-          steamSyncLogger.log(
-            "Steam Community session belongs to another account; achievements skipped"
-          );
+      if (account.web) {
+        try {
+          communitySession = await readSteamCommunitySession(signal);
+          const communityLogin = communitySession.login;
+          if (
+            communityLogin.status === "logged-in" &&
+            account.resolvedSteamId64 &&
+            communityLogin.steamId64 !== account.resolvedSteamId64
+          ) {
+            steamSyncLogger.log(
+              "Steam Community session belongs to another account; achievements skipped"
+            );
+            communitySession = null;
+          }
+        } catch (error) {
+          if (isSteamSyncAbortError(error)) throw error;
+          steamSyncLogger.log("Steam Community session unavailable", error);
           communitySession = null;
         }
-      } catch (error) {
-        if (isSteamSyncAbortError(error)) throw error;
-        steamSyncLogger.log("Steam Community session unavailable", error);
-        communitySession = null;
       }
 
       const games = await this.readLibraryFrom(account, signal);

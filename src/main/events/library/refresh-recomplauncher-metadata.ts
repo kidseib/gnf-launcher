@@ -41,7 +41,10 @@ const refreshRecompLauncherMetadata = async (
 
   let scanned = 0;
   let updated = 0;
+  let failed = 0;
 
+  // `.all()` materialises the records before any write, so updating inside the
+  // loop cannot disturb the iterator.
   for (const [key, game] of await gamesSublevel.iterator().all()) {
     if (game.shop !== "custom" || game.isDeleted) continue;
     if (!recompCatalogueKeyForObjectId(game.objectId)) continue;
@@ -53,18 +56,24 @@ const refreshRecompLauncherMetadata = async (
     const next = mergeRecompCatalogueEntry(game, entry);
     if (!recompMetadataChanged(game, next)) continue;
 
-    await gamesSublevel.put(key, next);
-    updated += 1;
+    try {
+      await gamesSublevel.put(key, next);
+      updated += 1;
+    } catch (error) {
+      // One record that cannot be written must not abort the whole refresh.
+      failed += 1;
+      logger.error(`[recomplauncher] could not update ${key}`, error);
+    }
   }
 
   if (updated > 0) {
     WindowManager.sendToAppWindows("on-library-batch-complete");
   }
   logger.info(
-    `[recomplauncher] metadata refresh: ${updated} of ${scanned} games updated`
+    `[recomplauncher] metadata refresh: ${updated} of ${scanned} games updated, ${failed} failed`
   );
 
-  return { scanned, updated };
+  return { scanned, updated, failed };
 };
 
 registerEvent("refreshRecompLauncherMetadata", refreshRecompLauncherMetadata);

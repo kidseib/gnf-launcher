@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  isSteamLocalToolApp,
   localGamesToSourceLibrary,
   parseSteamLibraryFolders,
   parseSteamLocalPlaytime,
   parseSteamLoginUsers,
   readLocalSteamSource,
-  readSteamLocalPlaytimeMinutes,
   type SteamFileReader,
 } from "./steam-local-source.js";
 
@@ -41,9 +41,14 @@ const makeSteamTree = ({
 	"1"
 	{
 		"path"		"D:\\\\SteamLibrary"
+		"apps"
+		{
+			"620"		"1"
+		}
 	}
 }
 `,
+  configLibraryFolders,
   manifests = {
     "C:/Steam/steamapps/appmanifest_620.acf": `"AppState"
 {
@@ -64,6 +69,13 @@ const makeSteamTree = ({
 	"appid"		"999999"
 	"name"		"Updating Thing"
 	"StateFlags"		"2"
+}
+`,
+    "C:/Steam/steamapps/appmanifest_228980.acf": `"AppState"
+{
+	"appid"		"228980"
+	"name"		"Steamworks Common Redistributables"
+	"StateFlags"		"4"
 }
 `,
   },
@@ -87,6 +99,20 @@ const makeSteamTree = ({
 						"Playtime"		"12"
 					}
 				}
+				"Music"
+				{
+					"620"
+					{
+						"Playtime"		"1"
+					}
+				}
+				"friends"
+				{
+					"620"
+					{
+						"Playtime"		"9999"
+					}
+				}
 			}
 		}
 	}
@@ -95,12 +121,19 @@ const makeSteamTree = ({
 }: {
   loginUsers?: string;
   libraryFolders?: string;
+  configLibraryFolders?: string;
   manifests?: Record<string, string>;
   localConfig?: string;
 } = {}): SteamFileReader => {
   const files = new Map<string, string>([
     ["C:/Steam/config/loginusers.vdf", loginUsers],
-    ["C:/Steam/config/libraryfolders.vdf", libraryFolders],
+    ["C:/Steam/steamapps/libraryfolders.vdf", libraryFolders],
+    ...(configLibraryFolders
+      ? ([["C:/Steam/config/libraryfolders.vdf", configLibraryFolders]] as [
+          string,
+          string,
+        ][])
+      : []),
     [`C:/Steam/userdata/${ME}/config/localconfig.vdf`, localConfig],
     ...Object.entries(manifests),
   ]);
@@ -149,7 +182,7 @@ test("a signed-in Steam account resolves the Steam ID without any GNF session", 
   assert.equal(outcome.playtimeAvailable, true);
 });
 
-test("the library uses every library folder and keeps an updating game", async () => {
+test("the library uses every library folder and skips Steam's own tools", async () => {
   const outcome = await readLocalSteamSource({
     steamDir: "C:\\Steam",
     reader: makeSteamTree(),
@@ -165,7 +198,7 @@ test("the library uses every library folder and keeps an updating game", async (
   );
 });
 
-test("local playtime becomes seconds on the sync library", async () => {
+test("local playtime becomes seconds and a last-played time", async () => {
   const outcome = await readLocalSteamSource({
     steamDir: "C:\\Steam",
     reader: makeSteamTree(),
@@ -173,19 +206,16 @@ test("local playtime becomes seconds on the sync library", async () => {
   assert.equal(outcome.kind, "signed-in");
   if (outcome.kind !== "signed-in") return;
 
-  const minutes = await readSteamLocalPlaytimeMinutes({
-    steamDir: "C:\\Steam",
-    steamId64: ME,
-    reader: makeSteamTree(),
-  });
   const library = localGamesToSourceLibrary({
     games: outcome.games,
-    playtime: minutes,
+    playtime: outcome.playtime,
   });
 
+  const portal2 = library.find((game) => game.steamAppId === "620");
+  assert.equal(portal2?.playTimeInSeconds, 935 * 60);
   assert.equal(
-    library.find((game) => game.steamAppId === "620")?.playTimeInSeconds,
-    935 * 60
+    portal2?.lastPlayedAt,
+    new Date(1796000000 * 1000).toISOString()
   );
   assert.equal(
     library.find((game) => game.steamAppId === "400")?.playTimeInSeconds,
@@ -252,51 +282,178 @@ test("a kept sign-in wins even when an older block is listed first", () => {
     [OTHER, ME]
   );
   assert.equal(parsed[1].allowAutoLogin, true);
+  assert.equal(parsed[1].autoLogin, false);
 });
 
-test("library folders, including escaped separators, are all read", () => {
-  const folders = parseSteamLibraryFolders(
+test("history-only blocks without a timestamp stay signed out", () => {
+  const parsed = parseSteamLoginUsers(`"users"
+{
+	"${ME}"
+	{
+		"AccountName"		"tester"
+		"RememberPassword"		"0"
+	}
+}
+`);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].autoLogin, false);
+  assert.equal(parsed[0].timestamp, 0);
+});
+
+test("a current client with AutoLogin and a timestamp is signed in", async () => {
+  // Current Steam clients omit MostRecent/AllowAutoLogin, use lower-case
+  // keys, and keep only AutoLogin plus the login timestamp.
+  const outcome = await readLocalSteamSource({
+    steamDir: "C:\\Steam",
+    reader: makeSteamTree({
+      loginUsers: `"users"
+{
+	"${OTHER}"
+	{
+		"AccountName"		"old"
+		"RememberPassword"		"1"
+		"autologin"		"0"
+		"timestamp"		"1700000000"
+	}
+	"${ME}"
+	{
+		"AccountName"		"tester"
+		"RememberPassword"		"1"
+		"AutoLogin"		"1"
+		"timestamp"		"1796000000"
+	}
+}
+`,
+    }),
+  });
+
+  assert.equal(outcome.kind, "signed-in");
+  if (outcome.kind !== "signed-in") return;
+  assert.equal(outcome.session.steamId64, ME);
+});
+
+test("the newest timestamp decides when no login flag is written", () => {
+  const parsed = parseSteamLoginUsers(`"users"
+{
+	"${ME}"
+	{
+		"AccountName"		"tester"
+		"Timestamp"		"1796000000"
+	}
+	"${OTHER}"
+	{
+		"AccountName"		"old"
+		"timestamp"		"1700000000"
+	}
+}
+`);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].timestamp, 1796000000);
+  assert.equal(parsed[1].autoLogin, false);
+});
+
+test("both library folder formats are read, escaped separators included", () => {
+  const current = parseSteamLibraryFolders(
     `"libraryfolders"
 {
 	"0" { "path"		"E:\\\\Steam\\\\Games" }
 	"1" { "path"		"F:\\\\Steam" }
+	"TimeNextStatsReport"		"1234567890"
 }
 `,
     "C:\\Steam"
   );
-  assert.deepEqual(folders.sort(), [
+  assert.deepEqual(current.sort(), [
     "C:\\Steam",
     "E:\\Steam\\Games",
     "F:\\Steam",
   ]);
+
+  const legacy = parseSteamLibraryFolders(
+    `"LibraryFolders"
+{
+	"TimeNextStatsReport"		"1234567890"
+	"ContentStatsID"		"-1234"
+	"1"		"G:\\\\SteamLibrary"
+	"2"		"H:\\\\Games"
+}
+`,
+    "C:\\Steam"
+  );
+  assert.deepEqual(legacy.sort(), [
+    "C:\\Steam",
+    "G:\\SteamLibrary",
+    "H:\\Games",
+  ]);
 });
 
-test("playtime is read per app, ignoring unrelated keys", () => {
+test("playtime only reads the apps block, not later appid-keyed sections", () => {
   const playtime = parseSteamLocalPlaytime(`"UserLocalConfigStore"
 {
-	"apps"
+	"Software"
 	{
-		"620"
+		"Valve"
 		{
-			"LastPlayed"		"1796000000"
-			"Playtime"		"935"
+			"Steam"
+			{
+				"apps"
+				{
+					"620"
+					{
+						"LastPlayed"		"1796000000"
+						"Playtime"		"935"
+					}
+					"400"
+					{
+						"Playtime2wks"		"0"
+					}
+				}
+				"Music"
+				{
+					"620"
+					{
+						"Playtime"		"1"
+					}
+				}
+				"friends"
+				{
+					"620"
+					{
+						"Playtime"		"9999"
+					}
+				}
+			}
 		}
-		"400"
-		{
-			"Playtime2wks"		"0"
-		}
-	}
-	"friends"
-	{
-		"620" { "Playtime" "9999" }
 	}
 }
 `);
   assert.deepEqual(playtime.get("620"), {
     minutes: 935,
-    lastPlayedUnix: 1796000000,
+    lastPlayedAt: new Date(1796000000 * 1000).toISOString(),
   });
-  assert.deepEqual(playtime.get("400"), { minutes: 0, lastPlayedUnix: null });
+  assert.deepEqual(playtime.get("400"), { minutes: 0, lastPlayedAt: null });
+});
+
+test("Steam's own tools are recognised by id and by name", () => {
+  assert.equal(
+    isSteamLocalToolApp({
+      steamAppId: "228980",
+      name: "Steamworks Common Redistributables",
+    }),
+    true
+  );
+  assert.equal(
+    isSteamLocalToolApp({ steamAppId: "1628350", name: "Anything" }),
+    true
+  );
+  assert.equal(
+    isSteamLocalToolApp({ steamAppId: "1493710", name: "Proton Experimental" }),
+    true
+  );
+  assert.equal(
+    isSteamLocalToolApp({ steamAppId: "620", name: "Portal 2" }),
+    false
+  );
 });
 
 test("a repeated read of the same tree is identical, so a second sync cannot duplicate", async () => {
@@ -330,4 +487,35 @@ test("an empty library is reported, not thrown", async () => {
   assert.equal(outcome.kind, "signed-in");
   if (outcome.kind !== "signed-in") return;
   assert.deepEqual(outcome.games, []);
+});
+
+test("the config copy of libraryfolders.vdf is used when steamapps has none", async () => {
+  const reader = makeSteamTree({
+    configLibraryFolders: `"libraryfolders"
+{
+	"0" { "path" "C:\\\\Steam" }
+	"1" { "path" "D:\\\\SteamLibrary" }
+}
+`,
+  });
+  const outcome = await readLocalSteamSource({
+    steamDir: "C:\\Steam",
+    reader: {
+      readFile: async (file, encoding) => {
+        if (
+          file.replaceAll("\\", "/") === "C:/Steam/steamapps/libraryfolders.vdf"
+        ) {
+          throw new Error("ENOENT");
+        }
+        return reader.readFile(file, encoding);
+      },
+      readdir: reader.readdir,
+    },
+  });
+  assert.equal(outcome.kind, "signed-in");
+  if (outcome.kind !== "signed-in") return;
+  assert.ok(
+    outcome.games.some((game) => game.steamAppId === "400"),
+    "the second library folder is still read"
+  );
 });

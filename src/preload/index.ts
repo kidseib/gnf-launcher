@@ -329,12 +329,20 @@ contextBridge.exposeInMainWorld("electron", {
       pullBeforeLaunch
     ) as Promise<FreeSaveSyncOverview>,
   getSaveSyncSettings: () =>
-    ipcRenderer.invoke("getSaveSyncSettings") as Promise<SaveSyncSettingsSummary>,
+    ipcRenderer.invoke(
+      "getSaveSyncSettings"
+    ) as Promise<SaveSyncSettingsSummary>,
 
   setSaveSyncSettings: (values: Record<string, PluginSettingValue>) =>
-    ipcRenderer.invoke("setSaveSyncSettings", values) as Promise<SaveSyncSettingsSummary>,
+    ipcRenderer.invoke(
+      "setSaveSyncSettings",
+      values
+    ) as Promise<SaveSyncSettingsSummary>,
   setSaveSyncEnabled: (enabled: boolean) =>
-    ipcRenderer.invoke("setSaveSyncEnabled", enabled) as Promise<SaveSyncSettingsSummary>,
+    ipcRenderer.invoke(
+      "setSaveSyncEnabled",
+      enabled
+    ) as Promise<SaveSyncSettingsSummary>,
   setFreeSaveSyncPluginSettings: (
     shop: GameShop,
     objectId: string,
@@ -1277,6 +1285,7 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("refreshRecompLauncherMetadata") as Promise<{
       scanned: number;
       updated: number;
+      failed: number;
     }>,
   selectRecompLauncherLibraryPath: () =>
     ipcRenderer.invoke(
