@@ -347,6 +347,9 @@ export function SettingsSteam() {
             ? { status: "idle", requiresReconnect: true }
             : { status: "idle" }
         );
+        setSyncedBeforeWithoutSession(
+          !payload.ok && isSteamReconnectRequired(payload.message)
+        );
 
         if (payload.ok) {
           setIntegration(payload.status);
@@ -399,10 +402,17 @@ export function SettingsSteam() {
       const message = error instanceof Error ? error.message : undefined;
       if (isSteamReconnectRequired(message)) {
         setSyncState({ status: "idle", requiresReconnect: true });
+        setSyncedBeforeWithoutSession(true);
       }
       showErrorToast(getSteamSyncErrorMessage(message));
     }
   };
+
+  // After a failed sync that asked for a Steam sign-in, Sync alone cannot
+  // help: the user needs the Reconnect button in front of them, not a second
+  // identical error.
+  const [syncedBeforeWithoutSession, setSyncedBeforeWithoutSession] =
+    useState(false);
 
   const handleCancelSync = async () => {
     await globalThis.window.electron.cancelSteamSync();
@@ -482,7 +492,15 @@ export function SettingsSteam() {
             </output>
           ) : integration.connected && needsReconnect ? (
             <p className="settings-integration-card__message">
-              {t("steam_error_session_required")}
+              {t("steam_session_needs_sign_in")}{" "}
+              <button
+                type="button"
+                className="settings-integration-card__link"
+                onClick={() => void handleConnect()}
+                disabled={isBusy}
+              >
+                {t("integration_reconnect")}
+              </button>
             </p>
           ) : integration.connected && isSyncing ? (
             <div className="settings-integration-card__progress" role="status">
@@ -585,10 +603,18 @@ export function SettingsSteam() {
             {t("cancel")}
           </Button>
         ) : (
-          <Button theme="outline" onClick={handleSync} disabled={isBusy}>
-            <SyncIcon size={STATUS_ICON_SIZE} />
-            {t("integration_sync")}
-          </Button>
+          <>
+            <Button theme="outline" onClick={handleSync} disabled={isBusy}>
+              <SyncIcon size={STATUS_ICON_SIZE} />
+              {t("integration_sync")}
+            </Button>
+            {syncedBeforeWithoutSession && (
+              <Button onClick={handleConnect} disabled={isBusy}>
+                <LinkExternalIcon size={STATUS_ICON_SIZE} />
+                {t("integration_reconnect")}
+              </Button>
+            )}
+          </>
         )}
         <Button
           theme="danger"
