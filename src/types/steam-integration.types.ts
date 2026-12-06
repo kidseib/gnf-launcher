@@ -114,5 +114,11 @@ export type SteamSyncFinishedPayload =
       ok: true;
       status: SteamIntegrationStatus;
       origin: SteamSyncOrigin;
+      /**
+       * `local` means the library came from the Steam client's manifests, so
+       * it only lists this PC's games; `web` is the account's full library.
+       */
+      librarySource?: "web" | "local";
+      gamesImported?: number;
     }
   | { ok: false; message: string; origin: SteamSyncOrigin };

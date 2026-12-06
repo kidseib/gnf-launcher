@@ -86,16 +86,18 @@ export function RecompLauncherAppSection() {
   const updateArt = async () => {
     setArtState({ busy: true, message: null });
     try {
-      const { scanned, updated } =
+      const { scanned, updated, failed } =
         await window.electron.refreshRecompLauncherMetadata();
       setArtState({
         busy: false,
         message:
-          updated > 0
-            ? `Updated art and metadata for ${updated} of ${scanned} RecompLauncher ${scanned === 1 ? "game" : "games"}.`
-            : scanned === 0
-              ? "No RecompLauncher games are in your library yet."
-              : "Every RecompLauncher game already has its art and metadata.",
+          failed > 0
+            ? `Updated ${updated} of ${scanned} RecompLauncher ${scanned === 1 ? "game" : "games"}; ${failed} could not be saved. Try again.`
+            : updated > 0
+              ? `Updated art and metadata for ${updated} of ${scanned} RecompLauncher ${scanned === 1 ? "game" : "games"}.`
+              : scanned === 0
+                ? "No RecompLauncher games are in your library yet."
+                : "Every RecompLauncher game already has its art and metadata.",
       });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause);

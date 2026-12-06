@@ -62,7 +62,7 @@ const isSteamAlreadyLinkedError = (message?: string) =>
 
 export function SettingsSteam() {
   const { userDetails } = useUserDetails();
-  const { showSuccessToast, showErrorToast } = useToast();
+  const { showSuccessToast, showErrorToast, showWarningToast } = useToast();
   const { t, i18n } = useTranslation("settings");
 
   const [isLoading, setIsLoading] = useState(
@@ -373,7 +373,15 @@ export function SettingsSteam() {
         if (payload.ok) {
           setIntegration(payload.status);
           if (payload.origin === "manual") {
-            showSuccessToast(t("steam_sync_success"));
+            if (payload.librarySource === "local") {
+              // Steam's own files only list this PC's games. Saying "synced"
+              // without that caveat would make a partial import look complete.
+              showWarningToast(
+                `Synced ${payload.gamesImported ?? 0} installed Steam ${payload.gamesImported === 1 ? "game" : "games"} from this PC. Sign in to Steam inside GNF to import your full library.`
+              );
+            } else {
+              showSuccessToast(t("steam_sync_success"));
+            }
           }
           return;
         }

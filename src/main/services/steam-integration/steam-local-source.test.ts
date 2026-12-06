@@ -285,6 +285,15 @@ test("a kept sign-in wins even when an older block is listed first", () => {
   assert.equal(parsed[1].autoLogin, false);
 });
 
+test("a one-line file with the brace beside the key still parses", () => {
+  const parsed = parseSteamLoginUsers(
+    `"users" { "${ME}" { "mostrecent" "1" "RememberPassword" "1" } }`
+  );
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].steamId64, ME);
+  assert.equal(parsed[0].mostRecent, true);
+});
+
 test("history-only blocks without a timestamp stay signed out", () => {
   const parsed = parseSteamLoginUsers(`"users"
 {

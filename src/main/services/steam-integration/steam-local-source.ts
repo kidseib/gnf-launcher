@@ -131,51 +131,70 @@ export interface SteamLoginUser {
  * current account with `MostRecent "1"`, `AllowAutoLogin "1"` or the newer
  * `AutoLogin "1"`; `timestamp` (the last login) is the fallback, because
  * current clients stop writing the first two.
+ *
+ * The walk is token-based, not line-based: Valve's own writers put a block's
+ * `{` on the same line as its key and can emit the whole file on one line, and
+ * a line parser silently finds no accounts there.
  */
 export const parseSteamLoginUsers = (content: string): SteamLoginUser[] => {
+  const tokens = readVdfTokens(content);
   const accounts: SteamLoginUser[] = [];
 
   let current: SteamLoginUser | null = null;
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith("//")) continue;
+  let accountDepth = -1;
+  let depth = 0;
 
-    if (line === "}") {
-      if (current) accounts.push(current);
-      current = null;
+  const finish = () => {
+    if (current) accounts.push(current);
+    current = null;
+    accountDepth = -1;
+  };
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+
+    if (token === "{") {
+      depth += 1;
       continue;
     }
-    if (!line.startsWith('"') || line === "{") continue;
+    if (token === "}") {
+      depth -= 1;
+      if (current && depth < accountDepth) finish();
+      continue;
+    }
 
-    const pair = /^"([^"]+)"\s+"([^"]*)"\s*$/.exec(line);
-    if (pair) {
-      if (current) {
-        const key = pair[1].toLowerCase();
-        const value = pair[2];
-        if (key === "mostrecent") current.mostRecent = value === "1";
-        if (key === "allowautologin") current.allowAutoLogin = value === "1";
-        if (key === "autologin") current.autoLogin = value === "1";
-        if (key === "timestamp" && /^\d+$/.test(value)) {
-          current.timestamp = Number.parseInt(value, 10);
-        }
+    const key = unquote(token);
+    const next = tokens[index + 1];
+
+    if (next === "{") {
+      // Account blocks are keyed by SteamID64 and never nest.
+      if (!current && STEAM_ID_64_PATTERN.test(key)) {
+        current = {
+          steamId64: key,
+          mostRecent: false,
+          allowAutoLogin: false,
+          autoLogin: false,
+          timestamp: 0,
+        };
+        accountDepth = depth + 1;
       }
       continue;
     }
 
-    // A quoted key on its own line opens a block; account blocks are keyed by
-    // SteamID64.
-    const blockKey = /^"([^"]+)"\s*$/.exec(line)?.[1];
-    if (blockKey && STEAM_ID_64_PATTERN.test(blockKey)) {
-      current = {
-        steamId64: blockKey,
-        mostRecent: false,
-        allowAutoLogin: false,
-        autoLogin: false,
-        timestamp: 0,
-      };
+    if (!current || next === undefined || next === "}") continue;
+
+    const value = unquote(next);
+    index += 1;
+    const field = key.toLowerCase();
+    if (field === "mostrecent") current.mostRecent = value === "1";
+    if (field === "allowautologin") current.allowAutoLogin = value === "1";
+    if (field === "autologin") current.autoLogin = value === "1";
+    if (field === "timestamp" && /^\d+$/.test(value)) {
+      current.timestamp = Number.parseInt(value, 10);
     }
   }
 
+  finish();
   return accounts;
 };
 

@@ -157,10 +157,14 @@ export function GameDetailsContent() {
   const updateRecompArt = async () => {
     setRecompArtBusy(true);
     try {
-      const { scanned, updated } =
+      const { scanned, updated, failed } =
         await window.electron.refreshRecompLauncherMetadata();
       await refreshGameDetails();
-      if (updated === 0) {
+      if (failed > 0) {
+        showErrorToast(
+          `Updated ${updated} ${updated === 1 ? "game" : "games"}, but ${failed} could not be saved. Try again.`
+        );
+      } else if (updated === 0) {
         showSuccessToast(
           scanned === 0
             ? "No RecompLauncher games to update."

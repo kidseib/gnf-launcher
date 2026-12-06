@@ -1,4 +1,4 @@
-import { db, levelKeys } from "@main/level";
+import { db, gamesSublevel, levelKeys } from "@main/level";
 import { isSteamReconnectRequired } from "@shared";
 import { updateGameRecord } from "../game-record-updater";
 import { HydraApi } from "../hydra-api";
@@ -95,6 +95,7 @@ import {
   localGamesToSourceLibrary,
   readLocalSteamSource,
 } from "./steam-local-source";
+import { mergeLocalSteamLibraryWithStored } from "./steam-library-union";
 import { getSteamLocation } from "../steam";
 import { watchSteamLibraries } from "./steam-install-watcher";
 import { AchievementWatcherManager } from "../achievements/achievement-watcher-manager";
@@ -639,12 +640,20 @@ class SteamSyncOrchestrator {
       ReturnType<SteamSyncOrchestrator["resolveSteamSyncAccount"]>
     >,
     signal: AbortSignal
-  ): Promise<SteamSourceLibraryGame[]> {
+  ): Promise<{ games: SteamSourceLibraryGame[]; source: "web" | "local" }> {
     let refusal: unknown = null;
 
     if (account.web) {
       try {
-        return await this.fetchLibrary(account.web, signal);
+        const games = await this.fetchLibrary(account.web, signal);
+        // An empty answer is not a library GNF may publish: the merge after a
+        // sync hides Steam imports missing from the snapshot. A live account
+        // with no games is indistinguishable from a filtered response, so it
+        // falls back to Steam's local state like a private profile does.
+        if (games.length === 0) {
+          throw new SteamLocalLibraryError("steam-library-empty");
+        }
+        return { games, source: "web" };
       } catch (error) {
         throwIfAborted(signal);
         // A cookie can outlive the session it represents. A rejected web
@@ -655,7 +664,8 @@ class SteamSyncOrchestrator {
           !(
             isSteamSourceLibraryFatal(error) ||
             error instanceof SteamPrivateProfileError ||
-            error instanceof SteamSessionRequiredError
+            error instanceof SteamSessionRequiredError ||
+            error instanceof SteamLocalLibraryError
           )
         ) {
           throw error;
@@ -668,7 +678,10 @@ class SteamSyncOrchestrator {
     }
 
     try {
-      return await this.readLocalLibrary(account, "local-library-used");
+      return {
+        games: await this.readLocalLibrary(account, "local-library-used"),
+        source: "local",
+      };
     } catch (error) {
       // "Steam is not installed here" explains why no fallback exists, but it
       // hides the real reason the library was refused. Keep the private
@@ -1029,6 +1042,7 @@ class SteamSyncOrchestrator {
             error instanceof Error &&
             error.name === "SteamSessionRequiredError"
           ) {
+            sessionExpired = true;
             steamSyncLogger.log(
               `Skipping achievements for ${game.steamAppId} ${game.name} (login page)`
             );
@@ -1244,8 +1258,18 @@ class SteamSyncOrchestrator {
         }
       }
 
-      const games = await this.readLibraryFrom(account, signal);
+      const library = await this.readLibraryFrom(account, signal);
       throwIfAborted(signal);
+      // A local read only knows the manifests on this PC. Sending it alone
+      // would describe uninstalled imports as removed, so GNF's stored Steam
+      // imports are added back before publishing.
+      const games =
+        library.source === "local"
+          ? mergeLocalSteamLibraryWithStored(
+              library.games,
+              (await gamesSublevel.iterator().all()).map(([, game]) => game)
+            )
+          : library.games;
 
       this.setState({
         status: "running",
@@ -1256,7 +1280,7 @@ class SteamSyncOrchestrator {
       });
 
       const achievementsByAppId =
-        account.web && communitySession
+        library.source === "web" && account.web && communitySession
           ? await this.fetchAchievements(
               account.web,
               communitySession,
@@ -1346,7 +1370,13 @@ class SteamSyncOrchestrator {
 
       await clearPersistedSyncRunId();
       this.setState(idleState());
-      this.emitFinished({ ok: true, status, origin: this.origin });
+      this.emitFinished({
+        ok: true,
+        status,
+        origin: this.origin,
+        librarySource: library.source,
+        gamesImported: games.length,
+      });
     } catch (error) {
       const aborted = isSteamSyncAbortError(error);
 
