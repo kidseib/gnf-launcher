@@ -36,7 +36,6 @@ import {
   SteamAccountMismatchError,
   SteamLocalLibraryError,
   SteamPrivateProfileError,
-  SteamRateLimitedError,
   SteamSessionRequiredError,
   SteamSyncAbortedError,
   SteamSyncInProgressError,
@@ -169,7 +168,6 @@ const getSteamSyncFailureMessage = (error: unknown): string => {
   if (
     error instanceof SteamLocalLibraryError ||
     error instanceof SteamPrivateProfileError ||
-    error instanceof SteamRateLimitedError ||
     error instanceof SteamSyncRunNotPendingError ||
     error instanceof SteamSessionRequiredError ||
     error instanceof SteamAccountMismatchError
@@ -678,10 +676,7 @@ class SteamSyncOrchestrator {
     }
 
     try {
-      return {
-        games: await this.readLocalLibrary(account, "local-library-used"),
-        source: "local",
-      };
+      return { games: await this.readLocalLibrary(account), source: "local" };
     } catch (error) {
       // "Steam is not installed here" explains why no fallback exists, but it
       // hides the real reason the library was refused. Keep the private
@@ -705,8 +700,7 @@ class SteamSyncOrchestrator {
   private async readLocalLibrary(
     account: Awaited<
       ReturnType<SteamSyncOrchestrator["resolveSteamSyncAccount"]>
-    >,
-    context: "local-library-used" | "local-fallback"
+    >
   ): Promise<SteamSourceLibraryGame[]> {
     if (account.local.kind === "no-installation") {
       steamSyncLogger.error("No Steam installation found on this PC");
@@ -728,7 +722,6 @@ class SteamSyncOrchestrator {
     }).filter((game) => !isSkippedSteamLibraryTitle(game.name));
 
     steamSyncLogger.log("Steam local library", {
-      context,
       steamId64: local.session.steamId64,
       games: games.length,
       playtimeAccounts: local.playtimeAvailable,
@@ -1375,7 +1368,9 @@ class SteamSyncOrchestrator {
         status,
         origin: this.origin,
         librarySource: library.source,
-        gamesImported: games.length,
+        // For a local read this is the number of games Steam has installed,
+        // not the larger union published alongside them.
+        gamesImported: library.games.length,
       });
     } catch (error) {
       const aborted = isSteamSyncAbortError(error);

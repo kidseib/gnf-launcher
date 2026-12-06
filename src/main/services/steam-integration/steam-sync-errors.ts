@@ -37,13 +37,6 @@ export class SteamLocalLibraryError extends Error {
   }
 }
 
-export class SteamRateLimitedError extends Error {
-  constructor() {
-    super("profile/steam-rate-limited");
-    this.name = "SteamRateLimitedError";
-  }
-}
-
 export class SteamSyncRunNotPendingError extends Error {
   constructor() {
     super("steam-sync-run-not-pending");

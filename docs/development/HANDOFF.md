@@ -1181,13 +1181,13 @@ returned a grey page with `redirect_uri_mismatch`, Steam linked and then Sync
 asked to sign in on every attempt, there was no save-sync settings page, and
 imported games still had no art, metadata or update button.
 
-| Ref                                       | Commit                                      | Meaning                                      |
-| ----------------------------------------- | ------------------------------------------- | -------------------------------------------- |
-| `development` (1.0.2 source)              | `faf2da71fa03cba52d5ff5718c194ba03647cf22`  | Version bump + notes, pushed                  |
-| `development` parent (Steam card copy)    | `ad613f4ea9de032b070e6638f86e3919d98e890d`  | Reconnect path + translations                |
-| `development` parent (saves + art)        | `97cb230a79e74830db0f541b1e46b8bfc1cec186`  | Save sync page, art refresh, blurb           |
-| `development` parent (GOG + version gate) | `f613cac21cb1949caa5332eecd791fc6050bb368`  | `?origin=client`, relayed errors, bounds     |
-| Extensions `main` (GNF Sync indexed)      | `0fdd60b227988277db85554a9495df164e0e0c48`  | Signed provider 1.0.0 in `index.json`        |
+| Ref                                       | Commit                                     | Meaning                                  |
+| ----------------------------------------- | ------------------------------------------ | ---------------------------------------- |
+| `development` (1.0.2 source)              | `faf2da71fa03cba52d5ff5718c194ba03647cf22` | Version bump + notes, pushed             |
+| `development` parent (Steam card copy)    | `ad613f4ea9de032b070e6638f86e3919d98e890d` | Reconnect path + translations            |
+| `development` parent (saves + art)        | `97cb230a79e74830db0f541b1e46b8bfc1cec186` | Save sync page, art refresh, blurb       |
+| `development` parent (GOG + version gate) | `f613cac21cb1949caa5332eecd791fc6050bb368` | `?origin=client`, relayed errors, bounds |
+| Extensions `main` (GNF Sync indexed)      | `0fdd60b227988277db85554a9495df164e0e0c48` | Signed provider 1.0.0 in `index.json`    |
 
 Commits in this round:
 
@@ -1234,7 +1234,7 @@ installed 1.0.1 offers this build.
 
 | Asset                                   | Size (B)  | SHA-256                                                            |
 | --------------------------------------- | --------- | ------------------------------------------------------------------ |
-| GNF-Launcher-1.0.2-Windows-Portable.exe  | 229760134 | `c2b3e2bef01ae7750663b526576155ca29a541f6318bfa4ceda7b7ff14b59351` |
+| GNF-Launcher-1.0.2-Windows-Portable.exe | 229760134 | `c2b3e2bef01ae7750663b526576155ca29a541f6318bfa4ceda7b7ff14b59351` |
 | gnf-launcher-1.0.2-setup.exe            | 257119082 | `808296ab99a4c3e139f8c578daf44da416f2b20b763780803f4c9254a63c40b5` |
 | gnf-launcher-1.0.2-setup.exe.blockmap   | 269599    | —                                                                  |
 | latest.yml                              | 353       | —                                                                  |
@@ -1282,13 +1282,13 @@ The tester's Steam loop came from the sync depending on a Steam web session GNF
 had to capture itself, and from a Community-page check that failed the whole
 run when it was missing. Being signed in to the Steam app counted for nothing.
 
-| Ref                              | Commit                                       | Meaning                              |
-| -------------------------------- | -------------------------------------------- | ------------------------------------ |
-| `development` local Steam source | `40cb10078013977a01fff151af552bfe8cfd9f29`   | local account + library source       |
-| `development` status and retry   | `8ba4d7bbc0661e93ae62b1f2e919ff0d966dc02f`   | three new failure messages + Retry   |
-| `development` per-game sync      | `6159da8bd717ad918d3c8d2d48bc83aaaf2ca7bb`   | single game from local records       |
-| `development` (1.0.3 source)     | `9d0890951dee6a6725332db19d41c6322cd7402e`   | version bump + notes                 |
-| Extensions `main` (unchanged)    | `0fdd60b227988277db85554a9495df164e0e0c48`   | GNF Sync 1.0.0 indexed               |
+| Ref                              | Commit                                     | Meaning                            |
+| -------------------------------- | ------------------------------------------ | ---------------------------------- |
+| `development` local Steam source | `40cb10078013977a01fff151af552bfe8cfd9f29` | local account + library source     |
+| `development` status and retry   | `8ba4d7bbc0661e93ae62b1f2e919ff0d966dc02f` | three new failure messages + Retry |
+| `development` per-game sync      | `6159da8bd717ad918d3c8d2d48bc83aaaf2ca7bb` | single game from local records     |
+| `development` (1.0.3 source)     | `9d0890951dee6a6725332db19d41c6322cd7402e` | version bump + notes               |
+| Extensions `main` (unchanged)    | `0fdd60b227988277db85554a9495df164e0e0c48` | GNF Sync 1.0.0 indexed             |
 
 **What changed**
 
@@ -1378,3 +1378,46 @@ adding: imported-from-local games may want their Steam artwork, which today
 comes from the web path. Then the deferred items: save-sync two-profile
 real-file exercise (backup, pull, conflict, restore, reinstall) and the live
 GOG/Recomp account checks.
+
+## GNF Launcher 1.0.4 — bug sweep, 2026-12-06
+
+A full sweep of Steam sync, Recomp discovery/art and save sync after the tester
+reported that 1.0.3 still failed to import a Steam library.
+
+| Ref                            | Commit                                     | Meaning                                          |
+| ------------------------------ | ------------------------------------------ | ------------------------------------------------ |
+| `development` sweep            | `e9db334eb6b1edd997f9c555e32dd4c41b397828` | local Steam source, Recomp merge, settings write |
+| `development` non-destructive  | `99298eff72d26416248b4caaa1b4f907e2358a44` | local snapshot keeps uninstalled imports         |
+| `development` path portability | `153dc9c937e02f7eb6c2d8f7ae12020738e1be4f` | Windows library paths on any host                |
+
+**What the sweep fixed**
+
+- Steam: a local-only sync no longer publishes an installed-only snapshot on
+  its own; GNF's already-imported Steam games are sent with it, so the merge
+  cannot hide uninstalled titles. An empty owned-games answer and a rejected
+  session both fall back to Steam's files. Current clients are read through
+  `AutoLogin`/`timestamp` and lower-case keys, and one-line `loginusers.vdf`
+  files parse.
+- Steam: achievement scraping is best-effort. A 401, a rate limit or a page
+  error skips the rest of the achievements instead of discarding the library.
+  Successful local syncs say so and keep **Reconnect** visible.
+- Recomp: one fill-what-is-empty merge owns cover, icon, logo, description,
+  developers and tags for import, discovery and the refresh action; the game
+  page no longer downloads the catalogue per view; write failures are counted
+  and shown.
+- Save sync: a text setting is written on pause/blur/leave, not per keystroke,
+  because every write restarts the plugin host.
+
+**Verification.** Targeted suites: steam-integration + recomplauncher +
+provider contract + library-sync + save-sync 254 tests (253 pass, 1 pre-existing
+skip). Both typechecks clean (web apart from the pre-existing `src/big-picture`
+errors). CI: see the 1.0.4 release section below.
+
+**Known limit to repeat to testers.** A first sync with no GNF Steam session
+imports installed, queued and updating games only. Connecting Steam inside GNF
+is what brings the rest of the owned library and achievements.
+
+**First unfinished task after 1.0.4.** Live test on a real Windows Steam
+install: confirm a local-only sync keeps uninstalled imports, then sign in to
+Steam inside GNF and confirm the full library replaces it. After that, the
+save-sync two-profile real-file exercise and the live GOG/Recomp checks.

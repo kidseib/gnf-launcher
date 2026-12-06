@@ -30,7 +30,6 @@ export interface SteamLocalSession {
   steamId64: string;
   /** False when the account Steam is signed into is not the GNF-linked one. */
   matchesLinked: boolean;
-  accounts: string[];
 }
 
 export interface LocalSteamPlaytime {
@@ -483,7 +482,6 @@ export const readLocalSteamSource = async ({
     session: {
       steamId64: signedIn.steamId64,
       matchesLinked: !linkedSteamId64 || linkedSteamId64 === signedIn.steamId64,
-      accounts: accounts.map((account) => account.steamId64),
     },
     accounts: accounts.map((account) => account.steamId64),
     playtimeAvailable: playtime.size > 0,

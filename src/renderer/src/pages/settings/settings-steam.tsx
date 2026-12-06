@@ -372,12 +372,17 @@ export function SettingsSteam() {
 
         if (payload.ok) {
           setIntegration(payload.status);
+          // A local read only knows installed games, so keep the Reconnect
+          // action visible: it is the only way to get the full library.
+          setSyncedBeforeWithoutSession(payload.librarySource === "local");
           if (payload.origin === "manual") {
             if (payload.librarySource === "local") {
               // Steam's own files only list this PC's games. Saying "synced"
               // without that caveat would make a partial import look complete.
               showWarningToast(
-                `Synced ${payload.gamesImported ?? 0} installed Steam ${payload.gamesImported === 1 ? "game" : "games"} from this PC. Sign in to Steam inside GNF to import your full library.`
+                t("steam_sync_local_only", {
+                  total: payload.gamesImported ?? 0,
+                })
               );
             } else {
               showSuccessToast(t("steam_sync_success"));
@@ -406,6 +411,7 @@ export function SettingsSteam() {
     refreshStatus,
     showErrorToast,
     showSuccessToast,
+    showWarningToast,
     t,
   ]);
 

@@ -1676,6 +1676,7 @@
     "steam_sync_updating_library": "Updating local library…",
     "steam_sync_finishing": "Finishing up…",
     "steam_sync_success": "Steam library imported",
+    "steam_sync_local_only": "Synced {{total}} installed Steam games from this PC. Sign in to Steam inside GNF to import your full library.",
     "steam_sync_failed": "Could not import your Steam library. Please try again.",
     "steam_sync_in_progress": "A Steam import is already running.",
     "steam_error_private_profile": "Your Steam profile is private.",
