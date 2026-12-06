@@ -154,6 +154,20 @@ export function SettingsSteam() {
         return t("steam_error_account_mismatch");
       }
 
+      // Steam's own state answered instead of a web session. Each of these
+      // names the one thing the user can change in Steam; Retry re-reads it.
+      if (message === "no-steam-installation") {
+        return t("steam_error_no_installation");
+      }
+
+      if (message === "steam-signed-out") {
+        return t("steam_error_signed_out");
+      }
+
+      if (message === "steam-library-empty") {
+        return t("steam_error_local_library_empty");
+      }
+
       return t("steam_sync_failed");
     },
     [t]
@@ -350,6 +364,11 @@ export function SettingsSteam() {
         setSyncedBeforeWithoutSession(
           !payload.ok && isSteamReconnectRequired(payload.message)
         );
+        setLastFailureMessage(
+          payload.ok || payload.message === "steam-sync-aborted"
+            ? null
+            : payload.message
+        );
 
         if (payload.ok) {
           setIntegration(payload.status);
@@ -395,6 +414,7 @@ export function SettingsSteam() {
   };
 
   const handleSync = async () => {
+    setLastFailureMessage(null);
     try {
       const state = await globalThis.window.electron.startSteamSync();
       setSyncState(state);
@@ -404,6 +424,7 @@ export function SettingsSteam() {
         setSyncState({ status: "idle", requiresReconnect: true });
         setSyncedBeforeWithoutSession(true);
       }
+      setLastFailureMessage(message ?? "steam-sync-failed");
       showErrorToast(getSteamSyncErrorMessage(message));
     }
   };
@@ -413,6 +434,12 @@ export function SettingsSteam() {
   // identical error.
   const [syncedBeforeWithoutSession, setSyncedBeforeWithoutSession] =
     useState(false);
+
+  // The last failed sync's message, kept on the card so the reason and a
+  // working Retry are visible after the toast is gone.
+  const [lastFailureMessage, setLastFailureMessage] = useState<string | null>(
+    null
+  );
 
   const handleCancelSync = async () => {
     await globalThis.window.electron.cancelSteamSync();
@@ -533,6 +560,18 @@ export function SettingsSteam() {
                 />
               </div>
             </div>
+          ) : lastFailureMessage ? (
+            <p className="settings-integration-card__message">
+              {getSteamSyncErrorMessage(lastFailureMessage)}{" "}
+              <button
+                type="button"
+                className="settings-integration-card__link"
+                onClick={() => void handleSync()}
+                disabled={isBusy || isSyncing}
+              >
+                {t("steam_retry")}
+              </button>
+            </p>
           ) : null}
         </>
       );
