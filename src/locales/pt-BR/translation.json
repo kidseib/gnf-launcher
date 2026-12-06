@@ -1563,6 +1563,7 @@
     "steam_sync_updating_library": "Atualizando biblioteca local…",
     "steam_sync_finishing": "Finalizando…",
     "steam_sync_success": "Biblioteca Steam importada",
+    "steam_sync_local_only": "Sincronizamos {{total}} jogos Steam instalados neste PC. Entre na Steam dentro do GNF para importar sua biblioteca completa.",
     "steam_sync_failed": "Não foi possível importar sua biblioteca Steam. Tente novamente.",
     "steam_sync_in_progress": "Já existe uma importação da Steam em andamento.",
     "steam_error_private_profile": "Seu perfil da Steam é privado.",
