@@ -1,7 +1,8 @@
 # GNF Launcher roadmap
 
-**Status date:** 2026-12-05
+**Status date:** 2026-12-05 (external Beta.7 candidate pass)
 **Current release:** `v1.0.0-beta.6` (prerelease, published)
+**Candidate:** `v1.0.0-beta.7` source; no tag or release yet
 **Active branch:** `development`
 **Stable promotion branch:** `main`
 
@@ -77,26 +78,27 @@ Status meanings:
   process, emulator and Recompilation watchers, the close claim stays
   single-flight while a backup runs, and only GNF Sync can activate the
   save-provider config. Safety snapshots survive pruning and remote selection.
-  The folder engine still lives in the launcher. GNF Sync 1.0.0 is now signed by
-  the official 2026 key, but it is not indexed or published. A packaged
-  two-profile recovery run on one shared folder passes, including
-  fresh-machine pull, cross-machine restore, conflict refusal and uninstall
-  preservation. Public-key registration, the Actions secret and three signing
-  runs are complete.
+  The folder engine still lives in the launcher. GNF Sync 1.0.0 is signed by
+  the official 2026 key and staged in `index-beta.7.json`; it is **not active**
+  in the default index. A packaged two-profile recovery run on one shared
+  folder passes, including fresh-machine pull, cross-machine restore, conflict
+  refusal and uninstall preservation. Public-key registration, the Actions
+  secret and three signing runs are complete.
 - Provider ownership: disabling/uninstalling a plugin stops its provider actions
   in the tested paths, but the real GUI click-through and live provider flows
   still need a packaged desktop run.
 - GOG provider: the published signed 0.1.0 package browses the owned catalogue
   and imports it. Installed-copy detection and a declared launch action are in
-  the officially signed 0.2.0 artifact, which is not indexed yet. Interactive
-  sign-in, refresh, native download/install, update and real-account enumeration
-  are not complete.
+  the officially signed 0.2.0 artifact, staged in `index-beta.7.json` but not
+  active. The account/install/update plumbing is fixture-tested; a live GOG
+  account, refresh and native real-account enumeration remain unverified.
 - RecompLauncher: the published signed 1.0.1 package imports installed
   recompilations, but it predates the declarative data-folder setting,
   catalogue and provider jobs. Catalogue browse, provider launch, `libraryPath`,
-  and install/update jobs are in the officially signed 1.0.3 artifact, which is
-  not indexed yet. The host keeps native auto-detection as a fallback for the
-  signed 1.0.1 package. A live release install was not exercised.
+  and install/update jobs are in the officially signed 1.0.3 artifact, staged in
+  `index-beta.7.json` but not active. The host keeps native auto-detection as a
+  fallback for the signed 1.0.1 package. A live release install was not
+  exercised.
 - Signed itch.io 1.0.1: its manifest has no credential field, so the host
   exposes the existing `itch-api-key` vault entry through the shared provider
   card using the declared `integration:itch` capability. A future signed
@@ -117,11 +119,11 @@ Status meanings:
 
 ## Planned
 
-- Beta.7 is in progress on `beta7-publisher-keyring`; the version is
-  `1.0.0-beta.7` for staging builds, but no Beta.7 tag or release exists yet.
-  Staging Linux and Windows packages from consolidated `6b7b59532` build and
-  pass their runtime smoke tests. Signing GNF Sync still waits for the owner
-  key; the bundled Hydra Services control plane is already working.
+- Beta.7 external candidate is built from `development` at `528f20b65`; the
+  product version is `1.0.0-beta.7`, but no Beta.7 tag or release exists. The
+  candidate includes the 2026 publisher ring, the staged signed providers and
+  the portable-test cleanup fix. The five manual acceptance checks and owner
+  publication approval remain the release gate.
 - GOG account/session flow, native download/install/update and a provider job
   adapter with real-account validation.
 - RecompLauncher catalogue discovery, installation and update support when a

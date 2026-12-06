@@ -21,6 +21,10 @@ import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import WebSocket from "ws";
+import {
+  cleanupNewPortableExtractions,
+  snapshotPortableExtractions,
+} from "./portable-temp-cleanup.mjs";
 
 const args = process.argv.slice(2);
 const appArgIndex = args.indexOf("--app");
@@ -231,6 +235,8 @@ const check = (name, condition, detail) => {
 
 const main = async () => {
   const appPath = await findApp();
+  const portableTempSnapshot =
+    process.platform === "win32" ? snapshotPortableExtractions() : null;
   const port = await getFreePort();
   const profileDir = await fs.mkdtemp(
     path.join(os.tmpdir(), "hydra-runtime-smoke-")
@@ -469,6 +475,19 @@ const main = async () => {
       // already gone
     }
     await fs.rm(profileDir, { recursive: true, force: true }).catch(() => {});
+    if (portableTempSnapshot) {
+      const cleanup = await cleanupNewPortableExtractions(portableTempSnapshot);
+      if (cleanup.removed.length > 0) {
+        console.log(
+          `Removed ${cleanup.removed.length} portable extraction director${cleanup.removed.length === 1 ? "y" : "ies"}.`
+        );
+      }
+      if (cleanup.remaining.length > 0) {
+        console.warn(
+          `Portable extraction cleanup left ${cleanup.remaining.join(", ")}`
+        );
+      }
+    }
   }
 
   const failed = results.filter((result) => !result.ok);

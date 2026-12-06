@@ -1,7 +1,7 @@
 # START HERE — GNF Launcher Beta.7 handoff
 
-Last updated: 2026-12-05. This file is the entry point for the local Freebuff
-agent. Read it, then `AGENTS.md`, `docs/development/HANDOFF.md`,
+Last updated: 2026-12-05 (external Beta.7 candidate pass). This file is the
+entry point for the local Freebuff agent. Read it, then `AGENTS.md`, `docs/development/HANDOFF.md`,
 `docs/development/ROADMAP.md` and `docs/development/CHECKPOINTS.md`.
 
 The product is **GNF Launcher**, a maintained fork of Hydra. Beta.7 is complete
@@ -21,7 +21,7 @@ Verified on 2026-12-05:
 
 | Ref                                   | Commit                                     | Meaning                                   |
 | ------------------------------------- | ------------------------------------------ | ----------------------------------------- |
-| Launcher `development`                | `019264e1cfb849a8c49ccc1fe948bbda2d8ccce8` | Beta.7 code with hardened signing         |
+| Launcher `development`                | `528f20b650c7adfc4ecd03716efa235e13634722` | Beta.7 code with hardened signing         |
 | Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched   |
 | Extensions `main`                     | `d1e9505a68a712bbc97205dfb387ece932d3c3fc` | Signed packages, rotation key and sources |
 | Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch        |
@@ -31,9 +31,24 @@ commit; `development` contains its full history. The remote work branch was
 deleted after the archive tag was pushed. `main` and all historical tags and
 release assets were not changed.
 
-The table records the code ref verified for this handoff; the signing docs and
-checkpoint row land in a docs-only commit after it. Confirm the live tip with
-`git ls-remote origin refs/heads/development`.
+The table records the verified candidate tip. Confirm the live tip with
+`git ls-remote origin refs/heads/development`; do not treat this handoff as a
+release instruction.
+
+### External Beta.7 candidate additions
+
+- Both GitHub repositories now carry consistent GNF/GamesNotFound topics,
+  homepages and descriptions; the repositories were not recreated and old URLs
+  remain redirects.
+- The three 2026-signed packages are staged in `gnf-extensions` at
+  `index-beta.7.json` and `staging-beta7/`. They are deliberately **not active**
+  in the default `index.json`; activation is an owner-reviewed step.
+- `scripts/portable-temp-cleanup.mjs` removes only launcher-bearing portable
+  extraction directories created by a test run, fixing the repeated `%TEMP%`
+  leak found after interrupted Windows smoke runs. Existing user/test copies are
+  never deleted.
+- The release gate remains the five manual checks in section 9. No GitHub
+  release, tag or default-index update exists for Beta.7.
 
 ## 2. Current architecture
 
@@ -240,12 +255,13 @@ remain disallowed.
 
 ## 7. Known blockers and issues
 
-- **Signed packages are not indexed yet.** The official workflow produced
+- **Signed packages are staged, not active.** The official workflow produced
   GNF Sync 1.0.0 (`2d05eb3b…`), RecompLauncher 1.0.3 (`461c13f1…`) and GOG 0.2.0
-  (`efc750f6…`) signed by `gg.gamesnotfound.extensions.2026`. They are workflow
-  artifacts only; no index entry or release was published. Index publication
-  remains a reviewed step and must ship after a launcher containing the new
-  key ring.
+  (`efc750f6…`) signed by `gg.gamesnotfound.extensions.2026`. They now live in
+  `gnf-extensions/index-beta.7.json` and `staging-beta7/` for review, but the
+  default `index.json` is unchanged and no release was published. Activation
+  remains an owner-reviewed step and must follow a launcher containing the key
+  ring.
 - No interactive Windows manual run has been performed. CI built and exercised
   the portable package, but real Windows GUI acceptance is still required.
 - No real two-PC Syncthing/cloud-client recovery has been run; the validated
@@ -253,8 +269,9 @@ remain disallowed.
 - Windows binaries are unsigned.
 - GOG interactive sign-in, refresh, native download/install and
   real-account enumeration are incomplete.
-- RecompLauncher 1.0.3 source is newer than its signed 1.0.1 package; catalogue,
-  provider launch and install/update jobs are not published.
+- RecompLauncher 1.0.3 and GOG 0.2.0 are signed and staged, but their
+  catalogue/provider jobs are not active in the default index and a live
+  provider-account install has not been verified.
 - Some GNF surfaces still use explicit neutral colours rather than every theme
   token. Do not claim complete theme parity.
 - Local environments without a display cannot perform Electron GUI
@@ -303,10 +320,11 @@ possible:
 
 ## 10. Prioritized continuation plan
 
-1. **Signed-index and release gate.** Review the signed provider index entries
-   against the new key ring, install `gg.gamesnotfound.sync` on a packaged
-   key-ring build, and complete the five manual checks. Only then consider a
-   Beta.7 release. Do not bypass signature checks.
+1. **Signed-index and release gate.** Review the staged
+   `gnf-extensions/index-beta.7.json` entries, install the signed providers on
+   the packaged candidate, and complete the five manual checks. Only then
+   consider promoting the staged index and a Beta.7 release. Do not bypass
+   signature checks.
 2. **Release hardening.** Resolve any issues found by the manual checks, build
    from the final tag, verify every checksum and publish through the normal
    reviewed release path. Keep Beta.6 assets and `main` intact.

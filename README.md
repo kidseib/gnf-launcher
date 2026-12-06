@@ -16,11 +16,12 @@ integrations.
 [![Fork CI](https://github.com/kidseib/gnf-launcher/actions/workflows/fork-ci.yml/badge.svg)](https://github.com/kidseib/gnf-launcher/actions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7B2CFF.svg)](./LICENSE)
 
-**Current release:** `1.0.0-beta.6` · **Upstream base:** Hydra `4.4.2` ·
+**Current prerelease:** `1.0.0-beta.6` · **Beta.7 candidate:**
+`1.0.0-beta.7` in validation · **Upstream base:** Hydra `4.4.2` ·
 **Plugin SDK:** 2/3/4 · **Active branch:** `development`
 
 [Download the current prerelease](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.0-beta.6) ·
-[Release notes](./docs/release-notes/1.0.0-beta.6.md) ·
+[Beta.7 candidate notes](./docs/release-notes/1.0.0-beta.7.md) ·
 [Local agent start](./START_HERE.md) ·
 [Agent handoff](./docs/development/HANDOFF.md)
 
@@ -31,12 +32,12 @@ integrations.
 | Area                                                                          | Status                     | Evidence / limit                                                              |
 | ----------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------- |
 | GNF identity, Midnight tokens, branded titlebar/navigation                    | **Working**                | Renderer QA and typecheck/build; see [roadmap](./docs/development/ROADMAP.md) |
-| Home, Library, Catalogue, Downloads, Settings, Sources and Save Sync surfaces | **Working in renderer QA** | [20 GNF screenshots](./docs/screenshots); not a packaged GUI run              |
+| Home, Library, Catalogue, Downloads, Settings, Sources and Save Sync surfaces | **Working in renderer QA** | Packaged Windows runtime/M3 checks passed; no human click-through             |
 | Native downloads, torrent queue and completed downloads                       | **Working**                | Unit/build checks; packaged smoke tests ran in CI                             |
-| Signed plugin index, package verification and plugin host                     | **Working**                | Hash/match tests; live third-party repository install is **unverified**       |
-| Provider installation jobs and owned-provider actions                         | **Partial**                | Contract/UI covered; real GOG/RecompLauncher accounts remain unverified       |
-| GOG interactive sign-in, native install/update                                | **Planned**                | Signed 0.1.0 browses/imports; launch is staged source only                    |
-| Optional personal Save Sync plugin / two-PC recovery                          | **Planned / unverified**   | Folder-backed sync UI exists; real two-PC recovery not tested here            |
+| Signed plugin index, package verification and plugin host                     | **Working**                | Official key ring and signed-package tests; live third-party repo unverified  |
+| Provider installation jobs and owned-provider actions                         | **Partial**                | Fixture-tested GOG/Recomp flows; live accounts remain unverified              |
+| GOG interactive sign-in, native install/update                                | **Partial**                | Fixture-tested sign-in/install/update; live account not verified              |
+| Optional personal Save Sync plugin / two-PC recovery                          | **Partial / unverified**   | Signed GNF Sync 1.0.0 staged; one shared-folder run passed; no two-PC run     |
 | Big Picture, Game Details outside Save Sync, full theme parity                | **Partial**                | Upstream surfaces preserved; not all were redesigned or manually reviewed     |
 
 This table is the short version. The authoritative status is
@@ -82,17 +83,24 @@ The signed plugin repository lives at
 https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index.json
 ```
 
-The launcher trusts the GNF Extensions publisher key and verifies every download
-against both the repository SHA-256 and an Ed25519 package signature. Packages
-use the `.gnfplugin` extension; legacy `.hydraplugin` archives remain
-installable. The stable index keeps the beta.1-safe example, and
-[`index-beta.2.json`](https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index-beta.2.json)
-carries the provider packages for GNF Launcher `1.0.0-beta.2` and later.
+The launcher trusts the GNF Extensions publisher ring and verifies every
+download against both the repository SHA-256 and an Ed25519 package signature.
+Packages use the `.gnfplugin` extension; legacy `.hydraplugin` archives remain
+installable. The default index ships the current itch.io, RecompLauncher and GOG
+providers, so a fresh profile does not need a manual repository URL.
 
-Open **Settings → Plugins** to browse the catalogue, review permissions, install
-a package, change its settings, disable it or roll back an update. Installing or
-updating a plugin never rebuilds or restarts GNF. The plugin SDK, host boundary
-and signing contract are documented in [`docs/PLUGINS.md`](./docs/PLUGINS.md).
+GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0 were signed by the official
+2026 key and are staged for review in
+[`index-beta.7.json`](https://raw.githubusercontent.com/kidseib/gnf-extensions/main/index-beta.7.json)
+and [`staging-beta7`](https://github.com/kidseib/gnf-extensions/tree/main/staging-beta7).
+They are deliberately **not active in `index.json`** until a Beta.7 launcher is
+approved; the existing signed packages stay available for rollback.
+
+Open **Settings → Extensions** to browse the catalogue, review permissions,
+install a package, change its settings, disable it or roll back an update.
+Installing or updating a plugin never rebuilds or restarts GNF. The plugin SDK,
+host boundary and signing contract are documented in
+[`docs/PLUGINS.md`](./docs/PLUGINS.md).
 
 ## Store and library features
 
@@ -127,8 +135,8 @@ and signing contract are documented in [`docs/PLUGINS.md`](./docs/PLUGINS.md).
 - In-game achievement notifications with a custom unlock sound
 - Official Hydra Cloud saves, achievements, souvenirs and profile features
 - Friends, chat, screenshots and leaderboards
-- Save Sync with a folder you control; plugin-based personal sync is planned, not
-  part of this beta
+- Save Sync with a folder you control; the signed GNF Sync provider is staged
+  for Beta.7 and no two-PC recovery is claimed
 
 ### Everything else
 
@@ -140,7 +148,8 @@ and signing contract are documented in [`docs/PLUGINS.md`](./docs/PLUGINS.md).
 ## Downloads
 
 The current prerelease has Windows x64 installer and portable builds, and Linux
-x64 AppImage, deb and RPM packages:
+x64 AppImage, deb and RPM packages. The Beta.7 candidate is **not published**;
+its artifacts are release-candidate test builds and require owner approval:
 
 - [Windows installer](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.0-beta.6/gnf-launcher-1.0.0-beta.6-setup.exe)
 - [Windows portable](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.0-beta.6/gnf-launcher-1.0.0-beta.6-portable.exe)
@@ -152,7 +161,9 @@ x64 AppImage, deb and RPM packages:
 `SHA256SUMS-windows.txt` and `SHA256SUMS-linux.txt` cover the binary assets;
 `beta.yml` and `beta-linux.yml` are the updater feeds. Windows builds are
 **unsigned**. Verify the checksum before running an installer downloaded from
-anywhere else. The old `hydra-more-integrations` URLs redirect here.
+anywhere else. The old `hydra-more-integrations` URLs redirect here. Beta.7
+candidate checksums, test instructions and the five grouped acceptance checks
+are in [`docs/release-notes/1.0.0-beta.7.md`](./docs/release-notes/1.0.0-beta.7.md).
 
 ## Brand
 

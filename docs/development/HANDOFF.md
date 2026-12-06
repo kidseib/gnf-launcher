@@ -952,3 +952,28 @@ untouched.
 **Not verified:** a live GOG account (no owner credentials used), a human
 click-through, and macOS/Linux payloads (refused by design). The EXE is
 unsigned and is not a release artifact; remove `dist/` when done.
+
+## External Beta.7 candidate pass — 2026-12-05
+
+This pass resumes from `development` at `528f20b65`; it does not repeat the
+publisher rotation or the earlier packaged audits.
+
+- Both GitHub repositories now have GNF/GamesNotFound topics and the extensions
+  repository points its homepage at the launcher README. Repository names,
+  history, releases, redirects, secrets, signing environments and legacy
+  identifiers were not changed.
+- The official 2026-signed GNF Sync 1.0.0, RecompLauncher 1.0.3 and GOG 0.2.0
+  packages are staged in `gnf-extensions` under `index-beta.7.json` and
+  `staging-beta7/`. The default `index.json` is deliberately unchanged; the
+  staged index is for review and packaged testing, not publication.
+- `scripts/portable-temp-cleanup.mjs` and its tests fix the repeated orphaned
+  `%TEMP%` extraction directories left when a portable smoke harness force-stops
+  the launcher. Cleanup is limited to launcher-bearing directories created after
+  the harness snapshot; existing copies and user profiles are untouched.
+- The candidate README, roadmap, handoff and start page distinguish the
+  published Beta.6 line from the unpublished Beta.7 candidate. Release notes
+  retain the five manual acceptance checks and rollback statement.
+- **Release gate:** install the staged packages on the current packaged
+  candidate, run the five manual checks on Windows and Linux where possible, and
+  obtain owner approval before promoting the default index or publishing any
+  asset. No live-account or two-PC compatibility is claimed.
