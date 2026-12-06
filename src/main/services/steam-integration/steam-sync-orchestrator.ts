@@ -370,6 +370,36 @@ class SteamSyncOrchestrator {
       return this.collectLocalGameSyncPayload(account, steamAppId);
     }
 
+    try {
+      return await this.collectWebGameSyncPayload(token, steamAppId, signal);
+    } catch (error) {
+      if (isSteamSyncAbortError(error)) throw error;
+
+      // A cookie can outlive its session, and a private profile or a game Steam
+      // no longer reports must not make the post-play sync fail while the same
+      // numbers sit in Steam's own files. Mirrors the full-sync fallback.
+      const refused =
+        isSteamSourceLibraryFatal(error) ||
+        error instanceof SteamPrivateProfileError ||
+        error instanceof SteamSessionRequiredError ||
+        (error instanceof Error &&
+          error.message === `steam-game-not-found:${steamAppId}`);
+      if (!refused) throw error;
+
+      steamSyncLogger.log(
+        `Steam refused the single-game request for ${steamAppId}; using Steam's local records`,
+        error
+      );
+      return this.collectLocalGameSyncPayload(account, steamAppId);
+    }
+  }
+
+  /** One game from GNF's own Steam session: owned list plus achievements. */
+  private async collectWebGameSyncPayload(
+    token: SteamWebApiToken,
+    steamAppId: string,
+    signal: AbortSignal
+  ): Promise<SteamGameSyncPayload> {
     const ownedPayload = await fetchWithRetry(
       `game ${steamAppId}`,
       () => fetchSteamOwnedGame(token, steamAppId, signal),

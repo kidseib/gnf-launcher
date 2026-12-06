@@ -1415,7 +1415,8 @@ errors). CI: see the 1.0.4 release section below.
 
 **Known limit to repeat to testers.** A first sync with no GNF Steam session
 imports installed, queued and updating games only. Connecting Steam inside GNF
-is what brings the rest of the owned library and achievements.
+is what brings the rest of the owned library and achievements. A library that
+1.0.3 already hid is restored only by that full sync, not by a local read.
 
 **First unfinished task after 1.0.4.** Live test on a real Windows Steam
 install: confirm a local-only sync keeps uninstalled imports, then sign in to
