@@ -19,12 +19,12 @@ not create a GitHub release, move a tag, replace an existing asset, or publish
 
 Verified on 2026-12-06:
 
-| Ref                                   | Commit                                     | Meaning                                              |
-| ------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
-| Launcher `development`                | `095409251` app source; docs `2c0fe9914`   | Beta.7 code with hardened signing and local ASAR fix |
-| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946` | Stable Beta.6 promotion line; untouched              |
-| Extensions `main`                     | `483b796`                                  | Two staged updates; GOG archive; key ring            |
-| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756` | Archived pre-merge key-ring branch                   |
+| Ref                                   | Commit                                       | Meaning                                              |
+| ------------------------------------- | -------------------------------------------- | ---------------------------------------------------- |
+| Launcher `development`                | `095409251` app source; CI proof `2d8d8c2b0` | Beta.7 code with hardened signing and local ASAR fix |
+| Launcher `main`                       | `b9b1a193746a9a52288f98fd8e3002c8645ce946`   | Stable Beta.6 promotion line; untouched              |
+| Extensions `main`                     | `483b796`                                    | Two staged updates; GOG archive; key ring            |
+| Tag `archive/beta7-publisher-keyring` | `4865f430302e6a99f6beef9dfa12bc3cfe6c5756`   | Archived pre-merge key-ring branch                   |
 
 The key-ring branch was merged into `development` with a no-fast-forward merge
 commit; `development` contains its full history. The remote work branch was
@@ -286,7 +286,7 @@ The canonical manifest is
 [`docs/development/BETA7_CANDIDATE.md`](docs/development/BETA7_CANDIDATE.md).
 Windows source `development` `095409251`, built locally with
 `electron-vite build` and `electron-builder --win portable`; candidate source
-`095409251` and docs `2c0fe9914` were pushed and verified on
+`095409251` and CI proof `2d8d8c2b0` were pushed and verified on
 `origin/development`. Linux comes from CI
 [47585545426](https://github.com/kidseib/gnf-launcher/actions/runs/47585545426)
 at `720db4f8e`. Retained under `release-candidate/beta.7/` (git-ignored):

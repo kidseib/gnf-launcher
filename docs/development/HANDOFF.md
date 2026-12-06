@@ -18,20 +18,20 @@ not recreated.
 
 ## Current refs
 
-| Ref                                              | Commit                                   | Meaning                                             |
-| ------------------------------------------------ | ---------------------------------------- | --------------------------------------------------- |
-| `main`                                           | `b9b1a1937`                              | Validated beta.6 source promoted without force      |
-| `development`                                    | `095409251` app source; docs `2c0fe9914` | Beta.7 candidate source with local ASAR fix         |
-| `maintenance-2026-12-04` tag                     | points at this commit's HEAD             | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                              | Published current prerelease                        |
-| `v1.0.0-beta.3` tag                              | `23fef0ad2`                              | Earlier published prerelease                        |
-| `v1.0.0-beta.2` tag                              | `427ae292e`                              | Earlier published prerelease                        |
-| `v1.0.0-beta.1` tag                              | `333dc8af6`                              | First GNF prerelease                                |
-| Extensions `main`                                | `483b796`                                | Two staged updates; GOG archive; public key         |
-| `archive/beta7-publisher-keyring` tag            | `4865f4303`                              | Archived pre-merge key-ring branch                  |
-| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                              | Reconciled Beta.7 working branch archive            |
-| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                              | Retired short-lived plugin session branch           |
-| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                              | Retired extension source branch archive             |
+| Ref                                              | Commit                                       | Meaning                                             |
+| ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------- |
+| `main`                                           | `b9b1a1937`                                  | Validated beta.6 source promoted without force      |
+| `development`                                    | `095409251` app source; CI proof `2d8d8c2b0` | Beta.7 candidate source with local ASAR fix         |
+| `maintenance-2026-12-04` tag                     | points at this commit's HEAD                 | Non-release recovery checkpoint for the maintenance |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                                  | Published current prerelease                        |
+| `v1.0.0-beta.3` tag                              | `23fef0ad2`                                  | Earlier published prerelease                        |
+| `v1.0.0-beta.2` tag                              | `427ae292e`                                  | Earlier published prerelease                        |
+| `v1.0.0-beta.1` tag                              | `333dc8af6`                                  | First GNF prerelease                                |
+| Extensions `main`                                | `483b796`                                    | Two staged updates; GOG archive; public key         |
+| `archive/beta7-publisher-keyring` tag            | `4865f4303`                                  | Archived pre-merge key-ring branch                  |
+| `archive/gnf-sync-beta7` tag                     | `fa9559db0`                                  | Reconciled Beta.7 working branch archive            |
+| `archive/beta7-gnf-sync-plugin` tag              | `e429897e3`                                  | Retired short-lived plugin session branch           |
+| Extensions `archive/beta7-gnf-sync-provider` tag | `00cf28490`                                  | Retired extension source branch archive             |
 
 `main` was fast-forwarded from the old `origin/main` (`e815168cd`) to the
 validated beta.6/zip head `b9b1a1937`. No force-push was used. On 2026-12-05,
@@ -1023,14 +1023,17 @@ artifact after confirming `native/` is unchanged from `720db4f8e`. Linux
 runtime execution and the five manual acceptance checks remain pending.
 
 **CI build-path evidence.** GitHub Actions `Release (Windows)` run
-[`47598829190`](https://github.com/kidseib/gnf-launcher/actions/runs/47598829190)
-on `development` at `2c0fe9914` completed **success** for `workflow_dispatch`.
+[`47601769239`](https://github.com/kidseib/gnf-launcher/actions/runs/47601769239)
+on `development` at `2d8d8c2b0` completed **success** for `workflow_dispatch`.
 Its build step ran `yarn build:win --publish never`; the log shows
 `node scripts/build-win.cjs --publish never`, then
 `[build-win] electron-builder --win --publish never`, then a passing packaged
-launch assertion. The unpacked, portable and installed runtime smokes passed,
-and the tag-gated publish job was skipped. The earlier `Build` run
+launch assertion. The unpacked, portable and installed runtime smokes passed
+13/13 each, and the tag-gated publish job was skipped. The portable-smoke
+cleanup leak seen in run `47598829190` was fixed by closing the debug-port
+process tree before deletion; the rerun has no cleanup warning. The earlier
+`Build` run
 [`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
-at `4d62c570` also completed success, including its Windows build step. The CI
-portable smoke logged one leftover-extraction warning after its 13 checks
-passed; the runner is ephemeral, and no local process or profile remains.
+at `4d62c570` also completed success, including its Windows build step. This
+table names verified source and evidence commits, not necessarily the live tip;
+confirm `origin/development` before release work.

@@ -74,18 +74,25 @@ Fuses, signing configuration and the CI workflow are unchanged.
 ## CI build-path evidence
 
 - **Exact CI invocation observed:** GitHub Actions `Release (Windows)` run
-  [`47598829190`](https://github.com/kidseib/gnf-launcher/actions/runs/47598829190)
-  on `development` at `2c0fe9914` completed **success** for
+  [`47601769239`](https://github.com/kidseib/gnf-launcher/actions/runs/47601769239)
+  on `development` at `2d8d8c2b0` completed **success** for
   `workflow_dispatch`. Its `Build installer and portable executable` step ran
   `yarn build:win --publish never`; the authenticated step log shows
   `node scripts/build-win.cjs --publish never` and
   `[build-win] electron-builder --win --publish never`, then
-  `Packaged launch assertion passed` with 30,889 packed files and 300,518,654
+  `Packaged launch assertion passed` with 30,889 packed files and 300,514,482
   bytes. The unpacked, portable and installed runtime smoke steps all passed
-  (13/13 checks each), as did checksums and artifact upload. The
+  (13/13 checks each), as did checksums and Actions artifact upload. The
   `Publish release assets` job was **skipped** because the ref was a branch,
   not a tag. This is the exact release-workflow invocation with the argument
   reaching electron-builder rather than the guard.
+- **Cleanup fix verified:** an earlier identical dispatch,
+  [`47598829190`](https://github.com/kidseib/gnf-launcher/actions/runs/47598829190)
+  at `2c0fe9914`, passed but logged
+  `Portable extraction cleanup left 3N…` after the portable smoke. The smoke
+  harness was changed to close the debug-port process tree and wait for the
+  wrapper exit before deletion, and to fail if an extraction remains. Run
+  `47601769239` passed with no cleanup warning.
 - **Earlier CI run:** `Build` run
   [`47596885418`](https://github.com/kidseib/gnf-launcher/actions/runs/47596885418)
   at `4d62c570` completed success, including its Windows `Build Windows` step.
@@ -93,10 +100,6 @@ Fuses, signing configuration and the CI workflow are unchanged.
   checkout exited **0**, logged the forwarded flag, passed the unpacked guard
   and a separate `--portable` guard; an invalid builder argument exited 1 and
   never reached the guard. No application or wrapper source edit was needed.
-- **Known test-harness warning:** the CI portable smoke step logged one
-  `Portable extraction cleanup left 3N…` warning after its 13 checks passed.
-  The runner is ephemeral and no local process/profile remains; this is a smoke
-  harness cleanup warning, not a build-path failure.
 
 ## Verification actually performed
 
