@@ -1332,3 +1332,49 @@ its SHA-256 with the built artifact. Not live-tested against a real Steam
 account: the local path is proven on a simulated tree only. The save-sync
 two-profile real-file exercise and the live GOG/Recomp account checks are left
 for the next pass.
+
+### 1.0.3 shipped for Windows testing
+
+**Direct download:**
+<https://github.com/kidseib/gnf-launcher/releases/download/v1.0.3/GNF-Launcher-1.0.3-Windows-Portable.exe>
+
+Release `471010578`, title “GNF Launcher 1.0.3”, tag `v1.0.3` →
+`9d0890951dee6a6725332db19d41c6322cd7402e`, **prerelease only**. The 1.0.2
+release (`470987112`) is untouched and still a prerelease. `latest.yml` inside
+the build reports `version: 1.0.3`; About and the updater read the same number.
+
+| Asset                                   | Size (B)  | SHA-256                                                            |
+| --------------------------------------- | --------- | ------------------------------------------------------------------ |
+| GNF-Launcher-1.0.3-Windows-Portable.exe | 229771629 | `6eb6f2cffac12545aa926f3da58d0945ee40084bec19faa945fbcc18271f8472` |
+| gnf-launcher-1.0.3-setup.exe            | 257148508 | `f73795986521ae7a248c7ff7ee707157a90a95977bb30f3cb5ff757b1f09de56` |
+| gnf-launcher-1.0.3-setup.exe.blockmap   | 269351    | `decd6fa0e36802e6914822d4237e61e3011fa4546954f4d0086fd0a23bc529c2` |
+| latest.yml                              | 353       | `67094e451bac1e2f4dfcde3b0292042bf6b5470fe2451bda717e8cfab31a491a` |
+| SHA256SUMS-release.txt                  | 382       | —                                                                  |
+
+The portable was copied to the release asset name (not rebuilt). It was
+downloaded back from the release and hashes to the built artifact's SHA-256
+above, byte for byte. CI:
+[`Release (Windows)` run 47624139933](https://github.com/kidseib/gnf-launcher/actions/runs/47624139933)
+on `9d0890951` — every step success: typecheck, **unit tests**, build, the
+unpacked, portable-executable and installed runtime smoke tests, checksums.
+
+**Five manual checks for the tester.**
+
+1. Signed in to the Steam app, press Sync (no Reconnect). The sync finishes and
+   your installed Steam games appear in Library and search.
+2. Press Sync again: no duplicates, nothing removed.
+3. Restart the launcher: the imported games are still there.
+4. Quit and sign out of Steam, then Sync. You should see “GNF found Steam, but
+   nobody is signed in” with Retry, and your games must stay in Library. Sign
+   back in, press Retry, and the sync should succeed.
+5. About shows 1.0.3.
+
+**First unfinished task for the next session.**
+
+Live confirmation of the local path on a real Steam install: the simulated tree
+proves parsing and outcomes, but nobody has yet run Sync against a real
+`loginusers.vdf`/`localconfig.vdf` from the published portable. Also worth
+adding: imported-from-local games may want their Steam artwork, which today
+comes from the web path. Then the deferred items: save-sync two-profile
+real-file exercise (backup, pull, conflict, restore, reinstall) and the live
+GOG/Recomp account checks.
