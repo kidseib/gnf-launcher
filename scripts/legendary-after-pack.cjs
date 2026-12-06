@@ -7,6 +7,7 @@ const {
   sha256File,
 } = require("./prepare-legendary.cjs");
 const { verifyLinuxRuntime } = require("./legendary-linux-runtime.cjs");
+const { ensureAppAsarComplete } = require("./verify-app-asar.cjs");
 const { Arch } = require("builder-util");
 const {
   verifyManagedRuntime,
@@ -23,6 +24,8 @@ const {
 async function afterPack(context) {
   const platform = context.electronPlatformName;
   const arch = Arch[context.arch];
+  const resourcesDir = context.packager.getResourcesDir(context.appOutDir);
+  await ensureAppAsarComplete(path.join(resourcesDir, "app.asar"));
   if (
     platform === "linux" &&
     !(await verifyEpicPrerequisiteRunner({
@@ -38,11 +41,7 @@ async function afterPack(context) {
     );
   const artifact = getLegendaryArtifact(platform, arch);
 
-  const binaryPath = path.join(
-    context.packager.getResourcesDir(context.appOutDir),
-    "legendary",
-    artifact.fileName
-  );
+  const binaryPath = path.join(resourcesDir, "legendary", artifact.fileName);
   // Windows signs extraResources while copying them, before afterPack. The
   // upstream checksum was checked by beforePack; signed bytes may differ here.
   if (!(await fs.stat(binaryPath)).isFile()) {

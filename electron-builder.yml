@@ -25,6 +25,10 @@ extraResources:
     to: chat-message.wav
 files:
   - "!.cache/**"
+  - "!dist/**"
+  - "!dist-local/**"
+  - "!release-candidate/**"
+  - "!*.log"
   - "!legendary/**"
   - "!resources/legendary/**"
   - "!native/torrent-bridge/**"
