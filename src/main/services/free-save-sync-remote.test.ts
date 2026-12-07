@@ -7,7 +7,36 @@ import test from "node:test";
 import {
   findNewerRemoteBackup,
   getFreeSaveSyncMachineId,
+  isSnapshotFromAnotherMachine,
 } from "./free-save-sync-remote.ts";
+
+test("protects another machine's snapshots from deletion", () => {
+  assert.equal(
+    isSnapshotFromAnotherMachine(
+      { hostname: "laptop", machineId: "other-machine" },
+      "desktop",
+      "this-machine"
+    ),
+    true
+  );
+  assert.equal(
+    isSnapshotFromAnotherMachine(
+      { hostname: "desktop", machineId: "this-machine" },
+      "desktop",
+      "this-machine"
+    ),
+    false
+  );
+  assert.equal(
+    isSnapshotFromAnotherMachine(
+      { hostname: "laptop" },
+      "desktop",
+      "this-machine"
+    ),
+    true,
+    "pre-machine-id snapshots fall back to hostname"
+  );
+});
 
 const backup = (input: {
   id: string;

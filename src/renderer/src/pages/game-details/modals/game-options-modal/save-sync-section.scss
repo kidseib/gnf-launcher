@@ -489,6 +489,15 @@
     gap: 5px;
   }
 
+  &__snapshot-remote {
+    font-size: 11px;
+    color: var(--gnf-text-secondary, #8b8b93);
+    border: 1px solid var(--gnf-border, #303038);
+    border-radius: 999px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+
   &__icon-button {
     display: inline-flex;
     border: 1px solid transparent;

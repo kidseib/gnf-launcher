@@ -245,3 +245,101 @@ test("refuses to snapshot or restore a running game", async () => {
     await fsp.rm(base, { recursive: true, force: true });
   }
 });
+
+test("publishes snapshots atomically, keeps the previous one and never overwrites", async () => {
+  const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-atomic-"));
+  try {
+    const saveDir = path.join(base, "saves");
+    await fsp.mkdir(saveDir, { recursive: true });
+    await fsp.writeFile(path.join(saveDir, "slot1.sav"), "first");
+    const root = path.join(base, "root");
+    const store = new SnapshotStore(root);
+    const identity = { shop: "custom" as const, objectId: "game-1" };
+    const transfer = realTransfer(saveDir);
+    let now = new Date("2026-01-01T00:00:00.000Z");
+    const engine = createSaveSyncEngine({
+      store,
+      transfer,
+      hostname: "pc-a",
+      platform: "linux",
+      machineId: async () => "machine-a",
+      now: () => now,
+    });
+    const input = {
+      ...identity,
+      title: "Game One",
+      target: "Game One",
+      winePrefix: null,
+      label: "Manual backup",
+      isRunning: false,
+    };
+
+    const first = await engine.createSnapshot(input);
+    await fsp.writeFile(path.join(saveDir, "slot1.sav"), "second");
+    now = new Date("2026-01-01T00:00:01.000Z");
+    const second = await engine.createSnapshot(input);
+    assert.notEqual(first.id, second.id);
+    assert.equal((await engine.listBackups(identity)).length, 2);
+
+    // Reusing a millisecond must not replace the already-published snapshot.
+    await assert.rejects(
+      engine.createSnapshot(input),
+      /save-sync\/snapshot-exists/
+    );
+    assert.equal((await engine.listBackups(identity)).length, 2);
+  } finally {
+    await fsp.rm(base, { recursive: true, force: true });
+  }
+});
+
+test("leaves no published snapshot or staging tree when a capture fails", async () => {
+  const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-partial-"));
+  try {
+    const saveDir = path.join(base, "saves");
+    await fsp.mkdir(saveDir, { recursive: true });
+    await fsp.writeFile(path.join(saveDir, "slot1.sav"), "progress");
+    const root = path.join(base, "root");
+    const store = new SnapshotStore(root);
+    const identity = { shop: "custom" as const, objectId: "game-1" };
+    const working = realTransfer(saveDir);
+    const failing: SaveSyncTransfer = {
+      ...working,
+      async capture({ directory }) {
+        await fsp.writeFile(path.join(directory, "half.sav"), "partial");
+        throw new Error("share went away");
+      },
+    };
+    const engine = createSaveSyncEngine({
+      store,
+      transfer: failing,
+      hostname: "pc-a",
+      platform: "linux",
+      machineId: async () => "machine-a",
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    });
+
+    await assert.rejects(
+      engine.createSnapshot({
+        ...identity,
+        title: "Game One",
+        target: "Game One",
+        winePrefix: null,
+        label: "Manual backup",
+        isRunning: false,
+      }),
+      /share went away/
+    );
+    assert.deepEqual(await engine.listBackups(identity), []);
+
+    const entries = await fsp
+      .readdir(store.gameRoot(identity), { withFileTypes: true })
+      .catch(() => []);
+    assert.equal(
+      entries.some((entry) => entry.name.startsWith(".staging-")),
+      false,
+      "staging directory is discarded after failure"
+    );
+  } finally {
+    await fsp.rm(base, { recursive: true, force: true });
+  }
+});

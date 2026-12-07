@@ -1213,4 +1213,10 @@ export type { SystemPowerAction } from "./system-power";
 
 export * from "./gog.types";
 
-export type { SaveSyncSettingsSummary } from "../shared/plugins/save-sync-settings";
+export type {
+  SaveSyncConflictRule,
+  SaveSyncDashboard,
+  SaveSyncDashboardGame,
+  SaveSyncLocationTest,
+  SaveSyncSettingsSummary,
+} from "../shared/plugins/save-sync-settings";

@@ -9,6 +9,8 @@ export interface GameSettingsCategoryAvailability {
   showLegacyCloudSaveSettings: boolean;
   showEpicCloudSettings: boolean;
   showDownloadSettings: boolean;
+  /** False when the release was built without Save Sync. */
+  saveSyncAvailable?: boolean;
 }
 
 const epicCloudBridgeMethods = [
@@ -71,7 +73,11 @@ export const getAvailableGameSettingsCategory = (
   availability: GameSettingsCategoryAvailability
 ): GameSettingsCategoryId => {
   if (category === "hydra_cloud") {
-    return "save_sync";
+    return availability.saveSyncAvailable === false ? "general" : "save_sync";
+  }
+
+  if (category === "save_sync" && availability.saveSyncAvailable === false) {
+    return "general";
   }
 
   if (

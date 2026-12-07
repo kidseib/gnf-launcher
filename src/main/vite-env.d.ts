@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+declare const __GNF_SAVE_SYNC__: boolean | undefined;
+
 interface ImportMetaEnv {
   readonly MAIN_VITE_API_URL: string;
   readonly MAIN_VITE_ANALYTICS_API_URL: string;

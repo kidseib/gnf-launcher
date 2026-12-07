@@ -106,6 +106,25 @@ describe("game options category selection", () => {
     );
   });
 
+  it("removes the Save Sync destination when the build omits it", () => {
+    const availability = {
+      cloudSaveAccessAction: "paywall" as const,
+      showCloudSaveV2Settings: true,
+      showLegacyCloudSaveSettings: true,
+      showEpicCloudSettings: false,
+      showDownloadSettings: true,
+      saveSyncAvailable: false,
+    };
+    assert.equal(
+      getAvailableGameSettingsCategory("hydra_cloud", availability),
+      "general"
+    );
+    assert.equal(
+      getAvailableGameSettingsCategory("save_sync", availability),
+      "general"
+    );
+  });
+
   it("opens Epic independently of Hydra Cloud access", () => {
     for (const cloudSaveAccessAction of [
       "paywall",

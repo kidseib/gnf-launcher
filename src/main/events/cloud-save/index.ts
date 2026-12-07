@@ -6,6 +6,7 @@ import "./get-emulator-disc-identity-status";
 import "./get-game-backup-preview";
 import "./delete-game-cloud-save-data";
 import "./free-save-sync";
+import "./free-save-sync-dashboard";
 import "./free-save-sync-settings";
 import "./sync-game-cloud-save";
 import "./sync-game-cloud-save-from-modal";

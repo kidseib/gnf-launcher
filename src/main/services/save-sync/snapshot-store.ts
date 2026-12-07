@@ -1,5 +1,6 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 
 import type { FreeSaveSyncBackup, GameShop } from "@types";
 import {
@@ -23,6 +24,58 @@ export interface SnapshotIdentity {
   shop: GameShop;
   objectId: string;
 }
+
+/** A snapshot being written inside the destination, not yet published. */
+export interface SnapshotStaging {
+  directory: string;
+  finalPath: string;
+}
+
+const assertMissing = async (target: string) => {
+  const exists = await fsp
+    .stat(target)
+    .then(() => true)
+    .catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return false;
+      throw error;
+    });
+  if (exists) throw new Error("save-sync/snapshot-exists");
+};
+
+/** Flush every staged save file before the directory is renamed into place. */
+const flushStagedTree = async (directory: string): Promise<void> => {
+  const entries = await fsp.readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await flushStagedTree(entryPath);
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    // Windows requires a writable handle for FlushFileBuffers; a read-only
+    // handle returns EPERM even though the staged file itself is writable.
+    const handle = await fsp.open(entryPath, "r+");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  }
+};
+
+/** Directory fsync is not available on every Windows/share filesystem. */
+const syncDirectoryBestEffort = async (directory: string) => {
+  try {
+    const handle = await fsp.open(directory, "r");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    // The file flushes and atomic rename still protect against a partial tree.
+  }
+};
 
 const toSummary = (metadata: SnapshotMetadata): FreeSaveSyncBackup => ({
   id: metadata.id,
@@ -101,17 +154,48 @@ export class SnapshotStore {
     }
   }
 
-  async createDirectory(identity: SnapshotIdentity, backupId: string) {
-    const directory = this.backupPath(identity, backupId);
-    await fsp.mkdir(directory, { recursive: true });
-    return directory;
+  /**
+   * Stages inside the destination filesystem so the final rename is atomic.
+   * The final path must not exist: a snapshot is never overwritten in place.
+   */
+  async createStagingDirectory(
+    identity: SnapshotIdentity,
+    backupId: string
+  ): Promise<SnapshotStaging> {
+    const finalPath = this.backupPath(identity, backupId);
+    await fsp.mkdir(this.gameRoot(identity), { recursive: true });
+    await assertMissing(finalPath);
+    const directory = path.join(
+      this.gameRoot(identity),
+      `.staging-${backupId}-${randomUUID()}`
+    );
+    await fsp.mkdir(directory);
+    return { directory, finalPath };
+  }
+
+  /** Flushes the staged tree, then publishes it with one rename. */
+  async publishStaging(staging: SnapshotStaging) {
+    await flushStagedTree(staging.directory);
+    await assertMissing(staging.finalPath);
+    await fsp.rename(staging.directory, staging.finalPath);
+    await syncDirectoryBestEffort(path.dirname(staging.finalPath));
+  }
+
+  async discardStaging(staging: SnapshotStaging) {
+    await fsp.rm(staging.directory, { recursive: true, force: true });
   }
 
   async writeMetadata(directory: string, metadata: SnapshotMetadata) {
-    await fsp.writeFile(
-      path.join(directory, "metadata.json"),
-      JSON.stringify(metadata, null, 2)
-    );
+    const target = path.join(directory, "metadata.json");
+    const temporary = `${target}.${randomUUID()}.tmp`;
+    const handle = await fsp.open(temporary, "w", 0o600);
+    try {
+      await handle.writeFile(JSON.stringify(metadata, null, 2), "utf8");
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await fsp.rename(temporary, target);
   }
 
   async remove(identity: SnapshotIdentity, backupId: string) {

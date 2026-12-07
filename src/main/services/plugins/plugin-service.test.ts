@@ -260,6 +260,7 @@ const loadPluginService = (): new (
     },
     "../../../shared/plugins/itch.js": { ITCH_PLUGIN_ID },
     "../../../shared/plugins/recomplauncher.js": { RECOMP_PLUGIN_ID },
+    "../../../shared/save-sync-feature.js": { SAVE_SYNC_SHIPPED: true },
     "../../../shared/plugins/settings.js": {
       normalizePluginSettings: (definitions: unknown, values?: unknown) =>
         values ?? definitions,

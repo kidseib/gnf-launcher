@@ -56,6 +56,7 @@ export {
 } from "./repack-uri-groups";
 export * from "./controller-support";
 export * from "./recompilations";
+export * from "./save-sync-feature";
 export * from "./artwork-resolver";
 export * from "./library-catalogue";
 export * from "./library-visibility";

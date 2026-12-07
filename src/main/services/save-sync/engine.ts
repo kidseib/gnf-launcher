@@ -83,14 +83,16 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
     }
 
     const id = now().toISOString().replace(/[:.]/g, "-");
-    const identity = { shop: input.shop, objectId: input.objectId };
-    const directory = await store.createDirectory(identity, id);
+    const staging = await store.createStagingDirectory(
+      { shop: input.shop, objectId: input.objectId },
+      id
+    );
 
     try {
       const result = await transfer.capture({
         shop: input.shop,
         target: input.target,
-        directory,
+        directory: staging.directory,
         winePrefix: input.winePrefix,
       });
       if (countFiles(result) === 0) throw new Error("save-sync/no-saves");
@@ -112,7 +114,10 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
         winePrefixPath: input.winePrefix,
         customSavePath: input.customSavePath ?? null,
       };
-      await store.writeMetadata(directory, metadata);
+      await store.writeMetadata(staging.directory, metadata);
+      // The tree becomes visible only after every file is flushed and the
+      // staging directory is renamed. A dropped share leaves no half snapshot.
+      await store.publishStaging(staging);
       return {
         id: metadata.id,
         createdAt: metadata.createdAt,
@@ -125,7 +130,7 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
         ...(metadata.safety ? { safety: true } : {}),
       };
     } catch (error) {
-      await store.remove(identity, id).catch(() => {});
+      await store.discardStaging(staging).catch(() => {});
       throw error;
     }
   };
@@ -175,6 +180,9 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
 
   const deleteSnapshot = async (identity: SnapshotIdentity, backupId: string) =>
     store.remove(identity, backupId);
+
+  const getSnapshotMetadata = (identity: SnapshotIdentity, backupId: string) =>
+    store.read(identity, backupId);
 
   const listBackups = (identity: SnapshotIdentity) => store.list(identity);
 
@@ -230,6 +238,7 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
     createSnapshot,
     restoreSnapshot,
     deleteSnapshot,
+    getSnapshotMetadata,
     findNewerRemote,
     hasLocalChangesSince,
   };

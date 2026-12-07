@@ -24,8 +24,15 @@ export interface SaveSyncGameConfig {
   settings?: Record<string, PluginSettingValue>;
 }
 
+export interface SaveSyncFailure {
+  at: string;
+  reason: string;
+}
+
 export interface SaveSyncPluginConfig {
   version: 1;
+  /** Master switch for the built-in engine and its background hooks. */
+  enabled: boolean;
   mode: SaveSyncMode;
   pluginId: string | null;
   backend: PluginSaveBackend;
@@ -36,6 +43,8 @@ export interface SaveSyncPluginConfig {
    * the plugin does not discard the user's configuration.
    */
   providerSettings: Record<string, PluginSettingValue>;
+  /** Last snapshot attempt per game that did not reach the folder. */
+  failures: Record<string, SaveSyncFailure>;
   /** When legacy launcher settings were copied into this config. */
   legacyMigratedAt: string | null;
   /** Set the first time the plugin activates; never cleared by uninstall. */
@@ -48,12 +57,14 @@ export const saveSyncGameKey = (shop: GameShop, objectId: string) =>
 
 const emptyConfig = (): SaveSyncPluginConfig => ({
   version: 1,
+  enabled: true,
   mode: "legacy",
   pluginId: null,
   backend: "folder",
   folderPath: null,
   games: {},
   providerSettings: {},
+  failures: {},
   legacyMigratedAt: null,
   legacyRetiredAt: null,
   updatedAt: new Date().toISOString(),
@@ -88,8 +99,27 @@ const normalize = (value: unknown): SaveSyncPluginConfig => {
       }
     }
   }
+  const failures: Record<string, SaveSyncFailure> = {};
+  if (source.failures && typeof source.failures === "object") {
+    for (const [key, entry] of Object.entries(source.failures)) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+        continue;
+      }
+      const failure = entry as Partial<SaveSyncFailure>;
+      if (
+        typeof failure.at === "string" &&
+        typeof failure.reason === "string"
+      ) {
+        failures[key] = {
+          at: failure.at,
+          reason: failure.reason.slice(0, 500),
+        };
+      }
+    }
+  }
   return {
     version: 1,
+    enabled: source.enabled !== false,
     mode:
       source.mode === "plugin" || source.mode === "disabled"
         ? source.mode
@@ -100,6 +130,7 @@ const normalize = (value: unknown): SaveSyncPluginConfig => {
       typeof source.folderPath === "string" ? source.folderPath : null,
     games,
     providerSettings,
+    failures,
     legacyMigratedAt:
       typeof source.legacyMigratedAt === "string"
         ? source.legacyMigratedAt
@@ -210,6 +241,28 @@ export class SaveSyncConfigStore {
 
   async setFolder(folderPath: string | null) {
     return this.update({ folderPath });
+  }
+
+  async setMasterEnabled(enabled: boolean) {
+    return this.update({ enabled });
+  }
+
+  async recordFailure(shop: GameShop, objectId: string, reason: string) {
+    const key = saveSyncGameKey(shop, objectId);
+    return this.update({
+      failures: {
+        ...(await this.read()).failures,
+        [key]: { at: new Date().toISOString(), reason: reason.slice(0, 500) },
+      },
+    });
+  }
+
+  async clearFailure(shop: GameShop, objectId: string) {
+    const key = saveSyncGameKey(shop, objectId);
+    const failures = { ...(await this.read()).failures };
+    if (!(key in failures)) return this.read();
+    delete failures[key];
+    return this.update({ failures });
   }
 
   async getProviderSettings(): Promise<Record<string, PluginSettingValue>> {

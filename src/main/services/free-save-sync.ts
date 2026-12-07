@@ -19,7 +19,12 @@ import {
   discoverFreeSaveSyncFolders,
   findFolderSuggestionProvider,
 } from "./free-save-sync-folders";
-import { getFreeSaveSyncMachineId } from "./free-save-sync-remote";
+import {
+  getFreeSaveSyncMachineId,
+  isSnapshotFromAnotherMachine,
+} from "./free-save-sync-remote";
+import { probeSaveSyncLocation } from "./save-sync/location";
+import { SAVE_SYNC_SHIPPED } from "../../shared/save-sync-feature";
 import { folderSaveSyncBackend } from "./save-sync/backend.js";
 import {
   getSaveSyncConfigStore,
@@ -41,6 +46,7 @@ import type {
   GameShop,
   UserPreferences,
 } from "@types";
+import type { SaveSyncDashboard } from "../../shared/plugins/save-sync-settings";
 import type { PluginSettingValue } from "../../shared/plugins/types";
 
 const getPreferences = () =>
@@ -58,6 +64,42 @@ const getSaveSyncMachineIdSafe = async (): Promise<string | null> => {
   const userData = SystemPath.getPath("userData");
   if (!userData) return null;
   return getFreeSaveSyncMachineId(userData).catch(() => null);
+};
+
+const describeFailure = (error: unknown): string => {
+  const raw = error instanceof Error ? error.message : String(error);
+  return (
+    raw
+      .replace(/^Error invoking remote method '[^']+': Error: /, "")
+      .split("\n")[0] ?? "Unknown error"
+  ).slice(0, 500);
+};
+
+const shouldRecordRemoteFailure = (error: unknown) => {
+  const message = describeFailure(error).toLowerCase();
+  return ![
+    "save-sync/no-saves",
+    "save-sync/game-running",
+    "save-sync/plugin-inactive",
+    "save-sync/folder-not-configured",
+  ].some((code) => message.includes(code));
+};
+
+const recordRemoteFailure = async (
+  shop: GameShop,
+  objectId: string,
+  error: unknown
+) => {
+  if (!shouldRecordRemoteFailure(error)) return;
+  await getConfigStore()
+    .recordFailure(shop, objectId, describeFailure(error))
+    .catch(() => {});
+};
+
+const clearRemoteFailure = async (shop: GameShop, objectId: string) => {
+  await getConfigStore()
+    .clearFailure(shop, objectId)
+    .catch(() => {});
 };
 
 const ludusaviTransfer: SaveSyncTransfer = {
@@ -168,6 +210,15 @@ export interface SaveSyncRuntimeState {
 export const getSaveSyncRuntimeState =
   async (): Promise<SaveSyncRuntimeState> => {
     const config = await getConfigStore().read();
+    if (!SAVE_SYNC_SHIPPED) {
+      return {
+        mode: config.mode,
+        providerActive: false,
+        legacyRetired:
+          config.mode === "plugin" && config.legacyRetiredAt !== null,
+        engineActive: false,
+      };
+    }
     const providerActive =
       config.mode === "plugin"
         ? getConfigStore().isProviderActive()
@@ -178,7 +229,10 @@ export const getSaveSyncRuntimeState =
       mode: config.mode,
       providerActive,
       legacyRetired,
-      engineActive: config.mode !== "disabled" && providerActive,
+      engineActive:
+        config.enabled !== false &&
+        config.mode !== "disabled" &&
+        providerActive,
     };
   };
 
@@ -245,6 +299,7 @@ export const shouldKeepHydraAutomaticSyncPaused = async (game: {
   freeSaveSyncEnabled?: boolean;
   freeSaveSyncPullBeforeLaunch?: boolean;
 }): Promise<boolean> => {
+  if (!SAVE_SYNC_SHIPPED) return false;
   if (await isFreeSaveSyncReadyForGame(game)) return true;
   const runtime = await getSaveSyncRuntimeState();
   if (!runtime.legacyRetired) return false;
@@ -293,7 +348,12 @@ const createBackup = async (
   if (!options.allowWhileRunning && isGameRunning(objectId, shop)) {
     throw new Error("save-sync/game-running");
   }
-  await ensureSyncFolder(selectedFolder);
+  try {
+    await ensureSyncFolder(selectedFolder);
+  } catch (error) {
+    await recordRemoteFailure(shop, objectId, error);
+    throw error;
+  }
 
   const game = await gamesSublevel.get(levelKeys.game(shop, objectId));
   if (!game) throw new Error("game/not-found-local");
@@ -317,9 +377,11 @@ const createBackup = async (
     await updateGameRecord(levelKeys.game(shop, objectId), {
       freeSaveSyncLastAt: new Date(backup.createdAt),
     });
+    await clearRemoteFailure(shop, objectId);
     return backup;
   } catch (error) {
     if (!options.quiet) logger.warn("Free save sync backup failed", error);
+    await recordRemoteFailure(shop, objectId, error);
     throw error;
   }
 };
@@ -369,10 +431,25 @@ const deleteBackup = async (
 ): Promise<void> => {
   const selectedFolder = await getSelectedFolder();
   if (!selectedFolder) throw new Error("save-sync/folder-not-configured");
-  await createEngine(selectedFolder).deleteSnapshot(
+  const engine = createEngine(selectedFolder);
+  const metadata = await engine.getSnapshotMetadata(
     { shop, objectId },
     backupId
   );
+  if (
+    metadata &&
+    isSnapshotFromAnotherMachine(
+      metadata,
+      os.hostname(),
+      await getSaveSyncMachineIdSafe()
+    )
+  ) {
+    // The other PC's snapshots are its recovery history. A local delete must
+    // never remove them; the user can remove them on the machine that wrote
+    // them or in the storage provider's own client.
+    throw new Error("save-sync/remote-snapshot-protected");
+  }
+  await engine.deleteSnapshot({ shop, objectId }, backupId);
 };
 
 const getOverview = async (
@@ -389,7 +466,17 @@ const getOverview = async (
     ? await getGameConfig(game)
     : { enabled: false, pullBeforeLaunch: false };
   const engine = selectedFolder ? createEngine(selectedFolder) : null;
-  const backups = engine ? await engine.listBackups({ shop, objectId }) : [];
+  const localMachineId = await getSaveSyncMachineIdSafe();
+  const backups = engine
+    ? (await engine.listBackups({ shop, objectId })).map((backup) => ({
+        ...backup,
+        fromThisMachine: !isSnapshotFromAnotherMachine(
+          backup,
+          os.hostname(),
+          localMachineId
+        ),
+      }))
+    : [];
   const source = game ? await resolveSaveSource(game) : null;
   const ludusaviName = game ? getFreeSaveSyncLudusaviName(game) : objectId;
   const folderSuggestions = discoverFreeSaveSyncFolders({
@@ -403,6 +490,11 @@ const getOverview = async (
   const newerBackup = engine
     ? await engine.findNewerRemote({ shop, objectId }, localLastBackupAt)
     : null;
+  const failure = game
+    ? (await getConfigStore().read()).failures[
+        saveSyncGameKey(game.shop, game.objectId)
+      ]
+    : undefined;
   const localChangedSinceBackup =
     engine && source
       ? await engine
@@ -448,6 +540,7 @@ const getOverview = async (
     folderPath: folder,
     folderConfigured: Boolean(selectedFolder),
     folderAvailable,
+    masterEnabled: runtime.engineActive === true,
     folderSuggestions,
     folderProvider: findFolderSuggestionProvider(
       folderSuggestions,
@@ -468,12 +561,18 @@ const getOverview = async (
     pluginActive: runtime.providerActive,
     legacyRetired: runtime.legacyRetired,
     localChangedSinceBackup,
+    lastRemoteFailure: failure ?? null,
   };
 };
 
 const selectFolder = async (rawFolderPath: string): Promise<void> => {
+  const probe = await probeSaveSyncLocation(rawFolderPath);
+  if (!probe.ok) {
+    throw new Error(
+      `save-sync/folder-unreachable:${probe.reason}: ${probe.message}`
+    );
+  }
   const resolved = path.resolve(rawFolderPath);
-  await folderSaveSyncBackend.prepare(resolved);
   const config = await getConfigStore().read();
   if (config.mode === "plugin") {
     await getConfigStore().setFolder(resolved);
@@ -496,6 +595,73 @@ const selectSuggestedFolder = async (suggestionId: string): Promise<void> => {
   const suggestion = suggestions.find((entry) => entry.id === suggestionId);
   if (!suggestion) throw new Error("save-sync/suggestion-not-found");
   await selectFolder(suggestion.path);
+};
+
+/** Explicit "Test this location" action; does not change the saved folder. */
+const testFolder = async (rawFolderPath: string) => {
+  if (typeof rawFolderPath !== "string" || rawFolderPath.length === 0) {
+    throw new Error("save-sync/folder-not-configured");
+  }
+  return probeSaveSyncLocation(rawFolderPath);
+};
+
+const setMasterEnabled = async (enabled: boolean): Promise<void> => {
+  await getConfigStore().setMasterEnabled(enabled === true);
+};
+
+/**
+ * The Settings dashboard. It reads the existing per-game binding records and
+ * never creates a second preference store, so a game toggled here is the same
+ * switch the game's own Options panel reads.
+ */
+const getDashboard = async (): Promise<SaveSyncDashboard> => {
+  const config = await getConfigStore().read();
+  const selectedFolder = await getSelectedFolder();
+  const folderSuggestions = discoverFreeSaveSyncFolders({
+    platform: process.platform,
+    homeDir: os.homedir(),
+    env: process.env,
+  });
+  const games: SaveSyncDashboard["games"] = [];
+
+  for await (const [, game] of gamesSublevel.iterator()) {
+    const gameConfig = await getGameConfig(game);
+    const key = saveSyncGameKey(game.shop, game.objectId);
+    games.push({
+      shop: game.shop,
+      objectId: game.objectId,
+      title: game.title?.trim() || game.objectId,
+      enabled: gameConfig.enabled === true,
+      pullBeforeLaunch:
+        gameConfig.enabled === true && gameConfig.pullBeforeLaunch === true,
+      lastBackupAt: game.freeSaveSyncLastAt
+        ? new Date(game.freeSaveSyncLastAt).toISOString()
+        : null,
+      lastRemoteFailure: config.failures[key] ?? null,
+    });
+  }
+
+  games.sort(
+    (left, right) =>
+      Number(right.enabled) - Number(left.enabled) ||
+      left.title.localeCompare(right.title)
+  );
+
+  return {
+    shipped: SAVE_SYNC_SHIPPED,
+    enabled: config.enabled !== false,
+    folderPath: selectedFolder,
+    folderConfigured: Boolean(selectedFolder),
+    folderAvailable: folderSaveSyncBackend.isAvailable(selectedFolder),
+    folderProvider: findFolderSuggestionProvider(
+      folderSuggestions,
+      selectedFolder
+    ),
+    folderSuggestions,
+    games,
+    enabledGameCount: games.filter((game) => game.enabled).length,
+    conflictRule: "newest-wins",
+  };
 };
 
 const setCustomSavePath = async (
@@ -531,6 +697,7 @@ const setEnabled = async (
   objectId: string,
   enabled: boolean
 ) => {
+  if (enabled) await getConfigStore().setMasterEnabled(true);
   const config = await getConfigStore().read();
   if (config.mode === "plugin") {
     const entry = await getConfigStore().getGame(shop, objectId);
@@ -667,6 +834,7 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
   shop: GameShop;
   objectId: string;
 }) => {
+  if (!SAVE_SYNC_SHIPPED) return;
   const runtime = await getSaveSyncRuntimeState();
   if (!runtime.engineActive) return;
   const record = await gamesSublevel.get(
@@ -708,6 +876,9 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
       return;
     }
 
+    // The newest non-safety snapshot selected by `newerBackup` is the default
+    // state. Restoring it is allowed only because the user explicitly opted
+    // this game into pre-launch pull, and never when local saves changed.
     await engine.restoreSnapshot({
       shop: game.shop,
       objectId: game.objectId,
@@ -741,6 +912,7 @@ export const runFreeSaveSyncOnGameClose = async (game: {
   freeSaveSyncEnabled?: boolean;
   sessionToken?: string | null;
 }) => {
+  if (!SAVE_SYNC_SHIPPED) return;
   const runtime = await getSaveSyncRuntimeState();
   if (!runtime.engineActive) return;
   const record = await gamesSublevel.get(
@@ -759,6 +931,9 @@ export const runFreeSaveSyncOnGameClose = async (game: {
     return;
   }
   try {
+    // Let the just-exited process release its save handles. The local save is
+    // already on disk; this only delays the remote snapshot, never gameplay.
+    await new Promise((resolve) => setTimeout(resolve, 400));
     if (await runProviderSaveHook("post-exit-backup", game)) return;
     try {
       await createBackup(game.shop, game.objectId, "After playing", {
@@ -773,7 +948,10 @@ export const runFreeSaveSyncOnGameClose = async (game: {
 };
 
 export const FreeSaveSync = {
+  getDashboard,
   getOverview,
+  setMasterEnabled,
+  testFolder,
   selectFolder,
   selectSuggestedFolder,
   setCustomSavePath,

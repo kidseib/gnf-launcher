@@ -31,6 +31,7 @@ import { SettingsContextEmulation } from "./emulation/settings-context-emulation
 import { SettingsPlugins } from "./settings-plugins";
 import { SettingsContextSaveSync } from "./settings-context-save-sync";
 import { SettingsHydraServices } from "./settings-hydra-services";
+import { SAVE_SYNC_SHIPPED } from "@shared";
 
 interface SettingsSidebarButtonProps {
   active: boolean;
@@ -118,11 +119,15 @@ export default function Settings() {
         label: t("integrations"),
         icon: <CloudIcon size={16} />,
       },
-      {
-        id: "save_sync" as const,
-        label: "Save sync",
-        icon: <CloudIcon size={16} />,
-      },
+      ...(SAVE_SYNC_SHIPPED
+        ? [
+            {
+              id: "save_sync" as const,
+              label: "Save sync",
+              icon: <CloudIcon size={16} />,
+            },
+          ]
+        : []),
       {
         id: "plugins" as const,
         label: t("extensions"),
@@ -199,7 +204,7 @@ export default function Settings() {
               return <SettingsContextIntegrations />;
             }
 
-            if (selectedCategoryId === "save_sync") {
+            if (SAVE_SYNC_SHIPPED && selectedCategoryId === "save_sync") {
               return <SettingsContextSaveSync />;
             }
 

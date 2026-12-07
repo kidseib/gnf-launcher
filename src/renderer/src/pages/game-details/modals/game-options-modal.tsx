@@ -19,6 +19,7 @@ import {
   applyLibraryGroupAction,
   isLibraryGameDownloading,
   getOfficialStoreMembers,
+  SAVE_SYNC_SHIPPED,
   MANGOHUD_SITE_URL,
   type RemoveFilesTarget,
 } from "@shared";
@@ -1005,11 +1006,15 @@ export function GameOptionsModal({
         label: t("settings_category_customization"),
         icon: <ImageIcon size={16} />,
       },
-      {
-        id: "save_sync" as const,
-        label: t("settings_category_save_sync"),
-        icon: <CloudIcon size={16} />,
-      },
+      ...(SAVE_SYNC_SHIPPED
+        ? [
+            {
+              id: "save_sync" as const,
+              label: t("settings_category_save_sync"),
+              icon: <CloudIcon size={16} />,
+            },
+          ]
+        : []),
       ...getCloudGameSettingsCategories(
         {
           cloudSaveAccessAction,
@@ -1017,6 +1022,7 @@ export function GameOptionsModal({
           showLegacyCloudSaveSettings,
           showEpicCloudSettings,
           showDownloadSettings,
+          saveSyncAvailable: SAVE_SYNC_SHIPPED,
         },
         legacyPurpose
       ).map((id) => ({
@@ -1091,6 +1097,7 @@ export function GameOptionsModal({
       showLegacyCloudSaveSettings,
       showEpicCloudSettings,
       showDownloadSettings,
+      saveSyncAvailable: SAVE_SYNC_SHIPPED,
     });
 
     setSelectedCategory(availableCategory);
@@ -1102,8 +1109,8 @@ export function GameOptionsModal({
         legacyPurpose !== "archive");
 
     if (isRequestedPaidCloudCategory && cloudSaveAccessAction !== "open") {
-      // Free Save Sync replaces the paid Cloud Saves entry point.
-      setSelectedCategory("save_sync");
+      // Free Save Sync replaces the paid Cloud Saves entry point when shipped.
+      setSelectedCategory(SAVE_SYNC_SHIPPED ? "save_sync" : "general");
     }
   }, [
     cloudSaveAccessAction,
@@ -1125,6 +1132,7 @@ export function GameOptionsModal({
         showLegacyCloudSaveSettings,
         showEpicCloudSettings,
         showDownloadSettings,
+        saveSyncAvailable: SAVE_SYNC_SHIPPED,
       })
     );
   }, [
@@ -1146,7 +1154,7 @@ export function GameOptionsModal({
     }
 
     if (category === "hydra_cloud" && cloudSaveAccessAction !== "open") {
-      setSelectedCategory("save_sync");
+      setSelectedCategory(SAVE_SYNC_SHIPPED ? "save_sync" : "general");
       return;
     }
     if (
@@ -1154,7 +1162,7 @@ export function GameOptionsModal({
       cloudSaveAccessAction !== "open" &&
       legacyPurpose !== "archive"
     ) {
-      setSelectedCategory("save_sync");
+      setSelectedCategory(SAVE_SYNC_SHIPPED ? "save_sync" : "general");
       return;
     }
     setSelectedCategory(category);
@@ -1425,7 +1433,7 @@ export function GameOptionsModal({
                 onGameUpdated={updateGame}
               />
             )}
-            {selectedCategory === "save_sync" && (
+            {selectedCategory === "save_sync" && SAVE_SYNC_SHIPPED && (
               <SaveSyncSection game={game} />
             )}
             {selectedCategory === "hydra_cloud" && showCloudSaveV2Settings && (

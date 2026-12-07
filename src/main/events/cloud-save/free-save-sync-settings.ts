@@ -7,6 +7,11 @@ import {
 } from "../../../shared/plugins/save-sync-settings";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
+import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature";
+
+const registerSaveSyncEvent = (...args: Parameters<typeof registerEvent>) => {
+  if (SAVE_SYNC_SHIPPED) registerEvent(...args);
+};
 
 /**
  * The save-sync settings page.
@@ -129,6 +134,6 @@ const setSaveSyncEnabled = async (
   return readSummary();
 };
 
-registerEvent("getSaveSyncSettings", getSaveSyncSettings);
-registerEvent("setSaveSyncSettings", setSaveSyncSettings);
-registerEvent("setSaveSyncEnabled", setSaveSyncEnabled);
+registerSaveSyncEvent("getSaveSyncSettings", getSaveSyncSettings);
+registerSaveSyncEvent("setSaveSyncSettings", setSaveSyncSettings);
+registerSaveSyncEvent("setSaveSyncEnabled", setSaveSyncEnabled);

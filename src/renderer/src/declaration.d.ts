@@ -131,6 +131,8 @@ import type {
   RetroArchLegacyBatteryCandidate,
   CloudSaveOverview,
   FreeSaveSyncOverview,
+  SaveSyncDashboard,
+  SaveSyncLocationTest,
   CloudSaveV2FileDetails,
   AchievementSouvenirSyncCleanupResult,
   AchievementSouvenirSyncDetails,
@@ -275,6 +277,23 @@ declare global {
       objectId: string,
       settings: Record<string, string | boolean>
     ) => Promise<FreeSaveSyncOverview>;
+    getSaveSyncDashboard: () => Promise<SaveSyncDashboard>;
+    setSaveSyncMasterEnabled: (enabled: boolean) => Promise<SaveSyncDashboard>;
+    setSaveSyncGameEnabled: (
+      shop: GameShop,
+      objectId: string,
+      enabled: boolean
+    ) => Promise<SaveSyncDashboard>;
+    retrySaveSyncGame: (
+      shop: GameShop,
+      objectId: string
+    ) => Promise<SaveSyncDashboard>;
+    selectSaveSyncFolder: () => Promise<SaveSyncDashboard>;
+    selectSaveSyncSuggestedFolder: (
+      suggestionId: string
+    ) => Promise<SaveSyncDashboard>;
+    testSaveSyncFolder: (folderPath: string) => Promise<SaveSyncLocationTest>;
+    openSaveSyncFolder: () => Promise<void>;
     getCloudSaveOverview: (
       objectId: string,
       shop: GameShop

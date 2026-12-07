@@ -211,6 +211,14 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
 
   return (
     <div className="save-sync">
+      {overview && !overview.masterEnabled && (
+        <p className="save-sync__warning">
+          <AlertIcon size={12} />
+          Save Sync is turned off for this PC. Local saves are untouched. Turn
+          it on in Settings → Save sync, then come back here to back up or
+          restore this game.
+        </p>
+      )}
       {overview?.legacyRetired && !overview?.pluginActive && (
         <p className="save-sync__warning">
           <AlertIcon size={12} />
@@ -261,13 +269,15 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       <div className="save-sync__status-row" aria-label="Save manager">
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
-          {!overview?.enabled
-            ? "Hydra Cloud"
-            : overview.legacyRetired && !overview.pluginActive
-              ? "GNF Sync paused: its extension is off"
-              : overview.managedByPlugin
-                ? "Owned by GNF Sync (extension)"
-                : "Owned by GNF Sync (built in)"}
+          {!overview?.masterEnabled
+            ? "GNF Sync paused: master switch is off"
+            : !overview.enabled
+              ? "Hydra Cloud"
+              : overview.legacyRetired && !overview.pluginActive
+                ? "GNF Sync paused: its extension is off"
+                : overview.managedByPlugin
+                  ? "Owned by GNF Sync (extension)"
+                  : "Owned by GNF Sync (built in)"}
         </span>
       </div>
 
@@ -284,7 +294,11 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         </span>
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
-          {overview?.enabled ? "Automatic sync on" : "Automatic sync off"}
+          {overview?.masterEnabled
+            ? overview.enabled
+              ? "Automatic sync on"
+              : "Automatic sync off"
+            : "Paused for this PC"}
         </span>
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
@@ -408,6 +422,12 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             other. GNF asks before restoring it and always keeps a safety
             backup.
           </p>
+          <p>
+            <strong>Conflict rule:</strong> newest snapshot wins by default.
+            Restoring is always your explicit action. GNF never deletes the
+            other PC&apos;s snapshots, so both machines keep their recovery
+            history.
+          </p>
           <button
             type="button"
             className="save-sync__button save-sync__button--secondary"
@@ -426,6 +446,30 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         </p>
       )}
 
+      {overview?.lastRemoteFailure && (
+        <p className="save-sync__warning">
+          <AlertIcon size={14} />
+          The last snapshot did not reach your folder at{" "}
+          {new Date(overview.lastRemoteFailure.at).toLocaleString()}. Your local
+          save is untouched and the game was not blocked. Reconnect the folder
+          and retry, or keep playing and GNF will try again after the next
+          session.
+          <button
+            type="button"
+            className="save-sync__button save-sync__button--secondary"
+            disabled={
+              isBusy ||
+              !overview.masterEnabled ||
+              !overview.folderAvailable ||
+              overview.gameRunning
+            }
+            onClick={() => void backupNow()}
+          >
+            Retry snapshot
+          </button>
+        </p>
+      )}
+
       {error && (
         <p className="save-sync__error" role="alert">
           <AlertIcon size={14} />
@@ -438,7 +482,9 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           <input
             type="checkbox"
             checked={overview?.enabled ?? game.freeSaveSyncEnabled ?? false}
-            disabled={isBusy || !overview?.folderConfigured}
+            disabled={
+              isBusy || !overview?.folderConfigured || !overview?.masterEnabled
+            }
             onChange={() => void toggleEnabled()}
           />
           <span>
@@ -456,6 +502,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             isBusy ||
             !overview?.folderConfigured ||
             !overview.folderAvailable ||
+            !overview.masterEnabled ||
             overview.gameRunning
           }
           onClick={() => void backupNow()}
@@ -469,7 +516,12 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         <input
           type="checkbox"
           checked={overview?.pullBeforeLaunch ?? false}
-          disabled={isBusy || !overview?.enabled || !overview.folderConfigured}
+          disabled={
+            isBusy ||
+            !overview?.enabled ||
+            !overview.masterEnabled ||
+            !overview.folderConfigured
+          }
           onChange={() => void togglePullBeforeLaunch()}
         />
         <span>
@@ -621,7 +673,14 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
                       Restore
                     </button>
                   )}
-                  {pendingDelete === backup.id ? (
+                  {backup.fromThisMachine === false ? (
+                    <span
+                      className="save-sync__snapshot-remote"
+                      title="GNF never deletes another PC's snapshots"
+                    >
+                      Other PC
+                    </span>
+                  ) : pendingDelete === backup.id ? (
                     <button
                       type="button"
                       className="save-sync__button save-sync__button--danger"

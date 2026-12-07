@@ -17,6 +17,8 @@ import type {
   PluginProviderProgress,
   PluginRepositorySource,
   PluginSettingValue,
+  SaveSyncDashboard,
+  SaveSyncLocationTest,
   SaveSyncSettingsSummary,
   DownloadProgress,
   UserPreferences,
@@ -344,6 +346,44 @@ contextBridge.exposeInMainWorld("electron", {
       "setSaveSyncEnabled",
       enabled
     ) as Promise<SaveSyncSettingsSummary>,
+  getSaveSyncDashboard: () =>
+    ipcRenderer.invoke("getSaveSyncDashboard") as Promise<SaveSyncDashboard>,
+  setSaveSyncMasterEnabled: (enabled: boolean) =>
+    ipcRenderer.invoke(
+      "setSaveSyncMasterEnabled",
+      enabled
+    ) as Promise<SaveSyncDashboard>,
+  setSaveSyncGameEnabled: (
+    shop: GameShop,
+    objectId: string,
+    enabled: boolean
+  ) =>
+    ipcRenderer.invoke(
+      "setSaveSyncGameEnabled",
+      shop,
+      objectId,
+      enabled
+    ) as Promise<SaveSyncDashboard>,
+  retrySaveSyncGame: (shop: GameShop, objectId: string) =>
+    ipcRenderer.invoke(
+      "retrySaveSyncGame",
+      shop,
+      objectId
+    ) as Promise<SaveSyncDashboard>,
+  selectSaveSyncFolder: () =>
+    ipcRenderer.invoke("selectSaveSyncFolder") as Promise<SaveSyncDashboard>,
+  selectSaveSyncSuggestedFolder: (suggestionId: string) =>
+    ipcRenderer.invoke(
+      "selectSaveSyncSuggestedFolder",
+      suggestionId
+    ) as Promise<SaveSyncDashboard>,
+  testSaveSyncFolder: (folderPath: string) =>
+    ipcRenderer.invoke(
+      "testSaveSyncFolder",
+      folderPath
+    ) as Promise<SaveSyncLocationTest>,
+  openSaveSyncFolder: () =>
+    ipcRenderer.invoke("openSaveSyncFolder") as Promise<void>,
   setFreeSaveSyncPluginSettings: (
     shop: GameShop,
     objectId: string,

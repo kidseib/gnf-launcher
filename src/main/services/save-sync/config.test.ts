@@ -117,3 +117,27 @@ test("keeps provider settings across deactivation and reload", async () => {
     await fsp.rm(base, { recursive: true, force: true });
   }
 });
+
+test("keeps one master switch and per-game remote failures", async () => {
+  const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-master-"));
+  try {
+    const store = new SaveSyncConfigStore(base);
+    const initial = await store.read();
+    assert.equal(initial.enabled, true, "existing installs stay enabled");
+
+    await store.setMasterEnabled(false);
+    await store.recordFailure("steam", "620", "save-sync/folder-not-writable");
+    const reloaded = new SaveSyncConfigStore(base);
+    const config = await reloaded.read();
+    assert.equal(config.enabled, false);
+    assert.equal(
+      config.failures[saveSyncGameKey("steam", "620")]?.reason,
+      "save-sync/folder-not-writable"
+    );
+
+    await reloaded.clearFailure("steam", "620");
+    assert.deepEqual((await reloaded.read()).failures, {});
+  } finally {
+    await fsp.rm(base, { recursive: true, force: true });
+  }
+});

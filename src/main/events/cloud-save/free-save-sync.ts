@@ -2,9 +2,14 @@ import { dialog, shell } from "electron";
 
 import { FreeSaveSync } from "@main/services/free-save-sync";
 import { pluginService } from "@main/services/plugins/plugin-service";
+import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature";
 import type { GameShop } from "@types";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
 import { registerEvent } from "../register-event";
+
+const registerSaveSyncEvent = (...args: Parameters<typeof registerEvent>) => {
+  if (SAVE_SYNC_SHIPPED) registerEvent(...args);
+};
 
 const CORE_SHOPS: readonly GameShop[] = [
   "steam",
@@ -203,44 +208,48 @@ const setFreeSaveSyncPullBeforeLaunch = async (
   return FreeSaveSync.getOverview(shop, objectId);
 };
 
-registerEvent("getFreeSaveSyncOverview", getFreeSaveSyncOverview, {
+registerSaveSyncEvent("getFreeSaveSyncOverview", getFreeSaveSyncOverview, {
   jsonSafeResult: true,
 });
-registerEvent("selectFreeSaveSyncFolder", selectFreeSaveSyncFolder, {
+registerSaveSyncEvent("selectFreeSaveSyncFolder", selectFreeSaveSyncFolder, {
   jsonSafeResult: true,
 });
-registerEvent(
+registerSaveSyncEvent(
   "selectFreeSaveSyncSuggestedFolder",
   selectFreeSaveSyncSuggestedFolder,
   { jsonSafeResult: true }
 );
-registerEvent("selectFreeSaveSyncSavePath", selectFreeSaveSyncSavePath, {
+registerSaveSyncEvent(
+  "selectFreeSaveSyncSavePath",
+  selectFreeSaveSyncSavePath,
+  {
+    jsonSafeResult: true,
+  }
+);
+registerSaveSyncEvent("clearFreeSaveSyncSavePath", clearFreeSaveSyncSavePath, {
   jsonSafeResult: true,
 });
-registerEvent("clearFreeSaveSyncSavePath", clearFreeSaveSyncSavePath, {
+registerSaveSyncEvent("openFreeSaveSyncFolder", openFreeSaveSyncFolder, {
   jsonSafeResult: true,
 });
-registerEvent("openFreeSaveSyncFolder", openFreeSaveSyncFolder, {
+registerSaveSyncEvent("createFreeSaveSyncBackup", createFreeSaveSyncBackup, {
   jsonSafeResult: true,
 });
-registerEvent("createFreeSaveSyncBackup", createFreeSaveSyncBackup, {
+registerSaveSyncEvent("restoreFreeSaveSyncBackup", restoreFreeSaveSyncBackup, {
   jsonSafeResult: true,
 });
-registerEvent("restoreFreeSaveSyncBackup", restoreFreeSaveSyncBackup, {
+registerSaveSyncEvent("deleteFreeSaveSyncBackup", deleteFreeSaveSyncBackup, {
   jsonSafeResult: true,
 });
-registerEvent("deleteFreeSaveSyncBackup", deleteFreeSaveSyncBackup, {
+registerSaveSyncEvent("setFreeSaveSyncEnabled", setFreeSaveSyncEnabled, {
   jsonSafeResult: true,
 });
-registerEvent("setFreeSaveSyncEnabled", setFreeSaveSyncEnabled, {
-  jsonSafeResult: true,
-});
-registerEvent(
+registerSaveSyncEvent(
   "setFreeSaveSyncPullBeforeLaunch",
   setFreeSaveSyncPullBeforeLaunch,
   { jsonSafeResult: true }
 );
-registerEvent(
+registerSaveSyncEvent(
   "setFreeSaveSyncPluginSettings",
   async (
     event: Electron.IpcMainInvokeEvent,

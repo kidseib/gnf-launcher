@@ -75,9 +75,17 @@ export default defineConfig(({ mode }) => {
   const isProduction = mode === "production";
   const minify = isProduction ? "esbuild" : false;
   const sourcemap = !isProduction;
+  // A release can be produced without Save Sync at all. The constant is
+  // replaced in every bundle so guards can be eliminated and, at runtime, no
+  // menu entry, game panel, IPC handler or snapshot hook can be reached.
+  const saveSyncShipped = process.env.GNF_SAVE_SYNC?.trim() !== "0";
+  const define = {
+    __GNF_SAVE_SYNC__: JSON.stringify(saveSyncShipped),
+  };
 
   return {
     main: {
+      define,
       build: {
         minify,
         sourcemap,
@@ -103,6 +111,7 @@ export default defineConfig(({ mode }) => {
       ],
     },
     preload: {
+      define,
       build: {
         minify,
       },
@@ -134,6 +143,7 @@ export default defineConfig(({ mode }) => {
       plugins: [svgr(), react(), csp],
     },
     renderer: {
+      define,
       build: {
         minify,
         sourcemap,

@@ -401,6 +401,8 @@ export interface FreeSaveSyncBackup {
   machineId?: string | null;
   /** Safety copy made before a restore; never auto-pulled by another PC. */
   safety?: boolean;
+  /** False when this snapshot was written by another machine. */
+  fromThisMachine?: boolean;
 }
 
 export type FreeSaveSyncFolderProvider =
@@ -426,6 +428,8 @@ export interface FreeSaveSyncOverview {
   folderSuggestions: FreeSaveSyncFolderSuggestion[];
   /** Detected provider of the selected folder, when it is a known sync folder. */
   folderProvider: FreeSaveSyncFolderProvider | null;
+  /** Master switch for the built-in engine and its background hooks. */
+  masterEnabled: boolean;
   enabled: boolean;
   /** Whether a newer snapshot is restored before the game starts. */
   pullBeforeLaunch: boolean;
@@ -447,6 +451,8 @@ export interface FreeSaveSyncOverview {
   legacyRetired?: boolean;
   /** Local save files changed after the last snapshot was created. */
   localChangedSinceBackup?: boolean;
+  /** Set when the last snapshot attempt never reached the selected folder. */
+  lastRemoteFailure?: { at: string; reason: string } | null;
   /** Per-game controls declared by the active save-provider plugin. */
   perGameSettings?: PluginSettingDefinition[];
   /** Stored values for `perGameSettings`. */

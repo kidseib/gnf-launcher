@@ -18,6 +18,45 @@ transition and each later release for history.
 - Live GOG with a real account, live Steam sync and the physical two-PC save
   check still require a human on Windows.
 
+## Save Sync first-class increment — 2026-12-07
+
+This development increment does not change the version, tag or any release.
+**GNF Launcher 1.0.5 remains the current test prerelease above.**
+
+- Save Sync now lives at **Settings → Save sync**, directly beside
+  **Extensions**, with the master switch, save location and its probe test,
+  per-game switches and the two-PC conflict rule. A game's **Options → Save
+  sync** tab is the same state, not a second implementation.
+- The built-in engine works without the optional signed GNF Sync extension;
+  the extension uses the same bindings and folder. New IPC handlers are
+  `getSaveSyncDashboard`, `setSaveSyncMasterEnabled`,
+  `setSaveSyncGameEnabled`, `retrySaveSyncGame`, `selectSaveSyncFolder`,
+  `selectSaveSyncSuggestedFolder`, `testSaveSyncFolder` and
+  `openSaveSyncFolder`.
+- Snapshot publishing stages inside the destination, flushes files and
+  metadata, then renames; collisions are refused and earlier snapshots are
+  kept. Failed remote snapshots are recorded per game and retried from Settings
+  or the game panel. Remote snapshots cannot be deleted from this PC.
+- `GNF_SAVE_SYNC=0` is the build-time shipping switch: it omits the Settings
+  entry, game Options category, IPC handlers and automatic pre/post hooks.
+  The default is present. Details are in [`../SAVE_SYNC.md`](../SAVE_SYNC.md).
+- Documentation was reconciled: `SAVE_SYNC.md` now points at Settings, and the
+  dated decision entry in `DIRECTION.md` supersedes the old “optional future
+  plugin” vision while preserving official Hydra Cloud and folder-backed
+  credentials policy. The unreleased note is `release-notes/1.0.6.md` and is a
+  note only.
+- Local verification: `yarn test:sync` passed 58/58 (including real-file
+  two-profile sync, atomic publish, collision refusal, location probe,
+  master/failure persistence and remote delete protection); both typechecks,
+  ESLint on the changed files and Prettier passed; and a
+  `GNF_SAVE_SYNC=0 electron-vite build` completed with no Save Sync page text
+  in the renderer output.
+- A full `yarn test` on this Windows host hit Windows child-process
+  initialization failures (exit code `3221225794`) after the save-sync suites
+  had passed. Fork CI is the all-suite gate for the pushed commit.
+- Live Windows GUI, a provider folder disappearing mid-write and two physical
+  PCs were not run in this workspace and remain human checks.
+
 ## Repositories
 
 | Repository | URL                                       | Default branch | Role                         |

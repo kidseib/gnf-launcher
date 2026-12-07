@@ -59,6 +59,15 @@ export const getFreeSaveSyncMachineId = (
  * the last one this PC made. Offer it explicitly instead of overwriting it or
  * silently restoring it. Snapshot lists are newest-first.
  */
+export const isSnapshotFromAnotherMachine = (
+  backup: Pick<FreeSaveSyncBackup, "hostname" | "machineId">,
+  hostname: string,
+  machineId: string | null = null
+): boolean =>
+  machineId && backup.machineId
+    ? backup.machineId !== machineId
+    : backup.hostname !== hostname;
+
 export const findNewerRemoteBackup = (
   backups: readonly FreeSaveSyncBackup[],
   localLastBackupAt: number | null,
@@ -67,12 +76,8 @@ export const findNewerRemoteBackup = (
 ): FreeSaveSyncBackup | null =>
   backups.find((backup) => {
     if (backup.safety) return false;
-    const fromAnotherMachine =
-      machineId && backup.machineId
-        ? backup.machineId !== machineId
-        : backup.hostname !== hostname;
     return (
-      fromAnotherMachine &&
+      isSnapshotFromAnotherMachine(backup, hostname, machineId) &&
       (localLastBackupAt === null ||
         new Date(backup.createdAt).getTime() > localLastBackupAt)
     );

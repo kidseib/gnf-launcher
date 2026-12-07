@@ -52,6 +52,7 @@ import type {
 
 import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
 import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.js";
+import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature.js";
 import {
   FreeSaveSync,
   migrateLegacySaveSyncConfig,
@@ -367,8 +368,15 @@ export class PluginService {
       await this.store.cleanupStaging();
       await this.seedDefaultPublishers();
       await this.reconcilePublisherBindings();
-      setSaveHookRunner((hook, context) => this.invokeSaveHook(hook, context));
-      await this.refreshSaveSyncActivation();
+      if (SAVE_SYNC_SHIPPED) {
+        setSaveHookRunner((hook, context) =>
+          this.invokeSaveHook(hook, context)
+        );
+        await this.refreshSaveSyncActivation();
+      } else {
+        setSaveHookRunner(null);
+        this.activeSaveProviderPluginId = null;
+      }
     })().catch((error) => {
       this.initialization = undefined;
       throw error;
@@ -2017,6 +2025,11 @@ export class PluginService {
    * legacy launcher path; deactivation keeps it retired.
    */
   private async refreshSaveSyncActivation(): Promise<void> {
+    if (!SAVE_SYNC_SHIPPED) {
+      this.activeSaveProviderPluginId = null;
+      setSaveHookRunner(null);
+      return;
+    }
     const installed = await this.store.list();
     // This config store belongs to GNF Sync. Another SDK 4 save provider must
     // not inherit its folder, per-game choices or legacy retirement.
@@ -2490,7 +2503,7 @@ export class PluginService {
     jobId: string,
     signal: AbortSignal
   ): Promise<void> {
-    while (true) {
+    for (;;) {
       signal.throwIfAborted();
       const job = await this.providerJobs.get(jobId);
       if (
@@ -2630,7 +2643,7 @@ export class PluginService {
       let paused = false;
       try {
         const reader = response.body.getReader();
-        while (true) {
+        for (;;) {
           combinedSignal.throwIfAborted();
           if (paused) {
             await this.waitForProviderJobResume(job.id, combinedSignal);

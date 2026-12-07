@@ -18,6 +18,33 @@ accounts, themes, official Hydra Cloud and upstream compatibility stay. No
 mandatory subscription and no new hardcoded custom integrations. GNF Sync stays an
 optional future plugin built on Ludusavi/Rclone/Syncthing. No Neo rewrite.
 
+## Decision log
+
+### 2026-12-07 — Save Sync is a first-class built-in feature
+
+This decision supersedes the earlier “GNF Sync stays an optional future
+plugin” clause in the vision while preserving every other non-negotiable.
+
+- Free personal Save Sync is a built-in GNF feature, surfaced as **Settings →
+  Save sync** directly beside **Extensions**, not buried in one game's
+  settings. Its master switch, selected folder and per-game switches live on
+  that page; a game's **Options → Save sync** tab is a shortcut to the same
+  records. The signed `gg.gamesnotfound.sync` extension remains optional and
+  uses the same state.
+- Save Sync continues to use a user-controlled folder (provider desktop client
+  or mounted share). GNF stores no provider credentials and calls no provider
+  API. It still uses Ludusavi and the existing `hydra:<shop>:<object id>`
+  bindings.
+- The rule for the same game on two PCs is newest non-safety snapshot wins by
+  default; a restore is always an explicit action (except an opt-in pre-launch
+  pull with no local changes), and a PC never deletes the other PC's
+  snapshots.
+- A release can omit the feature with the build-time `GNF_SAVE_SYNC=0` switch,
+  which removes its Settings entry, game panel, IPC handlers and automatic
+  hooks without deleting user data. The shipping default is present.
+- Rclone/Syncthing integration remains an optional extension direction rather
+  than a requirement for the built-in folder workflow. No Neo rewrite.
+
 ## Release lines
 
 | Line            | Version        | Channel     | Purpose                          |
