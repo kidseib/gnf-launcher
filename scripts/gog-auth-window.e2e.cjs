@@ -380,6 +380,26 @@ const run = async () => {
   );
   closeGogSignInWindow();
 
+  const closedDuringExchange = await scenario({
+    pathName: "/auth-302",
+    complete: async () => {
+      // The code is already in the main process; closing the window now must
+      // not turn a session that is about to be saved into a cancellation.
+      setTimeout(() => closeGogSignInWindow(), 100);
+      await wait(600);
+    },
+  });
+  check(
+    "closing during the exchange still reports the connected session",
+    closedDuringExchange.result === "connected" &&
+      closedDuringExchange.cancelled === 0,
+    `${closedDuringExchange.result} cancelled=${closedDuringExchange.cancelled}`
+  );
+  check(
+    "closing during the exchange does not report an error",
+    closedDuringExchange.error === null
+  );
+
   await fixture.close();
   console.log(failures.length === 0 ? "PASS" : `FAIL (${failures.length})`);
   app.exit(failures.length === 0 ? 0 : 1);

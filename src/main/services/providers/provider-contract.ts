@@ -295,6 +295,11 @@ export const mergeProviderGame = (
     objectId,
     title: title.length > 0 ? title : existing.title,
     iconUrl: incoming.iconUrl ?? existing.iconUrl,
+    // A re-sync must be able to add cover art to a record that was imported
+    // before the provider catalogue had it. An existing hero (including one
+    // the user picked) is never replaced.
+    libraryHeroImageUrl:
+      existing.libraryHeroImageUrl ?? incoming.coverImageUrl ?? null,
     // A provider catalogue's blurb is the only text a shop without a details
     // backend has; it is filled on import and kept when the provider stops
     // sending one.

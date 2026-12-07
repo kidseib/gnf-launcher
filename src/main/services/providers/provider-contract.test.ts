@@ -104,6 +104,38 @@ test("an import merges with an existing game instead of duplicating it", () => {
   assert.equal(merged.objectId, "123");
 });
 
+test("a re-sync adds missing cover art without replacing a chosen hero", () => {
+  const incoming = (coverImageUrl: string): ProviderGame => ({
+    shop: "custom",
+    objectId: "1207659011",
+    title: "The Witcher",
+    coverImageUrl,
+  });
+
+  const withoutHero = mergeProviderGame(
+    makeGame({ shop: "custom", objectId: "1207659011", favorite: true }),
+    incoming("https://images.gog.com/witcher-cover.jpg")
+  );
+  assert.equal(
+    withoutHero.libraryHeroImageUrl,
+    "https://images.gog.com/witcher-cover.jpg"
+  );
+  assert.equal(withoutHero.favorite, true);
+
+  const chosenHero = mergeProviderGame(
+    makeGame({
+      shop: "custom",
+      objectId: "1207659011",
+      libraryHeroImageUrl: "https://example.test/chosen-hero.jpg",
+    }),
+    incoming("https://images.gog.com/witcher-cover.jpg")
+  );
+  assert.equal(
+    chosenHero.libraryHeroImageUrl,
+    "https://example.test/chosen-hero.jpg"
+  );
+});
+
 test("a legacy custom:itch record is adopted under the canonical key", async () => {
   const legacy = makeGame({
     shop: "custom",

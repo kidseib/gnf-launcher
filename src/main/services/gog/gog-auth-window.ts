@@ -1,16 +1,11 @@
-import http from "node:http";
 import { BrowserWindow, type WebContents } from "electron";
 
 import { logger } from "../logger";
 import { WindowManager } from "../window-manager";
 import {
-  GOG_AUTH_CALLBACK_HOST,
   GOG_AUTH_WINDOW_TIMEOUT_MS,
-  GOG_CALLBACK_PAGE,
-  buildGogCallbackUrl,
   buildGogWindowMessagePage,
   createGogAuthState,
-  parseGogCallbackCode,
   redactGogSecrets,
   resolveGogCallbackAction,
   withGogAuthState,
@@ -33,19 +28,9 @@ type GogAuthWindowDeps = {
 };
 
 let activeWindow: BrowserWindow | null = null;
-let activeServer: http.Server | null = null;
 let activeChildren: BrowserWindow[] = [];
 
-const closeServer = () => {
-  const server = activeServer;
-  activeServer = null;
-  if (!server) return;
-  server.close();
-  server.closeAllConnections?.();
-};
-
 const closeActive = () => {
-  closeServer();
   const children = activeChildren;
   activeChildren = [];
   for (const child of children) {
@@ -55,18 +40,6 @@ const closeActive = () => {
   activeWindow = null;
   if (window && !window.isDestroyed()) window.destroy();
 };
-
-const listen = (server: http.Server) =>
-  new Promise<number>((resolve, reject) => {
-    const onError = (error: Error) => reject(error);
-    server.once("error", onError);
-    server.listen(0, GOG_AUTH_CALLBACK_HOST, () => {
-      server.off("error", onError);
-      const address = server.address();
-      if (address && typeof address === "object") resolve(address.port);
-      else reject(new Error("gog/callback-port-unavailable"));
-    });
-  });
 
 /**
  * Opens GOG's sign-in page in a window GNF controls and finishes the exchange
@@ -142,6 +115,10 @@ export const openGogSignInWindow = async ({
   };
 
   const fail = (message: string) => {
+    // An exchange that is already running owns the outcome: a page load can
+    // abort while the token request is in flight, and reporting a failure then
+    // would fight the saved session.
+    if (exchanging) return;
     logger.warn("[gog] sign-in did not complete");
     settle(() => notifyError(message));
   };
@@ -152,12 +129,12 @@ export const openGogSignInWindow = async ({
    * a GNF page that says what happened and has an explicit Close button.
    */
   const showTerminalPage = (message: string) => {
-    if (settled) return;
+    if (settled || exchanging) return;
     settled = true;
     clearTimer();
-    closeServer();
     focusLauncher();
     notifyError(message);
+    if (window.isDestroyed()) return;
     const page = buildGogWindowMessagePage(message);
     void window
       .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`)
@@ -167,9 +144,10 @@ export const openGogSignInWindow = async ({
   };
 
   const exchange = async (code: string) => {
+    exchanging = true;
     try {
-      exchanging = true;
       await complete(code);
+      exchanging = false;
       settle(() => notifyConnected());
       if (afterConnected) {
         void Promise.resolve()
@@ -183,6 +161,7 @@ export const openGogSignInWindow = async ({
           });
       }
     } catch (error) {
+      exchanging = false;
       logger.warn("[gog] code exchange failed");
       const message =
         error instanceof Error && error.message
@@ -201,8 +180,6 @@ export const openGogSignInWindow = async ({
         focusLauncher();
         notifyError(message);
       }
-    } finally {
-      exchanging = false;
     }
   };
 
@@ -211,11 +188,12 @@ export const openGogSignInWindow = async ({
     void exchange(code);
   };
 
-  let callbackUrl: string | null = null;
-
   const handleNavigation = (href: string) => {
     if (settled) return;
-    const action = resolveGogCallbackAction(href, callbackUrl, state);
+    // GOG returns to its registered https page; the loopback callback is only
+    // a fixture/dev parser path. In production there is no local endpoint that
+    // could accept a forwarded code, so a local process cannot inject one.
+    const action = resolveGogCallbackAction(href, null, state);
     if (!action) return;
     if (action.kind === "exchange") finish(action.code);
     else if (action.kind === "error") {
@@ -291,7 +269,7 @@ export const openGogSignInWindow = async ({
     contents.setWindowOpenHandler(({ url }) => {
       if (settled) return { action: "deny" };
       // A callback opened as a popup is handled exactly like a navigation.
-      if (resolveGogCallbackAction(url, callbackUrl, state)) {
+      if (resolveGogCallbackAction(url, null, state)) {
         handleNavigation(url);
         return { action: "deny" };
       }
@@ -333,54 +311,23 @@ export const openGogSignInWindow = async ({
 
   attachPage(window.webContents, true);
 
-  const server = http.createServer((request, response) => {
-    const requestUrl = new URL(
-      request.url ?? "/",
-      `http://${GOG_AUTH_CALLBACK_HOST}`
-    );
-    // Fixture runs forward GOG's redirect here; a blocked navigation from the
-    // sign-in page is forwarded the same way through `handleNavigation`.
-    const forwarded =
-      requestUrl.searchParams.get("redirect") ??
-      requestUrl.searchParams.get("url");
-    response.writeHead(200, {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-    });
-    response.end(GOG_CALLBACK_PAGE);
-    if (!forwarded) return;
-
-    try {
-      const action = resolveGogCallbackAction(forwarded, callbackUrl, state);
-      if (action?.kind === "exchange") finish(action.code);
-      else if (action?.kind === "error") {
-        if (action.retryInWindow) showTerminalPage(action.message);
-        else fail(action.message);
-      }
-    } catch {
-      // A malformed forwarding URL is not a GOG return.
-    }
-  });
-
-  try {
-    const port = await listen(server);
-    callbackUrl = buildGogCallbackUrl(port);
-  } catch (error) {
-    logger.warn("[gog] sign-in callback listener unavailable");
-    if (!window.isDestroyed()) window.destroy();
-    activeWindow = null;
-    throw error;
-  }
-  activeServer = server;
-
   window.once("closed", () => {
     activeWindow = null;
+    // The code has already been received and is being exchanged. Closing the
+    // window now is not a cancel: the session may already be saved, and the
+    // exchange owns the final success/error report.
+    if (exchanging) {
+      for (const child of activeChildren) {
+        if (!child.isDestroyed()) child.destroy();
+      }
+      activeChildren = [];
+      return;
+    }
     if (settled) return;
     // Closing the window is the user's cancel: nothing is exchanged, nothing
     // is reported as an error, and the stored session is left untouched.
     settled = true;
     clearTimer();
-    closeServer();
     for (const child of activeChildren) {
       if (!child.isDestroyed()) child.destroy();
     }
@@ -420,5 +367,3 @@ export const closeGogSignInWindow = () => {
 /** Used by the packaged fixture run to assert the window opened and closed. */
 export const isGogSignInWindowOpen = () =>
   Boolean(activeWindow && !activeWindow.isDestroyed());
-
-export { parseGogCallbackCode };

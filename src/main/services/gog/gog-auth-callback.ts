@@ -42,21 +42,12 @@ export type GogCallbackAction =
        * silently would look like the app ate the sign-in.
        */
       retryInWindow?: boolean;
-    }
-  | { kind: "closed" };
+    };
 
 const LOOPBACK_PATH = "/gog/return";
 
 export const buildGogCallbackUrl = (port: number) =>
   `http://${GOG_AUTH_CALLBACK_HOST}:${port}${LOOPBACK_PATH}`;
-
-/** The page served at the callback, a few lines so the tab is never blank. */
-export const GOG_CALLBACK_PAGE = [
-  '<!doctype html><html><head><meta charset="utf-8">',
-  "<title>GNF Launcher</title>",
-  "<style>body{font:15px/1.5 system-ui;margin:0;display:grid;place-items:center;height:100vh;background:#101014;color:#e8e8ee}</style>",
-  "</head><body><p>Returning to GNF Launcher…</p></body></html>",
-].join("");
 
 const escapeHtml = (value: string) =>
   value
