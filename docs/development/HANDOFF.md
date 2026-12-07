@@ -1543,13 +1543,13 @@ remaining manual step is the first item under manual checks.
 
 **CI and build**
 
-| Run                  | SHA         | Result                                                                     | URL                                                                |
-| -------------------- | ----------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Fork CI              | `4553d87b9` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129349> |
-| Release (Windows)    | `4553d87b9` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47913143713> |
-| Build                | `4553d87b9` | Windows/Ubuntu jobs success; production Linux job still running at handoff | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129291> |
-| Text Integrity       | `4553d87b9` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129227> |
-| Fork CI (GOG commit) | `ce3a01878` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47638632837> |
+| Run                  | SHA         | Result                                                                                           | URL                                                                |
+| -------------------- | ----------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Fork CI              | `4553d87b9` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129349> |
+| Release (Windows)    | `4553d87b9` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47913143713> |
+| Build                | `4553d87b9` | Windows/Ubuntu jobs success; production Linux job cancelled in prerequisites, not a Windows gate | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129291> |
+| Text Integrity       | `4553d87b9` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129227> |
+| Fork CI (GOG commit) | `ce3a01878` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47638632837> |
 
 The Release job builds and smoke-tests the unpacked app, the actual portable
 wrapper and a silently installed copy. Local packaging is not used on this
