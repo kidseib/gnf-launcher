@@ -1473,7 +1473,7 @@ save-sync two-profile real-file exercise and the live GOG/Recomp checks.
 ## GNF Launcher 1.0.5 — GOG sign-in fix, 2026-12-07
 
 1.0.5 is a Windows test prerelease built from `development`. It carries the
-GOG in-app sign-in fix and three review fixes found before publication. It is
+GOG in-app sign-in fix and the review fixes found before publication. It is
 not a stable release and does not replace the latest stable line.
 
 | Ref                             | Commit                                     | Meaning                                                                |
@@ -1484,10 +1484,12 @@ not a stable release and does not replace the latest stable line.
 | GOG sign-in fix                 | `31bf85208`                                | in-app window, state, retry, import, redaction                         |
 | real-window e2e                 | `ce3a01878`                                | hidden Electron scenarios (`aa56a4771` is its tree)                    |
 | published 1.0.4                 | `e031eec42ce25a73e066af9e5645abdc707abbdd` | left untouched                                                         |
+| handoff record                  | `a5312afda965cdbc0f5241f9605792ea4dcb66d3` | this document, committed after the tag                                 |
 
-At the time of writing, `development` and `origin/development` are both
-`4553d87b9b8668523447ae7f5ffa42bc919c45e0`. The 1.0.5 tag target is that
-commit; see the release section for the verified tag object.
+The release and tag target is `4553d87b9b8668523447ae7f5ffa42bc919c45e0`.
+The handoff record above is a later docs/test-cleanup commit on `development`;
+verify the current tip with `git rev-parse origin/development`. The tag itself
+contains the packaged code described here.
 
 **What changed since 1.0.4**
 
