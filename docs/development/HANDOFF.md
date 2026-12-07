@@ -1,8 +1,8 @@
-# Agent handoff — 2026-12-05 Beta.7 transition
+# Agent handoff — GNF Launcher
 
-Read `START_HERE.md` at the repository root first, then this file. It records
-the consolidated Beta.7 state, what is preserved, and what the local Freebuff
-agent should do next.
+Read `START_HERE.md` at the repository root first, then this file. The current
+release status is at the top; the dated sections below preserve the Beta.7
+transition and each later release for history.
 
 ## Current release status — 2026-12-07
 
@@ -10,7 +10,7 @@ agent should do next.
   [release `472881214`](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.5),
   tag `v1.0.5` -> `4553d87b9b8668523447ae7f5ffa42bc919c45e0`, prerelease and
   not the latest release.
-- Windows Release, Fork CI and Build are green on that tag. Build run
+- Windows Release, Fork CI and Build are green on that tag's commit. Build run
   [`47913129291` attempt 2](https://github.com/kidseib/gnf-launcher/actions/runs/47913129291/attempts/2)
   re-ran the cancelled Linux production job successfully.
 - Release details and manual checks: see **GNF Launcher 1.0.5 — GOG sign-in
@@ -30,14 +30,17 @@ The launcher repository was renamed from `hydra-more-integrations`. GitHub
 redirects the old repository and release URLs. The old name is intentionally
 not recreated.
 
-## Current refs
+## Refs at 2026-12-05 (historical)
+
+This table records the Beta.7 transition state. The current release and tag are
+in **Current release status** above.
 
 | Ref                                              | Commit                                       | Meaning                                             |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------- |
 | `main`                                           | `b9b1a1937`                                  | Validated beta.6 source promoted without force      |
 | `development`                                    | `095409251` app source; CI proof `2d8d8c2b0` | Beta.7 candidate source with local ASAR fix         |
 | `maintenance-2026-12-04` tag                     | points at this commit's HEAD                 | Non-release recovery checkpoint for the maintenance |
-| `v1.0.0-beta.6` tag                              | `011abed7a`                                  | Published current prerelease                        |
+| `v1.0.0-beta.6` tag                              | `011abed7a`                                  | Prerelease current on 2026-12-05                    |
 | `v1.0.0-beta.3` tag                              | `23fef0ad2`                                  | Earlier published prerelease                        |
 | `v1.0.0-beta.2` tag                              | `427ae292e`                                  | Earlier published prerelease                        |
 | `v1.0.0-beta.1` tag                              | `333dc8af6`                                  | First GNF prerelease                                |
