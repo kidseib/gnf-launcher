@@ -207,6 +207,45 @@ test("treats unsnapshotted local saves as a conflict", async () => {
   }
 });
 
+test("fails closed when the local save state cannot be read", async () => {
+  const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-preview-"));
+  try {
+    const saveDir = path.join(base, "saves");
+    await fsp.mkdir(saveDir, { recursive: true });
+    const transfer = realTransfer(saveDir);
+    transfer.preview = async () => null;
+    const engine = createSaveSyncEngine({
+      store: new SnapshotStore(path.join(base, "root")),
+      transfer,
+      hostname: "pc-a",
+      platform: "linux",
+      machineId: async () => "machine-a",
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    });
+    const input = {
+      shop: "custom" as const,
+      target: "Game",
+      winePrefix: null,
+    };
+
+    // No prior snapshot is not proof that local saves are absent; the
+    // pre-launch pull must not overwrite an unreadable local save state.
+    assert.equal(
+      await engine.hasLocalChangesSince({ ...input, lastBackupAt: null }),
+      true
+    );
+    assert.equal(
+      await engine.hasLocalChangesSince({
+        ...input,
+        lastBackupAt: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+      true
+    );
+  } finally {
+    await fsp.rm(base, { recursive: true, force: true });
+  }
+});
+
 test("refuses to snapshot or restore a running game", async () => {
   const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-running-"));
   try {

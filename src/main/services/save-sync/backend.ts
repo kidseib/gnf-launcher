@@ -16,7 +16,7 @@ export interface SaveSyncBackend {
   resolveRoot(selectedFolder: string): string;
   /** Creates and validates the root, returning its absolute path. */
   prepare(selectedFolder: string): Promise<string>;
-  isAvailable(selectedFolder: string | null | undefined): boolean;
+  isAvailable(selectedFolder: string | null | undefined): Promise<boolean>;
 }
 
 export const folderSaveSyncBackend: SaveSyncBackend = {

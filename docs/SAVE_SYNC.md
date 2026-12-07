@@ -25,6 +25,14 @@ The engine is built into GNF. The signed `gg.gamesnotfound.sync` extension is
 optional and uses the same configuration and binding records; installing it is
 not required to use Save Sync.
 
+If the optional extension was installed and later disabled or removed, GNF
+keeps automatic snapshots paused and says so in Settings and the game panel.
+That retirement guard exists so a second manager cannot silently take over and
+overwrite a newer save. Reinstall and enable the extension, or explicitly choose
+**Use built-in Save Sync** on that warning, to resume. The per-game choices and
+snapshots are kept either way. A fresh profile that never installed the
+extension uses the built-in engine directly.
+
 ## Setup
 
 1. Choose a folder. GNF creates `Hydra Save Sync/` inside it.

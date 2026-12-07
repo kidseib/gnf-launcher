@@ -33,18 +33,17 @@ export const prepareFreeSaveSyncFolder = async (
 
 /** Availability means the selected parent is reachable and writable; the child
  * can be recreated on demand if a cloud client removed it. */
-export const isFreeSaveSyncFolderAvailable = (
+export const isFreeSaveSyncFolderAvailable = async (
   selectedFolder: string | null | undefined
-) => {
+): Promise<boolean> => {
   if (!selectedFolder) return false;
   try {
     const resolved = path.resolve(selectedFolder);
-    if (!fs.statSync(resolved).isDirectory()) return false;
+    if (!(await fsp.stat(resolved)).isDirectory()) return false;
     const child = getFreeSaveSyncFolderPath(resolved);
-    if (fs.existsSync(child) && !fs.statSync(child).isDirectory()) {
-      return false;
-    }
-    fs.accessSync(resolved, fs.constants.W_OK);
+    const childStats = await fsp.stat(child).catch(() => null);
+    if (childStats && !childStats.isDirectory()) return false;
+    await fsp.access(resolved, fs.constants.W_OK);
     return true;
   } catch {
     return false;

@@ -406,6 +406,7 @@ const saveSyncOverview = {
   ],
   folderProvider: "onedrive",
   masterEnabled: true,
+  engineActive: true,
   enabled: true,
   ludusaviName: "Cyberpunk 2077",
   customSavePath: null,
@@ -479,15 +480,16 @@ const api: Record<string, any> = {
     enabled: !getSaveSyncOverview().enabled,
   }),
   getSaveSyncDashboard: async () => ({
-    shipped: true,
     enabled: true,
+    engineActive: true,
+    legacyRetired: false,
+    pluginActive: false,
     folderPath: saveSyncOverview.folderPath,
     folderConfigured: true,
     folderAvailable: true,
     folderProvider: "onedrive",
     folderSuggestions: saveSyncOverview.folderSuggestions,
     enabledGameCount: 1,
-    conflictRule: "newest-wins",
     games: [
       {
         shop: "steam",
@@ -503,6 +505,7 @@ const api: Record<string, any> = {
   setSaveSyncMasterEnabled: async () => ({}),
   setSaveSyncGameEnabled: async () => ({}),
   retrySaveSyncGame: async () => ({}),
+  resumeSaveSyncBuiltIn: async () => ({}),
   selectSaveSyncFolder: async () => ({}),
   selectSaveSyncSuggestedFolder: async () => ({}),
   testSaveSyncFolder: async () => ({

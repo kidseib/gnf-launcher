@@ -60,15 +60,15 @@ test("creates the child folder for a fresh save-sync selection", async () => {
 
     assert.equal(folder, path.join(root, SAVE_SYNC_FOLDER_NAME));
     assert.equal((await fsp.stat(folder)).isDirectory(), true);
-    assert.equal(isFreeSaveSyncFolderAvailable(root), true);
+    assert.equal(await isFreeSaveSyncFolderAvailable(root), true);
     assert.equal(
-      isFreeSaveSyncFolderAvailable(path.join(root, "missing")),
+      await isFreeSaveSyncFolderAvailable(path.join(root, "missing")),
       false
     );
 
     await fsp.rm(folder, { recursive: true });
     await fsp.writeFile(folder, "");
-    assert.equal(isFreeSaveSyncFolderAvailable(root), false);
+    assert.equal(await isFreeSaveSyncFolderAvailable(root), false);
   } finally {
     await fsp.rm(root, { recursive: true, force: true });
   }

@@ -370,6 +370,8 @@ contextBridge.exposeInMainWorld("electron", {
       shop,
       objectId
     ) as Promise<SaveSyncDashboard>,
+  resumeSaveSyncBuiltIn: () =>
+    ipcRenderer.invoke("resumeSaveSyncBuiltIn") as Promise<SaveSyncDashboard>,
   selectSaveSyncFolder: () =>
     ipcRenderer.invoke("selectSaveSyncFolder") as Promise<SaveSyncDashboard>,
   selectSaveSyncSuggestedFolder: (suggestionId: string) =>

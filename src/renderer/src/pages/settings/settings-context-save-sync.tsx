@@ -66,6 +66,24 @@ const describeError = (error: unknown) => {
   return message;
 };
 
+const formatFailureReason = (reason: string) => {
+  const message = reason.toLowerCase();
+  if (message.includes("folder-unreachable"))
+    return "the folder is unreachable";
+  if (
+    message.includes("folder-not-writable") ||
+    message.includes("eacces") ||
+    message.includes("eperm")
+  ) {
+    return "the folder is not writable";
+  }
+  if (message.includes("snapshot-exists")) {
+    return "a snapshot with the same timestamp already exists";
+  }
+  if (message.includes("no-saves")) return "no save files were found";
+  return "the snapshot could not be written";
+};
+
 const formatWhen = (value: string | null) => {
   if (!value) return "never";
   const date = new Date(value);
@@ -192,9 +210,18 @@ export function SettingsContextSaveSync() {
     setError(null);
     setTestResult(null);
     try {
-      setTestResult(
-        await window.electron.testSaveSyncFolder(dashboard.folderPath)
+      const result = await window.electron.testSaveSyncFolder(
+        dashboard.folderPath
       );
+      setTestResult(result);
+      if (result.ok) {
+        // The cached availability may have been stale while a drive was
+        // reconnecting. Refresh retry controls after a successful probe.
+        await window.electron
+          .getSaveSyncDashboard()
+          .then(setDashboard)
+          .catch(() => {});
+      }
     } catch (testError) {
       setError(describeError(testError));
     } finally {
@@ -373,23 +400,30 @@ export function SettingsContextSaveSync() {
             <div className="settings-context-save-sync__status">
               <span
                 className={
-                  masterEnabled
+                  masterEnabled && dashboard.engineActive
                     ? "settings-context-save-sync__badge is-on"
-                    : "settings-context-save-sync__badge"
+                    : masterEnabled
+                      ? "settings-context-save-sync__badge is-warning"
+                      : "settings-context-save-sync__badge"
                 }
               >
-                {masterEnabled ? (
+                {masterEnabled && dashboard.engineActive ? (
                   <>
                     <CheckCircleFillIcon size={12} /> On
                   </>
+                ) : masterEnabled ? (
+                  "Paused"
                 ) : (
                   "Off"
                 )}
               </span>
               <strong>
-                {summary?.installed
+                {summary?.installed &&
+                (summary.active || dashboard.legacyRetired)
                   ? `${summary.pluginName} v${summary.pluginVersion}`
-                  : "Built in"}
+                  : dashboard.legacyRetired && !dashboard.pluginActive
+                    ? "Extension removed"
+                    : "Built in"}
               </strong>
               <span className="settings-context-save-sync__muted">
                 {dashboard.enabledGameCount} game
@@ -418,11 +452,45 @@ export function SettingsContextSaveSync() {
               />
             </div>
 
+            {dashboard.legacyRetired &&
+              !dashboard.pluginActive &&
+              !summary?.installed &&
+              masterEnabled && (
+                <p className="settings-context-save-sync__warning">
+                  <AlertIcon size={14} /> An extension previously managed this
+                  PC&apos;s save sync and is no longer installed. Automatic
+                  snapshots stay paused so the retired manager cannot silently
+                  resume. Reinstall and enable GNF Sync in Extensions to resume;
+                  your per-game choices and snapshots are kept.
+                  <button
+                    type="button"
+                    className="settings-context-save-sync__inline-button"
+                    onClick={() => setCurrentCategoryId("plugins")}
+                  >
+                    Open Extensions
+                  </button>
+                  <button
+                    type="button"
+                    className="settings-context-save-sync__inline-button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runDashboard(() =>
+                        window.electron.resumeSaveSyncBuiltIn()
+                      )
+                    }
+                  >
+                    Use built-in Save Sync
+                  </button>
+                </p>
+              )}
+
             {summary?.installed && !summary.active && masterEnabled && (
               <p className="settings-context-save-sync__muted">
                 {summary.otherProviderPluginId
                   ? `Another installed extension (${summary.otherProviderPluginId}) currently owns save sync. Disable it in Extensions before GNF Sync can take over.`
-                  : "The GNF Sync extension is installed but not active. Re-enable it in Extensions."}
+                  : dashboard.legacyRetired
+                    ? "The GNF Sync extension is installed but not active. Save sync stays paused until you re-enable it."
+                    : "The GNF Sync extension is installed but disabled. Built-in Save Sync is running."}
                 <button
                   type="button"
                   className="settings-context-save-sync__inline-button"
@@ -430,10 +498,26 @@ export function SettingsContextSaveSync() {
                 >
                   Open Extensions
                 </button>
+                {dashboard.legacyRetired &&
+                  !dashboard.pluginActive &&
+                  !dashboard.engineActive && (
+                    <button
+                      type="button"
+                      className="settings-context-save-sync__inline-button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runDashboard(() =>
+                          window.electron.resumeSaveSyncBuiltIn()
+                        )
+                      }
+                    >
+                      Use built-in Save Sync
+                    </button>
+                  )}
               </p>
             )}
 
-            {!summary?.installed && (
+            {!summary?.installed && !dashboard.legacyRetired && (
               <p className="settings-context-save-sync__muted">
                 <KeyIcon size={12} /> The built-in engine is enough. The signed
                 GNF Sync extension is optional and uses the same settings and
@@ -485,7 +569,7 @@ export function SettingsContextSaveSync() {
                   <button
                     type="button"
                     className="settings-context-save-sync__secondary"
-                    disabled={busy || !dashboard.folderAvailable}
+                    disabled={busy}
                     onClick={() => void testFolder()}
                   >
                     <SyncIcon size={16} /> Test this location
@@ -619,15 +703,17 @@ export function SettingsContextSaveSync() {
                         </small>
                         {game.lastRemoteFailure && (
                           <span className="settings-context-save-sync__warning">
-                            <AlertIcon size={12} /> The last snapshot did not
-                            reach the folder ({game.lastRemoteFailure.reason}).
-                            Your local save is untouched.
+                            <AlertIcon size={12} /> The last snapshot could not
+                            be completed because{" "}
+                            {formatFailureReason(game.lastRemoteFailure.reason)}
+                            . Your local save is untouched.
                             <button
                               type="button"
                               className="settings-context-save-sync__inline-button"
                               disabled={
                                 busy ||
                                 !masterEnabled ||
+                                !dashboard.engineActive ||
                                 !dashboard.folderAvailable
                               }
                               onClick={() => void retryGame(game)}
@@ -641,7 +727,12 @@ export function SettingsContextSaveSync() {
                         <input
                           type="checkbox"
                           checked={game.enabled}
-                          disabled={busy || !masterEnabled || !folderReady}
+                          disabled={
+                            busy ||
+                            !masterEnabled ||
+                            !dashboard.engineActive ||
+                            !folderReady
+                          }
                           aria-label={`Sync ${game.title}`}
                           onChange={() => void toggleGame(game)}
                         />

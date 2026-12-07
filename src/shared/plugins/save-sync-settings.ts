@@ -23,10 +23,6 @@ export interface SaveSyncSettingsSummary {
   otherProviderPluginId: string | null;
 }
 
-/** The single conflict rule for the same game on two machines. */
-export const SAVE_SYNC_CONFLICT_RULE = "newest-wins" as const;
-export type SaveSyncConflictRule = typeof SAVE_SYNC_CONFLICT_RULE;
-
 export interface SaveSyncDashboardGame {
   shop: GameShop;
   objectId: string;
@@ -44,8 +40,14 @@ export interface SaveSyncDashboardGame {
  * launcher/plugin binding records.
  */
 export interface SaveSyncDashboard {
-  shipped: boolean;
+  /** The user's master preference, independent of provider availability. */
   enabled: boolean;
+  /** True only when a save provider can actually run for this PC. */
+  engineActive: boolean;
+  /** True once the optional extension took ownership and was then removed. */
+  legacyRetired: boolean;
+  /** Whether the optional GNF Sync extension is currently registered. */
+  pluginActive: boolean;
   folderPath: string | null;
   folderConfigured: boolean;
   folderAvailable: boolean;
@@ -58,9 +60,6 @@ export interface SaveSyncDashboard {
   }>;
   games: SaveSyncDashboardGame[];
   enabledGameCount: number;
-  conflictRule: SaveSyncConflictRule;
-  /** Filled by the IPC layer, which also owns the plugin summary read. */
-  plugin?: SaveSyncSettingsSummary;
 }
 
 export interface SaveSyncLocationTest {

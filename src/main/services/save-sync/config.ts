@@ -225,6 +225,15 @@ export class SaveSyncConfigStore {
     return this.update({ pluginId: null, mode: current.mode });
   }
 
+  /**
+   * Explicit recovery from a retired plugin. This is never automatic: a user
+   * who removes the extension sees a paused state and chooses built-in sync.
+   */
+  async resumeBuiltIn(): Promise<SaveSyncPluginConfig> {
+    this.activePluginId = null;
+    return this.update({ mode: "legacy", pluginId: null });
+  }
+
   /** Runtime activation; persisted mode is not enough after a restart. */
   setRuntimeActive(pluginId: string | null) {
     this.activePluginId = pluginId;

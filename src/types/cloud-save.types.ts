@@ -428,8 +428,10 @@ export interface FreeSaveSyncOverview {
   folderSuggestions: FreeSaveSyncFolderSuggestion[];
   /** Detected provider of the selected folder, when it is a known sync folder. */
   folderProvider: FreeSaveSyncFolderProvider | null;
-  /** Master switch for the built-in engine and its background hooks. */
+  /** The user's master preference, independent of provider availability. */
   masterEnabled: boolean;
+  /** True only when a save provider can actually create/restore here. */
+  engineActive: boolean;
   enabled: boolean;
   /** Whether a newer snapshot is restored before the game starts. */
   pullBeforeLaunch: boolean;

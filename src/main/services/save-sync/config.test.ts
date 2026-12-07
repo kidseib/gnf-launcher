@@ -82,6 +82,33 @@ test("retires the legacy path and never silently restores it", async () => {
   }
 });
 
+test("explicitly resumes the built-in manager after plugin retirement", async () => {
+  const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-resume-"));
+  try {
+    const store = new SaveSyncConfigStore(base);
+    await store.setFolder("/cloud/saves");
+    await store.activatePlugin(SAVE_SYNC_PLUGIN_ID);
+    await store.setGame("steam", "620", { enabled: true });
+    await store.deactivatePlugin();
+    assert.equal(await store.isLegacyRetired(), true);
+
+    await store.resumeBuiltIn();
+    assert.equal(store.isProviderActive(), false);
+    assert.equal(await store.isLegacyRetired(), false);
+    const config = await store.read();
+    assert.equal(config.mode, "legacy");
+    assert.equal(config.pluginId, null);
+    assert.equal(config.folderPath, "/cloud/saves");
+    assert.equal(
+      config.games[saveSyncGameKey("steam", "620")]?.enabled,
+      true,
+      "the explicit resume keeps the per-game choice"
+    );
+  } finally {
+    await fsp.rm(base, { recursive: true, force: true });
+  }
+});
+
 test("activation preserves an existing retirement timestamp", async () => {
   const base = await fsp.mkdtemp(path.join(os.tmpdir(), "gnf-sync-retire2-"));
   try {

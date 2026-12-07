@@ -1214,7 +1214,6 @@ export type { SystemPowerAction } from "./system-power";
 export * from "./gog.types";
 
 export type {
-  SaveSyncConflictRule,
   SaveSyncDashboard,
   SaveSyncDashboardGame,
   SaveSyncLocationTest,

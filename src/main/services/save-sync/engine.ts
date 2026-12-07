@@ -210,7 +210,9 @@ export const createSaveSyncEngine = (options: SaveSyncEngineOptions) => {
       target: input.target,
       winePrefix: input.winePrefix,
     });
-    if (!preview) return input.lastBackupAt !== null;
+    // An unknown local state is not an empty local state. Letting the
+    // pre-launch pull proceed could overwrite saves Ludusavi could not read.
+    if (!preview) return true;
     if (!input.lastBackupAt) return preview.files.length > 0;
 
     const statMtimeMs =

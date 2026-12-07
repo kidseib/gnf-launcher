@@ -203,6 +203,8 @@ export interface SaveSyncRuntimeState {
   mode: SaveSyncPluginConfig["mode"];
   providerActive: boolean;
   legacyRetired: boolean;
+  /** The user's master preference, independent of provider availability. */
+  masterEnabled: boolean;
   /** Whether the engine may run for this game. */
   engineActive: boolean;
 }
@@ -216,6 +218,7 @@ export const getSaveSyncRuntimeState =
         providerActive: false,
         legacyRetired:
           config.mode === "plugin" && config.legacyRetiredAt !== null,
+        masterEnabled: config.enabled !== false,
         engineActive: false,
       };
     }
@@ -229,6 +232,7 @@ export const getSaveSyncRuntimeState =
       mode: config.mode,
       providerActive,
       legacyRetired,
+      masterEnabled: config.enabled !== false,
       engineActive:
         config.enabled !== false &&
         config.mode !== "disabled" &&
@@ -285,7 +289,7 @@ export const isFreeSaveSyncReadyForGame = async (game: {
   const config = await getGameConfig(game);
   if (config.enabled !== true) return false;
   const selectedFolder = await getSelectedFolder();
-  return folderSaveSyncBackend.isAvailable(selectedFolder);
+  return await folderSaveSyncBackend.isAvailable(selectedFolder);
 };
 
 /**
@@ -436,8 +440,12 @@ const deleteBackup = async (
     { shop, objectId },
     backupId
   );
+  if (!metadata) {
+    // Missing or unreadable metadata means ownership is unknown. Fail closed
+    // rather than deleting a snapshot that may belong to the other PC.
+    throw new Error("save-sync/snapshot-metadata-missing");
+  }
   if (
-    metadata &&
     isSnapshotFromAnotherMachine(
       metadata,
       os.hostname(),
@@ -514,13 +522,17 @@ const getOverview = async (
       : false;
 
   const enabled = gameConfig.enabled === true;
-  const folderAvailable = folderSaveSyncBackend.isAvailable(selectedFolder);
+  const folderAvailable =
+    await folderSaveSyncBackend.isAvailable(selectedFolder);
 
   let nativeCloudWarning: string | null = null;
   if (enabled) {
     if (!runtime.providerActive && runtime.legacyRetired) {
       nativeCloudWarning =
         "GNF Sync is retired here because its plugin is disabled or removed. Automatic Hydra Cloud sync stays paused so nothing silently overwrites your saves. Re-enable the GNF Sync plugin to resume, or turn this game's sync off to hand control back.";
+    } else if (!runtime.masterEnabled) {
+      nativeCloudWarning =
+        "Save Sync is off for this PC, so Hydra Cloud automatic sync can resume for this game. The game's local saves are untouched.";
     } else if (!folderAvailable) {
       nativeCloudWarning =
         "GNF Sync is on, but its folder is unavailable. Hydra Cloud automatic sync will resume until the folder is reconnected; restore from a snapshot when it is back.";
@@ -540,7 +552,8 @@ const getOverview = async (
     folderPath: folder,
     folderConfigured: Boolean(selectedFolder),
     folderAvailable,
-    masterEnabled: runtime.engineActive === true,
+    masterEnabled: runtime.masterEnabled,
+    engineActive: runtime.engineActive,
     folderSuggestions,
     folderProvider: findFolderSuggestionProvider(
       folderSuggestions,
@@ -558,7 +571,7 @@ const getOverview = async (
     gameRunning: isGameRunning(objectId, shop),
     nativeCloudWarning,
     managedByPlugin: runtime.legacyRetired,
-    pluginActive: runtime.providerActive,
+    pluginActive: runtime.mode === "plugin" && runtime.providerActive,
     legacyRetired: runtime.legacyRetired,
     localChangedSinceBackup,
     lastRemoteFailure: failure ?? null,
@@ -573,9 +586,10 @@ const selectFolder = async (rawFolderPath: string): Promise<void> => {
     );
   }
   const resolved = path.resolve(rawFolderPath);
-  const config = await getConfigStore().read();
+  const store = getConfigStore();
+  const config = await store.read();
   if (config.mode === "plugin") {
-    await getConfigStore().setFolder(resolved);
+    await store.setFolder(resolved);
     return;
   }
   const preferences = (await getPreferences()) ?? {};
@@ -584,6 +598,9 @@ const selectFolder = async (rawFolderPath: string): Promise<void> => {
     { ...preferences, saveSyncFolderPath: resolved },
     { valueEncoding: "json" }
   );
+  // The legacy preference is authoritative in this mode, but keeping the
+  // config copy current prevents an old plugin folder winning after resume.
+  await store.setFolder(resolved);
 };
 
 const selectSuggestedFolder = async (suggestionId: string): Promise<void> => {
@@ -610,12 +627,61 @@ const setMasterEnabled = async (enabled: boolean): Promise<void> => {
 };
 
 /**
+ * Explicit recovery when an installed extension retired the built-in path and
+ * was later removed or disabled. This never happens on its own.
+ */
+const resumeBuiltIn = async (): Promise<void> => {
+  const store = getConfigStore();
+  const config = await store.read();
+  if (config.mode !== "plugin") return;
+  if (store.isProviderActive()) throw new Error("save-sync/plugin-active");
+
+  // The legacy side owns the folder and game records after this resume. Copy
+  // the plugin's latest values first so the built-in engine cannot fall back
+  // to an older folder or an older per-game choice.
+  if (config.folderPath) {
+    const preferences = (await getPreferences()) ?? {};
+    await db.put<string, UserPreferences>(
+      levelKeys.userPreferences,
+      { ...preferences, saveSyncFolderPath: config.folderPath },
+      { valueEncoding: "json" }
+    );
+  }
+  for (const [key, entry] of Object.entries(config.games)) {
+    const separator = key.indexOf(":");
+    if (separator <= 0) continue;
+    const shop = key.slice(0, separator) as GameShop;
+    const objectId = key.slice(separator + 1);
+    if (!objectId) continue;
+    const settings = entry.settings ?? {};
+    const enabled =
+      typeof settings.enabled === "boolean" ? settings.enabled : entry.enabled;
+    const pullBeforeLaunch =
+      typeof settings.pullBeforeLaunch === "boolean"
+        ? settings.pullBeforeLaunch
+        : entry.pullBeforeLaunch;
+    if (typeof enabled !== "boolean" && typeof pullBeforeLaunch !== "boolean") {
+      continue;
+    }
+    await updateGameRecord(levelKeys.game(shop, objectId), {
+      ...(typeof enabled === "boolean" ? { freeSaveSyncEnabled: enabled } : {}),
+      ...(typeof pullBeforeLaunch === "boolean"
+        ? { freeSaveSyncPullBeforeLaunch: pullBeforeLaunch }
+        : {}),
+    });
+  }
+
+  await store.resumeBuiltIn();
+};
+
+/**
  * The Settings dashboard. It reads the existing per-game binding records and
  * never creates a second preference store, so a game toggled here is the same
  * switch the game's own Options panel reads.
  */
 const getDashboard = async (): Promise<SaveSyncDashboard> => {
   const config = await getConfigStore().read();
+  const runtime = await getSaveSyncRuntimeState();
   const selectedFolder = await getSelectedFolder();
   const folderSuggestions = discoverFreeSaveSyncFolders({
     platform: process.platform,
@@ -648,11 +714,13 @@ const getDashboard = async (): Promise<SaveSyncDashboard> => {
   );
 
   return {
-    shipped: SAVE_SYNC_SHIPPED,
     enabled: config.enabled !== false,
+    engineActive: runtime.engineActive,
+    legacyRetired: runtime.legacyRetired,
+    pluginActive: runtime.mode === "plugin" && runtime.providerActive,
     folderPath: selectedFolder,
     folderConfigured: Boolean(selectedFolder),
-    folderAvailable: folderSaveSyncBackend.isAvailable(selectedFolder),
+    folderAvailable: await folderSaveSyncBackend.isAvailable(selectedFolder),
     folderProvider: findFolderSuggestionProvider(
       folderSuggestions,
       selectedFolder
@@ -660,7 +728,6 @@ const getDashboard = async (): Promise<SaveSyncDashboard> => {
     folderSuggestions,
     games,
     enabledGameCount: games.filter((game) => game.enabled).length,
-    conflictRule: "newest-wins",
   };
 };
 
@@ -697,22 +764,21 @@ const setEnabled = async (
   objectId: string,
   enabled: boolean
 ) => {
-  if (enabled) await getConfigStore().setMasterEnabled(true);
-  const config = await getConfigStore().read();
-  if (config.mode === "plugin") {
-    const entry = await getConfigStore().getGame(shop, objectId);
-    await getConfigStore().setGame(shop, objectId, {
+  const store = getConfigStore();
+  if (enabled) await store.setMasterEnabled(true);
+  const entry = await store.getGame(shop, objectId);
+  // Both stores are kept current even though one is authoritative in each
+  // mode, so an explicit resume or a later plugin activation cannot bring back
+  // an older folder or per-game choice.
+  await store.setGame(shop, objectId, {
+    enabled,
+    ...(enabled ? {} : { pullBeforeLaunch: false }),
+    settings: {
+      ...(entry?.settings ?? {}),
       enabled,
       ...(enabled ? {} : { pullBeforeLaunch: false }),
-      settings: {
-        ...(entry?.settings ?? {}),
-        enabled,
-        ...(enabled ? {} : { pullBeforeLaunch: false }),
-      },
-    });
-  }
-  // Keep the legacy record in sync so a rollback to an older build still sees
-  // the user's choice. It is not the authority in plugin mode.
+    },
+  });
   await updateGameRecord(levelKeys.game(shop, objectId), {
     freeSaveSyncEnabled: enabled,
     ...(enabled ? {} : { freeSaveSyncPullBeforeLaunch: false }),
@@ -724,17 +790,15 @@ const setPullBeforeLaunch = async (
   objectId: string,
   pullBeforeLaunch: boolean
 ) => {
-  const config = await getConfigStore().read();
-  if (config.mode === "plugin") {
-    const entry = await getConfigStore().getGame(shop, objectId);
-    await getConfigStore().setGame(shop, objectId, {
+  const store = getConfigStore();
+  const entry = await store.getGame(shop, objectId);
+  await store.setGame(shop, objectId, {
+    pullBeforeLaunch,
+    settings: {
+      ...(entry?.settings ?? {}),
       pullBeforeLaunch,
-      settings: {
-        ...(entry?.settings ?? {}),
-        pullBeforeLaunch,
-      },
-    });
-  }
+    },
+  });
   await updateGameRecord(levelKeys.game(shop, objectId), {
     freeSaveSyncPullBeforeLaunch: pullBeforeLaunch,
   });
@@ -751,7 +815,7 @@ const getFolderSuggestions = async () => {
     suggestions,
     selectedProvider: findFolderSuggestionProvider(suggestions, selectedFolder),
     folderConfigured: Boolean(selectedFolder),
-    folderAvailable: folderSaveSyncBackend.isAvailable(selectedFolder),
+    folderAvailable: await folderSaveSyncBackend.isAvailable(selectedFolder),
   };
 };
 
@@ -847,7 +911,10 @@ export const runFreeSaveSyncBeforeLaunch = async (game: {
   if (config.pullBeforeLaunch !== true) return;
 
   const selectedFolder = await getSelectedFolder();
-  if (!selectedFolder || !folderSaveSyncBackend.isAvailable(selectedFolder)) {
+  if (
+    !selectedFolder ||
+    !(await folderSaveSyncBackend.isAvailable(selectedFolder))
+  ) {
     return;
   }
   const engine = createEngine(selectedFolder);
@@ -951,6 +1018,7 @@ export const FreeSaveSync = {
   getDashboard,
   getOverview,
   setMasterEnabled,
+  resumeBuiltIn,
   testFolder,
   selectFolder,
   selectSuggestedFolder,

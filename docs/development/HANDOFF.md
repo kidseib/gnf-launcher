@@ -30,9 +30,9 @@ This development increment does not change the version, tag or any release.
 - The built-in engine works without the optional signed GNF Sync extension;
   the extension uses the same bindings and folder. New IPC handlers are
   `getSaveSyncDashboard`, `setSaveSyncMasterEnabled`,
-  `setSaveSyncGameEnabled`, `retrySaveSyncGame`, `selectSaveSyncFolder`,
-  `selectSaveSyncSuggestedFolder`, `testSaveSyncFolder` and
-  `openSaveSyncFolder`.
+  `setSaveSyncGameEnabled`, `retrySaveSyncGame`, `resumeSaveSyncBuiltIn`,
+  `selectSaveSyncFolder`, `selectSaveSyncSuggestedFolder`,
+  `testSaveSyncFolder` and `openSaveSyncFolder`.
 - Snapshot publishing stages inside the destination, flushes files and
   metadata, then renames; collisions are refused and earlier snapshots are
   kept. Failed remote snapshots are recorded per game and retried from Settings
@@ -45,9 +45,10 @@ This development increment does not change the version, tag or any release.
   plugin” vision while preserving official Hydra Cloud and folder-backed
   credentials policy. The unreleased note is `release-notes/1.0.6.md` and is a
   note only.
-- Local verification: `yarn test:sync` passed 58/58 (including real-file
-  two-profile sync, atomic publish, collision refusal, location probe,
-  master/failure persistence and remote delete protection); both typechecks,
+- Local verification: `yarn test:sync` passed 60/60 (including real-file
+  two-profile sync, atomic publish, collision refusal, location probe, master/
+  failure persistence, fail-closed preview and remote-snapshot identity
+  checks); both typechecks,
   ESLint on the changed files and Prettier passed; and a
   `GNF_SAVE_SYNC=0 electron-vite build` completed with no Save Sync page text
   in the renderer output.

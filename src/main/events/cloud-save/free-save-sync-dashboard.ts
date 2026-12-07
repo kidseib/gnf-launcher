@@ -92,6 +92,12 @@ const retrySaveSyncGame = async (
   return FreeSaveSync.getDashboard();
 };
 
+const resumeSaveSyncBuiltIn = async (event: Electron.IpcMainInvokeEvent) => {
+  assertTrusted(event);
+  await FreeSaveSync.resumeBuiltIn();
+  return FreeSaveSync.getDashboard();
+};
+
 const selectSaveSyncFolder = async (event: Electron.IpcMainInvokeEvent) => {
   assertTrusted(event);
   const result = await dialog.showOpenDialog({
@@ -147,6 +153,9 @@ if (SAVE_SYNC_SHIPPED) {
     jsonSafeResult: true,
   });
   registerEvent("retrySaveSyncGame", retrySaveSyncGame, {
+    jsonSafeResult: true,
+  });
+  registerEvent("resumeSaveSyncBuiltIn", resumeSaveSyncBuiltIn, {
     jsonSafeResult: true,
   });
   registerEvent("selectSaveSyncFolder", selectSaveSyncFolder, {

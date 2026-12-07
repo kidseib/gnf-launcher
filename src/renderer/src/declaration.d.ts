@@ -288,6 +288,7 @@ declare global {
       shop: GameShop,
       objectId: string
     ) => Promise<SaveSyncDashboard>;
+    resumeSaveSyncBuiltIn: () => Promise<SaveSyncDashboard>;
     selectSaveSyncFolder: () => Promise<SaveSyncDashboard>;
     selectSaveSyncSuggestedFolder: (
       suggestionId: string

@@ -45,6 +45,9 @@ const describeError = (error: unknown) => {
   if (message.includes("save-sync/folder-not-writable")) {
     return "That folder is not writable. Choose another folder or fix its permissions.";
   }
+  if (message.includes("save-sync/snapshot-metadata-missing")) {
+    return "This snapshot's metadata is missing or unreadable, so GNF will not delete it. It may belong to another PC.";
+  }
   if (message.includes("save-sync/save-path-not-writable")) {
     return "That save file or folder is not writable. Choose another location or fix its permissions.";
   }
@@ -95,6 +98,12 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       const message = describeError(actionError);
       setError(message);
       showErrorToast(message);
+      // A failed snapshot is recorded in the main process. Refresh so the
+      // persistent retry warning appears without reopening the panel.
+      await window.electron
+        .getFreeSaveSyncOverview(game.shop, game.objectId)
+        .then(setOverview)
+        .catch(() => {});
     } finally {
       setIsBusy(false);
       setPendingDelete(null);
@@ -294,11 +303,13 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         </span>
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
-          {overview?.masterEnabled
-            ? overview.enabled
-              ? "Automatic sync on"
-              : "Automatic sync off"
-            : "Paused for this PC"}
+          {!overview?.masterEnabled
+            ? "Paused for this PC"
+            : !overview.engineActive
+              ? "Paused: extension inactive"
+              : overview.enabled
+                ? "Automatic sync on"
+                : "Automatic sync off"}
         </span>
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
@@ -449,10 +460,10 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       {overview?.lastRemoteFailure && (
         <p className="save-sync__warning">
           <AlertIcon size={14} />
-          The last snapshot did not reach your folder at{" "}
+          The last snapshot could not be completed at{" "}
           {new Date(overview.lastRemoteFailure.at).toLocaleString()}. Your local
-          save is untouched and the game was not blocked. Reconnect the folder
-          and retry, or keep playing and GNF will try again after the next
+          save is untouched and the game was not blocked. If the folder is
+          reachable, retry; otherwise reconnect it and try again after the next
           session.
           <button
             type="button"
@@ -460,6 +471,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             disabled={
               isBusy ||
               !overview.masterEnabled ||
+              !overview.engineActive ||
               !overview.folderAvailable ||
               overview.gameRunning
             }
@@ -483,7 +495,10 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             type="checkbox"
             checked={overview?.enabled ?? game.freeSaveSyncEnabled ?? false}
             disabled={
-              isBusy || !overview?.folderConfigured || !overview?.masterEnabled
+              isBusy ||
+              !overview?.folderConfigured ||
+              !overview?.masterEnabled ||
+              !overview?.engineActive
             }
             onChange={() => void toggleEnabled()}
           />
@@ -503,6 +518,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             !overview?.folderConfigured ||
             !overview.folderAvailable ||
             !overview.masterEnabled ||
+            !overview.engineActive ||
             overview.gameRunning
           }
           onClick={() => void backupNow()}
@@ -520,6 +536,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             isBusy ||
             !overview?.enabled ||
             !overview.masterEnabled ||
+            !overview.engineActive ||
             !overview.folderConfigured
           }
           onChange={() => void togglePullBeforeLaunch()}
@@ -560,7 +577,9 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
               </span>
               <select
                 value={value}
-                disabled={isBusy || !overview?.enabled}
+                disabled={
+                  isBusy || !overview?.enabled || !overview.engineActive
+                }
                 onChange={(event) =>
                   void run(
                     () =>
@@ -615,7 +634,12 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           <button
             type="button"
             className="save-sync__button save-sync__button--secondary"
-            disabled={isBusy || overview.gameRunning}
+            disabled={
+              isBusy ||
+              !overview.masterEnabled ||
+              !overview.engineActive ||
+              overview.gameRunning
+            }
             onClick={() => setPendingRestore(overview.newerBackup!.id)}
           >
             Review restore
@@ -658,7 +682,12 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
                     <button
                       type="button"
                       className="save-sync__button save-sync__button--danger"
-                      disabled={isBusy || overview.gameRunning}
+                      disabled={
+                        isBusy ||
+                        !overview.masterEnabled ||
+                        !overview.engineActive ||
+                        overview.gameRunning
+                      }
                       onClick={() => void restore(backup.id)}
                     >
                       Confirm restore
@@ -667,7 +696,12 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
                     <button
                       type="button"
                       className="save-sync__button"
-                      disabled={isBusy || overview.gameRunning}
+                      disabled={
+                        isBusy ||
+                        !overview.masterEnabled ||
+                        !overview.engineActive ||
+                        overview.gameRunning
+                      }
                       onClick={() => setPendingRestore(backup.id)}
                     >
                       Restore
