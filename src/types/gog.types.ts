@@ -36,7 +36,7 @@ export interface GogSignInStart {
 
 /** Result of the in-app sign-in window, safe to cross the renderer bridge. */
 export type GogSignInResult =
-  | { ok: true }
+  | { ok: true; libraryImportFailed?: boolean }
   | { ok: false; message: string; cancelled?: boolean };
 
 export interface GogSyncResult {

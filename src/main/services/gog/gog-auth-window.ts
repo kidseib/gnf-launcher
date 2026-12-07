@@ -29,6 +29,9 @@ type GogAuthWindowDeps = {
 
 let activeWindow: BrowserWindow | null = null;
 let activeChildren: BrowserWindow[] = [];
+// Windows closed because a new sign-in attempt replaced them. Their close is
+// not a user cancellation and must not report over the newer attempt.
+const replacedWindows = new WeakSet<BrowserWindow>();
 
 const closeActive = () => {
   const children = activeChildren;
@@ -59,6 +62,7 @@ export const openGogSignInWindow = async ({
   notifyCancelled,
   afterConnected,
 }: GogAuthWindowDeps) => {
+  if (activeWindow) replacedWindows.add(activeWindow);
   closeActive();
 
   const parent = WindowManager.mainWindow;
@@ -83,6 +87,10 @@ export const openGogSignInWindow = async ({
     },
   });
   activeWindow = window;
+  // Attempt-local children. A later attempt replaces the module-level list,
+  // so settling this attempt must not clean up the newer attempt's popups.
+  const children: BrowserWindow[] = [];
+  activeChildren = children;
   window.removeMenu();
 
   const state = createGogAuthState();
@@ -104,12 +112,24 @@ export const openGogSignInWindow = async ({
     exchangeTimer = null;
   };
 
-  /** Runs once: closes the window and listener, then tells the launcher. */
+  const closeOwned = () => {
+    for (const child of children) {
+      if (!child.isDestroyed()) child.destroy();
+    }
+    children.length = 0;
+    if (activeWindow === window) {
+      activeWindow = null;
+      activeChildren = [];
+    }
+    if (!window.isDestroyed()) window.destroy();
+  };
+
+  /** Runs once: closes this attempt's window, then tells the launcher. */
   const settle = (outcome: () => void) => {
     if (settled) return;
     settled = true;
     clearTimer();
-    closeActive();
+    closeOwned();
     focusLauncher();
     outcome();
   };
@@ -299,12 +319,11 @@ export const openGogSignInWindow = async ({
         if (!child.isDestroyed()) child.destroy();
         return;
       }
-      activeChildren.push(child);
+      children.push(child);
       attachPage(child.webContents, false);
       child.once("closed", () => {
-        activeChildren = activeChildren.filter(
-          (candidate) => candidate !== child
-        );
+        const index = children.indexOf(child);
+        if (index >= 0) children.splice(index, 1);
       });
     });
   };
@@ -312,26 +331,28 @@ export const openGogSignInWindow = async ({
   attachPage(window.webContents, true);
 
   window.once("closed", () => {
-    activeWindow = null;
+    const current = activeWindow === window;
+    if (current) activeWindow = null;
+    for (const child of children) {
+      if (!child.isDestroyed()) child.destroy();
+    }
+    children.length = 0;
+    if (current) activeChildren = [];
+    // A newer attempt replaced this one; its window owns the card's outcome.
+    if (replacedWindows.has(window)) {
+      settled = true;
+      clearTimer();
+      return;
+    }
     // The code has already been received and is being exchanged. Closing the
     // window now is not a cancel: the session may already be saved, and the
     // exchange owns the final success/error report.
-    if (exchanging) {
-      for (const child of activeChildren) {
-        if (!child.isDestroyed()) child.destroy();
-      }
-      activeChildren = [];
-      return;
-    }
+    if (exchanging) return;
     if (settled) return;
     // Closing the window is the user's cancel: nothing is exchanged, nothing
     // is reported as an error, and the stored session is left untouched.
     settled = true;
     clearTimer();
-    for (const child of activeChildren) {
-      if (!child.isDestroyed()) child.destroy();
-    }
-    activeChildren = [];
     logger.log("[gog] sign-in window closed before GOG returned");
     focusLauncher();
     notifyCancelled?.();

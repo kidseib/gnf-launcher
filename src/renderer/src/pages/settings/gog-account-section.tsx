@@ -92,7 +92,9 @@ export function GogAccountSection() {
         const next = await refreshStatus();
         if (next?.connected) {
           setNotice(
-            `Connected as ${next.username ?? "your GOG account"}. GOG is adding your games to your Library.`
+            result.libraryImportFailed
+              ? `Connected as ${next.username ?? "your GOG account"}, but GNF could not add your GOG games automatically. Use Sync to retry.`
+              : `Connected as ${next.username ?? "your GOG account"}. GOG is adding your games to your Library.`
           );
         }
       }),

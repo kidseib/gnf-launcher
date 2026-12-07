@@ -400,6 +400,56 @@ const run = async () => {
     closedDuringExchange.error === null
   );
 
+  let firstExchangeStarted;
+  let firstExchangeFinished;
+  let firstNotifications = 0;
+  const firstStarted = new Promise((resolve) => {
+    firstExchangeStarted = resolve;
+  });
+  const firstFinished = new Promise((resolve) => {
+    firstExchangeFinished = resolve;
+  });
+  void openGogSignInWindow({
+    authUrl: `${fixture.base}/auth-302`,
+    complete: async () => {
+      firstExchangeStarted();
+      await wait(500);
+      firstExchangeFinished();
+    },
+    notifyConnected: () => {
+      firstNotifications += 1;
+    },
+    notifyError: () => {
+      firstNotifications += 1;
+    },
+    notifyCancelled: () => {
+      firstNotifications += 1;
+    },
+  }).catch(() => {});
+  await firstStarted;
+  const secondExchangePromise = scenario({
+    pathName: "/auth-302",
+    complete: async () => {
+      await wait(700);
+    },
+  });
+  await firstFinished;
+  await wait(100);
+  check(
+    "a superseded exchange leaves the newer sign-in window open",
+    isGogSignInWindowOpen() === true
+  );
+  check(
+    "a superseded attempt does not report over the newer one",
+    firstNotifications === 0
+  );
+  const secondExchange = await secondExchangePromise;
+  check(
+    "the newer attempt still reports connected",
+    secondExchange.result === "connected",
+    String(secondExchange.result)
+  );
+
   await fixture.close();
   console.log(failures.length === 0 ? "PASS" : `FAIL (${failures.length})`);
   app.exit(failures.length === 0 ? 0 : 1);

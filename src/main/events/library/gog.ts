@@ -109,7 +109,20 @@ registerEvent("startGogSignIn", async (event): Promise<GogSignInStart> => {
           message: "GOG sign-in was cancelled.",
           cancelled: true,
         }),
-      afterConnected: importGogProvider,
+      afterConnected: async () => {
+        try {
+          await importGogProvider();
+        } catch (error) {
+          logger.warn(
+            `[gog] library import after sign-in failed: ${redactGogSecrets(
+              error instanceof Error ? error.message : String(error)
+            )}`
+          );
+          // The account is linked, but the catalogue did not arrive. Say so
+          // instead of leaving an empty Library with a success message.
+          notifyGogSignInFinished({ ok: true, libraryImportFailed: true });
+        }
+      },
     }).catch((error) => {
       logger.warn(
         `[gog] sign-in window could not open: ${redactGogSecrets(
