@@ -9,7 +9,9 @@ import { GOG_CLIENT_ID } from "./gog-api.js";
  * a successful sign-in. That page has no code-paste box and, opened in the
  * user's browser, it just shows GOG's client-gateway page (a white screen to
  * most people) while GNF waits for a code nobody can see. The sign-in window
- * GNF opens instead watches for that redirect in one loopback page it owns.
+ * GNF opens instead watches GOG's registered HTTPS return and catches it
+ * before that page renders. No local callback listener runs in production;
+ * the loopback parser below exists for the fixture/dev path only.
  *
  * Everything in this module is pure so the routing can be tested offline: the
  * window wiring in `gog-auth-window.ts` only calls these helpers.

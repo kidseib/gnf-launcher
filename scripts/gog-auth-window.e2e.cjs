@@ -23,7 +23,6 @@ BrowserWindow.prototype.show = function showNothing() {};
 BrowserWindow.prototype.focus = function focusNothing() {};
 
 const loadedUrls = [];
-const debugEvents = [];
 const createdWindows = [];
 const originalLoadURL = BrowserWindow.prototype.loadURL;
 BrowserWindow.prototype.loadURL = function trackedLoadURL(url, ...rest) {
@@ -170,17 +169,7 @@ const run = async () => {
   app.on("browser-window-created", (_event, window) => {
     createdWindows.push(window);
     const contents = window.webContents;
-    const record =
-      (name) =>
-      (...args) => {
-        const values = args.filter(
-          (arg) =>
-            typeof arg === "string" ||
-            typeof arg === "number" ||
-            typeof arg === "boolean"
-        );
-        debugEvents.push([name, ...values.slice(0, 3)]);
-      };
+    const record = () => () => {};
     contents.on("did-start-navigation", record("start"));
     contents.on("will-navigate", record("will-navigate"));
     contents.on("will-redirect", record("will-redirect"));
@@ -309,7 +298,6 @@ const run = async () => {
       );
     },
   });
-  console.log("events", JSON.stringify(debugEvents.slice(-12)));
   check(
     "JavaScript return exchanges GOG's code",
     js.codes[0] === "FIXTURE-JS-CODE",

@@ -1469,3 +1469,173 @@ no Rust toolchain (`spawn cargo ENOENT`), so the workflow built it.
 install: confirm a local-only sync keeps uninstalled imports, then sign in to
 Steam inside GNF and confirm the full library replaces it. After that, the
 save-sync two-profile real-file exercise and the live GOG/Recomp checks.
+
+## GNF Launcher 1.0.5 — GOG sign-in fix, 2026-12-07
+
+1.0.5 is a Windows test prerelease built from `development`. It carries the
+GOG in-app sign-in fix and three review fixes found before publication. It is
+not a stable release and does not replace the latest stable line.
+
+| Ref                             | Commit                                     | Meaning                                                                |
+| ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------- |
+| `development` release candidate | `4553d87b9b8668523447ae7f5ffa42bc919c45e0` | window ownership, import-failure notice and review fixes               |
+| `development` review fixes      | `65abc7145ed433eaf3af2a6c5e02c9d248456d81` | remove production loopback listener, close-during-exchange, cover fill |
+| `development` version + notes   | `bb61b8331e187d5142fce85bd901c076f407babd` | `package.json` 1.0.5, `docs/release-notes/1.0.5.md`                    |
+| GOG sign-in fix                 | `31bf85208`                                | in-app window, state, retry, import, redaction                         |
+| real-window e2e                 | `ce3a01878`                                | hidden Electron scenarios (`aa56a4771` is its tree)                    |
+| published 1.0.4                 | `e031eec42ce25a73e066af9e5645abdc707abbdd` | left untouched                                                         |
+
+At the time of writing, `development` and `origin/development` are both
+`4553d87b9b8668523447ae7f5ffa42bc919c45e0`. The 1.0.5 tag target is that
+commit; see the release section for the verified tag object.
+
+**What changed since 1.0.4**
+
+- GOG sign-in runs in a GNF-controlled window and catches GOG's return before
+  `embed.gog.com/on_login_success` can render its code-less white page. Server
+  redirects, page-script navigations, pre-load returns and social popups are
+  all inspected. A rejected or expired code leaves a GNF explanation page with
+  a retry; closing before a code is a cancellation; closing while the exchange
+  is in flight lets that exchange finish and reports its real outcome.
+- The production window no longer starts a loopback HTTP callback listener.
+  GOG's registered HTTPS return is the only production path, so a local process
+  cannot POST a code into a listening port. The fixture/dev parser remains.
+- A newer sign-in attempt owns the window and the card. A late result from a
+  replaced attempt cannot close or report over the newer window. The hidden
+  Electron test covers that two-attempt race.
+- A successful link runs the GOG provider import and emits the library refresh
+  event, so owned games and their cover/actions appear in the existing Library
+  and search. A failed post-link import is reported on the card as “could not
+  add your GOG games automatically; use Sync to retry”, not only logged.
+- The provider import and its refresh event are covered by the fixture and
+  contract tests; the rendered Library/search card on screen was not clicked
+  in this environment. Manual check 4 covers that surface.
+- Re-syncing a provider fills a missing `libraryHeroImageUrl` from the
+  catalogue cover but never replaces a hero the user already has.
+
+**GOG verification — what is proven and what is not**
+
+Proven locally on this candidate:
+
+- `gog-auth-callback`, `gog-auth-roundtrip` and provider-contract suites:
+  **43/43 pass**. The round trip covers the captured return, code exchange,
+  encrypted session save, fixture account read, owned games with cover/icon,
+  restart, and an already-used code retried with GOG's reason.
+- The real hidden-Electron harness drives the production window through a 302
+  return, a JavaScript return, a return before the page finishes loading, a
+  popup, a code-less success, a stale state, a cancellation before a code, a
+  rejected code, closing during the exchange, and a second attempt replacing a
+  still-exchanging first. **All checks pass**; the source is
+  `scripts/gog-auth-window.e2e.cjs`.
+- Redaction lives in `redactGogSecrets` (`gog-auth-callback.ts`): query and
+  fragment secrets are replaced before an error enters `GogError`, an IPC
+  message or a log; the window and provider-import logs call it too. The
+  session is stored through the existing encrypted OS credential store.
+
+**Not proven live.** No real GOG account or credential is available to this
+environment. The actual GOG authorization server, the email/authenticator
+presentation, the live token exchange, the live owned-library response, the
+artwork URLs and the installer download were not exercised. The fixture and
+hidden window prove GNF's handling, not GOG's current live responses. The one
+remaining manual step is the first item under manual checks.
+
+**CI and build**
+
+| Run                  | SHA         | Result                                                                     | URL                                                                |
+| -------------------- | ----------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Fork CI              | `4553d87b9` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129349> |
+| Release (Windows)    | `4553d87b9` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47913143713> |
+| Build                | `4553d87b9` | Windows/Ubuntu jobs success; production Linux job still running at handoff | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129291> |
+| Text Integrity       | `4553d87b9` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129227> |
+| Fork CI (GOG commit) | `ce3a01878` | success                                                                    | <https://github.com/kidseib/gnf-launcher/actions/runs/47638632837> |
+
+The Release job builds and smoke-tests the unpacked app, the actual portable
+wrapper and a silently installed copy. Local packaging is not used on this
+machine because it has no Rust toolchain (`spawn cargo ENOENT`).
+
+### 1.0.5 shipped for Windows testing
+
+**Status:** published 2026-12-07 as prerelease `472881214`; it is not the latest
+release. Tag `v1.0.5` -> `4553d87b9b8668523447ae7f5ffa42bc919c45e0`.
+
+**Direct download:**
+<https://github.com/kidseib/gnf-launcher/releases/download/v1.0.5/GNF-Launcher-1.0.5-Windows-Portable.exe>
+
+Release page: <https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.5>
+
+| Asset                                   | Size (B)  | SHA-256                                                            |
+| --------------------------------------- | --------- | ------------------------------------------------------------------ |
+| GNF-Launcher-1.0.5-Windows-Portable.exe | 229777388 | `5bac4638358a62abaa3013a7b3504c80097aa87d69624cee847a27e523a1c2bb` |
+| gnf-launcher-1.0.5-setup.exe            | 257166882 | `466e65fcfb8d5350c6666e2a4b7926a777260f68b97736f6b5d5c980d8c60fd6` |
+| gnf-launcher-1.0.5-setup.exe.blockmap   | 269661    | `9ce8ca1a2dc1de1fcf67dc7d2f7519d9437e0f77dff05c87f3129573c11ded89` |
+| latest.yml                              | 353       | `2aa29979d2afe1b20200d1e2e97b2533c4b1ccf15b385796dcad60f141108964` |
+| SHA256SUMS-windows.txt                  | 378       | `89b6ab14c2ef5ed169130627477ed45642d09c02afeb6f28fb2dc30724090e7c` |
+| SHA256SUMS-release.txt                  | 382       | `1292457d6e7c6424e8bf0deeb18ecb85736f7b7c26a7f879280792f0d0987fe2` |
+
+The portable was copied from the workflow artifact to the release asset name
+(not rebuilt), uploaded, then downloaded back through the public release URL.
+The downloaded file is exactly 229,777,388 bytes and hashes to `5bac4638…`
+above; `cmp` against the uploaded copy exits 0 and GitHub's asset digest matches.
+`latest.yml` reports `version: 1.0.5`; About and the updater read the same
+number. The v1.0.4 release (`471074686`, tag `e031eec42`, portable
+`0aa2feae…`) was not modified. No stable “latest” release exists because every
+1.0.x release, including this one, is checked as a prerelease.
+
+**Manual checks for the tester (five).**
+
+1. **Live GOG link (the one unproven step):** connect a real account. After
+   the email/authenticator step, GNF must return to the front connected and not
+   on a white page. Then confirm the owned games appear with covers and the
+   Install/Play/Update actions, and restart once.
+2. Close the GOG window before finishing: the card says cancelled, stays
+   disconnected and keeps the games already in Library.
+3. Reject or reuse a GOG code: GNF shows the reason with a retry, not a blank
+   window; no code or token appears in the message.
+4. A GOG game in Library and search has its cover and the supported action;
+   importing it once keeps the artwork after a restart.
+5. About shows 1.0.5. The portable does not self-update; an installed build on
+   plain 1.0.5 does not opt into prereleases, so this test prerelease is not
+   offered as a stable update.
+
+**First unfinished task for the next session.** The live GOG round trip above
+on a real Windows account, including GOG's current email/authenticator page.
+After that, port the 1.0.4 local Steam fallback onto upstream's Store-session
+API so the upstream watch can go green (below), then run the save-sync
+two-profile real-file exercise.
+
+## Upstream watch is red — deliberate, 2026-12-07
+
+The scheduled `Upstream watch` is still failing. Latest recorded run:
+[47866535376](https://github.com/kidseib/gnf-launcher/actions/runs/47866535376)
+(`development` at `ce3a01878`) failed at **“Fail when the merge needs a
+human”**. The red is **not cleared** and no merge commit was pushed.
+
+The parked branch is `sync/upstream-20261205-1582ab849` at
+`e70c42e35b49e922ba6b016f37800222e0b050cf` (merge of `94daec205` with upstream
+`1582ab849`). It is obsolete as a merge source: its
+`steam-sync-orchestrator.ts` is byte-identical to upstream's, so it has already
+dropped the 1.0.4 local Steam fallback. Relative to current `development` it
+touches 11 files, +811/−482.
+
+A fresh merge of upstream `1582ab849` into `4553d87b9` was attempted locally.
+It conflicts in exactly one file:
+
+- `src/main/services/steam-integration/steam-sync-orchestrator.ts` — two
+  hunks: the imports (`getSteamWebApiToken`/`hasSteamStoreSessionCookie` in
+  GNF versus `withSteamStoreSession` upstream) and `collectGameSyncPayload`
+  (GNF resolves a local/web account and uses the token; upstream runs inside
+  `withResolvedSteamSession` and calls `collectGameSyncPayloadFromStore`).
+
+The conflict is semantic, not mechanical. The same change spans
+`steam-web-api.ts`, `steam-store-session.ts` and
+`steam-store-session-config.ts`, while GNF's working fallback is in
+`steam-local-source.ts` and `steam-library-union.ts`. Taking either side
+wholesale would either regress 1.0.4's local-only Steam sync or drop upstream's
+session rewrite.
+
+**Choice:** keep GNF's local-only Steam fallback and port it onto upstream's
+`SteamStoreSession`/`withResolvedSteamSession` model before merging. The merge
+was aborted; the old branch remains parked, no work was force-pushed, and the
+watch will keep failing until that port is designed, tested and merged. The
+first unfinished task above records this as the next engineering task after
+the live GOG check.
