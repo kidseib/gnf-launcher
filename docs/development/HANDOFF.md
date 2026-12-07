@@ -4,6 +4,20 @@ Read `START_HERE.md` at the repository root first, then this file. It records
 the consolidated Beta.7 state, what is preserved, and what the local Freebuff
 agent should do next.
 
+## Current release status — 2026-12-07
+
+- **GNF Launcher 1.0.5** is the current Windows test prerelease:
+  [release `472881214`](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.5),
+  tag `v1.0.5` -> `4553d87b9b8668523447ae7f5ffa42bc919c45e0`, prerelease and
+  not the latest release.
+- Windows Release, Fork CI and Build are green on that tag. Build run
+  [`47913129291` attempt 2](https://github.com/kidseib/gnf-launcher/actions/runs/47913129291/attempts/2)
+  re-ran the cancelled Linux production job successfully.
+- Release details and manual checks: see **GNF Launcher 1.0.5 — GOG sign-in
+  fix, 2026-12-07** below.
+- Live GOG with a real account, live Steam sync and the physical two-PC save
+  check still require a human on Windows.
+
 ## Repositories
 
 | Repository | URL                                       | Default branch | Role                         |
@@ -1542,13 +1556,13 @@ remaining manual step is the first item under manual checks.
 
 **CI and build**
 
-| Run                  | SHA         | Result                                                         | URL                                                                |
-| -------------------- | ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Fork CI              | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129349> |
-| Release (Windows)    | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913143713> |
-| Build                | `4553d87b9` | success (attempt 2; re-ran the cancelled Linux production job) | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129291> |
-| Text Integrity       | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129227> |
-| Fork CI (GOG commit) | `ce3a01878` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47638632837> |
+| Run                  | SHA         | Result                                                         | URL                                                                           |
+| -------------------- | ----------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Fork CI              | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129349>            |
+| Release (Windows)    | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913143713>            |
+| Build                | `4553d87b9` | success (attempt 2; re-ran the cancelled Linux production job) | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129291/attempts/2> |
+| Text Integrity       | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129227>            |
+| Fork CI (GOG commit) | `ce3a01878` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47638632837>            |
 
 The Release job builds and smoke-tests the unpacked app, the actual portable
 wrapper and a silently installed copy. Local packaging is not used on this
