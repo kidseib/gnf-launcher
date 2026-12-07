@@ -169,13 +169,13 @@ full suite passes 3145/3167 with 22 skipped; extensions tests pass 21/21.
 Signing uses the configured 2026 key through the official workflow; no private
 key is present in this workspace.
 
-Upstream was fetched during this start. The eight pending `upstream/main`
+Upstream was fetched during this start. The eight outstanding `upstream/main`
 commits (`27a4239a8` Steam Store sync through `1582ab849` torrent resume) were
 reviewed separately; they touch Steam Store/library sync and download resume,
 not the GNF integration or Save Sync files. They are not merged in these
 increments, so upstream mergeability is preserved for a dedicated sync.
 
-M5 provider publication remains pending reviewed index entries: the workflow
+M5 provider publication remains blocked on reviewed index entries: the workflow
 has signed RecompLauncher 1.0.3 and GOG 0.2.0, but neither is indexed yet. No
 verification was bypassed. The Windows/Linux Beta.7 assets are not built or
 published from this development state.
@@ -301,7 +301,7 @@ tag, asset or manifest. Do not delete a referenced download.
   **768 KB**, root evidence/docs **3.7 MB**, recovery **292 KB**, helper `serve/`
   **64 KB**. `hydra/node_modules`, `hydra/out` and the validation clone are
   removed. The complete bundle restores every archived line locally instead of
-  depending on GitHub retaining the archive tags.
+  relying on GitHub retaining the archive tags.
 - One active checkout per repository. The launcher is one worktree; the
   extensions repository is one checkout. The root `serve/` and `recovery/`
   directories are recovery inputs, not active checkouts.
@@ -1020,7 +1020,7 @@ portable wrapper, a deliberately truncated archive made it exit **1**, and the
 portable signed-provider lifecycle passed **10/10**. The host has no
 Rust toolchain; `hydra-native.node` and its VC DLLs were reused from the CI
 artifact after confirming `native/` is unchanged from `720db4f8e`. Linux
-runtime execution and the five manual acceptance checks remain pending.
+runtime execution and the five manual acceptance checks remain unperformed.
 
 **CI build-path evidence.** GitHub Actions `Release (Windows)` run
 [`47601769239`](https://github.com/kidseib/gnf-launcher/actions/runs/47601769239)
@@ -1278,7 +1278,7 @@ RecompLauncher catalogue fetch, and the two-profile real-file save exercise
 
 ## GNF Launcher 1.0.3 — Steam reads its own sign-in, 2026-12-06
 
-The tester's Steam loop came from the sync depending on a Steam web session GNF
+The tester's Steam loop came from the sync relying on a Steam web session GNF
 had to capture itself, and from a Community-page check that failed the whole
 run when it was missing. Being signed in to the Steam app counted for nothing.
 
@@ -1543,13 +1543,13 @@ remaining manual step is the first item under manual checks.
 
 **CI and build**
 
-| Run                  | SHA         | Result                                                                                           | URL                                                                |
-| -------------------- | ----------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| Fork CI              | `4553d87b9` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129349> |
-| Release (Windows)    | `4553d87b9` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47913143713> |
-| Build                | `4553d87b9` | Windows/Ubuntu jobs success; production Linux job cancelled in prerequisites, not a Windows gate | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129291> |
-| Text Integrity       | `4553d87b9` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129227> |
-| Fork CI (GOG commit) | `ce3a01878` | success                                                                                          | <https://github.com/kidseib/gnf-launcher/actions/runs/47638632837> |
+| Run                  | SHA         | Result                                                         | URL                                                                |
+| -------------------- | ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Fork CI              | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129349> |
+| Release (Windows)    | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913143713> |
+| Build                | `4553d87b9` | success (attempt 2; re-ran the cancelled Linux production job) | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129291> |
+| Text Integrity       | `4553d87b9` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47913129227> |
+| Fork CI (GOG commit) | `ce3a01878` | success                                                        | <https://github.com/kidseib/gnf-launcher/actions/runs/47638632837> |
 
 The Release job builds and smoke-tests the unpacked app, the actual portable
 wrapper and a silently installed copy. Local packaging is not used on this
