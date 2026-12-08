@@ -1690,10 +1690,12 @@ number. The v1.0.4 release (`471074686`, tag `e031eec42`, portable
 **Status:** landed on `development`; the upstream watch is green. No version
 bump, tag or release was made (product version stays `1.0.5`).
 
-| Commit      | Role                           | Fork CI                                                                                 | Upstream watch                                                                          |
-| ----------- | ------------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `392b16ffd` | port onto `SteamStoreSession`  | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                       |
-| `309eb1dad` | `--no-ff` merge of `1582ab849` | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success |
+| Commit      | Role                            | Fork CI                                                                                 | Upstream watch                                                                          |
+| ----------- | ------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `392b16ffd` | port onto `SteamStoreSession`   | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                       |
+| `309eb1dad` | `--no-ff` merge of `1582ab849`  | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success |
+| `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)   | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success |
+| `495056ea0` | orchestrator Store-session test | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                       |
 
 `development` now contains `upstream/main` (`1582ab849`) as the merge's second
 parent, so the watch reports “development is up to date with upstream” instead
@@ -1728,15 +1730,20 @@ read Steam's own files when it could not.
   shared games, and a 403 is a private profile rather than a session problem
   (only 401 means “sign in again”).
 
-**Tests.** Fork CI on the merge commit: **3,394 tests, 3,372 pass, 0 fail, 22
+**Tests.** Fork CI on `495056ea0`: **3,398 tests, 3,376 pass, 0 fail, 22
 skipped**; seams 22/22, both typechecks, format clean. The Steam directory
-alone is 214 tests (213 pass, 1 skipped, 0 fail). New
+alone is 218 tests (217 pass, 1 skipped, 0 fail). New
 `steam-sync-source.test.ts` (18 tests) drives both paths with fixtures: a
 working Store session read end to end through the real protobuf `GetOwnedGames`
 request, and the fallback for a signed-out local Steam, an expired session, a
 401, a private profile, an empty library, a broken owned-games fetch (must
 fail, not fall back), a missing Steam install (the refusal wins), cancellation,
-and per-game playtime from local files. `steam-web-api.test.ts` is upstream's
+and per-game playtime from local files. `steam-sync-orchestrator.test.ts` (4
+tests) loads the real orchestrator with the app services stubbed and Steam's
+own modules real, which pins what the helper cannot: one hidden session for
+library plus achievements, a 401 becoming the local union, `gamesImported`
+counted before the union, a signed-out failure publishing nothing, and no
+hidden window when GNF holds no sign-in. `steam-web-api.test.ts` is upstream's
 protobuf coverage and `steam-store-session.test.ts` is upstream's.
 
 **Not proven live.** No Windows portable was built and no real Steam account
