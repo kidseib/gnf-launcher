@@ -4,24 +4,38 @@ Read `START_HERE.md` at the repository root first, then this file. The current
 release status is at the top; the dated sections below preserve the Beta.7
 transition and each later release for history.
 
-## Current release status — 2026-12-07
+## Current release status — 2026-12-08
 
-- **GNF Launcher 1.0.5** is the current Windows test prerelease:
-  [release `472881214`](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.5),
-  tag `v1.0.5` -> `4553d87b9b8668523447ae7f5ffa42bc919c45e0`, prerelease and
-  not the latest release.
-- Windows Release, Fork CI and Build are green on that tag's commit. Build run
-  [`47913129291` attempt 2](https://github.com/kidseib/gnf-launcher/actions/runs/47913129291/attempts/2)
-  re-ran the cancelled Linux production job successfully.
-- Release details and manual checks: see **GNF Launcher 1.0.5 — GOG sign-in
+- **GNF Launcher 1.0.6** is the current Windows test prerelease:
+  [release `v1.0.6`](https://github.com/kidseib/gnf-launcher/releases/tag/v1.0.6),
+  tag `v1.0.6` -> `1715e210626da0237145b3cca4957ce38edf329f`, prerelease and
+  published from `development`, not the latest release.
+- Windows Release
+  [`48063480484`](https://github.com/kidseib/gnf-launcher/actions/runs/48063480484)
+  and Fork CI
+  [`48063476034`](https://github.com/kidseib/gnf-launcher/actions/runs/48063476034)
+  are green on the tag's commit; the workflow's unpacked, portable and
+  silently-installed smoke tests all passed.
+- Published assets, downloaded again without authentication and matched:
+  `GNF-Launcher-1.0.6-Windows-Portable.exe` **241,065,158 bytes**, sha256
+  `09ee32ae696b71b5c012515e2868f1b5d955c404ca559c28a1a2abc01a69364b`; setup
+  `gnf-launcher-1.0.6-setup.exe` **268,920,821 bytes**, sha256
+  `119f762c92a6239d3e1a131e18148e8c0b928387d727453bfc0ee06c7fe4e9a6`.
+  `SHA256SUMS-windows.txt` on the release verifies all four entries, and
+  `latest.yml` carries the setup's sha512 and size.
+- Release notes: [`release-notes/1.0.6.md`](../release-notes/1.0.6.md). The tag
+  points at `1715e2106`, whose copy of that file still has two known-limit lines
+  corrected in `bea11767e`; the release body was refreshed from `development`
+  and the tag was deliberately not moved.
+- Release details for the previous line: see **GNF Launcher 1.0.5 — GOG sign-in
   fix, 2026-12-07** below.
 - Live GOG with a real account, live Steam sync and the physical two-PC save
   check still require a human on Windows.
 
 ## Save Sync first-class increment — 2026-12-07
 
-This development increment does not change the version, tag or any release.
-**GNF Launcher 1.0.5 remains the current test prerelease above.**
+This development increment did not change the version, tag or any release.
+**GNF Launcher 1.0.5 was the current test prerelease at the time.**
 
 - Save Sync now lives at **Settings → Save sync**, directly beside
   **Extensions**, with the master switch, save location and its probe test,
@@ -61,8 +75,8 @@ This development increment does not change the version, tag or any release.
 - Documentation was reconciled: `SAVE_SYNC.md` now points at Settings, and the
   dated decision entry in `DIRECTION.md` supersedes the old “optional future
   plugin” vision while preserving official Hydra Cloud and folder-backed
-  credentials policy. The unreleased note is `release-notes/1.0.6.md` and is a
-  note only.
+  credentials policy. The note for the next release was
+  `release-notes/1.0.6.md`; it has since shipped as 1.0.6.
 - Local verification: `yarn test:sync` passed **70/70**, including the new
   master-off text/decision agreement, the four ownership states, the shared
   removed-vs-disabled descriptor, the actual Hydra pause gate, and the full
