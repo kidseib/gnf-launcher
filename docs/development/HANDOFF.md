@@ -1685,45 +1685,69 @@ number. The v1.0.4 release (`471074686`, tag `e031eec42`, portable
    plain 1.0.5 does not opt into prereleases, so this test prerelease is not
    offered as a stable update.
 
-**First unfinished task for the next session.** The live GOG round trip above
-on a real Windows account, including GOG's current email/authenticator page.
-After that, port the 1.0.4 local Steam fallback onto upstream's Store-session
-API so the upstream watch can go green (below), then run the save-sync
-two-profile real-file exercise.
+## Steam sync on upstream's Store-session model — 2026-12-08
 
-## Upstream watch is red — deliberate, 2026-12-07
+**Status:** landed on `development`; the upstream watch is green. No version
+bump, tag or release was made (product version stays `1.0.5`).
 
-The scheduled `Upstream watch` is still failing. Latest recorded run:
-[47866535376](https://github.com/kidseib/gnf-launcher/actions/runs/47866535376)
-(`development` at `ce3a01878`) failed at **“Fail when the merge needs a
-human”**. The red is **not cleared** and no merge commit was pushed.
+| Commit      | Role                           | Fork CI                                                                                 | Upstream watch                                                                          |
+| ----------- | ------------------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `392b16ffd` | port onto `SteamStoreSession`  | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                       |
+| `309eb1dad` | `--no-ff` merge of `1582ab849` | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success |
 
-The parked branch is `sync/upstream-20261205-1582ab849` at
-`e70c42e35b49e922ba6b016f37800222e0b050cf` (merge of `94daec205` with upstream
-`1582ab849`). It is obsolete as a merge source: its
-`steam-sync-orchestrator.ts` is byte-identical to upstream's, so it has already
-dropped the 1.0.4 local Steam fallback. Relative to current `development` it
-touches 11 files, +811/−482.
+`development` now contains `upstream/main` (`1582ab849`) as the merge's second
+parent, so the watch reports “development is up to date with upstream” instead
+of failing on a conflict. The merge branch
+`sync/upstream-20261208-1582ab849` remains on the remote as the record of the
+resolution; nothing was force-pushed and no tag was touched.
 
-A fresh merge of upstream `1582ab849` into `4553d87b9` was attempted locally.
-It conflicts in exactly one file:
+**What the port changed.** Upstream replaced the store `webapi_token` with
+`SteamStoreSession`: the hidden Store page reads only `data-userinfo`, then
+answers protobuf calls through an in-page `fetch`, so the session exists only
+while that page is open. GNF's 1.0.4/1.0.5 path resolved a token up front and
+read Steam's own files when it could not.
 
-- `src/main/services/steam-integration/steam-sync-orchestrator.ts` — two
-  hunks: the imports (`getSteamWebApiToken`/`hasSteamStoreSessionCookie` in
-  GNF versus `withSteamStoreSession` upstream) and `collectGameSyncPayload`
-  (GNF resolves a local/web account and uses the token; upstream runs inside
-  `withResolvedSteamSession` and calls `collectGameSyncPayloadFromStore`).
+- `steam-web-api.ts`, `steam-store-session-config.ts` and
+  `steam-store-session.ts` are upstream's files now. GNF keeps one addition:
+  `hasSteamStoreSessionCookie()`, the pre-flight that stops a sync opening a
+  hidden Store window for someone who never signed in inside GNF.
+- `steam-sync-source.ts` (new) is the single decision point. It resolves the
+  linked account into `{ local, store }`, runs the whole web phase inside one
+  Store session, and degrades to Steam's files only for a session that is
+  missing, expired, belongs to another account, is refused as private, or
+  answers with an empty library. A rate limit, a broken payload or any other
+  failure still fails the sync, so a stored library is never replaced by this
+  PC's installed subset.
+- `steam-sync-orchestrator.ts` reads library and achievements inside one
+  session (the window cannot be reopened later), keeps the local read plus
+  `mergeLocalSteamLibraryWithStored` as the degraded path, and keeps
+  1.0.4/1.0.5 behaviour: achievements never discard a downloaded library, and a
+  per-game sync falls back to Steam's local playtime.
+- From upstream's side of that file the merge takes two newer fixes: a Family
+  read that fails fails the sync instead of publishing a library without the
+  shared games, and a 403 is a private profile rather than a session problem
+  (only 401 means “sign in again”).
 
-The conflict is semantic, not mechanical. The same change spans
-`steam-web-api.ts`, `steam-store-session.ts` and
-`steam-store-session-config.ts`, while GNF's working fallback is in
-`steam-local-source.ts` and `steam-library-union.ts`. Taking either side
-wholesale would either regress 1.0.4's local-only Steam sync or drop upstream's
-session rewrite.
+**Tests.** Fork CI on the merge commit: **3,394 tests, 3,372 pass, 0 fail, 22
+skipped**; seams 22/22, both typechecks, format clean. The Steam directory
+alone is 214 tests (213 pass, 1 skipped, 0 fail). New
+`steam-sync-source.test.ts` (18 tests) drives both paths with fixtures: a
+working Store session read end to end through the real protobuf `GetOwnedGames`
+request, and the fallback for a signed-out local Steam, an expired session, a
+401, a private profile, an empty library, a broken owned-games fetch (must
+fail, not fall back), a missing Steam install (the refusal wins), cancellation,
+and per-game playtime from local files. `steam-web-api.test.ts` is upstream's
+protobuf coverage and `steam-store-session.test.ts` is upstream's.
 
-**Choice:** keep GNF's local-only Steam fallback and port it onto upstream's
-`SteamStoreSession`/`withResolvedSteamSession` model before merging. The merge
-was aborted; the old branch remains parked, no work was force-pushed, and the
-watch will keep failing until that port is designed, tested and merged. The
-first unfinished task above records this as the next engineering task after
-the live GOG check.
+**Not proven live.** No Windows portable was built and no real Steam account
+was synced here: the tests use fixtures, so the live `steamLoginSecure`
+cookie, the hidden Store page and Steam's current protobuf answers were not
+exercised. Local `yarn test` still dies with the Windows child-process
+initialisation failure `3221225794`; CI is the all-suite gate.
+
+**First unfinished task for the next session.** One live Windows sync on the
+portable with a real linked account — the Store-session path has never run
+against Steam itself: confirm owned games import with artwork, Library and
+search visibility, a second sync with no duplicates, and persistence after a
+restart. Then the live GOG round trip from the 1.0.5 section (GOG's current
+email/authenticator page) and the save-sync two-profile real-file exercise.

@@ -24,6 +24,28 @@
   and any runtime smoke test (no display, no vendor clients, no Windows host).
   Those remain gates before a release.
 
+### 2026-12-08 — sync to `1582ab849` (8 commits)
+
+- Branch: `sync/upstream-20261208-1582ab849`, merge commit `309eb1dad`
+  (`--no-ff`), fast-forwarded onto `development`. No force-push, no tag.
+- Range: `76cefb4..1582ab849`.
+- Included: the Steam Store-session rewrite (`27a4239a8`, `f5ed3f1df`,
+  `1c4ec0bf5`, `f68281366`), torrent state restore (`20d84837e`) and two merge
+  commits.
+- Conflicts: **one**, `src/main/services/steam-integration/steam-sync-orchestrator.ts`.
+  Semantic rather than mechanical: upstream replaced the store web API token
+  with `SteamStoreSession`, while GNF's 1.0.4/1.0.5 sync reads Steam's local
+  files when it has no session. Resolved by porting GNF's fallback onto the
+  Store-session model first (`392b16ffd`, see `docs/development/HANDOFF.md`),
+  so the merge only had to keep the ported file and take upstream's newer
+  Family-failure and 401/403 handling from the same file.
+- Verification (Fork CI on the merge commit): seams 22/22, both typechecks,
+  **3,394 tests / 3,372 pass / 0 fail / 22 skipped**, format clean. `Upstream
+watch` [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288)
+  on `development` at `309eb1dad`: success (“development is up to date with
+  upstream”).
+- **Not** verified here: Windows or Linux packaging and any runtime smoke test.
+
 ## Playbook
 
 1. `git fetch upstream main` while on `development`.
@@ -35,6 +57,10 @@
 5. Resolve conflicts only in the seam files listed in `docs/FORK.md`; never take
    "ours" or "theirs" wholesale in `src/preload/index.ts`, `constants.ts`,
    `package.json` or `electron-builder.yml`.
+   When an upstream rewrite and a GNF behaviour disagree semantically (Steam's
+   Store session vs GNF's local fallback, 2026-12-08), port the GNF behaviour
+   onto the new upstream model on `development` first, with tests, then merge.
+   Do not pick a side inside the merge commit.
 6. Run in order: `yarn check:seams`, `yarn typecheck`, `yarn test`,
    `yarn format-check`, then a packaged smoke test on Windows and Linux.
 7. Bump `package.json` on the GNF semantic line (`1.0.0-beta.6`, `1.0.0`,
