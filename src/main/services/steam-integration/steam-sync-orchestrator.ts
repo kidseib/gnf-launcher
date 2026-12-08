@@ -723,10 +723,7 @@ class SteamSyncOrchestrator {
       );
       return games;
     } catch (error) {
-      if (
-        error instanceof SteamWebApiHttpError &&
-        (error.status === 401 || error.status === 403)
-      ) {
+      if (error instanceof SteamWebApiHttpError && error.status === 401) {
         throw new SteamSessionRequiredError();
       }
 
@@ -821,11 +818,19 @@ class SteamSyncOrchestrator {
         }
       }
     } catch (error) {
-      if (isSteamSyncAbortError(error)) {
+      if (
+        isSteamSyncAbortError(error) ||
+        getSteamSourceHttpStatus(error) === 401 ||
+        isSteamSourceRateLimited(error)
+      ) {
         throw error;
       }
 
-      steamSyncLogger.log("Steam family library unavailable", error);
+      // Publishing owned games without the shared library would describe every
+      // Family game as removed, so a Family read that fails any other way fails
+      // the sync and leaves the stored library alone.
+      steamSyncLogger.error("Steam family library unavailable", error);
+      throw new Error("steam-sync-failed");
     }
 
     const playtimeByAppId = mergeSteamFamilyPlaytimeMaps(...playtimeSources);
