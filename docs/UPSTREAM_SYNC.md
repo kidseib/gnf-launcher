@@ -44,6 +44,10 @@
 watch` [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288)
   on `development` at `309eb1dad`: success (“development is up to date with
   upstream”).
+- Follow-up on the same branch: `dc1437987` (pinning what a 401 means on both
+  sync paths) is the newest verified head — Fork CI
+  [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216),
+  **3,400 tests / 3,378 pass / 0 fail / 22 skipped**.
 - **Not** verified here: Windows or Linux packaging and any runtime smoke test.
 
 ## Playbook

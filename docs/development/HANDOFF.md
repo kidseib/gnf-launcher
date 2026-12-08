@@ -1696,12 +1696,21 @@ bump, tag or release was made (product version stays `1.0.5`).
 | `309eb1dad` | `--no-ff` merge of `1582ab849`  | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success |
 | `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)   | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success |
 | `495056ea0` | orchestrator Store-session test | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                       |
+| `f1b65baf0` | docs (this section + run ids)   | [47973495583](https://github.com/kidseib/gnf-launcher/actions/runs/47973495583) success | —                                                                                       |
+| `dc1437987` | 401 meaning on both sync paths  | [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216) success | —                                                                                       |
 
 `development` now contains `upstream/main` (`1582ab849`) as the merge's second
 parent, so the watch reports “development is up to date with upstream” instead
 of failing on a conflict. The merge branch
 `sync/upstream-20261208-1582ab849` remains on the remote as the record of the
 resolution; nothing was force-pushed and no tag was touched.
+
+The table stops at the last commit whose own run was opened and checked. The
+commit that records this section is itself covered by the per-branch lists:
+[Fork CI](https://github.com/kidseib/gnf-launcher/actions/workflows/fork-ci.yml?query=branch%3Adevelopment)
+and
+[Upstream watch](https://github.com/kidseib/gnf-launcher/actions/workflows/upstream-watch.yml?query=branch%3Adevelopment),
+newest first.
 
 **What the port changed.** Upstream replaced the store `webapi_token` with
 `SteamStoreSession`: the hidden Store page reads only `data-userinfo`, then
@@ -1728,29 +1737,39 @@ read Steam's own files when it could not.
 - From upstream's side of that file the merge takes two newer fixes: a Family
   read that fails fails the sync instead of publishing a library without the
   shared games, and a 403 is a private profile rather than a session problem
-  (only 401 means “sign in again”).
+  (only 401 means “sign in again”). The 401/403 split has a test here; the
+  Family refusal does not — the fixtures hold no Family data, and upstream's
+  own suite is what covers it. That trade is deliberate: publishing a library
+  that silently omits the shared games is worse than a sync that has to be
+  retried, which is why the upstream behaviour was kept rather than softened.
 
-**Tests.** Fork CI on `495056ea0`: **3,398 tests, 3,376 pass, 0 fail, 22
+**Tests.** Fork CI on `dc1437987`: **3,400 tests, 3,378 pass, 0 fail, 22
 skipped**; seams 22/22, both typechecks, format clean. The Steam directory
-alone is 218 tests (217 pass, 1 skipped, 0 fail). New
-`steam-sync-source.test.ts` (18 tests) drives both paths with fixtures: a
+alone is 220 tests (219 pass, 1 skipped, 0 fail). New
+`steam-sync-source.test.ts` (19 tests) drives both paths with fixtures: a
 working Store session read end to end through the real protobuf `GetOwnedGames`
 request, and the fallback for a signed-out local Steam, an expired session, a
-401, a private profile, an empty library, a broken owned-games fetch (must
-fail, not fall back), a missing Steam install (the refusal wins), cancellation,
-and per-game playtime from local files. `steam-sync-orchestrator.test.ts` (4
-tests) loads the real orchestrator with the app services stubbed and Steam's
-own modules real, which pins what the helper cannot: one hidden session for
-library plus achievements, a 401 becoming the local union, `gamesImported`
-counted before the union, a signed-out failure publishing nothing, and no
-hidden window when GNF holds no sign-in. `steam-web-api.test.ts` is upstream's
-protobuf coverage and `steam-store-session.test.ts` is upstream's.
+401 (both on the library path and on the per-game path), a private profile, an
+empty library, a broken owned-games fetch (must fail, not fall back), a missing
+Steam install (the refusal wins), cancellation, and per-game playtime from
+local files. `steam-sync-orchestrator.test.ts` (5 tests) loads the real
+orchestrator with the app services stubbed and Steam's own modules real, which
+pins what the helper cannot: one hidden session for the whole web phase, a 401
+becoming the local union, a 401 with nothing installed becoming
+`steam-session-required` (so the UI offers Reconnect instead of printing an
+HTTP code), `gamesImported` counted before the union, a signed-out failure
+publishing nothing, and no hidden window when GNF holds no sign-in. The
+Community read in that fixture is signed out, so achievements are skipped
+there; their session reuse is code, not a test. `steam-web-api.test.ts` is
+upstream's protobuf coverage and `steam-store-session.test.ts` is upstream's.
 
 **Not proven live.** No Windows portable was built and no real Steam account
 was synced here: the tests use fixtures, so the live `steamLoginSecure`
 cookie, the hidden Store page and Steam's current protobuf answers were not
-exercised. Local `yarn test` still dies with the Windows child-process
-initialisation failure `3221225794`; CI is the all-suite gate.
+exercised. On this Windows host the Steam directory, both typechecks, ESLint
+and Prettier run and pass; the full `yarn test` is not usable here (it has died
+with the child-process initialisation error `3221225794`, and a later review
+attempt hung for 18 minutes without TAP output), so CI is the all-suite gate.
 
 **First unfinished task for the next session.** One live Windows sync on the
 portable with a real linked account — the Store-session path has never run
