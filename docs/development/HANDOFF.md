@@ -70,6 +70,14 @@ This development increment does not change the version, tag or any release.
   the changed files and Prettier passed; and a production build with
   `GNF_SAVE_SYNC=0` completed with no Save Sync page text in the renderer
   output.
+- Fork CI passed on `697a04d97a44a1209f6ab764f6d34f2656761402`:
+  [run `47956640828`](https://github.com/kidseib/gnf-launcher/actions/runs/47956640828)
+  reported **3,374 tests / 3,352 pass / 0 fail / 22 skipped**. The GNF Sync
+  real-file end-to-end and GOG sign-in window end-to-end jobs also passed. An
+  earlier run on the feature parent (`20d8cdf38`) failed only because the
+  process-watcher test seam had not stubbed the new build-time constant; that
+  seam is fixed in `697a04d97` and the file passes 23/23 locally. This handoff
+  edit is docs-only.
 - A full `yarn test` on this Windows host hit Windows child-process
   initialization failures (exit code `3221225794`) after the save-sync suites
   had passed. Fork CI is the all-suite gate for the pushed commit.
