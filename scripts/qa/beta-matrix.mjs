@@ -667,9 +667,9 @@ try {
     overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   })`);
     check(
-      "Extensions section renders",
-      Boolean(extensions.heading) || Boolean(extensions.text),
-      String(extensions.text).slice(0, 140)
+      "Extensions section renders its own panel",
+      /extensions/i.test(extensions.heading ?? "") && extensions.controls > 0,
+      `heading=${extensions.heading}, controls=${extensions.controls}`
     );
     check(
       "Extensions section has no horizontal overflow",
@@ -677,6 +677,21 @@ try {
       `overflow ${extensions.overflowX}px`
     );
     await shot("06-extensions");
+
+    // The Extensions entry is a settings tab with its own sidebar item; its
+    // deep link must keep that item highlighted.
+    await cdp.evaluate("location.hash = '#/settings?tab=plugins'");
+    await delay(2500);
+    const pluginsDeepLink = await cdp.evaluate(`({
+      active: [...document.querySelectorAll('.sidebar__menu-item--active')].map((b) => b.innerText.trim()),
+      heading: document.querySelector('.settings__panel h2, .settings__panel h1')?.innerText?.trim() ?? '',
+    })`);
+    check(
+      "A ?tab=plugins deep link highlights Extensions",
+      pluginsDeepLink.active.includes("Extensions") &&
+        /extensions/i.test(pluginsDeepLink.heading),
+      `${pluginsDeepLink.active.join(" | ") || "no active item"} / ${pluginsDeepLink.heading}`
+    );
 
     // 8b. Integrations entry points, signed out.
     step("integrations");
@@ -720,6 +735,23 @@ try {
       downloads.text.slice(0, 120) || "no empty state"
     );
     await shot("13-downloads");
+
+    // 8d. Leaderboards page, signed out.
+    step("leaderboards");
+    await cdp.evaluate("location.hash = '#/leaderboards'");
+    await delay(3000);
+    const leaderboards = await cdp.evaluate(`({
+    hash: location.hash,
+    heading: document.querySelector('.leaderboards h1, .leaderboards h2, .settings__panel h1')?.innerText?.trim() ?? document.querySelector('h1')?.innerText?.trim() ?? '',
+    text: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 200),
+  })`);
+    check(
+      "Leaderboards renders its own page",
+      leaderboards.hash.startsWith("#/leaderboards") &&
+        leaderboards.heading.length > 0,
+      `${leaderboards.heading} / ${leaderboards.text.slice(0, 80)}`
+    );
+    await shot("14-leaderboards");
 
     // 9. Save sync. The downloads step left the settings page, so come back
     // through the app's own sidebar.

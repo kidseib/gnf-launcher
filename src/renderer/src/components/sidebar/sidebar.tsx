@@ -26,12 +26,13 @@ import {
 } from "@renderer/features";
 import { routes, SIDEBAR_ROUTE_GROUPS } from "./routes";
 
-// These Settings tabs have their own top-level sidebar entry.
-const SETTINGS_TABS_WITH_OWN_ENTRY = new Set([
-  "plugins",
-  "integrations",
-  "download_sources",
-]);
+// Settings tabs that have their own top-level sidebar entry, derived from the
+// same route table that renders those entries.
+const SETTINGS_TABS_WITH_OWN_ENTRY = new Set(
+  routes
+    .map((route) => /^\/settings\?tab=([^&]+)/.exec(route.path)?.[1])
+    .filter((tab): tab is string => Boolean(tab) && tab !== "general")
+);
 
 import "./sidebar.scss";
 import { GnfBrand } from "@renderer/pages/settings/gnf-brand";

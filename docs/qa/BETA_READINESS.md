@@ -2,10 +2,10 @@
 
 **Verdict: ready for beta testers on this machine, with the list of unproven
 accounts below.** The app was built from `development` and driven as a real
-Electron window: **40 checks passed at 100% and 40 at 125% scaling**, plus
-39 on an unreachable-save-folder profile, 34 on a `GNF_SAVE_SYNC=0` build and
-8 on an empty-library profile. Four UI defects the run exposed are fixed in
-this change set. Everything that needs a live Steam, GOG, Epic or itch.io
+Electron window: **42 checks passed at 100% and 42 at 125% scaling**, plus
+41 on an unreachable-save-folder profile, 36 on a `GNF_SAVE_SYNC=0` build and
+8 on an empty-library profile. Four UI defects the matrix and the reviews
+exposed are fixed in this change set. Everything that needs a live Steam, GOG, Epic or itch.io
 account — and everything that needs a real download — is still unproven.
 
 - Build: `yarn build` from the commit that adds this report (fixes included;
@@ -37,13 +37,19 @@ account — and everything that needs a real download — is still unproven.
 
 ## Runs and where the evidence lives
 
-| Run                                            | Result    | Screenshots           |
-| ---------------------------------------------- | --------- | --------------------- |
-| 100% scale, seeded library + save folder       | **40/40** | `1x/`                 |
-| 125% scale, same seed                          | **40/40** | `1.25x/`              |
-| unmounted save folder (`--unreachable-folder`) | **39/39** | `unreachable-folder/` |
-| `GNF_SAVE_SYNC=0` build                        | **34/34** | `1x-no-save-sync/`    |
-| empty library (`--empty-library`)              | **8/8**   | `empty-library/`      |
+| Run                                                | Result    | Screenshots           |
+| -------------------------------------------------- | --------- | --------------------- |
+| 100% scale, seeded library + save folder           | **42/42** | `1x/`                 |
+| 125% scale, same seed                              | **42/42** | `1.25x/`              |
+| unmounted save folder (`--unreachable-folder`)     | **41/41** | `unreachable-folder/` |
+| `GNF_SAVE_SYNC=0` build                            | **36/36** | `1x-no-save-sync/`    |
+| empty library (`--empty-library`, that state only) | **8/8**   | `empty-library/`      |
+
+Screens cover 14 surfaces per scale: Home, Library, Search results, the
+filtered Catalogue, Game details, Extensions, Integrations, Downloads,
+Leaderboards, Save sync, Settings/General, the 1024×600 minimum, and offline
+Home and Library. Big Picture opens a separate window, and Emulation and
+Compatibility are Settings subsections, so those three are not in the set.
 
 Every run also writes a JSON report beside the screenshots
 (`matrix-1x.json`, `matrix-1.25x.json`, `matrix-unreachable-folder.json`,
@@ -87,7 +93,8 @@ app, renderer and IPC were real.
 | Catalogue                | 220,365 results, 61 filter controls; the “New on GNF: Recomps” promo is dismissed, the 1980s platform filter narrows the grid to 5,547 with one active chip, and no dialog is left over the shot; no horizontal overflow |
 | Game details             | Opens from a library card, Play action present                                                                                                                                                                           |
 | Launch                   | Play on a seeded `custom` game started its executable (fixture marker file)                                                                                                                                              |
-| Extensions               | Section renders with its sections; no horizontal overflow                                                                                                                                                                |
+| Extensions               | Its own panel with controls; a `?tab=plugins` deep link keeps Extensions highlighted in the sidebar                                                                                                                      |
+| Leaderboards             | Renders the weekly board (period, podium, ranking table) while signed out                                                                                                                                                |
 | Integrations, signed out | Steam, Epic, RetroAchievements, RecomplAI, GOG and itch.io entry points with Sign in actions                                                                                                                             |
 | Downloads                | Empty state (“Such empty · You haven't downloaded anything…”) with a catalogue action, no skeleton                                                                                                                       |
 | Save sync, reachable     | Folder shown as **Reachable** with its full path; “Test this location” writes a probe and reads it back, twice; games list with per-game switches; one page title only                                                   |
@@ -97,7 +104,7 @@ app, renderer and IPC were real.
 | Appearance               | The theme library explains it is empty; there is **no built-in light/dark switch** to test (themes are imported or created)                                                                                              |
 | Minimum size (1024×600)  | No horizontal overflow, no clipped sidebar items, filter field clear of the profile row, nav scrolls, sidebar keeps a full library row plus part of the next (56px list)                                                 |
 | Sidebar at normal size   | Game list still fills the space above the profile row at 1440×900                                                                                                                                                        |
-| 125% scaling             | The same 40 checks pass; no clipped controls or overflow                                                                                                                                                                 |
+| 125% scaling             | The same 42 checks pass; no clipped controls or overflow                                                                                                                                                                 |
 | Offline, after a reload  | Home renders the featured hero and Continue card from cache with no skeleton and **no offline banner**; Library still shows its 3 cards                                                                                  |
 | Renderer health          | No uncaught renderer exceptions during any run                                                                                                                                                                           |
 
@@ -146,9 +153,8 @@ copy; a tester may find it odd, but it is not a layout defect.
 - **Epic and itch.io**: entry points only; both need accounts (itch also needs
   the desktop app).
 - **Install, update and uninstall**: a clean profile has no download source, so
-  nothing can actually be installed here; the matrix verifies the honest “No
-  downloads available” state instead. Launch was proven with a seeded custom
-  game; uninstall/removal was not driven.
+  nothing can actually be installed here, so install, update and uninstall are
+  unproven. Launch was proven with a seeded custom game.
 - **Save snapshots (backup/restore)**: the folder probe is exercised twice, but a
   real per-game snapshot needs a save path chosen in the game's Options, and the
   game must be closed. Not driven here.

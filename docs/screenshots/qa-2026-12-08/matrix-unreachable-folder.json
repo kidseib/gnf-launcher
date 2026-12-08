@@ -2,12 +2,12 @@
   "scale": 1,
   "mode": "unreachable-folder",
   "saveSyncShipped": true,
-  "when": "2026-12-08T11:04:19.558Z",
+  "when": "2026-12-08T11:28:41.488Z",
   "results": [
     {
       "name": "App boots with the sidebar and a rendered page",
       "ok": true,
-      "detail": "11 nav item(s), 969 chars"
+      "detail": "11 nav item(s), 655 chars"
     },
     {
       "name": "First launch lands on Home, no onboarding overlay",
@@ -100,14 +100,19 @@
       "detail": "Settings"
     },
     {
-      "name": "Extensions section renders",
+      "name": "Extensions section renders its own panel",
       "ok": true,
-      "detail": "Extensions Build your launcher Add providers, tools and workflows to your game library. Install package Load folder Browse Installed (3) Tru"
+      "detail": "heading=Extensions, controls=6"
     },
     {
       "name": "Extensions section has no horizontal overflow",
       "ok": true,
       "detail": "overflow 0px"
+    },
+    {
+      "name": "A ?tab=plugins deep link highlights Extensions",
+      "ok": true,
+      "detail": "Extensions / Extensions"
     },
     {
       "name": "Integrations offers the GOG, itch.io and Steam entry points signed out",
@@ -118,6 +123,11 @@
       "name": "Downloads shows its empty state, not a blank panel",
       "ok": true,
       "detail": "Such empty You haven't downloaded anything with GNF yet, but it's never too late to start. Browse catalogue"
+    },
+    {
+      "name": "Leaderboards renders its own page",
+      "ok": true,
+      "detail": "Dec 7 – 13 / GNF LAUNCHER v1.0.5 Big Picture GNF LAUNCHER Your games. Finally found. 404 DISC"
     },
     {
       "name": "Settings lists Save sync beside Extensions",
@@ -209,6 +219,7 @@
     "1x-06-extensions.png",
     "1x-12-integrations.png",
     "1x-13-downloads.png",
+    "1x-14-leaderboards.png",
     "1x-07-save-sync.png",
     "1x-08-settings-general.png",
     "1x-09-min-window.png",
@@ -216,5 +227,5 @@
     "1x-11-offline-library.png"
   ],
   "failed": 0,
-  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:237774)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:237774)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n03:04:16.130 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
+  "appOutputTail": "  'TURNSTILE_DELETE_ACCOUNT',\n  'IN_PLACE_ARCHIVE_EXTRACTION',\n  'GLOBAL_LEADERBOARDS',\n  'GAME_LEADERBOARDS_EXTENDED',\n  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n"
 }
