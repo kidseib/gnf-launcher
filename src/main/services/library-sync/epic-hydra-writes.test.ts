@@ -176,6 +176,7 @@ function fixture() {
             queue.libraryWriteQueue.run(() => update(...args)),
         },
         "./hydra-api": modules["../hydra-api"],
+        "../../shared/save-sync-feature.js": { SAVE_SYNC_SHIPPED: true },
         "@main/level": {
           ...(modules["@main/level"] as object),
           db: { get: async () => null },
