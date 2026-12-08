@@ -4,7 +4,8 @@ name: Upstream watch
 # merge happens on an isolated branch and lands as a pull request, never as a
 # direct push to development or main. Conflicts fail the job loudly for review;
 # a clean merge that the token may not turn into a pull request is reported as a
-# warning with a compare link, because the sync itself succeeded.
+# warning with a compare link, because the sync itself succeeded. Any other
+# pull-request failure still fails the run.
 
 on:
   schedule:
@@ -81,14 +82,28 @@ jobs:
             --head "$BRANCH" \
             --base development \
             --title "chore(sync): upstream Hydra $(date -u +%Y-%m-%d)" \
-            --body-file /tmp/pr-body.md; then
+            --body-file /tmp/pr-body.md 2>/tmp/pr-create.err; then
             exit 0
           fi
+          pr_error="$(cat /tmp/pr-create.err)"
 
-          # The merge and the push above already succeeded, so the branch is the
-          # deliverable. A token that may not open pull requests is a repository
-          # setting, not a broken sync: name the branch instead of failing as if
-          # the resolution had gone wrong.
+          # Exactly one failure is expected here: the repository does not allow
+          # Actions to create pull requests (Settings → Actions → General →
+          # Workflow permissions → "Allow GitHub Actions to create and approve
+          # pull requests"). The merge and the push above already happened, so
+          # that refusal is a warning with a compare link rather than a failed
+          # sync. Everything else — a bad base, a rejected body, an API change —
+          # is a real problem and must stay red with its own message.
+          case "$pr_error" in
+            *"Resource not accessible by integration"* | *"not permitted to create"* | *"createPullRequest"*) ;;
+            *)
+              echo "::error::gh pr create failed: $pr_error"
+              exit 1
+              ;;
+          esac
+
+          # The branch is the deliverable: name it instead of failing as if the
+          # resolution had gone wrong.
           {
             echo "### Upstream sync merged; pull request not opened"
             echo

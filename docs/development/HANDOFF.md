@@ -1692,17 +1692,17 @@ number. The v1.0.4 release (`471074686`, tag `e031eec42`, portable
 date” — but read the permission note below before trusting a future watch run.
 No version bump, tag or release was made (product version stays `1.0.5`).
 
-| Commit      | Role                                        | Fork CI                                                                                 | Upstream watch                                                                                         |
-| ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `392b16ffd` | port onto `SteamStoreSession`               | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                                      |
-| `309eb1dad` | `--no-ff` merge of `1582ab849`              | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success                |
-| `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)               | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success                |
-| `495056ea0` | orchestrator Store-session test             | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                                      |
-| `f1b65baf0` | docs (this section + run ids)               | [47973495583](https://github.com/kidseib/gnf-launcher/actions/runs/47973495583) success | —                                                                                                      |
-| `dc1437987` | 401 meaning on both sync paths              | [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216) success | —                                                                                                      |
-| `fec7ce8db` | docs: correct the test record               | [48012276546](https://github.com/kidseib/gnf-launcher/actions/runs/48012276546) success | [48012286079](https://github.com/kidseib/gnf-launcher/actions/runs/48012286079) **failed** — see below |
-| `476c47fef` | `--no-ff` merge of `d8eece5d0`              | — (first pushed inside `08cc7ecfe`)                                                     | —                                                                                                      |
-| `08cc7ecfe` | Community dedupe, 429 test, watch tolerance | [48014205194](https://github.com/kidseib/gnf-launcher/actions/runs/48014205194) success | drift zero — see below                                                                                 |
+| Commit      | Role                                        | Fork CI                                                                                 | Upstream watch                                                                                                               |
+| ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `392b16ffd` | port onto `SteamStoreSession`               | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                                                            |
+| `309eb1dad` | `--no-ff` merge of `1582ab849`              | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success                                      |
+| `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)               | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success                                      |
+| `495056ea0` | orchestrator Store-session test             | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                                                            |
+| `f1b65baf0` | docs (this section + run ids)               | [47973495583](https://github.com/kidseib/gnf-launcher/actions/runs/47973495583) success | —                                                                                                                            |
+| `dc1437987` | 401 meaning on both sync paths              | [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216) success | —                                                                                                                            |
+| `fec7ce8db` | docs: correct the test record               | [48012276546](https://github.com/kidseib/gnf-launcher/actions/runs/48012276546) success | [48012286079](https://github.com/kidseib/gnf-launcher/actions/runs/48012286079) **failed** — see below                       |
+| `476c47fef` | `--no-ff` merge of `d8eece5d0`              | — (first pushed inside `08cc7ecfe`)                                                     | —                                                                                                                            |
+| `08cc7ecfe` | Community dedupe, 429 test, watch tolerance | [48014205194](https://github.com/kidseib/gnf-launcher/actions/runs/48014205194) success | — (drift zero ran on the docs head: [48015350544](https://github.com/kidseib/gnf-launcher/actions/runs/48015350544) success) |
 
 `development` contains `upstream/main` twice over: `1582ab849` from the first
 merge (`309eb1dad`), then `d8eece5d0` from a second `--no-ff` merge
@@ -1716,16 +1716,18 @@ was touched.
 on `fec7ce8db` saw those three new upstream commits, merged them cleanly,
 pushed `sync/upstream-20261208-d8eece5d0` (`05691791e`) — and then failed in
 `gh pr create` with “Resource not accessible by integration
-(createPullRequest)”. The repository's _Settings → Actions → General → Workflow
-permissions_ default is read, and that default overrides the workflow's own
-`permissions:` block: the token may push a branch but not open a pull request.
-Earlier green watches were drift-zero runs, so this path had never opened one.
-`08cc7ecfe` treats the refusal as a warning with the compare link in the job
-summary, because the merge and the push already succeeded; a real conflict
-still fails the job. A repository admin has to tick **Allow GitHub Actions to
-create and approve pull requests** to get the pull request back, or open it by
-hand from that compare link. This is the one item here that needs a human with
-repository settings rather than a Steam account.
+(createPullRequest)”. The cause is one switch of the repository's _Settings →
+Actions → General → Workflow permissions_: **Allow GitHub Actions to create and
+approve pull requests** is off (`can_approve_pull_request_reviews: false` in
+`/actions/permissions/workflow`). The workflow's own `permissions:` block
+allows the push; that switch alone decides whether the same token may open the
+pull request. Earlier green watches were drift-zero runs, so this path had
+never opened one. `08cc7ecfe` names that exact refusal as the one it tolerates
+— a warning with the compare link in the job summary, because the merge and the
+push already succeeded — and still fails on any other `gh pr create` error with
+its real message. A real conflict fails the job as before. Turning that switch on restores the pull request; until then, open it by
+hand from the compare link the warning prints. This is the one item here that
+needs a human with repository settings rather than a Steam account.
 
 The table stops at the last commit whose own run was opened and checked. The
 commit that records this section is itself covered by the per-branch lists:

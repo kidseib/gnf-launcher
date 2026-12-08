@@ -430,7 +430,7 @@ class SteamSyncOrchestrator {
       const communitySession = await this.readCommunitySession(
         storeSession.steamId64,
         signal,
-        { label: `game ${steamAppId}` }
+        `game ${steamAppId}`
       );
       if (communitySession) {
         const achievementsByAppId = await this.fetchAchievements(
@@ -612,9 +612,9 @@ class SteamSyncOrchestrator {
   private async readCommunitySession(
     steamId64: string,
     signal: AbortSignal,
-    context?: { label: string }
+    label?: string
   ): Promise<SteamCommunitySession | null> {
-    const where = context ? `${context.label}: ` : "";
+    const where = label ? `${label}: ` : "";
 
     try {
       const communitySession = await readSteamCommunitySession(signal);
