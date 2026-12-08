@@ -111,6 +111,10 @@ const ACHIEVEMENT_FETCH_CONCURRENCY = 8;
 
 const idleState = (): SteamSyncState => ({ status: "idle" });
 
+/** The source resolver logs through the same Steam sync logger. */
+const logSteamSync = (message: string, ...details: unknown[]) =>
+  steamSyncLogger.log(message, ...details);
+
 const getHydraApiErrorMessage = (error: unknown): string | null => {
   if (typeof error === "object" && error !== null) {
     const response = (error as { response?: { data?: { message?: unknown } } })
@@ -378,7 +382,7 @@ class SteamSyncOrchestrator {
       sources: account,
       steamAppId,
       signal,
-      log: (message, ...details) => steamSyncLogger.log(message, ...details),
+      log: logSteamSync,
       readStore: (storeSession) =>
         this.collectWebGameSyncPayload(storeSession, steamAppId, signal),
       readLocal: () =>
@@ -600,7 +604,7 @@ class SteamSyncOrchestrator {
         }),
       hasStoreSession: hasSteamStoreSessionCookie,
       withStoreSession: (run) => withSteamStoreSession(signal, run),
-      log: (message, ...details) => steamSyncLogger.log(message, ...details),
+      log: logSteamSync,
     });
   }
 
@@ -1191,7 +1195,7 @@ class SteamSyncOrchestrator {
       const library = await collectSteamSnapshotSource({
         sources: account,
         signal,
-        log: (message, ...details) => steamSyncLogger.log(message, ...details),
+        log: logSteamSync,
         readStore: async (storeSession) => {
           throwIfAborted(signal);
 

@@ -38,6 +38,7 @@ type Fixture = {
   /** No Store session at all: the hidden page is never opened. */
   noStoreSession?: boolean;
   signedOutLocal?: boolean;
+  noLocalInstall?: boolean;
   storedGames?: unknown[];
   localGames?: { steamAppId: string; name: string; minutes: number }[];
 };
@@ -205,10 +206,12 @@ async function runSync(fixture: Fixture) {
     "./steam-library-union": steamUnion,
     "./steam-local-source": {
       ...steamLocal,
-      readLocalSteamSource: async () =>
-        fixture.signedOutLocal
+      readLocalSteamSource: async () => {
+        if (fixture.noLocalInstall) return { kind: "no-installation" };
+        return fixture.signedOutLocal
           ? { kind: "signed-out", steamDir: "C:/Steam" }
-          : localSignedIn(fixture),
+          : localSignedIn(fixture);
+      },
     },
     "./steam-store-session": {
       hasSteamStoreSessionCookie: async () => !fixture.noStoreSession,
@@ -352,6 +355,20 @@ describe("Steam sync orchestrator — GNF's Store session", () => {
     assert.equal(
       (run.finished as { message?: string }).message,
       "steam-signed-out"
+    );
+  });
+
+  it("asks for a Steam sign-in when the session is refused and nothing local exists", async () => {
+    const run = await runSync({ storeStatus: 401, noLocalInstall: true });
+
+    assert.equal(run.storeSessions, 1);
+    assert.equal(run.published.length, 0);
+    assert.equal(run.finished?.ok, false);
+    // 401 is the one refusal that is about the session itself, so the card
+    // must offer a reconnect rather than a raw HTTP code.
+    assert.equal(
+      (run.finished as { message?: string }).message,
+      "steam-session-required"
     );
   });
 

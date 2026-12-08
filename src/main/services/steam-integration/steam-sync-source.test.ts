@@ -509,6 +509,25 @@ describe("collectSteamGamePayload", () => {
     assert.deepEqual(received, payload);
   });
 
+  it("uses Steam's local records when the single-game request is refused", async () => {
+    // Only the library path maps 401 to a session error; a per-game request
+    // reaches this module raw and must still be answered locally.
+    const received = await collectSteamGamePayload({
+      sources: localPayloadSource(
+        runnerFor(storeSession(async () => new Response()))
+      ),
+      steamAppId: "620",
+      signal: new AbortController().signal,
+      readStore: async () => {
+        throw new SteamWebApiHttpError(401);
+      },
+      readLocal: async () => ({ playTimeInSeconds: 60, lastPlayedAt: null }),
+      ...collectionLog,
+    });
+
+    assert.deepEqual(received, { playTimeInSeconds: 60, lastPlayedAt: null });
+  });
+
   it("fails when the single-game request breaks for another reason", async () => {
     let local = false;
     await assert.rejects(
