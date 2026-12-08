@@ -44,8 +44,8 @@ export class SteamSyncRunNotPendingError extends Error {
   }
 }
 
-export { SteamSessionRequiredError } from "./steam-store-session-config";
-export { SteamWebApiHttpError } from "./steam-web-api";
+export { SteamSessionRequiredError } from "./steam-store-session-config.js";
+export { SteamWebApiHttpError } from "./steam-web-api.js";
 
 export class SteamAccountMismatchError extends Error {
   constructor() {

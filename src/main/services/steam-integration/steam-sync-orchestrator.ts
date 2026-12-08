@@ -43,13 +43,19 @@ import {
   SteamWebApiHttpError,
   isSteamSyncAbortError,
 } from "./steam-sync-errors";
-import type { SteamWebApiToken } from "./steam-store-session-config";
+import type { SteamStoreSession } from "./steam-web-api";
 import {
-  getSteamWebApiToken,
   hasSteamStoreSessionCookie,
   readSteamCommunitySession,
+  withSteamStoreSession,
   type SteamCommunitySession,
 } from "./steam-store-session";
+import {
+  collectSteamGamePayload,
+  collectSteamSnapshotSource,
+  resolveSteamSyncSources,
+  type SteamSyncSources,
+} from "./steam-sync-source";
 import {
   catalogueFromSteamSchema,
   fetchSteamCommunityPlayerAchievements,
@@ -93,6 +99,7 @@ import { linkImportedSteamGameExecutables } from "./link-imported-steam-executab
 import {
   localGamesToSourceLibrary,
   readLocalSteamSource,
+  type LocalSteamOutcome,
 } from "./steam-local-source";
 import { mergeLocalSteamLibraryWithStored } from "./steam-library-union";
 import { getSteamLocation } from "../steam";
@@ -312,13 +319,13 @@ class SteamSyncOrchestrator {
   }
 
   private async fetchFamilyGame(
-    token: SteamWebApiToken,
+    storeSession: SteamStoreSession,
     steamAppId: string,
     signal: AbortSignal
   ) {
     const groupPayload = await fetchWithRetry(
       "family group",
-      () => fetchSteamFamilyGroupForUser(token, signal),
+      () => fetchSteamFamilyGroupForUser(storeSession, signal),
       signal
     );
     const familyGroupId = parseSteamFamilyGroupId(groupPayload);
@@ -331,7 +338,7 @@ class SteamSyncOrchestrator {
 
     const sharedPayload = await fetchWithRetry(
       `family game ${steamAppId}`,
-      () => fetchSteamSharedLibraryApps(token, familyGroupId, signal),
+      () => fetchSteamSharedLibraryApps(storeSession, familyGroupId, signal),
       signal
     );
     const apps = parseSteamSharedLibraryApps(sharedPayload).filter(
@@ -342,11 +349,12 @@ class SteamSyncOrchestrator {
     try {
       const playtimePayload = await fetchWithRetry(
         `family playtime ${steamAppId}`,
-        () => fetchSteamFamilyPlaytimeSummary(token, familyGroupId, signal),
+        () =>
+          fetchSteamFamilyPlaytimeSummary(storeSession, familyGroupId, signal),
         signal
       );
       playtimeSources.push(
-        parseSteamFamilyPlaytimeByAppId(playtimePayload, token.steamId64)
+        parseSteamFamilyPlaytimeByAppId(playtimePayload, storeSession.steamId64)
       );
     } catch (error) {
       if (isSteamSyncAbortError(error)) throw error;
@@ -362,58 +370,42 @@ class SteamSyncOrchestrator {
   ): Promise<SteamGameSyncPayload> {
     const account = await this.resolveSteamSyncAccount(signal);
     throwIfAborted(signal);
-    const token = account.web;
 
-    if (!token) {
-      // No GNF session: Steam's own files still say whether the game is there
-      // and how long it was played, which is what a single game's sync needs.
-      return this.collectLocalGameSyncPayload(account, steamAppId);
-    }
-
-    try {
-      return await this.collectWebGameSyncPayload(token, steamAppId, signal);
-    } catch (error) {
-      if (isSteamSyncAbortError(error)) throw error;
-
-      // A cookie can outlive its session, and a private profile or a game Steam
-      // no longer reports must not make the post-play sync fail while the same
-      // numbers sit in Steam's own files. Mirrors the full-sync fallback.
-      const refused =
-        isSteamSourceLibraryFatal(error) ||
-        error instanceof SteamPrivateProfileError ||
-        error instanceof SteamSessionRequiredError ||
-        (error instanceof Error &&
-          error.message === `steam-game-not-found:${steamAppId}`);
-      if (!refused) throw error;
-
-      steamSyncLogger.log(
-        `Steam refused the single-game request for ${steamAppId}; using Steam's local records`,
-        error
-      );
-      return this.collectLocalGameSyncPayload(account, steamAppId);
-    }
+    // Steam's own files still say whether the game is there and how long it
+    // was played, which is what a single game's sync needs when GNF's session
+    // is absent, expired or simply will not report that game.
+    return collectSteamGamePayload({
+      sources: account,
+      steamAppId,
+      signal,
+      log: (message, ...details) => steamSyncLogger.log(message, ...details),
+      readStore: (storeSession) =>
+        this.collectWebGameSyncPayload(storeSession, steamAppId, signal),
+      readLocal: () =>
+        this.collectLocalGameSyncPayload(account.local, steamAppId),
+    });
   }
 
   /** One game from GNF's own Steam session: owned list plus achievements. */
   private async collectWebGameSyncPayload(
-    token: SteamWebApiToken,
+    storeSession: SteamStoreSession,
     steamAppId: string,
     signal: AbortSignal
   ): Promise<SteamGameSyncPayload> {
     const ownedPayload = await fetchWithRetry(
       `game ${steamAppId}`,
-      () => fetchSteamOwnedGame(token, steamAppId, signal),
+      () => fetchSteamOwnedGame(storeSession, steamAppId, signal),
       signal
     );
     const ownedGames = parseSteamSourceLibrary(ownedPayload).filter(
       (game) => game.steamAppId === steamAppId
     );
     const playtimeSources = [
-      await this.fetchLastPlayedPlaytimeMap(token, signal),
+      await this.fetchLastPlayedPlaytimeMap(storeSession, signal),
     ];
     const family =
       ownedGames.length === 0
-        ? await this.fetchFamilyGame(token, steamAppId, signal)
+        ? await this.fetchFamilyGame(storeSession, steamAppId, signal)
         : { apps: [], playtimeSources: [] };
     playtimeSources.push(...family.playtimeSources);
 
@@ -435,14 +427,14 @@ class SteamSyncOrchestrator {
       const communityLogin = communitySession.login;
       if (
         communityLogin.status === "logged-in" &&
-        communityLogin.steamId64 !== token.steamId64
+        communityLogin.steamId64 !== storeSession.steamId64
       ) {
         steamSyncLogger.log(
           `Skipping Steam achievements for ${steamAppId}: Community session belongs to another account`
         );
       } else if (communityLogin.status !== "logged-out") {
         const achievementsByAppId = await this.fetchAchievements(
-          token,
+          storeSession,
           communitySession,
           [game],
           signal,
@@ -468,20 +460,17 @@ class SteamSyncOrchestrator {
 
   /** One game's playtime from Steam's local records. */
   private async collectLocalGameSyncPayload(
-    account: Awaited<
-      ReturnType<SteamSyncOrchestrator["resolveSteamSyncAccount"]>
-    >,
+    local: LocalSteamOutcome,
     steamAppId: string
   ): Promise<SteamGameSyncPayload> {
-    if (account.local.kind !== "signed-in") {
+    if (local.kind !== "signed-in") {
       throw new SteamLocalLibraryError(
-        account.local.kind === "no-installation"
+        local.kind === "no-installation"
           ? "no-steam-installation"
           : "steam-signed-out"
       );
     }
 
-    const local = account.local;
     if (!local.session.matchesLinked) throw new SteamAccountMismatchError();
 
     const game = local.games.find((entry) => entry.steamAppId === steamAppId);
@@ -582,18 +571,18 @@ class SteamSyncOrchestrator {
   /**
    * Who and what to sync.
    *
-   * `web` is GNF's own Steam session (captured when Steam is linked in GNF);
-   * it gives the full owned library and achievement pages. `local` is Steam's
-   * own state on this PC, which exists for anyone signed in to the Steam app.
-   * The local account is the source of truth when present: a person signed
-   * into Steam should never be told to sign in again because GNF has no web
-   * session of its own. Loading the store page above is what produced that
-   * endless "sign in again"; it is now optional.
+   * The linked account decides the sync. `store` is GNF's own Steam session,
+   * which exists only while its hidden Store page is open and only for someone
+   * who signed in inside GNF; `local` is Steam's own state on this PC, which
+   * exists for anyone signed in to the Steam app. The local read is the source
+   * of truth when GNF has no session of its own: a person signed into Steam
+   * should never be told to sign in again because GNF cannot read its store
+   * page.
    */
   private async resolveSteamSyncAccount(
     signal: AbortSignal,
     knownStatus?: SteamIntegrationStatus
-  ) {
+  ): Promise<SteamSyncSources> {
     const status =
       knownStatus ??
       (await HydraApi.get<SteamIntegrationStatus>(
@@ -602,123 +591,54 @@ class SteamSyncOrchestrator {
         { signal }
       ));
 
-    // The linked account is what the server keeps a snapshot for; the local
-    // Steam client provides the session and library that used to be missing.
-    if (!status.connected) {
-      throw new SteamSessionRequiredError();
-    }
-    const linkedSteamId64 = status.steamId64;
-
-    const steamDir = await getSteamLocation().catch(() => null);
-    const local = await readLocalSteamSource({
-      steamDir,
-      linkedSteamId64,
-    });
-
-    let web: SteamWebApiToken | null = null;
-    if (status.connected && (await hasSteamStoreSessionCookie())) {
-      try {
-        web = await getSteamWebApiToken(signal);
-        if (web.steamId64 !== status.steamId64) {
-          steamSyncLogger.log(
-            "GNF's Steam store session belongs to another account; ignoring it"
-          );
-          web = null;
-        }
-      } catch (error) {
-        if (isSteamSyncAbortError(error)) throw error;
-        steamSyncLogger.log(
-          "No GNF Steam store session; using Steam's local sign-in"
-        );
-        web = null;
-      }
-    }
-
-    const localSteamId64 =
-      local.kind === "signed-in" ? local.session.steamId64 : null;
-
-    // A linked account with no GNF session falls back to Steam's local account,
-    // which must be the linked one: syncing another person's library into this
-    // account would be worse than an actionable error. When GNF's own session
-    // is available it already belongs to the linked account, so Steam being
-    // signed in as somebody else only means achievements are skipped.
-    if (!web && local.kind === "signed-in" && !local.session.matchesLinked) {
-      throw new SteamAccountMismatchError();
-    }
-
-    return {
+    return resolveSteamSyncSources({
       status,
-      resolvedSteamId64: web?.steamId64 ?? localSteamId64 ?? linkedSteamId64,
-      local,
-      web,
-    };
+      readLocal: async () =>
+        readLocalSteamSource({
+          steamDir: await getSteamLocation().catch(() => null),
+          linkedSteamId64: status.connected ? status.steamId64 : null,
+        }),
+      hasStoreSession: hasSteamStoreSessionCookie,
+      withStoreSession: (run) => withSteamStoreSession(signal, run),
+      log: (message, ...details) => steamSyncLogger.log(message, ...details),
+    });
   }
 
   /**
-   * Reads the owned library from the best available source.
-   *
-   * Order: GNF's web session (full account library, including family sharing),
-   * then Steam's own local state (installed and updating apps, with playtime
-   * from `localconfig.vdf`). A web answer that fails keeps its own message
-   * unless Steam simply will not show the library, in which case the local
-   * read is the honest fallback.
+   * The Community page gives achievement pages. It is not what decides whether
+   * a sync may run: the library already answered that. A signed-out, missing
+   * or different Community session only means achievements are skipped.
    */
-  private async readLibraryFrom(
-    account: Awaited<
-      ReturnType<SteamSyncOrchestrator["resolveSteamSyncAccount"]>
-    >,
+  private async readCommunitySession(
+    steamId64: string,
     signal: AbortSignal
-  ): Promise<{ games: SteamSourceLibraryGame[]; source: "web" | "local" }> {
-    let refusal: unknown = null;
-
-    if (account.web) {
-      try {
-        const games = await this.fetchLibrary(account.web, signal);
-        // An empty answer is not a library GNF may publish: the merge after a
-        // sync hides Steam imports missing from the snapshot. A live account
-        // with no games is indistinguishable from a filtered response, so it
-        // falls back to Steam's local state like a private profile does.
-        if (games.length === 0) {
-          throw new SteamLocalLibraryError("steam-library-empty");
-        }
-        return { games, source: "web" };
-      } catch (error) {
-        throwIfAborted(signal);
-        // A cookie can outlive the session it represents. A rejected web
-        // session (401/403) is exactly as actionable as a private profile:
-        // Steam's local sign-in still has the library, so use it rather than
-        // ending the sync with "log in again".
-        if (
-          !(
-            isSteamSourceLibraryFatal(error) ||
-            error instanceof SteamPrivateProfileError ||
-            error instanceof SteamSessionRequiredError ||
-            error instanceof SteamLocalLibraryError
-          )
-        ) {
-          throw error;
-        }
-        refusal = error;
-        steamSyncLogger.log(
-          "Steam refused the owned-games request; reading Steam's local library"
-        );
-      }
-    }
-
+  ): Promise<SteamCommunitySession | null> {
     try {
-      return { games: await this.readLocalLibrary(account), source: "local" };
-    } catch (error) {
-      // "Steam is not installed here" explains why no fallback exists, but it
-      // hides the real reason the library was refused. Keep the private
-      // profile answer the user can act on.
-      if (
-        refusal &&
-        error instanceof SteamLocalLibraryError &&
-        error.failure === "no-steam-installation"
-      ) {
-        throw refusal;
+      const communitySession = await readSteamCommunitySession(signal);
+      const communityLogin = communitySession.login;
+
+      if (communityLogin.status === "logged-out") {
+        steamSyncLogger.log(
+          "Steam Community session is logged out; achievements skipped"
+        );
+        return null;
       }
-      throw error;
+
+      if (
+        communityLogin.status === "logged-in" &&
+        communityLogin.steamId64 !== steamId64
+      ) {
+        steamSyncLogger.log(
+          "Steam Community session belongs to another account; achievements skipped"
+        );
+        return null;
+      }
+
+      return communitySession;
+    } catch (error) {
+      if (isSteamSyncAbortError(error)) throw error;
+      steamSyncLogger.log("Steam Community session unavailable", error);
+      return null;
     }
   }
 
@@ -728,20 +648,18 @@ class SteamSyncOrchestrator {
    * failure so the card can say which one happened.
    */
   private async readLocalLibrary(
-    account: Awaited<
-      ReturnType<SteamSyncOrchestrator["resolveSteamSyncAccount"]>
-    >
+    sources: SteamSyncSources
   ): Promise<SteamSourceLibraryGame[]> {
-    if (account.local.kind === "no-installation") {
+    if (sources.local.kind === "no-installation") {
       steamSyncLogger.error("No Steam installation found on this PC");
       throw new SteamLocalLibraryError("no-steam-installation");
     }
-    if (account.local.kind === "signed-out") {
+    if (sources.local.kind === "signed-out") {
       steamSyncLogger.error("Steam is installed but nobody is signed in");
       throw new SteamLocalLibraryError("steam-signed-out");
     }
 
-    const local = account.local;
+    const local = sources.local;
     if (!local.session.matchesLinked) {
       throw new SteamAccountMismatchError();
     }
@@ -764,13 +682,16 @@ class SteamSyncOrchestrator {
     return games;
   }
 
-  private async fetchLibrary(token: SteamWebApiToken, signal: AbortSignal) {
+  private async fetchLibrary(
+    storeSession: SteamStoreSession,
+    signal: AbortSignal
+  ) {
     steamSyncLogger.log("GET Steam GetOwnedGames");
 
     try {
       const response = await fetchWithRetry(
         "library",
-        () => fetchSteamOwnedGames(token, signal),
+        () => fetchSteamOwnedGames(storeSession, signal),
         signal
       );
 
@@ -788,7 +709,7 @@ class SteamSyncOrchestrator {
       const ownedGames = parseSteamSourceLibrary(response);
       const mergedGames = await this.mergeFamilyLibrary(
         ownedGames,
-        token,
+        storeSession,
         signal
       );
       const games = mergedGames.filter(
@@ -821,14 +742,14 @@ class SteamSyncOrchestrator {
   }
 
   private async fetchLastPlayedPlaytimeMap(
-    token: SteamWebApiToken,
+    storeSession: SteamStoreSession,
     signal: AbortSignal
   ) {
     try {
       steamSyncLogger.log("GET Steam ClientGetLastPlayedTimes");
       const lastPlayedPayload = await fetchWithRetry(
         "last played times",
-        () => fetchSteamLastPlayedTimes(token, signal),
+        () => fetchSteamLastPlayedTimes(storeSession, signal),
         signal
       );
       return parseSteamLastPlayedTimes(lastPlayedPayload);
@@ -844,11 +765,11 @@ class SteamSyncOrchestrator {
 
   private async mergeFamilyLibrary(
     ownedGames: SteamSourceLibraryGame[],
-    token: SteamWebApiToken,
+    storeSession: SteamStoreSession,
     signal: AbortSignal
   ) {
     const playtimeSources = [
-      await this.fetchLastPlayedPlaytimeMap(token, signal),
+      await this.fetchLastPlayedPlaytimeMap(storeSession, signal),
     ];
     let familyApps: SteamFamilySharedApp[] = [];
 
@@ -856,7 +777,7 @@ class SteamSyncOrchestrator {
       steamSyncLogger.log("GET Steam GetFamilyGroupForUser");
       const groupPayload = await fetchWithRetry(
         "family group",
-        () => fetchSteamFamilyGroupForUser(token, signal),
+        () => fetchSteamFamilyGroupForUser(storeSession, signal),
         signal
       );
       const familyGroupId = parseSteamFamilyGroupId(groupPayload);
@@ -866,7 +787,8 @@ class SteamSyncOrchestrator {
         steamSyncLogger.log("GET Steam GetSharedLibraryApps");
         const sharedPayload = await fetchWithRetry(
           "family library",
-          () => fetchSteamSharedLibraryApps(token, familyGroupId, signal),
+          () =>
+            fetchSteamSharedLibraryApps(storeSession, familyGroupId, signal),
           signal
         );
         familyApps = parseSteamSharedLibraryApps(sharedPayload);
@@ -876,11 +798,19 @@ class SteamSyncOrchestrator {
           steamSyncLogger.log("GET Steam GetPlaytimeSummary");
           const playtimePayload = await fetchWithRetry(
             "family playtime",
-            () => fetchSteamFamilyPlaytimeSummary(token, familyGroupId, signal),
+            () =>
+              fetchSteamFamilyPlaytimeSummary(
+                storeSession,
+                familyGroupId,
+                signal
+              ),
             signal
           );
           playtimeSources.push(
-            parseSteamFamilyPlaytimeByAppId(playtimePayload, token.steamId64)
+            parseSteamFamilyPlaytimeByAppId(
+              playtimePayload,
+              storeSession.steamId64
+            )
           );
         } catch (error) {
           if (isSteamSyncAbortError(error)) {
@@ -930,7 +860,7 @@ class SteamSyncOrchestrator {
   }
 
   private async fetchAchievements(
-    token: SteamWebApiToken,
+    storeSession: SteamStoreSession,
     communitySession: SteamCommunitySession,
     games: SteamSourceLibraryGame[],
     signal: AbortSignal,
@@ -975,7 +905,7 @@ class SteamSyncOrchestrator {
           let schemaPayload: unknown;
           const loadSchema = async (steamAppId: string) => {
             schemaPayload = await fetchSteamGameAchievementSchema(
-              token,
+              storeSession,
               steamAppId,
               signal
             );
@@ -987,7 +917,7 @@ class SteamSyncOrchestrator {
                 `achievements ${game.steamAppId}`,
                 () =>
                   fetchSteamCommunityPlayerAchievements({
-                    steamId64: token.steamId64,
+                    steamId64: storeSession.steamId64,
                     steamAppId: game.steamAppId,
                     signal,
                     communityFetch: communitySession.fetch,
@@ -1253,67 +1183,64 @@ class SteamSyncOrchestrator {
       const account = await this.resolveSteamSyncAccount(signal, linkedStatus);
       throwIfAborted(signal);
 
-      // The Community page gives achievement pages. It is not what decides
-      // whether a sync may run: Steam's local sign-in has already answered
-      // that. A signed-out or different Community session only means
-      // achievements are skipped below.
-      // Achievements are the only thing that needs Steam's Community pages, so
-      // a sync without GNF's own session never opens that hidden window.
-      let communitySession: SteamCommunitySession | null = null;
-      if (account.web) {
-        try {
-          communitySession = await readSteamCommunitySession(signal);
-          const communityLogin = communitySession.login;
-          if (
-            communityLogin.status === "logged-in" &&
-            account.resolvedSteamId64 &&
-            communityLogin.steamId64 !== account.resolvedSteamId64
-          ) {
-            steamSyncLogger.log(
-              "Steam Community session belongs to another account; achievements skipped"
-            );
-            communitySession = null;
-          }
-        } catch (error) {
-          if (isSteamSyncAbortError(error)) throw error;
-          steamSyncLogger.log("Steam Community session unavailable", error);
-          communitySession = null;
-        }
-      }
+      const library = await collectSteamSnapshotSource({
+        sources: account,
+        signal,
+        log: (message, ...details) => steamSyncLogger.log(message, ...details),
+        readStore: async (storeSession) => {
+          throwIfAborted(signal);
 
-      const library = await this.readLibraryFrom(account, signal);
-      throwIfAborted(signal);
-      // A local read only knows the manifests on this PC. Sending it alone
-      // would describe uninstalled imports as removed, so GNF's stored Steam
-      // imports are added back before publishing.
-      const games =
-        library.source === "local"
-          ? mergeLocalSteamLibraryWithStored(
-              library.games,
+          // Achievements are the only thing that needs Steam's Community
+          // pages, so a Community session that will not open still publishes
+          // the library. One that belongs to another account only means
+          // achievements are skipped: the library itself came from GNF's own
+          // session, which was checked against the linked account.
+          const communitySession = await this.readCommunitySession(
+            account.linkedSteamId64,
+            signal
+          );
+          const games = await this.fetchLibrary(storeSession, signal);
+          throwIfAborted(signal);
+
+          this.setState({
+            status: "running",
+            syncRunId,
+            phase: "achievements",
+            gamesFound: games.length,
+            gamesProcessed: 0,
+          });
+
+          const achievements = communitySession
+            ? await this.fetchAchievements(
+                storeSession,
+                communitySession,
+                games,
+                signal
+              )
+            : new Map<string, SteamSourceAchievement[] | undefined>();
+          throwIfAborted(signal);
+
+          return { games, achievements };
+        },
+        readLocal: async () => {
+          const games = await this.readLocalLibrary(account);
+          // A local read only knows the manifests on this PC. Sending it alone
+          // would describe uninstalled imports as removed, so GNF's stored
+          // Steam imports are added back before publishing.
+          return {
+            games: mergeLocalSteamLibraryWithStored(
+              games,
               (await gamesSublevel.iterator().all()).map(([, game]) => game)
-            )
-          : library.games;
-
-      this.setState({
-        status: "running",
-        syncRunId,
-        phase: "achievements",
-        gamesFound: games.length,
-        gamesProcessed: 0,
+            ),
+            importedGames: games.length,
+          };
+        },
       });
 
-      const achievementsByAppId =
-        library.source === "web" && account.web && communitySession
-          ? await this.fetchAchievements(
-              account.web,
-              communitySession,
-              games,
-              signal
-            )
-          : new Map<string, SteamSourceAchievement[] | undefined>();
-      throwIfAborted(signal);
-
-      const snapshot = buildSteamSnapshot(games, achievementsByAppId);
+      const snapshot = buildSteamSnapshot(
+        library.games,
+        library.achievements ?? new Map()
+      );
 
       await this.publishSnapshot(syncRunId, snapshot, signal);
       snapshotPublished = true;
@@ -1400,7 +1327,7 @@ class SteamSyncOrchestrator {
         librarySource: library.source,
         // For a local read this is the number of games Steam has installed,
         // not the larger union published alongside them.
-        gamesImported: library.games.length,
+        gamesImported: library.importedGames,
       });
     } catch (error) {
       const aborted = isSteamSyncAbortError(error);
