@@ -122,6 +122,40 @@ export const resolveSteamSyncSources = async ({
   return { linkedSteamId64, local, store };
 };
 
+type StoreAttempt<T> = { ok: true; value: T } | { ok: false; refusal: unknown };
+
+/**
+ * Runs `run` inside one Store session and classifies the outcome.
+ *
+ * Failing to open the session only means it is unusable. An error from inside
+ * it is a refusal only when `unavailable` says so; a rate limit, a broken
+ * payload or a cancelled sync must not be answered from this PC's files.
+ */
+const openStoreSession = async <T>(
+  store: SteamStoreSessionRunner,
+  run: (session: SteamStoreSession) => Promise<T>,
+  unavailable: (error: unknown) => boolean,
+  onUnavailable: () => void
+): Promise<StoreAttempt<T>> => {
+  let ran = false;
+
+  try {
+    return {
+      ok: true,
+      value: await store(async (session) => {
+        ran = true;
+        return run(session);
+      }),
+    };
+  } catch (error) {
+    if (isSteamSyncAbortError(error)) throw error;
+    if (ran && !unavailable(error)) throw error;
+
+    onUnavailable();
+    return { ok: false, refusal: ran ? error : null };
+  }
+};
+
 export type SteamStoreSnapshot = {
   games: SteamSourceLibraryGame[];
   /** Per-game achievements, or null when Steam's Community pages were skipped. */
@@ -162,12 +196,11 @@ export const collectSteamSnapshotSource = async ({
   signal.throwIfAborted();
 
   let refusal: unknown = null;
-  let storeRan = false;
 
   if (sources.store) {
-    try {
-      const fromStore = await sources.store(async (session) => {
-        storeRan = true;
+    const attempt = await openStoreSession(
+      sources.store,
+      async (session) => {
         const result = await readStore(session);
 
         // An empty answer is not a library GNF may publish: the merge after a
@@ -179,27 +212,24 @@ export const collectSteamSnapshotSource = async ({
         }
 
         return result;
-      });
+      },
+      isSteamSourceUnavailable,
+      () =>
+        log(
+          "Steam's own session could not answer; reading Steam's local library"
+        )
+    );
 
+    if (attempt.ok) {
       return {
-        games: fromStore.games,
-        achievements: fromStore.achievements,
+        games: attempt.value.games,
+        achievements: attempt.value.achievements,
         source: "web",
-        importedGames: fromStore.games.length,
+        importedGames: attempt.value.games.length,
       };
-    } catch (error) {
-      if (isSteamSyncAbortError(error)) throw error;
-
-      // Failing to open GNF's own session only means it is unusable. A refusal
-      // from inside it is a refusal only when it is one of the known kinds; a
-      // rate limit or a broken payload must fail the sync instead.
-      if (storeRan && !isSteamSourceUnavailable(error)) throw error;
-
-      refusal = storeRan ? error : null;
-      log(
-        "Steam's own session could not answer; reading Steam's local library"
-      );
     }
+
+    refusal = attempt.refusal;
   }
 
   try {
@@ -251,28 +281,23 @@ export const collectSteamGamePayload = async ({
   log: SteamSyncLog;
 }): Promise<SteamGameSyncPayload> => {
   const notFound = `steam-game-not-found:${steamAppId}`;
-  const unavailable = (error: unknown) =>
-    isSteamSourceUnavailable(error) ||
-    (error instanceof Error && error.message === notFound);
 
   signal.throwIfAborted();
 
   if (sources.store) {
-    let storeRan = false;
+    const attempt = await openStoreSession(
+      sources.store,
+      readStore,
+      (error) =>
+        isSteamSourceUnavailable(error) ||
+        (error instanceof Error && error.message === notFound),
+      () =>
+        log(
+          `Steam refused the single-game request for ${steamAppId}; using Steam's local records`
+        )
+    );
 
-    try {
-      return await sources.store(async (session) => {
-        storeRan = true;
-        return readStore(session);
-      });
-    } catch (error) {
-      if (isSteamSyncAbortError(error)) throw error;
-      if (storeRan && !unavailable(error)) throw error;
-
-      log(
-        `Steam refused the single-game request for ${steamAppId}; using Steam's local records`
-      );
-    }
+    if (attempt.ok) return attempt.value;
   }
 
   signal.throwIfAborted();
