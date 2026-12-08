@@ -44,10 +44,18 @@
 watch` [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288)
   on `development` at `309eb1dad`: success (“development is up to date with
   upstream”).
-- Follow-up on the same branch: `dc1437987` (pinning what a 401 means on both
-  sync paths) is the newest verified head — Fork CI
-  [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216),
-  **3,400 tests / 3,378 pass / 0 fail / 22 skipped**.
+- Follow-up on the same branch: `08cc7ecfe` (one Community-session policy for
+  both paths, a 429 fallback test, upstream's `SteamRateLimitedError` restored)
+  is the newest verified head — Fork CI
+  [48014205194](https://github.com/kidseib/gnf-launcher/actions/runs/48014205194),
+  **3,419 tests / 3,397 pass / 0 fail / 22 skipped**.
+- Second drift the same day: upstream moved to `d8eece5d0` (three souvenir-retry
+  commits; `src/types/souvenir.types.ts` and the grouped-souvenir worker only).
+  No conflicts and nothing under `src/main/services/steam-integration/` touched;
+  merged as `476c47fef`. The daily watch had already merged and pushed it on
+  `sync/upstream-20261208-d8eece5d0`, then failed only because the repository
+  does not let Actions open pull requests — the step now reports that as a
+  warning with a compare link instead of failing the run.
 - **Not** verified here: Windows or Linux packaging and any runtime smoke test.
 
 ## Playbook

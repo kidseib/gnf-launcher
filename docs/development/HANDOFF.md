@@ -1687,23 +1687,45 @@ number. The v1.0.4 release (`471074686`, tag `e031eec42`, portable
 
 ## Steam sync on upstream's Store-session model — 2026-12-08
 
-**Status:** landed on `development`; the upstream watch is green. No version
-bump, tag or release was made (product version stays `1.0.5`).
+**Status:** landed on `development` and pushed. `development` is level with
+`upstream/main` again after a second clean merge, so the watch reports “up to
+date” — but read the permission note below before trusting a future watch run.
+No version bump, tag or release was made (product version stays `1.0.5`).
 
-| Commit      | Role                            | Fork CI                                                                                 | Upstream watch                                                                          |
-| ----------- | ------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `392b16ffd` | port onto `SteamStoreSession`   | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                       |
-| `309eb1dad` | `--no-ff` merge of `1582ab849`  | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success |
-| `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)   | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success |
-| `495056ea0` | orchestrator Store-session test | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                       |
-| `f1b65baf0` | docs (this section + run ids)   | [47973495583](https://github.com/kidseib/gnf-launcher/actions/runs/47973495583) success | —                                                                                       |
-| `dc1437987` | 401 meaning on both sync paths  | [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216) success | —                                                                                       |
+| Commit      | Role                                        | Fork CI                                                                                 | Upstream watch                                                                                         |
+| ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `392b16ffd` | port onto `SteamStoreSession`               | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                                      |
+| `309eb1dad` | `--no-ff` merge of `1582ab849`              | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success                |
+| `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)               | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success                |
+| `495056ea0` | orchestrator Store-session test             | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                                      |
+| `f1b65baf0` | docs (this section + run ids)               | [47973495583](https://github.com/kidseib/gnf-launcher/actions/runs/47973495583) success | —                                                                                                      |
+| `dc1437987` | 401 meaning on both sync paths              | [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216) success | —                                                                                                      |
+| `fec7ce8db` | docs: correct the test record               | [48012276546](https://github.com/kidseib/gnf-launcher/actions/runs/48012276546) success | [48012286079](https://github.com/kidseib/gnf-launcher/actions/runs/48012286079) **failed** — see below |
+| `476c47fef` | `--no-ff` merge of `d8eece5d0`              | — (first pushed inside `08cc7ecfe`)                                                     | —                                                                                                      |
+| `08cc7ecfe` | Community dedupe, 429 test, watch tolerance | [48014205194](https://github.com/kidseib/gnf-launcher/actions/runs/48014205194) success | drift zero — see below                                                                                 |
 
-`development` now contains `upstream/main` (`1582ab849`) as the merge's second
-parent, so the watch reports “development is up to date with upstream” instead
-of failing on a conflict. The merge branch
-`sync/upstream-20261208-1582ab849` remains on the remote as the record of the
-resolution; nothing was force-pushed and no tag was touched.
+`development` contains `upstream/main` twice over: `1582ab849` from the first
+merge (`309eb1dad`), then `d8eece5d0` from a second `--no-ff` merge
+(`476c47fef` — three souvenir-retry commits, no conflicts, and nothing under
+`src/main/services/steam-integration/` touched). Both merge branches stay on
+the remote as records of the resolutions; nothing was force-pushed and no tag
+was touched.
+
+**The watch went red once, and the sync was not the reason.** Run
+[48012286079](https://github.com/kidseib/gnf-launcher/actions/runs/48012286079)
+on `fec7ce8db` saw those three new upstream commits, merged them cleanly,
+pushed `sync/upstream-20261208-d8eece5d0` (`05691791e`) — and then failed in
+`gh pr create` with “Resource not accessible by integration
+(createPullRequest)”. The repository's _Settings → Actions → General → Workflow
+permissions_ default is read, and that default overrides the workflow's own
+`permissions:` block: the token may push a branch but not open a pull request.
+Earlier green watches were drift-zero runs, so this path had never opened one.
+`08cc7ecfe` treats the refusal as a warning with the compare link in the job
+summary, because the merge and the push already succeeded; a real conflict
+still fails the job. A repository admin has to tick **Allow GitHub Actions to
+create and approve pull requests** to get the pull request back, or open it by
+hand from that compare link. This is the one item here that needs a human with
+repository settings rather than a Steam account.
 
 The table stops at the last commit whose own run was opened and checked. The
 commit that records this section is itself covered by the per-branch lists:
@@ -1743,25 +1765,41 @@ read Steam's own files when it could not.
   that silently omits the shared games is worse than a sync that has to be
   retried, which is why the upstream behaviour was kept rather than softened.
 
-**Tests.** Fork CI on `dc1437987`: **3,400 tests, 3,378 pass, 0 fail, 22
-skipped**; seams 22/22, both typechecks, format clean. The Steam directory
-alone is 220 tests (219 pass, 1 skipped, 0 fail). New
-`steam-sync-source.test.ts` (19 tests) drives both paths with fixtures: a
-working Store session read end to end through the real protobuf `GetOwnedGames`
-request, and the fallback for a signed-out local Steam, an expired session, a
-401 (both on the library path and on the per-game path), a private profile, an
-empty library, a broken owned-games fetch (must fail, not fall back), a missing
-Steam install (the refusal wins), cancellation, and per-game playtime from
-local files. `steam-sync-orchestrator.test.ts` (5 tests) loads the real
-orchestrator with the app services stubbed and Steam's own modules real, which
-pins what the helper cannot: one hidden session for the whole web phase, a 401
-becoming the local union, a 401 with nothing installed becoming
-`steam-session-required` (so the UI offers Reconnect instead of printing an
-HTTP code), `gamesImported` counted before the union, a signed-out failure
-publishing nothing, and no hidden window when GNF holds no sign-in. The
-Community read in that fixture is signed out, so achievements are skipped
-there; their session reuse is code, not a test. `steam-web-api.test.ts` is
-upstream's protobuf coverage and `steam-store-session.test.ts` is upstream's.
+**Tests.** Fork CI on `08cc7ecfe`: **3,419 tests, 3,397 pass, 0 fail, 22
+skipped**; seams 22/22, both typechecks, format clean, and the Save Sync
+real-file job is 70/70. The Steam directory alone is 221 tests (220 pass, 1
+skipped, 0 fail); `yarn test:sync` is 70/70. `steam-sync-source.test.ts` (20
+tests) drives both paths with fixtures: a working Store session read end to end
+through the real protobuf `GetOwnedGames` request, and the fallback for a
+signed-out local Steam, an expired session, a 401 (both on the library path and
+on the per-game path), a private profile, an empty library, a broken
+owned-games fetch (must fail, not fall back), a 429 on the same request (a rate
+limit is not an empty library either), a missing Steam install (the refusal
+wins), cancellation, and per-game playtime from local files. Each of those
+mutation-checks: adding 429 or 500 to the fallback set, or removing the
+401/account/private clauses, turns a named test red.
+`steam-sync-orchestrator.test.ts` (5 tests) loads the real orchestrator with
+the app services stubbed and Steam's own modules real, which pins what the
+helper cannot: one hidden session for the whole web phase, a 401 becoming the
+local union, a 401 with nothing installed becoming `steam-session-required` (so
+the UI offers Reconnect instead of printing an HTTP code), `gamesImported`
+counted before the union, a signed-out failure publishing nothing, and no
+hidden window when GNF holds no sign-in. The Community read in that fixture is
+signed out, so achievements are skipped there; their session reuse is code, not
+a test. `steam-web-api.test.ts` is upstream's protobuf coverage and
+`steam-store-session.test.ts` is upstream's.
+
+**Rate limits are not one rule.** A 429 on the owned-games request fails the
+sync: Steam is saying “later”, which is not “nothing owned”, and publishing
+this PC's installs would look like every uninstalled game was removed. A 429
+during the achievement scrape only stops that scrape — the library that already
+downloaded is published without achievements, which is upstream's behaviour and
+also 1.0.4/1.0.5's. `SteamRateLimitedError` is back in
+`steam-sync-errors.ts` exactly as upstream defines it even though neither path
+throws it today: the file is a superset of upstream's again, so upstream's next
+edit to it will not conflict, at no behavioural cost. The library and the
+per-game read also share one `readCommunitySession`, so “logged out” and
+“another account” cannot drift apart between them.
 
 **Not proven live.** No Windows portable was built and no real Steam account
 was synced here: the tests use fixtures, so the live `steamLoginSecure`
