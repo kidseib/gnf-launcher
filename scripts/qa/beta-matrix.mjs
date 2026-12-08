@@ -10,6 +10,11 @@
  *   node scripts/qa/beta-matrix.mjs --scale 1
  *   node scripts/qa/beta-matrix.mjs --scale 1.25
  *   node scripts/qa/beta-matrix.mjs --scale 1 --save-sync 0
+ *   node scripts/qa/beta-matrix.mjs --scale 1 --empty-library --out <dir> --report <file>
+ *   node scripts/qa/beta-matrix.mjs --scale 1 --unreachable-folder --out <dir> --report <file>
+ *
+ * `--previews` also writes 900px copies for local inspection; it is off by
+ * default so a run leaves the repo clean.
  *
  * Not a CI test: it needs a built app (`yarn build`) and, on Windows, a desktop
  * session. It never touches the user's own profile: GNF_PROFILE_DIR points at
@@ -42,6 +47,9 @@ const previewDir = path.join(root, "docs/screenshots/qa-probe/small");
 const appDir = path.resolve(root, argValue("--app", "."));
 const saveSyncShipped = argValue("--save-sync", "1") !== "0";
 const keepProfile = args.includes("--keep-profile");
+const emptyLibrary = args.includes("--empty-library");
+const unreachableFolder = args.includes("--unreachable-folder");
+const writePreviews = args.includes("--previews");
 const scaleTag = `${scale}x`;
 const longTitle =
   "The Extraordinarily Long Title of a Game Whose Name Refuses to Fit in Any Card: Definitive Remastered Collector's Edition";
@@ -158,7 +166,10 @@ const clickButtonByText = (text) => `(() => {
 const cardCount =
   "[...document.querySelectorAll('.library-game-card__wrapper')].length";
 
-const seedProfile = async (profile) => {
+const seedProfile = async (
+  profile,
+  { seedGames = true, folderExists = true } = {}
+) => {
   const fixture = path.join(profile, "qa-fixture");
   await fs.mkdir(fixture, { recursive: true });
 
@@ -184,35 +195,41 @@ const seedProfile = async (profile) => {
     lastTimePlayed: null,
     addedToLibraryAt: new Date("2026-01-01T00:00:00.000Z"),
   };
-  await games.put("steam:730", {
-    ...base,
-    title: "Counter-Strike 2",
-    objectId: "730",
-    shop: "steam",
-    playTimeInMilliseconds: 7_200_000,
-    lastTimePlayed: new Date("2026-11-30T20:00:00.000Z"),
-  });
-  await games.put("custom:qa-long-title", {
-    ...base,
-    title: longTitle,
-    objectId: "qa-long-title",
-    shop: "custom",
-    executablePath: launcher,
-    playTimeInMilliseconds: 60_000,
-  });
-  await games.put("custom:qa-missing-exe", {
-    ...base,
-    title: "Fixture With A Missing Executable",
-    objectId: "qa-missing-exe",
-    shop: "custom",
-    executablePath: path.join(fixture, "does-not-exist.exe"),
-  });
+  if (seedGames) {
+    await games.put("steam:730", {
+      ...base,
+      title: "Counter-Strike 2",
+      objectId: "730",
+      shop: "steam",
+      playTimeInMilliseconds: 7_200_000,
+      lastTimePlayed: new Date("2026-11-30T20:00:00.000Z"),
+    });
+    await games.put("custom:qa-long-title", {
+      ...base,
+      title: longTitle,
+      objectId: "qa-long-title",
+      shop: "custom",
+      executablePath: launcher,
+      playTimeInMilliseconds: 60_000,
+    });
+    await games.put("custom:qa-missing-exe", {
+      ...base,
+      title: "Fixture With A Missing Executable",
+      objectId: "qa-missing-exe",
+      shop: "custom",
+      executablePath: path.join(fixture, "does-not-exist.exe"),
+    });
+  }
   await db.close();
 
   const saveSyncDir = path.join(profile, "save-sync");
   await fs.mkdir(saveSyncDir, { recursive: true });
-  const saveFolder = path.join(fixture, "save-sync-folder");
-  await fs.mkdir(saveFolder, { recursive: true });
+  // A drive letter that does not exist on this host: the app must say so in
+  // words rather than fail silently.
+  const saveFolder = folderExists
+    ? path.join(fixture, "save-sync-folder")
+    : "Z:\\gnf-qa-unreachable";
+  if (folderExists) await fs.mkdir(saveFolder, { recursive: true });
   await fs.writeFile(
     path.join(saveSyncDir, "config.json"),
     JSON.stringify(
@@ -240,9 +257,12 @@ const seedProfile = async (profile) => {
 
 const port = await freePort();
 const profile = await fs.mkdtemp(path.join(os.tmpdir(), `gnf-qa-${scale}x-`));
-const seeded = await seedProfile(profile);
+const seeded = await seedProfile(profile, {
+  seedGames: !emptyLibrary,
+  folderExists: !unreachableFolder,
+});
 await fs.mkdir(outDir, { recursive: true });
-await fs.mkdir(previewDir, { recursive: true });
+if (writePreviews) await fs.mkdir(previewDir, { recursive: true });
 
 const child = spawn(
   electron,
@@ -279,10 +299,12 @@ const shot = async (name) => {
   const capture = await cdp.send("Page.captureScreenshot", { format: "png" });
   await fs.writeFile(file, Buffer.from(capture.data, "base64"));
   shots.push(`${scaleTag}-${name}.png`);
-  await sharp(file)
-    .resize({ width: 900 })
-    .png()
-    .toFile(path.join(previewDir, `${scaleTag}-${name}.png`));
+  if (writePreviews) {
+    await sharp(file)
+      .resize({ width: 900 })
+      .png()
+      .toFile(path.join(previewDir, `${scaleTag}-${name}.png`));
+  }
   return file;
 };
 
@@ -307,7 +329,16 @@ try {
   });
   await cdp.waitFor("document.readyState === 'complete'", "load");
   await cdp.waitFor("document.body.innerText.length > 50", "shell", 90_000);
-  check("App boots with a rendered shell", true, target.title);
+  const shell = await cdp.evaluate(`({
+    sidebar: Boolean(document.querySelector('.sidebar')),
+    navItems: document.querySelectorAll('.sidebar__menu-item').length,
+    text: document.body.innerText.length,
+  })`);
+  check(
+    "App boots with the sidebar and a rendered page",
+    shell.sidebar && shell.navItems >= 6 && shell.text > 50,
+    `${shell.navItems} nav item(s), ${shell.text} chars`
+  );
 
   // 1. First launch / onboarding.
   step("first launch");
@@ -353,21 +384,46 @@ try {
   );
   await shot("01-home");
 
-  // 3. Library with seeded games.
-  step("library with seeded games");
+  // 3. Library with seeded games, or its empty state.
+  step(emptyLibrary ? "empty library" : "library with seeded games");
   await cdp.evaluate("location.hash = '#/library'");
-  await cdp.waitFor(
-    "document.body.innerText.includes('Counter-Strike 2')",
-    "library cards",
-    20_000
-  );
-  await delay(1500);
-  const library = await cdp.evaluate(`(() => {
+  if (emptyLibrary) {
+    await delay(2500);
+    const emptyState = await cdp.evaluate(`({
+      text: document.querySelector('.library__no-games')?.innerText?.replace(/\\s+/g, ' ').trim() ?? '',
+      cards: ${cardCount},
+      spinners: document.querySelectorAll('.library [class*=skeleton]').length,
+    })`);
+    check(
+      "Empty library shows its empty state, not a blank page",
+      emptyState.cards === 0 &&
+        /your library is empty/i.test(emptyState.text) &&
+        emptyState.spinners === 0,
+      `${emptyState.cards} card(s): ${emptyState.text.slice(0, 140)}`
+    );
+    await shot("02-library-empty");
+  } else {
+    await cdp.waitFor(
+      "document.body.innerText.includes('Counter-Strike 2')",
+      "library cards",
+      20_000
+    );
+    await delay(1500);
+    const library = await cdp.evaluate(`(() => {
     const cards = [...document.querySelectorAll('.library-game-card__wrapper')];
     const placeholderTitles = cards
       .map((card) => card.querySelector('.library-game-card__cover-title'))
       .filter(Boolean)
-      .map((el) => ({ text: el.innerText, width: el.getBoundingClientRect().width, scrollWidth: el.scrollWidth }));
+      .map((el) => {
+        const rect = el.getBoundingClientRect();
+        const card = el.closest('.library-game-card__wrapper')?.getBoundingClientRect();
+        return {
+          text: el.innerText,
+          width: rect.width,
+          scrollWidth: el.scrollWidth,
+          insideCard: !card || rect.bottom <= card.bottom + 1,
+        };
+      });
     const longTitle = placeholderTitles.find((t) => t.text.startsWith('The Extraordinarily Long Title'));
     return {
       cards: cards.length,
@@ -376,32 +432,38 @@ try {
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   })()`);
-  check(
-    "Library lists the seeded games",
-    library.cards >= 3,
-    `${library.cards} card(s)`
-  );
-  check(
-    "A game without cover art shows its title on the tile",
-    Boolean(library.longTitle) && library.placeholderTitles.length >= 3,
-    JSON.stringify(library.placeholderTitles.map((t) => t.text.slice(0, 30)))
-  );
-  check(
-    "The long title stays inside its tile",
-    Boolean(library.longTitle) &&
-      library.longTitle.scrollWidth <= Math.ceil(library.longTitle.width) + 1,
-    JSON.stringify(library.longTitle)
-  );
-  check(
-    "Library does not scroll horizontally",
-    library.overflowX <= 0,
-    `overflow ${library.overflowX}px`
-  );
-  await shot("02-library");
+    check(
+      "Library lists the seeded games",
+      library.cards >= 3,
+      `${library.cards} card(s)`
+    );
+    check(
+      "A game without cover art shows its title on the tile",
+      Boolean(library.longTitle) && library.placeholderTitles.length >= 3,
+      JSON.stringify(library.placeholderTitles.map((t) => t.text.slice(0, 30)))
+    );
+    check(
+      "The long title stays inside its tile",
+      Boolean(library.longTitle) &&
+        library.longTitle.scrollWidth <=
+          Math.ceil(library.longTitle.width) + 1 &&
+        library.longTitle.insideCard,
+      JSON.stringify(library.longTitle)
+    );
+    check(
+      "Library does not scroll horizontally",
+      library.overflowX <= 0,
+      `overflow ${library.overflowX}px`
+    );
+    await shot("02-library");
+  }
 
-  // 4. Search / filter.
-  step("search");
-  await cdp.evaluate(`(() => {
+  // Everything below needs the seeded library; the empty-profile run stops
+  // after the state it was launched to prove.
+  if (!emptyLibrary) {
+    // 4. Search / filter.
+    step("search");
+    await cdp.evaluate(`(() => {
     const input = document.querySelector('input[placeholder*="Search"], input[type=search], .search-bar input');
     if (!input) return false;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
@@ -409,90 +471,110 @@ try {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   })()`);
-  await delay(1500);
-  const searchAfter = await cdp.evaluate(`({
+    await delay(1500);
+    const searchAfter = await cdp.evaluate(`({
     input: document.querySelector('input[placeholder*="Search"], input[type=search], .search-bar input')?.value ?? null,
     cards: ${cardCount},
     names: [...document.querySelectorAll('.library-game-card__cover-title')].map((e) => e.innerText),
   })`);
-  check(
-    "Search input accepts text",
-    searchAfter.input === "Counter",
-    String(searchAfter.input)
-  );
-  check(
-    "Search narrows the library to the matching game",
-    searchAfter.cards === 1 &&
-      /Counter-Strike 2/.test(searchAfter.names.join(" ")),
-    `${searchAfter.cards} card(s) ${searchAfter.names.join(" | ").slice(0, 80)}`
-  );
-  await shot("03-search");
-  await cdp.evaluate(`(() => {
+    check(
+      "Search input accepts text",
+      searchAfter.input === "Counter",
+      String(searchAfter.input)
+    );
+    check(
+      "Search narrows the library to the matching game",
+      searchAfter.cards === 1 &&
+        /Counter-Strike 2/.test(searchAfter.names.join(" ")),
+      `${searchAfter.cards} card(s) ${searchAfter.names.join(" | ").slice(0, 80)}`
+    );
+    await shot("03-search");
+    await cdp.evaluate(`(() => {
     const input = document.querySelector('input[placeholder*="Search"], input[type=search], .search-bar input');
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     setter.call(input, '');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   })()`);
-  await delay(1000);
+    await delay(1000);
 
-  // 5. Catalogue + filters.
-  step("catalogue");
-  await cdp.evaluate("location.hash = '#/catalogue'");
-  await cdp.waitFor(
-    "document.querySelectorAll('.catalogue__games-container .game-item').length > 0",
-    "catalogue results",
-    45_000
-  );
-  const catalogue = await cdp.evaluate(`({
+    // 5. Catalogue + filters.
+    step("catalogue");
+    await cdp.evaluate("location.hash = '#/catalogue'");
+    await cdp.waitFor(
+      "document.querySelectorAll('.catalogue__games-container .game-item').length > 0",
+      "catalogue results",
+      45_000
+    );
+    const catalogue = await cdp.evaluate(`({
     results: document.querySelectorAll('.catalogue__games-container .game-item').length,
     count: document.querySelector('.catalogue__result-count')?.innerText?.trim() ?? null,
     filters: document.querySelectorAll('.catalogue__filters-container input, .catalogue__filters-container button').length,
     overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   })`);
-  check(
-    "Catalogue renders results",
-    catalogue.results > 0,
-    `${catalogue.results} result(s), count=${catalogue.count}`
-  );
-  check(
-    "Catalogue filters are populated",
-    catalogue.filters > 0,
-    `${catalogue.filters} control(s)`
-  );
-  check(
-    "Catalogue does not scroll horizontally",
-    catalogue.overflowX <= 0,
-    `overflow ${catalogue.overflowX}px`
-  );
-  await shot("04-catalogue");
+    check(
+      "Catalogue renders results",
+      catalogue.results > 0,
+      `${catalogue.results} result(s), count=${catalogue.count}`
+    );
+    check(
+      "Catalogue filters are populated",
+      catalogue.filters > 0,
+      `${catalogue.filters} control(s)`
+    );
+    check(
+      "Catalogue does not scroll horizontally",
+      catalogue.overflowX <= 0,
+      `overflow ${catalogue.overflowX}px`
+    );
+    const filterClicked = await cdp.evaluate(`(() => {
+    const box = document.querySelector('.catalogue__filters-container input[type=checkbox], .catalogue__filters-container .checkbox-field input');
+    if (!box) return null;
+    box.scrollIntoView({ block: 'center' });
+    box.click();
+    return box.closest('label')?.innerText?.trim().slice(0, 40) ?? 'filter';
+  })()`);
+    await delay(4000);
+    const filtered = await cdp.evaluate(`({
+    count: document.querySelector('.catalogue__result-count')?.innerText?.trim() ?? null,
+    checked: document.querySelectorAll('.catalogue__filters-container input:checked').length,
+    chips: document.querySelectorAll('.filter-item').length,
+  })`);
+    check(
+      "Applying a catalogue filter changes the result set",
+      Boolean(filterClicked) &&
+        filtered.checked > 0 &&
+        (filtered.count !== catalogue.count || filtered.chips > 0),
+      `${filterClicked}: count ${catalogue.count} -> ${filtered.count}, chips=${filtered.chips}`
+    );
+    await shot("04-catalogue");
 
-  // 6. Game details of a seeded game.
-  step("game details");
-  await cdp.evaluate("location.hash = '#/library'");
-  await delay(1500);
-  const opened = await cdp.evaluate(`(() => {
+    // 6. Game details of a seeded game.
+    step("game details");
+    await cdp.evaluate("location.hash = '#/library'");
+    await delay(1500);
+    const opened = await cdp.evaluate(`(() => {
     const card = [...document.querySelectorAll('.library-game-card__wrapper')]
       .find((c) => c.innerText.includes('Counter-Strike 2'));
     card?.click();
     return Boolean(card);
   })()`);
-  await delay(3000);
-  const details = await cdp.evaluate(`({
+    await delay(3000);
+    const details = await cdp.evaluate(`({
     hash: location.hash,
     text: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 300),
     play: [...document.querySelectorAll('button')].some((b) => /^(play|launch)/i.test(b.innerText.trim())),
   })`);
-  check(
-    "Game details open from the library",
-    Boolean(opened) && details.hash.startsWith("#/game/"),
-    details.hash
-  );
-  await shot("05-game-details");
+    check(
+      "Game details open from the library",
+      Boolean(opened) && details.hash.startsWith("#/game/"),
+      details.hash
+    );
+    await shot("05-game-details");
 
-  // 7. Launch flow with the fixture executable.
-  step("launch");
-  const launchGame = await cdp.evaluate(`(async () => {
+    // 7. Launch flow with the fixture executable.
+    step("launch");
+    const launchGame = await cdp.evaluate(`(async () => {
     location.hash = '#/library';
     await new Promise((r) => setTimeout(r, 1200));
     const card = [...document.querySelectorAll('.library-game-card__wrapper')]
@@ -505,164 +587,235 @@ try {
     button.click();
     return location.hash;
   })()`);
-  let launched = false;
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    launched = await fs
-      .access(seeded.launchedMarker)
-      .then(() => true)
-      .catch(() => false);
-    if (launched) break;
-    await delay(500);
-  }
-  check(
-    "Play launches the seeded executable",
-    launched,
-    launched ? "fixture marker written" : `no marker after 15s (${launchGame})`
-  );
-  await delay(2500);
-  await cdp.evaluate("location.hash = '#/library'");
-  await delay(1500);
+    let launched = false;
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      launched = await fs
+        .access(seeded.launchedMarker)
+        .then(() => true)
+        .catch(() => false);
+      if (launched) break;
+      await delay(500);
+    }
+    check(
+      "Play launches the seeded executable",
+      launched,
+      launched
+        ? "fixture marker written"
+        : `no marker after 15s (${launchGame})`
+    );
+    await delay(2500);
+    await cdp.evaluate("location.hash = '#/library'");
+    await delay(1500);
 
-  // 8. Extensions page.
-  step("extensions");
-  // Navigate from the app's own sidebar so the active marker is the one a
-  // person would see, instead of a hash jump that skips it.
-  await cdp.evaluate(clickButtonByText("Settings"));
-  await cdp.waitFor(
-    "location.hash.startsWith('#/settings')",
-    "settings route",
-    10_000
-  );
-  await delay(1500);
-  const globalActive = await cdp.evaluate(
-    "[...document.querySelectorAll('.sidebar__menu-item--active')].map((b) => b.innerText.trim())"
-  );
-  check(
-    "Global sidebar marks Settings active after navigating there",
-    globalActive.includes("Settings"),
-    globalActive.join(" | ") || "no active item"
-  );
-  await cdp.evaluate(clickButtonByText("Extensions"));
-  await delay(2000);
-  const extensions = await cdp.evaluate(`({
+    // 8. Extensions page.
+    step("extensions");
+    // Navigate from the app's own sidebar so the active marker is the one a
+    // person would see, instead of a hash jump that skips it.
+    await cdp.evaluate(clickButtonByText("Settings"));
+    await cdp.waitFor(
+      "location.hash.startsWith('#/settings')",
+      "settings route",
+      10_000
+    );
+    await delay(1500);
+    const globalActive = await cdp.evaluate(
+      "[...document.querySelectorAll('.sidebar__menu-item--active')].map((b) => b.innerText.trim())"
+    );
+    check(
+      "Global sidebar marks Settings active after navigating there",
+      globalActive.includes("Settings"),
+      globalActive.join(" | ") || "no active item"
+    );
+    await cdp.evaluate(clickButtonByText("Extensions"));
+    await delay(2000);
+    const extensions = await cdp.evaluate(`({
     heading: document.querySelector('.settings__panel h2, .settings__panel h1')?.innerText ?? null,
     text: document.querySelector('.settings__panel')?.innerText?.replace(/\\s+/g, ' ').slice(0, 400) ?? null,
     controls: [...document.querySelectorAll('button')].filter((b) => /install|browse|add|refresh/i.test(b.innerText)).length,
     overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   })`);
-  check(
-    "Extensions section renders",
-    Boolean(extensions.heading) || Boolean(extensions.text),
-    String(extensions.text).slice(0, 140)
-  );
-  check(
-    "Extensions section has no horizontal overflow",
-    extensions.overflowX <= 0,
-    `overflow ${extensions.overflowX}px`
-  );
-  await shot("06-extensions");
-
-  // 9. Save sync.
-  step("save sync");
-  const saveSyncEntry = await cdp.evaluate(
-    "[...document.querySelectorAll('.settings__sidebar-button')].some((b) => b.innerText.trim() === 'Save sync')"
-  );
-  if (saveSyncShipped) {
     check(
-      "Settings lists Save sync beside Extensions",
-      saveSyncEntry,
-      String(saveSyncEntry)
+      "Extensions section renders",
+      Boolean(extensions.heading) || Boolean(extensions.text),
+      String(extensions.text).slice(0, 140)
     );
-    await cdp.evaluate(clickButtonByText("Save sync"));
-    await delay(3000);
-    const saveSync = await cdp.evaluate(`({
+    check(
+      "Extensions section has no horizontal overflow",
+      extensions.overflowX <= 0,
+      `overflow ${extensions.overflowX}px`
+    );
+    await shot("06-extensions");
+
+    // 8b. Integrations entry points, signed out.
+    step("integrations");
+    await cdp.evaluate(clickButtonByText("Integrations"));
+    await delay(2500);
+    const integrations = await cdp.evaluate(`({
+    text: document.querySelector('.settings__panel')?.innerText?.replace(/\\s+/g, ' ').slice(0, 1500) ?? '',
+    gog: Boolean(document.querySelector('.gog-account')),
+    itch: [...document.querySelectorAll('.settings__panel h3')].some((h) => /itch/i.test(h.innerText)),
+    actions: [...document.querySelectorAll('.settings__panel button')].filter((b) => /sign in|connect|link/i.test(b.innerText)).length,
+  })`);
+    // The list is long: scroll the GOG card into view so the shot shows the
+    // store entry points, not just Steam.
+    await cdp.evaluate(
+      "document.querySelector('.gog-account')?.scrollIntoView({ block: 'center' })"
+    );
+    await delay(600);
+    check(
+      "Integrations offers the GOG, itch.io and Steam entry points signed out",
+      integrations.gog &&
+        integrations.itch &&
+        /GOG/i.test(integrations.text) &&
+        /Steam/i.test(integrations.text) &&
+        integrations.actions > 0,
+      `gog=${integrations.gog}, itch=${integrations.itch}, actions=${integrations.actions}`
+    );
+    await shot("12-integrations");
+
+    // 9. Save sync.
+    step("save sync");
+    const saveSyncEntry = await cdp.evaluate(
+      "[...document.querySelectorAll('.settings__sidebar-button')].some((b) => b.innerText.trim() === 'Save sync')"
+    );
+    if (saveSyncShipped) {
+      check(
+        "Settings lists Save sync beside Extensions",
+        saveSyncEntry,
+        String(saveSyncEntry)
+      );
+      await cdp.evaluate(clickButtonByText("Save sync"));
+      await delay(3000);
+      const saveSync = await cdp.evaluate(`({
       body: document.querySelector('.settings-context-save-sync')?.innerText?.replace(/\\s+/g, ' ').slice(0, 700) ?? '',
       folder: document.querySelector('.settings-context-save-sync__folder')?.innerText?.replace(/\\s+/g, ' ').trim() ?? '',
       headings: [...document.querySelectorAll('.settings__panel h2, .settings__panel h3, .settings-context-save-sync h3')].map((h) => h.innerText.trim()),
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     })`);
-    check(
-      "Save sync panel renders",
-      saveSync.body.length > 200,
-      saveSync.body.slice(0, 120)
-    );
-    check(
-      "Save sync shows the seeded folder as reachable",
-      /Reachable/.test(saveSync.folder) &&
-        saveSync.folder.includes(seeded.saveFolder),
-      saveSync.folder || "folder row missing"
-    );
-    const saveSyncHeadings = saveSync.headings.filter(
-      (heading) => heading.toLowerCase() === "save sync"
-    );
-    check(
-      "The Save sync page names its section only once",
-      saveSyncHeadings.length === 1,
-      saveSync.headings.join(" | ")
-    );
-    check(
-      "Save sync section has no horizontal overflow",
-      saveSync.overflowX <= 0,
-      `overflow ${saveSync.overflowX}px`
-    );
-    await shot("07-save-sync");
-  } else {
-    check(
-      "GNF_SAVE_SYNC=0 hides the Save sync entry",
-      !saveSyncEntry,
-      `entry present: ${saveSyncEntry}`
-    );
-    const sections = await cdp.evaluate(
-      "[...document.querySelectorAll('.settings__sidebar-button')].map((b) => b.innerText.trim())"
-    );
-    check(
-      "GNF_SAVE_SYNC=0 leaves the other sections",
-      sections.includes("Extensions") && sections.includes("General"),
-      sections.join(" | ")
-    );
-    const saveSyncIpc = await cdp.evaluate(`window.electron
+      check(
+        "Save sync panel renders",
+        saveSync.body.length > 200,
+        saveSync.body.slice(0, 120)
+      );
+      if (unreachableFolder) {
+        check(
+          "Save sync shows an unreachable folder as unavailable",
+          /Unavailable/.test(saveSync.folder) &&
+            saveSync.folder.includes(seeded.saveFolder),
+          saveSync.folder || "folder row missing"
+        );
+      } else {
+        check(
+          "Save sync shows the seeded folder as reachable",
+          /Reachable/.test(saveSync.folder) &&
+            saveSync.folder.includes(seeded.saveFolder),
+          saveSync.folder || "folder row missing"
+        );
+      }
+      const saveSyncHeadings = saveSync.headings.filter(
+        (heading) => heading.toLowerCase() === "save sync"
+      );
+      check(
+        "The Save sync page names its section only once",
+        saveSyncHeadings.length === 1,
+        saveSync.headings.join(" | ")
+      );
+      check(
+        "Save sync section has no horizontal overflow",
+        saveSync.overflowX <= 0,
+        `overflow ${saveSync.overflowX}px`
+      );
+      if (unreachableFolder) {
+        const broken = await cdp.evaluate(`({
+        badge: document.querySelector('.settings-context-save-sync__folder .settings-context-save-sync__badge')?.innerText?.trim() ?? null,
+        warning: [...document.querySelectorAll('.settings-context-save-sync__warning')]
+          .map((el) => el.innerText.replace(/\\s+/g, ' ').trim())
+          .join(' | '),
+      })`);
+        check(
+          "An unreachable save folder is reported honestly",
+          /Unavailable/i.test(broken.badge ?? "") &&
+            /unreachable right now/i.test(broken.warning),
+          `badge=${broken.badge}, warning=${broken.warning.slice(0, 120)}`
+        );
+      } else {
+        const testLocation = `(async () => {
+        const button = [...document.querySelectorAll('button')].find((b) => /test this location/i.test(b.innerText));
+        if (!button) return { clicked: false };
+        button.click();
+        await new Promise((r) => setTimeout(r, 3000));
+        return {
+          clicked: true,
+          saved: document.querySelector('.settings-context-save-sync__saved')?.innerText?.trim() ?? null,
+          error: document.querySelector('.settings-context-save-sync__error')?.innerText?.trim() ?? null,
+        };
+      })()`;
+        const firstTest = await cdp.evaluate(testLocation);
+        check(
+          "Save sync writes a probe and reads it back",
+          firstTest.clicked && Boolean(firstTest.saved) && !firstTest.error,
+          JSON.stringify(firstTest).slice(0, 160)
+        );
+        const secondTest = await cdp.evaluate(testLocation);
+        check(
+          "A second save sync pass succeeds on the same folder",
+          secondTest.clicked && Boolean(secondTest.saved) && !secondTest.error,
+          JSON.stringify(secondTest).slice(0, 160)
+        );
+      }
+      await shot("07-save-sync");
+    } else {
+      check(
+        "GNF_SAVE_SYNC=0 hides the Save sync entry",
+        !saveSyncEntry,
+        `entry present: ${saveSyncEntry}`
+      );
+      const sections = await cdp.evaluate(
+        "[...document.querySelectorAll('.settings__sidebar-button')].map((b) => b.innerText.trim())"
+      );
+      check(
+        "GNF_SAVE_SYNC=0 leaves the other sections",
+        sections.includes("Extensions") && sections.includes("General"),
+        sections.join(" | ")
+      );
+      const saveSyncIpc = await cdp.evaluate(`window.electron
       .getSaveSyncDashboard()
       .then(() => 'resolved')
       .catch((error) => String(error?.message ?? error))`);
-    check(
-      "GNF_SAVE_SYNC=0 leaves no save-sync handler behind",
-      /No handler registered|not a function|undefined/i.test(saveSyncIpc),
-      String(saveSyncIpc).slice(0, 140)
-    );
-    await shot("07-settings-no-save-sync");
-  }
+      check(
+        "GNF_SAVE_SYNC=0 leaves no save-sync handler behind",
+        /No handler registered|not a function|undefined/i.test(saveSyncIpc),
+        String(saveSyncIpc).slice(0, 140)
+      );
+      await shot("07-settings-no-save-sync");
+    }
 
-  // 10. Appearance / themes.
-  step("appearance");
-  await cdp.evaluate(clickButtonByText("General"));
-  await delay(2000);
-  const appearance = await cdp.evaluate(`({
+    // 10. Appearance / themes.
+    step("appearance");
+    await cdp.evaluate(clickButtonByText("General"));
+    await delay(2000);
+    const appearance = await cdp.evaluate(`({
     text: document.querySelector('.settings__panel')?.innerText?.replace(/\\s+/g, ' ').slice(0, 900) ?? '',
     themeSelects: [...document.querySelectorAll('select')].filter((s) => [...s.options].some((o) => /dark|light/i.test(o.textContent))).length,
     themeButtons: [...document.querySelectorAll('button')].map((b) => b.innerText.trim()).filter((t) => /theme|light|dark/i.test(t)),
   })`);
-  check(
-    "Appearance has no built-in light/dark switch to verify",
-    appearance.themeSelects === 0,
-    `selects=${appearance.themeSelects}, buttons=${JSON.stringify(appearance.themeButtons)}`
-  );
-  check(
-    "Empty theme library explains itself",
-    /don't have any themes yet|no themes/i.test(appearance.text),
-    appearance.text.slice(0, 120)
-  );
-  await shot("08-settings-general");
+    check(
+      "Empty theme library explains itself",
+      /don't have any themes yet|no themes/i.test(appearance.text),
+      appearance.text.slice(0, 120)
+    );
+    await shot("08-settings-general");
 
-  // 11. Minimum window size.
-  step("resize");
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 1024,
-    height: 600,
-    deviceScaleFactor: scale,
-    mobile: false,
-  });
-  await delay(1500);
-  const resized = await cdp.evaluate(`(() => {
+    // 11. Minimum window size.
+    step("resize");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 1024,
+      height: 600,
+      deviceScaleFactor: scale,
+      mobile: false,
+    });
+    await delay(1500);
+    const resized = await cdp.evaluate(`(() => {
     const input = [...document.querySelectorAll('input')].find((element) => /filter/i.test(element.placeholder ?? ''));
     const profile = document.querySelector('.sidebar-profile__button');
     const inputBox = input?.getBoundingClientRect();
@@ -672,76 +825,81 @@ try {
       clipped: [...document.querySelectorAll('.sidebar__menu-item-button, .settings__sidebar-button')].filter((b) => b.getBoundingClientRect().right > innerWidth + 1).length,
       inputHeight: inputBox ? Math.round(inputBox.height) : null,
       inputProfileOverlap: inputBox && profileBox ? Math.max(0, Math.round(inputBox.bottom - profileBox.top)) : null,
+      gameListHeight: Math.round(document.querySelector('.sidebar__game-list')?.getBoundingClientRect().height ?? 0),
     };
   })()`);
-  check(
-    "Minimum-size window has no horizontal overflow",
-    resized.overflowX <= 0,
-    `overflow ${resized.overflowX}px`
-  );
-  check(
-    "Sidebar filter field is not covered by the profile row at minimum size",
-    resized.inputHeight === null ||
-      (resized.inputHeight >= 24 && (resized.inputProfileOverlap ?? 0) <= 0),
-    `input height=${resized.inputHeight}px, overlap=${resized.inputProfileOverlap}px`
-  );
-  check(
-    "Sidebar stays inside the viewport at minimum size",
-    resized.clipped === 0,
-    `${resized.clipped} clipped item(s)`
-  );
-  await shot("09-min-window");
-  await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: 1440,
-    height: 900,
-    deviceScaleFactor: scale,
-    mobile: false,
-  });
+    check(
+      "Minimum-size window has no horizontal overflow",
+      resized.overflowX <= 0,
+      `overflow ${resized.overflowX}px`
+    );
+    check(
+      "Sidebar filter field is not covered by the profile row at minimum size",
+      resized.inputHeight === null ||
+        (resized.inputHeight >= 24 && (resized.inputProfileOverlap ?? 0) <= 0),
+      `input height=${resized.inputHeight}px, overlap=${resized.inputProfileOverlap}px`
+    );
+    check(
+      "Sidebar keeps room for a few library rows at minimum size",
+      resized.gameListHeight >= 40,
+      `game list ${resized.gameListHeight}px`
+    );
+    check(
+      "Sidebar stays inside the viewport at minimum size",
+      resized.clipped === 0,
+      `${resized.clipped} clipped item(s)`
+    );
+    await shot("09-min-window");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 1440,
+      height: 900,
+      deviceScaleFactor: scale,
+      mobile: false,
+    });
 
-  // 12. Offline behaviour.
-  step("offline");
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: true,
-    latency: 0,
-    downloadThroughput: 0,
-    uploadThroughput: 0,
-  });
-  // Reload so the content on screen was fetched while offline, not cached
-  // from before the network was cut.
-  await cdp.evaluate("location.hash = '#/'");
-  await delay(1500);
-  await cdp.evaluate("location.reload()");
-  await delay(7000);
-  const offline = await cdp.evaluate(`({
+    // 12. Offline behaviour.
+    step("offline");
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: true,
+      latency: 0,
+      downloadThroughput: 0,
+      uploadThroughput: 0,
+    });
+    // Reload so the content on screen was fetched while offline, not cached
+    // from before the network was cut.
+    await cdp.evaluate("location.hash = '#/'");
+    await delay(1500);
+    await cdp.evaluate("location.reload()");
+    await delay(7000);
+    const offline = await cdp.evaluate(`({
     error: document.querySelector('.home__error')?.innerText?.replace(/\\s+/g, ' ').slice(0, 160) ?? null,
     cards: document.querySelectorAll('.home__cards .game-card').length,
     spinners: document.querySelectorAll('[class*=skeleton]').length,
   })`);
-  check(
-    "Home answers offline with an error or an honest empty state, not an endless spinner",
-    Boolean(offline.error) || offline.spinners === 0,
-    offline.error
-      ? offline.error.slice(0, 120)
-      : `${offline.spinners} skeleton(s)`
-  );
-  await shot("10-offline-home");
-  await cdp.evaluate("location.hash = '#/library'");
-  await delay(2000);
-  const libraryOffline = await cdp.evaluate(
-    "document.body.innerText.includes('Counter-Strike 2')"
-  );
-  check(
-    "Seeded library still loads offline",
-    Boolean(libraryOffline),
-    String(libraryOffline)
-  );
-  await shot("11-offline-library");
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: 0,
-    downloadThroughput: -1,
-    uploadThroughput: -1,
-  });
+    check(
+      "Home answers offline with an error or cached cards, never an endless spinner",
+      offline.spinners === 0 && (Boolean(offline.error) || offline.cards > 0),
+      offline.error
+        ? `error: ${offline.error.slice(0, 100)}`
+        : `${offline.cards} cached card(s), 0 skeleton(s)`
+    );
+    await shot("10-offline-home");
+    await cdp.evaluate("location.hash = '#/library'");
+    await delay(2000);
+    const libraryOffline = await cdp.evaluate(cardCount);
+    check(
+      "Seeded library still renders its cards offline",
+      Number(libraryOffline) >= 3,
+      `${libraryOffline} card(s) offline`
+    );
+    await shot("11-offline-library");
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    });
+  }
 
   // 13. Renderer health.
   step("renderer health");

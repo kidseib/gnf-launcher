@@ -1,0 +1,53 @@
+{
+  "scale": 1,
+  "saveSyncShipped": true,
+  "when": "2026-12-08T09:54:44.233Z",
+  "results": [
+    {
+      "name": "App boots with the sidebar and a rendered page",
+      "ok": true,
+      "detail": "8 nav item(s), 1396 chars"
+    },
+    {
+      "name": "First launch lands on Home, no onboarding overlay",
+      "ok": true,
+      "detail": "{\"hash\":\"\",\"onboarding\":false}"
+    },
+    {
+      "name": "Title bar shows the product version",
+      "ok": true,
+      "detail": "v1.0.5"
+    },
+    {
+      "name": "Home renders featured catalogue cards",
+      "ok": true,
+      "detail": "12 card(s)"
+    },
+    {
+      "name": "Home shows no service error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Home hero renders",
+      "ok": true,
+      "detail": "FEATURED STEAM S-GAME presents Phantom Blade Zero, a fusion "
+    },
+    {
+      "name": "Empty library shows its empty state, not a blank page",
+      "ok": true,
+      "detail": "0 card(s): Your library is empty Add games from the catalogue or download them to get started"
+    },
+    {
+      "name": "No uncaught renderer exceptions during the run",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "shots": [
+    "1x-01-home.png",
+    "1x-02-library-empty.png"
+  ],
+  "failed": 0,
+  "appOutputTail": "  'SOUVENIR_MODERATION'\n]\n01:54:38.211 (renderer)     > Initializing Hydra Resources\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:238699)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n01:54:40.199 (main)         > Downloaded directx_Jun2010_redist.exe successfully\n01:54:40.200 (main)         > Downloading oalinst.exe...\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:238699)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n01:54:40.494 (main)         > Downloaded oalinst.exe successfully\n01:54:40.495 (main)         > Downloading install.bat...\n01:54:40.794 (main)         > Downloaded install.bat successfully\n01:54:40.795 (main)         > Downloading xnafx40_redist.msi...\n01:54:41.171 (main)         > Downloaded xnafx40_redist.msi successfully\n01:54:41.172 (main)         > Downloading VisualCppRedist_AIO_x86_x64.exe...\n01:54:41.863 (main)         > Downloaded VisualCppRedist_AIO_x86_x64.exe successfully\n01:54:41.864 (main)         > All redistributables downloaded\n"
+}

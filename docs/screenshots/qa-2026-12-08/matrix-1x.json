@@ -1,12 +1,12 @@
 {
   "scale": 1,
   "saveSyncShipped": true,
-  "when": "2026-12-08T09:21:13.389Z",
+  "when": "2026-12-08T09:53:20.691Z",
   "results": [
     {
-      "name": "App boots with a rendered shell",
+      "name": "App boots with the sidebar and a rendered page",
       "ok": true,
-      "detail": ""
+      "detail": "11 nav item(s), 647 chars"
     },
     {
       "name": "First launch lands on Home, no onboarding overlay",
@@ -46,7 +46,7 @@
     {
       "name": "The long title stays inside its tile",
       "ok": true,
-      "detail": "{\"text\":\"The Extraordinarily Long Title of a Game Whose Name Refuses to Fit in Any Card: Definitive Remastered Collector's Edition\",\"width\":187.59375,\"scrollWidth\":188}"
+      "detail": "{\"text\":\"The Extraordinarily Long Title of a Game Whose Name Refuses to Fit in Any Card: Definitive Remastered Collector's Edition\",\"width\":187.59375,\"scrollWidth\":188,\"insideCard\":true}"
     },
     {
       "name": "Library does not scroll horizontally",
@@ -79,6 +79,11 @@
       "detail": "overflow 0px"
     },
     {
+      "name": "Applying a catalogue filter changes the result set",
+      "ok": true,
+      "detail": "filter: count 220,365 results -> 34 results, chips=1"
+    },
+    {
       "name": "Game details open from the library",
       "ok": true,
       "detail": "#/game/steam/730?title=Counter-Strike+2"
@@ -104,6 +109,11 @@
       "detail": "overflow 0px"
     },
     {
+      "name": "Integrations offers the GOG, itch.io and Steam entry points signed out",
+      "ok": true,
+      "detail": "gog=true, itch=true, actions=6"
+    },
+    {
       "name": "Settings lists Save sync beside Extensions",
       "ok": true,
       "detail": "true"
@@ -116,7 +126,7 @@
     {
       "name": "Save sync shows the seeded folder as reachable",
       "ok": true,
-      "detail": "Folder you control C:\\Users\\error\\AppData\\Local\\Temp\\gnf-qa-1x-P4uA9f\\qa-fixture\\save-sync-folder Reachable"
+      "detail": "Folder you control C:\\Users\\error\\AppData\\Local\\Temp\\gnf-qa-1x-KOL7KL\\qa-fixture\\save-sync-folder Reachable"
     },
     {
       "name": "The Save sync page names its section only once",
@@ -129,9 +139,14 @@
       "detail": "overflow 0px"
     },
     {
-      "name": "Appearance has no built-in light/dark switch to verify",
+      "name": "Save sync writes a probe and reads it back",
       "ok": true,
-      "detail": "selects=0, buttons=[\"Seems like you don't have any themes yet, but no worries, click here to create your first masterpiece.\"]"
+      "detail": "{\"clicked\":true,\"saved\":\"The folder is reachable and its contents can be read back.\",\"error\":null}"
+    },
+    {
+      "name": "A second save sync pass succeeds on the same folder",
+      "ok": true,
+      "detail": "{\"clicked\":true,\"saved\":\"The folder is reachable and its contents can be read back.\",\"error\":null}"
     },
     {
       "name": "Empty theme library explains itself",
@@ -149,19 +164,24 @@
       "detail": "input height=33px, overlap=0px"
     },
     {
+      "name": "Sidebar keeps room for a few library rows at minimum size",
+      "ok": true,
+      "detail": "game list 56px"
+    },
+    {
       "name": "Sidebar stays inside the viewport at minimum size",
       "ok": true,
       "detail": "0 clipped item(s)"
     },
     {
-      "name": "Home answers offline with an error or an honest empty state, not an endless spinner",
+      "name": "Home answers offline with an error or cached cards, never an endless spinner",
       "ok": true,
-      "detail": "0 skeleton(s)"
+      "detail": "12 cached card(s), 0 skeleton(s)"
     },
     {
-      "name": "Seeded library still loads offline",
+      "name": "Seeded library still renders its cards offline",
       "ok": true,
-      "detail": "true"
+      "detail": "3 card(s) offline"
     },
     {
       "name": "No uncaught renderer exceptions during the run",
@@ -176,6 +196,7 @@
     "1x-04-catalogue.png",
     "1x-05-game-details.png",
     "1x-06-extensions.png",
+    "1x-12-integrations.png",
     "1x-07-save-sync.png",
     "1x-08-settings-general.png",
     "1x-09-min-window.png",
@@ -183,5 +204,5 @@
     "1x-11-offline-library.png"
   ],
   "failed": 0,
-  "appOutputTail": "  'TURNSTILE_DELETE_ACCOUNT',\n  'IN_PLACE_ARCHIVE_EXTRACTION',\n  'GLOBAL_LEADERBOARDS',\n  'GAME_LEADERBOARDS_EXTENDED',\n  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175260)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175260)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n"
+  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:238699)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:238699)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n01:53:17.229 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
 }
