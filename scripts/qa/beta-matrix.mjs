@@ -537,17 +537,20 @@ try {
   })()`);
     await delay(800);
     const filterClicked = await cdp.evaluate(`(() => {
-    const sections = [...document.querySelectorAll('.filter-section')];
-    const platforms = sections.find((section) => /platform/i.test(section.innerText));
-    const scope = platforms ?? document.querySelector('.catalogue__filters-container');
-    if (!scope) return null;
-    const box = scope.querySelector('input[type=checkbox], .checkbox-field input');
+    const sections = [...document.querySelectorAll('.filter-section')].map((section) => ({
+      section,
+      title: section.querySelector('.filter-section__title')?.innerText?.trim() ?? '',
+    }));
+    const usable = sections.filter(({ section }) => section.querySelector('input[type=checkbox], .checkbox-field input'));
+    const target = usable.find(({ title }) => /^platforms?$/i.test(title)) ?? usable[0];
+    if (!target) return null;
+    const box = target.section.querySelector('input[type=checkbox], .checkbox-field input');
     if (!box) return null;
     box.scrollIntoView({ block: 'center' });
     box.click();
     return {
       label: (box.closest('label')?.innerText ?? 'filter').replace(/\\s+/g, ' ').trim().slice(0, 40),
-      section: platforms ? 'platforms' : 'any',
+      section: target.title || 'any',
     };
   })()`);
     await delay(4000);
@@ -579,6 +582,10 @@ try {
         (filtered.count !== catalogue.count || filtered.chips > 0),
       `${filterClicked?.section}: ${filterClicked?.label} -> count ${catalogue.count} to ${filtered.count}, checked=${filtered.checked}, chips=${filtered.chips}, dialogs=${filtered.dialogs}, promos=${JSON.stringify(promoTitles)}, initial=${promoDismissed}`
     );
+    await cdp.evaluate(
+      "window.scrollTo(0, 0); document.querySelector('.catalogue')?.scrollTo?.(0, 0)"
+    );
+    await delay(400);
     await shot("04-catalogue");
 
     // 6. Game details of a seeded game.
@@ -742,13 +749,15 @@ try {
     await delay(3000);
     const leaderboards = await cdp.evaluate(`({
     hash: location.hash,
-    heading: document.querySelector('.leaderboards h1, .leaderboards h2, .settings__panel h1')?.innerText?.trim() ?? document.querySelector('h1')?.innerText?.trim() ?? '',
+    heading: document.querySelector('.leaderboards__heading')?.innerText?.trim() ?? '',
+    hasBody: Boolean(document.querySelector('.leaderboards__body')),
     text: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 200),
   })`);
     check(
       "Leaderboards renders its own page",
       leaderboards.hash.startsWith("#/leaderboards") &&
-        leaderboards.heading.length > 0,
+        leaderboards.heading.length > 0 &&
+        leaderboards.hasBody,
       `${leaderboards.heading} / ${leaderboards.text.slice(0, 80)}`
     );
     await shot("14-leaderboards");
@@ -905,10 +914,11 @@ try {
     await delay(2000);
     const appearance = await cdp.evaluate(`({
     text: document.querySelector('.settings__panel')?.innerText?.replace(/\\s+/g, ' ').slice(0, 900) ?? '',
+    themeText: document.querySelector('.settings-appearance__themes')?.innerText?.replace(/\\s+/g, ' ').trim().slice(0, 400) ?? '',
   })`);
     check(
       "Empty theme library explains itself",
-      /don't have any themes yet|no themes/i.test(appearance.text),
+      /don't have any themes yet|no themes/i.test(appearance.themeText),
       appearance.text.slice(0, 120)
     );
     await shot("08-settings-general");

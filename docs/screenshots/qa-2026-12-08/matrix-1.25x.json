@@ -2,12 +2,12 @@
   "scale": 1.25,
   "mode": "default",
   "saveSyncShipped": true,
-  "when": "2026-12-08T11:27:03.115Z",
+  "when": "2026-12-08T11:48:29.642Z",
   "results": [
     {
       "name": "App boots with the sidebar and a rendered page",
       "ok": true,
-      "detail": "11 nav item(s), 961 chars"
+      "detail": "11 nav item(s), 655 chars"
     },
     {
       "name": "First launch lands on Home, no onboarding overlay",
@@ -47,7 +47,7 @@
     {
       "name": "The long title stays inside its tile",
       "ok": true,
-      "detail": "{\"text\":\"The Extraordinarily Long Title of a Game Whose Name Refuses to Fit in Any Card: Definitive Remastered Collector's Edition\",\"width\":187.75,\"scrollWidth\":188,\"insideCard\":true}"
+      "detail": "{\"text\":\"The Extraordinarily Long Title of a Game Whose Name Refuses to Fit in Any Card: Definitive Remastered Collector's Edition\",\"width\":187.8749542236328,\"scrollWidth\":188,\"insideCard\":true}"
     },
     {
       "name": "Library does not scroll horizontally",
@@ -82,7 +82,7 @@
     {
       "name": "Applying a catalogue filter changes the result set",
       "ok": true,
-      "detail": "platforms: filter -> count 220,365 results to 5,547 results, checked=1, chips=1, dialogs=0, promos=[], initial=true"
+      "detail": "Genres: filter -> count 220,365 results to 34 results, checked=1, chips=1, dialogs=0, promos=[], initial=true"
     },
     {
       "name": "Game details open from the library",
@@ -127,7 +127,7 @@
     {
       "name": "Leaderboards renders its own page",
       "ok": true,
-      "detail": "Dec 7 – 13 / GNF LAUNCHER v1.0.5 Big Picture GNF LAUNCHER Your games. Finally found. 404 DISC"
+      "detail": "Dec 7 – 13\nResets in 5d 12h / GNF LAUNCHER v1.0.5 Big Picture GNF LAUNCHER Your games. Finally found. 404 DISC"
     },
     {
       "name": "Settings lists Save sync beside Extensions",
@@ -147,7 +147,7 @@
     {
       "name": "Save sync shows the seeded folder as reachable",
       "ok": true,
-      "detail": "Folder you control C:\\Users\\error\\AppData\\Local\\Temp\\gnf-qa-1.25x-EmAyBd\\qa-fixture\\save-sync-folder Reachable"
+      "detail": "Folder you control C:\\Users\\error\\AppData\\Local\\Temp\\gnf-qa-1.25x-NKQAoP\\qa-fixture\\save-sync-folder Reachable"
     },
     {
       "name": "The Save sync page names its section only once",
@@ -232,5 +232,5 @@
     "1.25x-11-offline-library.png"
   ],
   "failed": 0,
-  "appOutputTail": "  'TURNSTILE_DELETE_ACCOUNT',\n  'IN_PLACE_ARCHIVE_EXTRACTION',\n  'GLOBAL_LEADERBOARDS',\n  'GAME_LEADERBOARDS_EXTENDED',\n  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n"
+  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n03:48:26.142 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
 }
