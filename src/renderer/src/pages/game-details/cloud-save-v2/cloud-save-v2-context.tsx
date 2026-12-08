@@ -19,6 +19,7 @@ import {
   hasCloudSaveExecutableSelection,
   isCloudSaveV2Eligible,
 } from "@shared";
+import { SAVE_SYNC_SHIPPED } from "../../../../../shared/save-sync-feature.js";
 import { Button, ConfirmationModal, Modal } from "@renderer/components";
 import { gameDetailsContext } from "@renderer/context";
 import { useToast, useUserDetails } from "@renderer/hooks";
@@ -814,7 +815,9 @@ export function CloudSaveV2Provider({
       }
       if (cloudSaveAccessAction !== "open") {
         throw new Error(
-          "Paid Cloud Saves are unavailable; use free Save Sync instead"
+          SAVE_SYNC_SHIPPED
+            ? "Paid Cloud Saves are unavailable; use free Save Sync instead"
+            : "Paid Cloud Saves are unavailable"
         );
       }
       try {

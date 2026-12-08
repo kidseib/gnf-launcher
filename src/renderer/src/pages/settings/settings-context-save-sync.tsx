@@ -3,7 +3,6 @@ import {
   AlertIcon,
   CheckCircleFillIcon,
   FileDirectoryIcon,
-  KeyIcon,
   SyncIcon,
 } from "@primer/octicons-react";
 import { CloudIcon, HardDriveIcon, SearchIcon } from "lucide-react";
@@ -15,6 +14,11 @@ import type {
   SaveSyncLocationTest,
   SaveSyncSettingsSummary,
 } from "@types";
+import { describeSaveSyncState } from "../../../../shared/plugins/save-sync-state.js";
+import {
+  getHydraAutomaticSyncWarning,
+  resolveHydraAutomaticSync,
+} from "../../../../shared/plugins/save-sync-hydra.js";
 import { useSettingsContext } from "@renderer/context/settings/settings.context";
 import "./settings-context-save-sync.scss";
 
@@ -305,7 +309,8 @@ export function SettingsContextSaveSync() {
   const renderSetting = (setting: PluginSettingDefinition) => {
     const value = values[setting.key];
     const id = `save-sync-${setting.key}`;
-    const disabled = busy || !summary?.active || dashboard?.enabled !== true;
+    const disabled =
+      busy || !summary?.active || dashboard?.state.status !== "on";
     return (
       <div key={setting.key} className="save-sync-setting">
         <div className="save-sync-setting__copy">
@@ -363,8 +368,31 @@ export function SettingsContextSaveSync() {
     );
   });
   const visibleGames = filteredGames.slice(0, 200);
-  const masterEnabled = dashboard?.enabled === true;
+  const saveSyncState = dashboard?.state;
+  const masterEnabled = saveSyncState?.masterEnabled === true;
+  const saveSyncStatus = saveSyncState?.status ?? "paused";
   const folderReady = dashboard?.folderConfigured === true;
+  const stateDescription = saveSyncState
+    ? describeSaveSyncState(
+        saveSyncState,
+        summary?.pluginName
+          ? `${summary.pluginName} v${summary.pluginVersion}`
+          : null
+      )
+    : null;
+  const masterOffWarning =
+    dashboard && saveSyncState
+      ? getHydraAutomaticSyncWarning(
+          saveSyncState,
+          resolveHydraAutomaticSync(
+            saveSyncState,
+            true,
+            dashboard.folderAvailable
+          ),
+          true,
+          "custom"
+        )
+      : null;
 
   return (
     <div className="settings-context-save-sync">
@@ -400,36 +428,33 @@ export function SettingsContextSaveSync() {
             <div className="settings-context-save-sync__status">
               <span
                 className={
-                  masterEnabled && dashboard.engineActive
+                  saveSyncStatus === "on"
                     ? "settings-context-save-sync__badge is-on"
-                    : masterEnabled
+                    : saveSyncStatus === "paused"
                       ? "settings-context-save-sync__badge is-warning"
                       : "settings-context-save-sync__badge"
                 }
               >
-                {masterEnabled && dashboard.engineActive ? (
+                {saveSyncStatus === "on" ? (
                   <>
-                    <CheckCircleFillIcon size={12} /> On
+                    <CheckCircleFillIcon size={12} /> {stateDescription?.badge}
                   </>
-                ) : masterEnabled ? (
-                  "Paused"
                 ) : (
-                  "Off"
+                  stateDescription?.badge
                 )}
               </span>
-              <strong>
-                {summary?.installed &&
-                (summary.active || dashboard.legacyRetired)
-                  ? `${summary.pluginName} v${summary.pluginVersion}`
-                  : dashboard.legacyRetired && !dashboard.pluginActive
-                    ? "Extension removed"
-                    : "Built in"}
-              </strong>
+              <strong>{stateDescription?.manager}</strong>
               <span className="settings-context-save-sync__muted">
                 {dashboard.enabledGameCount} game
                 {dashboard.enabledGameCount === 1 ? "" : "s"} opted in
               </span>
             </div>
+
+            {saveSyncStatus === "off" && masterOffWarning && (
+              <p className="settings-context-save-sync__muted">
+                {masterOffWarning}
+              </p>
+            )}
 
             <div className="save-sync-setting">
               <div className="save-sync-setting__copy">
@@ -452,16 +477,60 @@ export function SettingsContextSaveSync() {
               />
             </div>
 
-            {dashboard.legacyRetired &&
-              !dashboard.pluginActive &&
-              !summary?.installed &&
-              masterEnabled && (
-                <p className="settings-context-save-sync__warning">
-                  <AlertIcon size={14} /> An extension previously managed this
-                  PC&apos;s save sync and is no longer installed. Automatic
-                  snapshots stay paused so the retired manager cannot silently
-                  resume. Reinstall and enable GNF Sync in Extensions to resume;
-                  your per-game choices and snapshots are kept.
+            {stateDescription?.note &&
+              !summary?.otherProviderPluginId &&
+              saveSyncStatus !== "off" && (
+                <p
+                  className={
+                    stateDescription.tone === "warning"
+                      ? "settings-context-save-sync__warning"
+                      : "settings-context-save-sync__muted"
+                  }
+                >
+                  {stateDescription.tone === "warning" && (
+                    <AlertIcon size={14} />
+                  )}{" "}
+                  {stateDescription.note}
+                  {saveSyncState?.extensionStatus !== "not-installed" &&
+                    saveSyncState?.extensionStatus !== "unknown" && (
+                      <button
+                        type="button"
+                        className="settings-context-save-sync__inline-button"
+                        onClick={() => setCurrentCategoryId("plugins")}
+                      >
+                        Open Extensions
+                      </button>
+                    )}
+                  {saveSyncStatus === "paused" &&
+                    !saveSyncState?.engineActive &&
+                    (saveSyncState?.extensionStatus === "removed" ||
+                      saveSyncState?.extensionStatus === "installed-disabled" ||
+                      saveSyncState?.extensionStatus ===
+                        "installed-enabled") && (
+                      <button
+                        type="button"
+                        className="settings-context-save-sync__inline-button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runDashboard(() =>
+                            window.electron.resumeSaveSyncBuiltIn()
+                          )
+                        }
+                      >
+                        Use built-in Save Sync
+                      </button>
+                    )}
+                </p>
+              )}
+
+            {summary?.installed &&
+              !summary.active &&
+              saveSyncStatus === "paused" &&
+              summary.otherProviderPluginId && (
+                <p className="settings-context-save-sync__muted">
+                  Another installed extension ({summary.otherProviderPluginId})
+                  currently owns save sync. Disable it in Extensions before GNF
+                  Sync can take over.
                   <button
                     type="button"
                     className="settings-context-save-sync__inline-button"
@@ -469,61 +538,8 @@ export function SettingsContextSaveSync() {
                   >
                     Open Extensions
                   </button>
-                  <button
-                    type="button"
-                    className="settings-context-save-sync__inline-button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runDashboard(() =>
-                        window.electron.resumeSaveSyncBuiltIn()
-                      )
-                    }
-                  >
-                    Use built-in Save Sync
-                  </button>
                 </p>
               )}
-
-            {summary?.installed && !summary.active && masterEnabled && (
-              <p className="settings-context-save-sync__muted">
-                {summary.otherProviderPluginId
-                  ? `Another installed extension (${summary.otherProviderPluginId}) currently owns save sync. Disable it in Extensions before GNF Sync can take over.`
-                  : dashboard.legacyRetired
-                    ? "The GNF Sync extension is installed but not active. Save sync stays paused until you re-enable it."
-                    : "The GNF Sync extension is installed but disabled. Built-in Save Sync is running."}
-                <button
-                  type="button"
-                  className="settings-context-save-sync__inline-button"
-                  onClick={() => setCurrentCategoryId("plugins")}
-                >
-                  Open Extensions
-                </button>
-                {dashboard.legacyRetired &&
-                  !dashboard.pluginActive &&
-                  !dashboard.engineActive && (
-                    <button
-                      type="button"
-                      className="settings-context-save-sync__inline-button"
-                      disabled={busy}
-                      onClick={() =>
-                        void runDashboard(() =>
-                          window.electron.resumeSaveSyncBuiltIn()
-                        )
-                      }
-                    >
-                      Use built-in Save Sync
-                    </button>
-                  )}
-              </p>
-            )}
-
-            {!summary?.installed && !dashboard.legacyRetired && (
-              <p className="settings-context-save-sync__muted">
-                <KeyIcon size={12} /> The built-in engine is enough. The signed
-                GNF Sync extension is optional and uses the same settings and
-                binding records.
-              </p>
-            )}
           </section>
 
           <section className="settings-context-save-sync__card">
@@ -712,8 +728,7 @@ export function SettingsContextSaveSync() {
                               className="settings-context-save-sync__inline-button"
                               disabled={
                                 busy ||
-                                !masterEnabled ||
-                                !dashboard.engineActive ||
+                                saveSyncStatus !== "on" ||
                                 !dashboard.folderAvailable
                               }
                               onClick={() => void retryGame(game)}
@@ -728,10 +743,7 @@ export function SettingsContextSaveSync() {
                           type="checkbox"
                           checked={game.enabled}
                           disabled={
-                            busy ||
-                            !masterEnabled ||
-                            !dashboard.engineActive ||
-                            !folderReady
+                            busy || saveSyncStatus !== "on" || !folderReady
                           }
                           aria-label={`Sync ${game.title}`}
                           onChange={() => void toggleGame(game)}
@@ -768,17 +780,21 @@ export function SettingsContextSaveSync() {
             </p>
           </section>
 
-          {summary?.installed && summary.definitions.length > 0 && (
-            <section className="settings-context-save-sync__card">
-              <h4>Extension settings for every game</h4>
-              {summary.definitions.map(renderSetting)}
-              {saved && !busy && (
-                <p className="settings-context-save-sync__saved">
-                  <CheckCircleFillIcon size={12} /> Saved
-                </p>
-              )}
-            </section>
-          )}
+          {summary?.installed &&
+            summary.active &&
+            saveSyncState?.manager === "extension" &&
+            saveSyncStatus === "on" &&
+            summary.definitions.length > 0 && (
+              <section className="settings-context-save-sync__card">
+                <h4>Extension settings for every game</h4>
+                {summary.definitions.map(renderSetting)}
+                {saved && !busy && (
+                  <p className="settings-context-save-sync__saved">
+                    <CheckCircleFillIcon size={12} /> Saved
+                  </p>
+                )}
+              </section>
+            )}
 
           <section className="settings-context-save-sync__card">
             <h4>Which manager owns each game</h4>

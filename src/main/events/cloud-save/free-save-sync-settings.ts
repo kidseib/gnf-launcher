@@ -27,11 +27,14 @@ const registerSaveSyncEvent = (...args: Parameters<typeof registerEvent>) => {
  */
 
 const readSummary = async (): Promise<SaveSyncSettingsSummary> => {
-  const installed = await pluginService.list();
+  const [installed, extension, activeSaveProvider] = await Promise.all([
+    pluginService.list(),
+    pluginService.getSaveSyncExtensionInfo(),
+    pluginService.getActiveSaveProviderId(),
+  ]);
   const plugin = installed.find(
     (candidate) => candidate.manifest.id === SAVE_SYNC_PLUGIN_ID
   );
-  const activeSaveProvider = await pluginService.getActiveSaveProviderId();
 
   if (!plugin) {
     return {
@@ -51,9 +54,9 @@ const readSummary = async (): Promise<SaveSyncSettingsSummary> => {
     pluginId: plugin.manifest.id,
     pluginName: plugin.manifest.name,
     pluginVersion: plugin.manifest.version,
-    installed: true,
-    enabled: plugin.enabled,
-    active: plugin.enabled && activeSaveProvider === plugin.manifest.id,
+    installed: extension.installed,
+    enabled: extension.enabled,
+    active: extension.active,
     definitions: plugin.manifest.settings ?? [],
     values: await pluginService.getSettings(plugin.manifest.id),
     otherProviderPluginId:

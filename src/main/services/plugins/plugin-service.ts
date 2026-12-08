@@ -53,6 +53,7 @@ import type {
 import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
 import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.js";
 import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature.js";
+import type { SaveSyncExtensionInfo } from "../../../shared/plugins/save-sync-state.js";
 import {
   FreeSaveSync,
   migrateLegacySaveSyncConfig,
@@ -2136,6 +2137,24 @@ export class PluginService {
     if (!pluginId) return null;
     const plugin = await this.store.get(pluginId);
     return plugin?.enabled ? pluginId : null;
+  }
+
+  /**
+   * The optional extension's live state for Save Sync ownership rendering.
+   * Installed-but-disabled is deliberately distinct from removed so both
+   * surfaces can say "built in is working, extension is optional" instead of
+   * treating the extension as a broken owner.
+   */
+  async getSaveSyncExtensionInfo(): Promise<SaveSyncExtensionInfo> {
+    await this.initialize();
+    const plugin = await this.store.get(SAVE_SYNC_PLUGIN_ID);
+    return {
+      installed: Boolean(plugin),
+      enabled: plugin?.enabled === true,
+      active:
+        plugin?.enabled === true &&
+        this.activeSaveProviderPluginId === SAVE_SYNC_PLUGIN_ID,
+    };
   }
 
   async getSettings(

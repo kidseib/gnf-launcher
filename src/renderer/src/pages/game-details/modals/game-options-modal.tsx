@@ -1010,7 +1010,9 @@ export function GameOptionsModal({
         ? [
             {
               id: "save_sync" as const,
-              label: t("settings_category_save_sync"),
+              // Literal, not a translation key: the category is compiled out
+              // entirely when GNF_SAVE_SYNC=0.
+              label: "Save Sync",
               icon: <CloudIcon size={16} />,
             },
           ]

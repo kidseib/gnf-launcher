@@ -3,6 +3,7 @@ import type {
   PluginSettingDefinition,
   PluginSettingValue,
 } from "../shared/plugins/types";
+import type { SaveSyncState } from "../shared/plugins/save-sync-state";
 
 export interface CloudSaveGameId {
   shop: GameShop;
@@ -428,9 +429,14 @@ export interface FreeSaveSyncOverview {
   folderSuggestions: FreeSaveSyncFolderSuggestion[];
   /** Detected provider of the selected folder, when it is a known sync folder. */
   folderProvider: FreeSaveSyncFolderProvider | null;
-  /** The user's master preference, independent of provider availability. */
+  /** The shared ownership/status derivation used by both Save Sync surfaces. */
+  state: SaveSyncState;
+  /**
+   * Compatibility aliases for the SDK save bridge. New code must read `state`.
+   * @deprecated Use `state.masterEnabled`.
+   */
   masterEnabled: boolean;
-  /** True only when a save provider can actually create/restore here. */
+  /** @deprecated Use `state.engineActive`. */
   engineActive: boolean;
   enabled: boolean;
   /** Whether a newer snapshot is restored before the game starts. */
@@ -445,16 +451,16 @@ export interface FreeSaveSyncOverview {
   backups: FreeSaveSyncBackup[];
   gameRunning: boolean;
   nativeCloudWarning: string | null;
-  /** True when the optional GNF Sync plugin owns save sync. */
-  managedByPlugin?: boolean;
-  /** Whether the GNF Sync save provider is currently active. */
-  pluginActive?: boolean;
-  /** True once the legacy launcher-managed path has been retired. */
-  legacyRetired?: boolean;
   /** Local save files changed after the last snapshot was created. */
   localChangedSinceBackup?: boolean;
   /** Set when the last snapshot attempt never reached the selected folder. */
   lastRemoteFailure?: { at: string; reason: string } | null;
+  /** @deprecated Use `state.legacyRetired`. */
+  managedByPlugin?: boolean;
+  /** @deprecated Use `state.extensionActive`. */
+  pluginActive?: boolean;
+  /** @deprecated Use `state.legacyRetired`. */
+  legacyRetired?: boolean;
   /** Per-game controls declared by the active save-provider plugin. */
   perGameSettings?: PluginSettingDefinition[];
   /** Stored values for `perGameSettings`. */

@@ -39,13 +39,20 @@ const assertGameIdentity = (
   }
 };
 
+const readOverview = async (shop: GameShop, objectId: string) =>
+  FreeSaveSync.getOverview(
+    shop,
+    objectId,
+    await pluginService.getSaveSyncExtensionInfo()
+  );
+
 const getFreeSaveSyncOverview = async (
   event: Electron.IpcMainInvokeEvent,
   shop: GameShop,
   objectId: string
 ) => {
   assertGameIdentity(event, shop, objectId);
-  const overview = await FreeSaveSync.getOverview(shop, objectId);
+  const overview = await readOverview(shop, objectId);
   const schema = await pluginService.getActiveSaveProviderSchema();
   if (!schema) return overview;
   return {
@@ -66,10 +73,10 @@ const selectFreeSaveSyncFolder = async (
     properties: ["openDirectory", "createDirectory"],
   });
   if (result.canceled || result.filePaths.length === 0) {
-    return FreeSaveSync.getOverview(shop, objectId);
+    return readOverview(shop, objectId);
   }
   await FreeSaveSync.selectFolder(result.filePaths[0]!);
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const selectFreeSaveSyncSuggestedFolder = async (
@@ -83,7 +90,7 @@ const selectFreeSaveSyncSuggestedFolder = async (
     throw new Error("save-sync/invalid-folder-suggestion");
   }
   await FreeSaveSync.selectSuggestedFolder(suggestionId);
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const selectFreeSaveSyncSavePath = async (
@@ -104,10 +111,10 @@ const selectFreeSaveSyncSavePath = async (
     properties: [kind === "file" ? "openFile" : "openDirectory"],
   });
   if (result.canceled || result.filePaths.length === 0) {
-    return FreeSaveSync.getOverview(shop, objectId);
+    return readOverview(shop, objectId);
   }
   await FreeSaveSync.setCustomSavePath(shop, objectId, result.filePaths[0]!);
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const openFreeSaveSyncFolder = async (
@@ -116,7 +123,7 @@ const openFreeSaveSyncFolder = async (
   objectId: string
 ) => {
   assertGameIdentity(event, shop, objectId);
-  const overview = await FreeSaveSync.getOverview(shop, objectId);
+  const overview = await readOverview(shop, objectId);
   if (!overview.folderConfigured || !overview.folderPath) {
     throw new Error("save-sync/folder-not-configured");
   }
@@ -131,7 +138,7 @@ const clearFreeSaveSyncSavePath = async (
 ) => {
   assertGameIdentity(event, shop, objectId);
   await FreeSaveSync.setCustomSavePath(shop, objectId, null);
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const createFreeSaveSyncBackup = async (
@@ -146,7 +153,7 @@ const createFreeSaveSyncBackup = async (
     objectId,
     typeof label === "string" ? label : null
   );
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const restoreFreeSaveSyncBackup = async (
@@ -157,7 +164,7 @@ const restoreFreeSaveSyncBackup = async (
 ) => {
   assertGameIdentity(event, shop, objectId);
   await FreeSaveSync.restoreBackup(shop, objectId, backupId);
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const deleteFreeSaveSyncBackup = async (
@@ -168,7 +175,7 @@ const deleteFreeSaveSyncBackup = async (
 ) => {
   assertGameIdentity(event, shop, objectId);
   await FreeSaveSync.deleteBackup(shop, objectId, backupId);
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const setFreeSaveSyncEnabled = async (
@@ -190,7 +197,7 @@ const setFreeSaveSyncEnabled = async (
       }
     }
   }
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 const setFreeSaveSyncPullBeforeLaunch = async (
@@ -205,7 +212,7 @@ const setFreeSaveSyncPullBeforeLaunch = async (
     objectId,
     pullBeforeLaunch === true
   );
-  return FreeSaveSync.getOverview(shop, objectId);
+  return readOverview(shop, objectId);
 };
 
 registerSaveSyncEvent("getFreeSaveSyncOverview", getFreeSaveSyncOverview, {

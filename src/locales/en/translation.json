@@ -44,10 +44,6 @@
     "hub_downloads": "{{count}} downloading · {{progress}}%",
     "hub_downloads_other": "{{count}} downloading · {{progress}}%",
     "hub_no_downloads": "No downloads running",
-    "hub_sync_title": "Open Extensions to configure GNF Sync",
-    "hub_sync_on": "Sync folder set",
-    "hub_sync_off": "Sync off",
-    "hub_sync_unavailable": "Sync unavailable",
     "hub_recomp_external": "Installed outside GNF"
   },
   "sidebar": {
@@ -947,7 +943,6 @@
     "settings_category_customization": "Customization",
     "customize_game": "Customize",
     "settings_category_launch": "Launch",
-    "settings_category_save_sync": "Save Sync",
     "settings_category_hydra_cloud": "Hydra Cloud",
     "settings_category_legacy_saves": "Legacy Saves",
     "legacy_saves_description": "Legacy saves are backups created before the upgrade to the new cloud save system. They will only be available for a few months. We will notify you in advance by email of the exact date they will be removed from our servers.",
@@ -1475,7 +1470,6 @@
     "hydra_services_domain_subscriptions": "Subscriptions and checkout",
     "hydra_services_domain_official_cloud": "Official Hydra Cloud saves",
     "hydra_services_local_note": "Turning this off stops these online services. Your local library, downloads, emulators and launch history keep working.",
-    "hydra_services_sync_note": "GNF Sync is independent. Per-game ownership decides whether GNF Sync or official Hydra Cloud manages automatic saves, so both never run at the same time.",
     "compatibility": "Compatibility",
     "language": "Language",
     "api_token": "API Token",

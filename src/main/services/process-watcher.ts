@@ -70,6 +70,7 @@ import {
   runFreeSaveSyncOnGameClose,
   shouldKeepHydraAutomaticSyncPaused,
 } from "./free-save-sync";
+import { SAVE_SYNC_SHIPPED } from "../../shared/save-sync-feature.js";
 import { GameExecutables } from "./game-executables";
 import {
   onManagedEpicClosed,
@@ -785,8 +786,10 @@ const onCloseGame = (game: Game, options: { isShutdown?: boolean } = {}) => {
   if (!options.isShutdown) onScreenshotGameClosed(gameKey);
 
   // Free save synchronization is independent of Hydra Cloud and of the shop.
-  // It only runs when the user explicitly opted this game in.
-  if (!options.isShutdown) {
+  // It only runs when the user explicitly opted this game in. The build gate
+  // lives here as well as in the service so an omitted build has no after-exit
+  // hook wiring at all.
+  if (!options.isShutdown && SAVE_SYNC_SHIPPED) {
     void runFreeSaveSyncOnGameClose({
       ...game,
       sessionToken: `${game.shop}:${game.objectId}:${gamePlaytime.firstTick}`,

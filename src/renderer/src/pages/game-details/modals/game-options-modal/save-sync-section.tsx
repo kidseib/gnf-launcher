@@ -8,6 +8,7 @@ import {
   TrashIcon,
 } from "@primer/octicons-react";
 import { formatBytes } from "@shared";
+import { describeSaveSyncState } from "../../../../../../shared/plugins/save-sync-state.js";
 import { useToast } from "@renderer/hooks";
 import type { FreeSaveSyncOverview, GameShop } from "@types";
 import "./save-sync-section.scss";
@@ -218,21 +219,25 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
     return <p className="save-sync__loading">Loading save synchronization…</p>;
   }
 
+  const saveSyncState = overview?.state;
+  const saveSyncStatus = saveSyncState?.status;
+  const canSync = saveSyncStatus === "on";
+  const stateDescription = saveSyncState
+    ? describeSaveSyncState(saveSyncState)
+    : null;
+
   return (
     <div className="save-sync">
-      {overview && !overview.masterEnabled && (
-        <p className="save-sync__warning">
-          <AlertIcon size={12} />
-          Save Sync is turned off for this PC. Local saves are untouched. Turn
-          it on in Settings → Save sync, then come back here to back up or
-          restore this game.
-        </p>
-      )}
-      {overview?.legacyRetired && !overview?.pluginActive && (
-        <p className="save-sync__warning">
-          <AlertIcon size={12} />
-          The GNF Sync plugin is not active. Automatic sync stays paused until
-          you install and enable it.
+      {stateDescription?.note && saveSyncStatus !== "off" && (
+        <p
+          className={
+            stateDescription.tone === "warning"
+              ? "save-sync__warning"
+              : "save-sync__muted"
+          }
+        >
+          {stateDescription.tone === "warning" && <AlertIcon size={12} />}{" "}
+          {stateDescription.note}
         </p>
       )}
       <section className="save-sync__hero">
@@ -278,15 +283,12 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
       <div className="save-sync__status-row" aria-label="Save manager">
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
-          {!overview?.masterEnabled
-            ? "GNF Sync paused: master switch is off"
-            : !overview.enabled
-              ? "Hydra Cloud"
-              : overview.legacyRetired && !overview.pluginActive
-                ? "GNF Sync paused: its extension is off"
-                : overview.managedByPlugin
-                  ? "Owned by GNF Sync (extension)"
-                  : "Owned by GNF Sync (built in)"}
+          {saveSyncStatus === "off"
+            ? "Off: Hydra Cloud may sync automatically"
+            : saveSyncState?.manager === "extension" ||
+                saveSyncState?.manager === "built-in"
+              ? `Owned by ${stateDescription?.manager}`
+              : stateDescription?.manager}
         </span>
       </div>
 
@@ -303,13 +305,13 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
         </span>
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
-          {!overview?.masterEnabled
-            ? "Paused for this PC"
-            : !overview.engineActive
-              ? "Paused: extension inactive"
-              : overview.enabled
+          {saveSyncStatus === "off"
+            ? "Off for this PC"
+            : saveSyncStatus === "on"
+              ? overview?.enabled
                 ? "Automatic sync on"
-                : "Automatic sync off"}
+                : "Automatic sync off"
+              : "Paused: no active manager"}
         </span>
         <span className="save-sync__status">
           <span className="save-sync__status-dot" />
@@ -470,8 +472,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
             className="save-sync__button save-sync__button--secondary"
             disabled={
               isBusy ||
-              !overview.masterEnabled ||
-              !overview.engineActive ||
+              !canSync ||
               !overview.folderAvailable ||
               overview.gameRunning
             }
@@ -494,12 +495,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           <input
             type="checkbox"
             checked={overview?.enabled ?? game.freeSaveSyncEnabled ?? false}
-            disabled={
-              isBusy ||
-              !overview?.folderConfigured ||
-              !overview?.masterEnabled ||
-              !overview?.engineActive
-            }
+            disabled={isBusy || !canSync || !overview?.folderConfigured}
             onChange={() => void toggleEnabled()}
           />
           <span>
@@ -515,10 +511,9 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           className="save-sync__button"
           disabled={
             isBusy ||
+            !canSync ||
             !overview?.folderConfigured ||
             !overview.folderAvailable ||
-            !overview.masterEnabled ||
-            !overview.engineActive ||
             overview.gameRunning
           }
           onClick={() => void backupNow()}
@@ -534,9 +529,8 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           checked={overview?.pullBeforeLaunch ?? false}
           disabled={
             isBusy ||
+            !canSync ||
             !overview?.enabled ||
-            !overview.masterEnabled ||
-            !overview.engineActive ||
             !overview.folderConfigured
           }
           onChange={() => void togglePullBeforeLaunch()}
@@ -577,9 +571,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
               </span>
               <select
                 value={value}
-                disabled={
-                  isBusy || !overview?.enabled || !overview.engineActive
-                }
+                disabled={isBusy || !canSync || !overview?.enabled}
                 onChange={(event) =>
                   void run(
                     () =>
@@ -634,12 +626,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
           <button
             type="button"
             className="save-sync__button save-sync__button--secondary"
-            disabled={
-              isBusy ||
-              !overview.masterEnabled ||
-              !overview.engineActive ||
-              overview.gameRunning
-            }
+            disabled={isBusy || !canSync || overview.gameRunning}
             onClick={() => setPendingRestore(overview.newerBackup!.id)}
           >
             Review restore
@@ -682,12 +669,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
                     <button
                       type="button"
                       className="save-sync__button save-sync__button--danger"
-                      disabled={
-                        isBusy ||
-                        !overview.masterEnabled ||
-                        !overview.engineActive ||
-                        overview.gameRunning
-                      }
+                      disabled={isBusy || !canSync || overview.gameRunning}
                       onClick={() => void restore(backup.id)}
                     >
                       Confirm restore
@@ -696,12 +678,7 @@ export function SaveSyncSection({ game }: SaveSyncSectionProps) {
                     <button
                       type="button"
                       className="save-sync__button"
-                      disabled={
-                        isBusy ||
-                        !overview.masterEnabled ||
-                        !overview.engineActive ||
-                        overview.gameRunning
-                      }
+                      disabled={isBusy || !canSync || overview.gameRunning}
                       onClick={() => setPendingRestore(backup.id)}
                     >
                       Restore

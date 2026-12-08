@@ -4,6 +4,7 @@ import { HYDRA_SERVICES } from "@shared";
 import { CheckboxField } from "@renderer/components";
 import { settingsContext } from "@renderer/context";
 import { useAppSelector } from "@renderer/hooks";
+import { SAVE_SYNC_SHIPPED } from "../../../../shared/save-sync-feature.js";
 
 export function SettingsHydraServices() {
   const { t } = useTranslation("settings");
@@ -36,7 +37,13 @@ export function SettingsHydraServices() {
           ))}
         </ul>
         <p>{t("hydra_services_local_note")}</p>
-        <p>{t("hydra_services_sync_note")}</p>
+        {SAVE_SYNC_SHIPPED && (
+          <p>
+            GNF Sync is independent. Per-game ownership decides whether GNF Sync
+            or official Hydra Cloud manages automatic saves, so both never run
+            at the same time.
+          </p>
+        )}
       </div>
     </div>
   );

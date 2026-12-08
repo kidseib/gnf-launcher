@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Download, Puzzle, RefreshCw, Sparkles } from "lucide-react";
+import { Download, Puzzle, Sparkles } from "lucide-react";
 
 import { useInstalledPlugins, useLibrary } from "@renderer/hooks";
 import { isGameInstalled } from "@renderer/helpers";
@@ -54,7 +54,6 @@ const readGogStatus = () => window.electron.getGogAccountStatus();
 const readItchStatus = () => window.electron.getItchAccountStatus();
 const readRecompLauncherStatus = () =>
   window.electron.getRecompLauncherInstalledStatus();
-const readPreferences = () => window.electron.getUserPreferences();
 
 /**
  * Home's hub strip: what the launcher knows about this profile right now, the
@@ -70,7 +69,6 @@ export function HomeHub() {
   const gogState = useAsyncState(readGogStatus);
   const itchState = useAsyncState(readItchStatus);
   const recompState = useAsyncState(readRecompLauncherStatus);
-  const preferencesState = useAsyncState(readPreferences);
 
   const gog = useMemo(() => {
     if (gogState.status === "loading") return undefined;
@@ -121,11 +119,6 @@ export function HomeHub() {
       progress: game.download?.progress ?? null,
     }))
   );
-
-  const syncFolder =
-    preferencesState.status === "ready"
-      ? (preferencesState.value?.saveSyncFolderPath ?? null)
-      : null;
 
   return (
     <section className="home__hub" aria-labelledby="home-hub-title">
@@ -206,25 +199,6 @@ export function HomeHub() {
                     progress: downloads.progress,
                   })
                 : t("hub_no_downloads")}
-            </button>
-          </li>
-
-          <li>
-            <button
-              type="button"
-              className="home__hub-pill home__hub-pill--sync"
-              data-on={Boolean(syncFolder)}
-              onClick={() => navigate(PLUGINS_PATH)}
-              title={t("hub_sync_title")}
-            >
-              <RefreshCw size={12} aria-hidden="true" />
-              {preferencesState.status === "loading"
-                ? t("hub_checking_short")
-                : preferencesState.status === "error"
-                  ? t("hub_sync_unavailable")
-                  : syncFolder
-                    ? t("hub_sync_on")
-                    : t("hub_sync_off")}
             </button>
           </li>
         </ul>

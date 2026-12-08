@@ -40,6 +40,7 @@ import { resolveSteamProtocolLaunch } from "@main/services/steam-integration/ste
 import { CommonRedistManager } from "@main/services/common-redist-manager";
 import { runAchievementMetadataExport } from "@main/services/achievements/metadata-export";
 import { runFreeSaveSyncBeforeLaunch } from "@main/services/free-save-sync";
+import { SAVE_SYNC_SHIPPED } from "../../shared/save-sync-feature.js";
 import {
   parseExecutablePath,
   readExecutableShortcut,
@@ -803,10 +804,13 @@ const launchGameWithCloudSaveChecks = async (
     winePrefixPath: string | undefined
   ): Promise<boolean> => {
     // GNF Sync is independent of a Hydra account. A failure here must not block
-    // a launch; the game's save tab still shows the snapshot and error.
-    await runFreeSaveSyncBeforeLaunch({ shop, objectId }).catch((error) => {
-      logger.warn("Free save sync pre-launch pull failed", error);
-    });
+    // a launch; the game's save tab still shows the snapshot and error. An
+    // omitted build has no pre-launch hook call at all.
+    if (SAVE_SYNC_SHIPPED) {
+      await runFreeSaveSyncBeforeLaunch({ shop, objectId }).catch((error) => {
+        logger.warn("Free save sync pre-launch pull failed", error);
+      });
+    }
 
     const cloudSaveContext = shouldRunV2AutomaticSync
       ? await getCloudSaveGameContext(objectId, shop, {

@@ -31,6 +31,7 @@ import {
   runFreeSaveSyncBeforeLaunch,
   runFreeSaveSyncOnGameClose,
 } from "@main/services/free-save-sync";
+import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature.js";
 import { killWindowsProcessTree } from "@main/helpers/kill-windows-process-tree";
 import { WindowManager } from "@main/services/window-manager";
 import { isRecompilationCloudSaveEnabled } from "./recompilation-features";
@@ -68,12 +69,14 @@ const baseKeyOf = (ref: RecompilationRef) => levelKeys.game(SHOP, ref.objectId);
 export const prepareRecompilationCloudSave = async (
   ref: RecompilationRef
 ): Promise<boolean> => {
-  await runFreeSaveSyncBeforeLaunch({
-    shop: SHOP,
-    objectId: ref.objectId,
-  }).catch((error) => {
-    logger.warn("Free save sync pre-launch pull failed", error);
-  });
+  if (SAVE_SYNC_SHIPPED) {
+    await runFreeSaveSyncBeforeLaunch({
+      shop: SHOP,
+      objectId: ref.objectId,
+    }).catch((error) => {
+      logger.warn("Free save sync pre-launch pull failed", error);
+    });
+  }
 
   if (!(await isRecompilationCloudSaveEnabled())) return true;
 
@@ -239,7 +242,7 @@ const finishSession = async (session: RecompilationSession) => {
   const baseGame = await gamesSublevel
     .get(baseKeyOf(session.ref))
     .catch(() => undefined);
-  if (baseGame?.freeSaveSyncEnabled === true) {
+  if (SAVE_SYNC_SHIPPED && baseGame?.freeSaveSyncEnabled === true) {
     await runFreeSaveSyncOnGameClose({
       ...baseGame,
       sessionToken: `${baseGame.shop}:${baseGame.objectId}:${session.startedAt}`,

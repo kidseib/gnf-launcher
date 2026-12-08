@@ -2,7 +2,6 @@ import { dialog, shell } from "electron";
 
 import { FreeSaveSync } from "@main/services/free-save-sync";
 import { pluginService } from "@main/services/plugins/plugin-service";
-import { SAVE_SYNC_PLUGIN_ID } from "@main/services/save-sync/config";
 import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature";
 import type { GameShop } from "@types";
 import { assertTrustedRendererSender } from "../guards/assert-trusted-renderer";
@@ -20,6 +19,9 @@ const assertTrusted = (event: Electron.IpcMainInvokeEvent) =>
   assertTrustedRendererSender(event, {
     errorMessage: "save-sync-ipc-untrusted",
   });
+
+const readDashboard = async () =>
+  FreeSaveSync.getDashboard(await pluginService.getSaveSyncExtensionInfo());
 
 const assertGameIdentity = (
   event: Electron.IpcMainInvokeEvent,
@@ -41,7 +43,7 @@ const assertGameIdentity = (
 
 const getSaveSyncDashboard = async (event: Electron.IpcMainInvokeEvent) => {
   assertTrusted(event);
-  return FreeSaveSync.getDashboard();
+  return readDashboard();
 };
 
 const setSaveSyncMasterEnabled = async (
@@ -52,16 +54,12 @@ const setSaveSyncMasterEnabled = async (
   if (typeof enabled !== "boolean")
     throw new Error("save-sync/invalid-settings");
 
-  const installed = await pluginService.list();
-  const plugin = installed.find(
-    (candidate) => candidate.manifest.id === SAVE_SYNC_PLUGIN_ID
-  );
-  // The master switch is authoritative even when the optional provider is
-  // absent or fails to re-arm. Persist it first, then keep the provider's
-  // enabled state in step so its hooks match the same switch.
+  // The master switch is authoritative for every manager and is independent
+  // of the extension's own installed/enabled choice. Never toggle the optional
+  // extension here: a deliberately disabled extension must stay optional while
+  // the built-in engine runs, not be silently re-enabled.
   await FreeSaveSync.setMasterEnabled(enabled);
-  if (plugin) await pluginService.setEnabled(SAVE_SYNC_PLUGIN_ID, enabled);
-  return FreeSaveSync.getDashboard();
+  return readDashboard();
 };
 
 const setSaveSyncGameEnabled = async (
@@ -74,12 +72,7 @@ const setSaveSyncGameEnabled = async (
   if (typeof enabled !== "boolean")
     throw new Error("save-sync/invalid-settings");
   await FreeSaveSync.setEnabled(shop, objectId, enabled);
-  if (enabled) {
-    await pluginService
-      .setEnabled(SAVE_SYNC_PLUGIN_ID, true)
-      .catch(() => undefined);
-  }
-  return FreeSaveSync.getDashboard();
+  return readDashboard();
 };
 
 const retrySaveSyncGame = async (
@@ -89,13 +82,13 @@ const retrySaveSyncGame = async (
 ) => {
   assertGameIdentity(event, shop, objectId);
   await FreeSaveSync.createBackup(shop, objectId, "Retry from Settings");
-  return FreeSaveSync.getDashboard();
+  return readDashboard();
 };
 
 const resumeSaveSyncBuiltIn = async (event: Electron.IpcMainInvokeEvent) => {
   assertTrusted(event);
   await FreeSaveSync.resumeBuiltIn();
-  return FreeSaveSync.getDashboard();
+  return readDashboard();
 };
 
 const selectSaveSyncFolder = async (event: Electron.IpcMainInvokeEvent) => {
@@ -105,10 +98,10 @@ const selectSaveSyncFolder = async (event: Electron.IpcMainInvokeEvent) => {
     properties: ["openDirectory", "createDirectory"],
   });
   if (result.canceled || result.filePaths.length === 0) {
-    return FreeSaveSync.getDashboard();
+    return readDashboard();
   }
   await FreeSaveSync.selectFolder(result.filePaths[0]!);
-  return FreeSaveSync.getDashboard();
+  return readDashboard();
 };
 
 const selectSaveSyncSuggestedFolder = async (
@@ -120,7 +113,7 @@ const selectSaveSyncSuggestedFolder = async (
     throw new Error("save-sync/invalid-folder-suggestion");
   }
   await FreeSaveSync.selectSuggestedFolder(suggestionId);
-  return FreeSaveSync.getDashboard();
+  return readDashboard();
 };
 
 const testSaveSyncFolder = async (
@@ -136,7 +129,7 @@ const testSaveSyncFolder = async (
 
 const openSaveSyncFolder = async (event: Electron.IpcMainInvokeEvent) => {
   assertTrusted(event);
-  const dashboard = await FreeSaveSync.getDashboard();
+  const dashboard = await readDashboard();
   if (!dashboard.folderPath) throw new Error("save-sync/folder-not-configured");
   const error = await shell.openPath(dashboard.folderPath);
   if (error) throw new Error(`save-sync/open-folder-failed: ${error}`);

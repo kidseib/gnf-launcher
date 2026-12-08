@@ -1,5 +1,6 @@
 import type { PluginSettingDefinition, PluginSettingValue } from "./types.js";
 import type { GameShop } from "../../types/game.types.js";
+import type { SaveSyncState } from "./save-sync-state.js";
 
 /** Id of the signed save provider published in GNF Extensions. */
 export const SAVE_SYNC_PLUGIN_ID = "gg.gamesnotfound.sync";
@@ -40,14 +41,11 @@ export interface SaveSyncDashboardGame {
  * launcher/plugin binding records.
  */
 export interface SaveSyncDashboard {
-  /** The user's master preference, independent of provider availability. */
-  enabled: boolean;
-  /** True only when a save provider can actually run for this PC. */
-  engineActive: boolean;
-  /** True once the optional extension took ownership and was then removed. */
-  legacyRetired: boolean;
-  /** Whether the optional GNF Sync extension is currently registered. */
-  pluginActive: boolean;
+  /**
+   * The same derived ownership state the per-game panel renders. Both surfaces
+   * must read this object rather than recomputing labels from raw flags.
+   */
+  state: SaveSyncState;
   folderPath: string | null;
   folderConfigured: boolean;
   folderAvailable: boolean;

@@ -33,6 +33,24 @@ This development increment does not change the version, tag or any release.
   `setSaveSyncGameEnabled`, `retrySaveSyncGame`, `resumeSaveSyncBuiltIn`,
   `selectSaveSyncFolder`, `selectSaveSyncSuggestedFolder`,
   `testSaveSyncFolder` and `openSaveSyncFolder`.
+- Both surfaces now render one shared `SaveSyncState` derivation and one
+  `describeSaveSyncState` descriptor. A master switch that is off is always
+  **Off** and its text says Hydra Cloud automatic sync can resume, matching
+  `shouldKeepHydraAutomaticSyncPaused`, which checks the master switch before
+  the retirement guard. An installed but disabled extension is **optional/off**
+  while built-in Save Sync is **On**; a retired disabled extension is
+  **Paused**, and a removed extension is said to be removed rather than
+  installed. Toggling the master switch or a game no longer enables or disables
+  the optional extension behind the user's back.
+- Folder and per-game writes plus explicit resume go through the shared
+  `save-sync/ownership` service. The plugin -> built-in -> plugin test changes
+  the folder and game choices in each mode, re-enables the extension, and
+  proves the latest values survive with no stale migration values. The Hydra
+  pause gate is injectable and has its own tests, not only a policy-helper test.
+- The Home hub's old Save Sync pill was removed. It read only
+  `saveSyncFolderPath`, called a folder "Sync folder set" even when Save Sync
+  was off, and navigated to Extensions instead of Settings. Settings and the
+  game panel are now the only Save Sync surfaces.
 - Snapshot publishing stages inside the destination, flushes files and
   metadata, then renames; collisions are refused and earlier snapshots are
   kept. Failed remote snapshots are recorded per game and retried from Settings
@@ -45,18 +63,22 @@ This development increment does not change the version, tag or any release.
   plugin” vision while preserving official Hydra Cloud and folder-backed
   credentials policy. The unreleased note is `release-notes/1.0.6.md` and is a
   note only.
-- Local verification: `yarn test:sync` passed 60/60 (including real-file
-  two-profile sync, atomic publish, collision refusal, location probe, master/
-  failure persistence, fail-closed preview and remote-snapshot identity
-  checks); both typechecks,
-  ESLint on the changed files and Prettier passed; and a
-  `GNF_SAVE_SYNC=0 electron-vite build` completed with no Save Sync page text
-  in the renderer output.
+- Local verification: `yarn test:sync` passed **70/70**, including the new
+  master-off text/decision agreement, the four ownership states, the shared
+  removed-vs-disabled descriptor, the actual Hydra pause gate, and the full
+  plugin -> built-in -> plugin reconciliation cycle. Both typechecks, ESLint on
+  the changed files and Prettier passed; and a production build with
+  `GNF_SAVE_SYNC=0` completed with no Save Sync page text in the renderer
+  output.
 - A full `yarn test` on this Windows host hit Windows child-process
   initialization failures (exit code `3221225794`) after the save-sync suites
   had passed. Fork CI is the all-suite gate for the pushed commit.
 - Live Windows GUI, a provider folder disappearing mid-write and two physical
   PCs were not run in this workspace and remain human checks.
+- Known build-switch limitation: with `GNF_SAVE_SYNC=0`, the preload object
+  still exposes inert Save Sync method names. Every IPC handler and hook is
+  absent, so those methods reject; no UI or automatic action can reach them.
+  This is documented rather than silently claiming the bridge has no names.
 
 ## Repositories
 

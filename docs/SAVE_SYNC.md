@@ -144,9 +144,15 @@ uploads when it reconnects. No queue or background daemon is owned by GNF.
 
 The master switch stops automatic snapshots, manual backup, restore and the
 after-exit hook. It keeps every per-game choice and all snapshots; turning it
-back on resumes with the same games selected. Hydra Cloud automatic sync is
+back on resumes with the same games selected. It does not change the optional
+extension's own installed/enabled state, and enabling a game does not silently
+re-enable an extension the user turned off. Hydra Cloud automatic sync is
 paused per game while Save Sync owns that game, and official Hydra Cloud
-actions remain available.
+actions remain available. When the master switch is off, Hydra Cloud automatic
+sync can resume even if a retired extension remains configured; the Settings
+page and game panel say exactly that because both the pause gate and the text
+use the same decision. A disabled extension is optional when the built-in
+engine is active, not a paused feature.
 
 ## Build switch
 
@@ -171,6 +177,11 @@ bundles. With it off, a packaged app has:
 - no Save Sync IPC handlers;
 - no pre-launch pull and no after-exit snapshot hook;
 - no activation of the optional save-provider extension hook.
+
+Known limitation: the preload object still exposes the Save Sync method names
+in an omitted build. No IPC handler or hook is registered, so every call
+rejects and no UI or automatic action can reach one. This is intentional
+honesty about the bridge shape, not a claim that those methods work.
 
 It is not a runtime preference: rebuilding with the switch on restores the
 feature. Existing per-game records, snapshots and the selected folder are

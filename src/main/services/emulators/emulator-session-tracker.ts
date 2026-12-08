@@ -48,6 +48,7 @@ import {
   onScreenshotGameStarted,
 } from "../screenshots";
 import { runFreeSaveSyncOnGameClose } from "../free-save-sync";
+import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature.js";
 
 export type EmulatorSessionSystem = EmulatorSystem | RetroArchPlatform;
 
@@ -443,10 +444,12 @@ const finalizeEmulatorSession = async (gameKey: string): Promise<void> => {
   };
 
   await gamesSublevel.put(gameKey, updated);
-  void runFreeSaveSyncOnGameClose({
-    ...updated,
-    sessionToken: `${updated.shop}:${updated.objectId}:${session.startedAt}`,
-  });
+  if (SAVE_SYNC_SHIPPED) {
+    void runFreeSaveSyncOnGameClose({
+      ...updated,
+      sessionToken: `${updated.shop}:${updated.objectId}:${session.startedAt}`,
+    });
+  }
   await trophyWatcherFinished;
 
   if (session.system === "ps4") {
