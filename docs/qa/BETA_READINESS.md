@@ -163,6 +163,8 @@ copy; a tester may find it odd, but it is not a layout defect.
   tiles exercised the fallback; a real import's stored art was not verified.
 - **Themes**: there is no built-in theme to switch to; only imported or created
   themes exist.
+- **Leaderboard data**: the weekly board renders, but every row shows the same
+  sample hours served to this environment; real ranking data needs accounts.
 - **Achievements while signed out**: `/achievements` needs `objectId`, `shop`
   and `userId`; without them it stays on a skeleton, so it is not linked and not
   in the matrix.

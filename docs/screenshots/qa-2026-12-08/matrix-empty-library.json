@@ -2,12 +2,12 @@
   "scale": 1,
   "mode": "empty-library",
   "saveSyncShipped": true,
-  "when": "2026-12-08T11:48:41.849Z",
+  "when": "2026-12-08T12:21:24.469Z",
   "results": [
     {
       "name": "App boots with the sidebar and a rendered page",
       "ok": true,
-      "detail": "9 nav item(s), 1385 chars"
+      "detail": "8 nav item(s), 472 chars"
     },
     {
       "name": "First launch lands on Home, no onboarding overlay",
@@ -50,5 +50,5 @@
     "1x-02-library-empty.png"
   ],
   "failed": 0,
-  "appOutputTail": "  'SOUVENIR_MODERATION'\n]\n03:48:35.664 (renderer)     > Initializing Hydra Resources\n03:48:36.618 (main)         > Downloaded directx_Jun2010_redist.exe successfully\n03:48:36.619 (main)         > Downloading oalinst.exe...\n03:48:36.950 (main)         > Downloaded oalinst.exe successfully\n03:48:36.951 (main)         > Downloading install.bat...\n03:48:37.183 (main)         > Downloaded install.bat successfully\n03:48:37.184 (main)         > Downloading xnafx40_redist.msi...\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n03:48:37.905 (main)         > Downloaded xnafx40_redist.msi successfully\n03:48:37.906 (main)         > Downloading VisualCppRedist_AIO_x86_x64.exe...\n03:48:38.718 (main)         > Downloaded VisualCppRedist_AIO_x86_x64.exe successfully\n03:48:38.719 (main)         > All redistributables downloaded\n"
+  "appOutputTail": "  'SOUVENIR_MODERATION'\n]\n04:21:18.932 (renderer)     > Initializing Hydra Resources\n04:21:19.169 (main)         > Downloaded directx_Jun2010_redist.exe successfully\n04:21:19.170 (main)         > Downloading oalinst.exe...\n04:21:19.537 (main)         > Downloaded oalinst.exe successfully\n04:21:19.538 (main)         > Downloading install.bat...\n04:21:19.703 (main)         > Downloaded install.bat successfully\n04:21:19.704 (main)         > Downloading xnafx40_redist.msi...\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:175828)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n04:21:20.445 (main)         > Downloaded xnafx40_redist.msi successfully\n04:21:20.446 (main)         > Downloading VisualCppRedist_AIO_x86_x64.exe...\n04:21:21.190 (main)         > Downloaded VisualCppRedist_AIO_x86_x64.exe successfully\n04:21:21.191 (main)         > All redistributables downloaded\n"
 }
