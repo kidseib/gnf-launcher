@@ -359,7 +359,7 @@ try {
   );
   check(
     "Title bar shows the product version",
-    bootstrap.version === "v1.0.5",
+    bootstrap.version === "v1.0.6",
     String(bootstrap.version)
   );
 
