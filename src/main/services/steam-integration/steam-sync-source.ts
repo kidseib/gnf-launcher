@@ -242,13 +242,16 @@ export const collectSteamSnapshotSource = async ({
       importedGames: local.importedGames,
     };
   } catch (error) {
-    // "Steam is not installed here" explains why no fallback exists, but it
-    // hides the real reason the library was refused. Keep the private profile
-    // answer the user can act on.
+    // The fallback failed too, and its own message can hide the reason the
+    // library was refused: "not installed" and "nothing local matched" both
+    // describe this PC, while a private profile describes the account the user
+    // can actually fix. Keep the refusal in those two cases; `steam-signed-out`
+    // stays, because that one is about this PC as well.
     if (
       refusal &&
       error instanceof SteamLocalLibraryError &&
-      error.failure === "no-steam-installation"
+      (error.failure === "no-steam-installation" ||
+        error.failure === "steam-library-empty")
     ) {
       throw refusal;
     }

@@ -95,7 +95,7 @@ jobs:
           # sync. Everything else — a bad base, a rejected body, an API change —
           # is a real problem and must stay red with its own message.
           case "$pr_error" in
-            *"Resource not accessible by integration"* | *"not permitted to create"* | *"createPullRequest"*) ;;
+            *"Resource not accessible by integration"* | *"not permitted to create"*) ;;
             *)
               echo "::error::gh pr create failed: $pr_error"
               exit 1

@@ -421,6 +421,29 @@ describe("collectSteamSnapshotSource — GNF's own Store session", () => {
     );
   });
 
+  it("keeps a private-profile refusal when the local library answers empty", async () => {
+    // Both answers are unusable, and "library empty" would send the user to the
+    // wrong fix: the account's profile is the thing that needs changing.
+    await assert.rejects(
+      collectSteamSnapshotSource({
+        sources: {
+          linkedSteamId64,
+          local: localSignedIn(),
+          store: runnerFor(storeSession(async () => new Response())),
+        },
+        signal: new AbortController().signal,
+        readStore: async () => {
+          throw new SteamPrivateProfileError();
+        },
+        readLocal: async () => {
+          throw new SteamLocalLibraryError("steam-library-empty");
+        },
+        ...collectionLog,
+      }),
+      SteamPrivateProfileError
+    );
+  });
+
   it("reports which part of Steam's local state is missing", async () => {
     await assert.rejects(
       collectSteamSnapshotSource({
