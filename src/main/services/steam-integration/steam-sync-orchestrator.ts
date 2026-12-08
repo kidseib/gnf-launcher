@@ -427,16 +427,12 @@ class SteamSyncOrchestrator {
       | SteamSnapshotPayload["games"][number]["achievements"]
       | undefined;
     try {
-      const communitySession = await readSteamCommunitySession(signal);
-      const communityLogin = communitySession.login;
-      if (
-        communityLogin.status === "logged-in" &&
-        communityLogin.steamId64 !== storeSession.steamId64
-      ) {
-        steamSyncLogger.log(
-          `Skipping Steam achievements for ${steamAppId}: Community session belongs to another account`
-        );
-      } else if (communityLogin.status !== "logged-out") {
+      const communitySession = await this.readCommunitySession(
+        storeSession.steamId64,
+        signal,
+        { label: `game ${steamAppId}` }
+      );
+      if (communitySession) {
         const achievementsByAppId = await this.fetchAchievements(
           storeSession,
           communitySession,
@@ -615,15 +611,18 @@ class SteamSyncOrchestrator {
    */
   private async readCommunitySession(
     steamId64: string,
-    signal: AbortSignal
+    signal: AbortSignal,
+    context?: { label: string }
   ): Promise<SteamCommunitySession | null> {
+    const where = context ? `${context.label}: ` : "";
+
     try {
       const communitySession = await readSteamCommunitySession(signal);
       const communityLogin = communitySession.login;
 
       if (communityLogin.status === "logged-out") {
         steamSyncLogger.log(
-          "Steam Community session is logged out; achievements skipped"
+          `${where}Steam Community session is logged out; achievements skipped`
         );
         return null;
       }
@@ -633,7 +632,7 @@ class SteamSyncOrchestrator {
         communityLogin.steamId64 !== steamId64
       ) {
         steamSyncLogger.log(
-          "Steam Community session belongs to another account; achievements skipped"
+          `${where}Steam Community session belongs to another account; achievements skipped`
         );
         return null;
       }
@@ -641,7 +640,7 @@ class SteamSyncOrchestrator {
       return communitySession;
     } catch (error) {
       if (isSteamSyncAbortError(error)) throw error;
-      steamSyncLogger.log("Steam Community session unavailable", error);
+      steamSyncLogger.log(`${where}Steam Community session unavailable`, error);
       return null;
     }
   }

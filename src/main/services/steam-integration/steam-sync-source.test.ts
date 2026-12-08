@@ -372,6 +372,34 @@ describe("collectSteamSnapshotSource — GNF's own Store session", () => {
     assert.equal(localRead, false, "a broken request is not an empty library");
   });
 
+  it("fails the sync on a rate limit instead of falling back", async () => {
+    // Steam answering "later" says nothing about the account's library, so the
+    // stored one has to survive: publishing this PC's installs would look like
+    // every uninstalled game was removed.
+    let localRead = false;
+    await assert.rejects(
+      collectSteamSnapshotSource({
+        sources: {
+          linkedSteamId64,
+          local: localSignedIn(),
+          store: runnerFor(storeSession(async () => new Response())),
+        },
+        signal: new AbortController().signal,
+        readStore: async () => {
+          throw new SteamWebApiHttpError(429);
+        },
+        readLocal: async () => {
+          localRead = true;
+          return { games: [], importedGames: 0 };
+        },
+        ...collectionLog,
+      }),
+      (error: unknown) =>
+        error instanceof SteamWebApiHttpError && error.status === 429
+    );
+    assert.equal(localRead, false, "a rate limit is not an empty library");
+  });
+
   it("keeps the refusal when Steam is not installed to fall back to", async () => {
     await assert.rejects(
       collectSteamSnapshotSource({

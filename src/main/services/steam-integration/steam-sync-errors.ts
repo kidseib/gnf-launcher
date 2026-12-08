@@ -19,6 +19,13 @@ export class SteamPrivateProfileError extends Error {
   }
 }
 
+export class SteamRateLimitedError extends Error {
+  constructor() {
+    super("profile/steam-rate-limited");
+    this.name = "SteamRateLimitedError";
+  }
+}
+
 /**
  * Steam's own installation could not supply a library, and GNF had no web
  * session to try instead. Each case has its own message so the card can name

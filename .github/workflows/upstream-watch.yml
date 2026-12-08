@@ -2,7 +2,9 @@ name: Upstream watch
 
 # Daily check for new upstream Hydra commits. When `development` is behind, the
 # merge happens on an isolated branch and lands as a pull request, never as a
-# direct push to development or main. Conflicts fail the job loudly for review.
+# direct push to development or main. Conflicts fail the job loudly for review;
+# a clean merge that the token may not turn into a pull request is reported as a
+# warning with a compare link, because the sync itself succeeded.
 
 on:
   schedule:
@@ -58,6 +60,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.sync.outputs.branch }}
           BEHIND: ${{ steps.sync.outputs.behind }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           if gh pr list --head "$BRANCH" --json number --jq '.[].number' | grep -q .; then
             echo "Pull request already open for $BRANCH"
@@ -73,11 +77,31 @@ jobs:
             "- [ ] Fork appId, own update feed and portable guard untouched" \
             "- [ ] Version bumped to \`<upstream>-mi.<n>\` when a release follows" \
             > /tmp/pr-body.md
-          gh pr create \
+          if gh pr create \
             --head "$BRANCH" \
             --base development \
             --title "chore(sync): upstream Hydra $(date -u +%Y-%m-%d)" \
-            --body-file /tmp/pr-body.md
+            --body-file /tmp/pr-body.md; then
+            exit 0
+          fi
+
+          # The merge and the push above already succeeded, so the branch is the
+          # deliverable. A token that may not open pull requests is a repository
+          # setting, not a broken sync: name the branch instead of failing as if
+          # the resolution had gone wrong.
+          {
+            echo "### Upstream sync merged; pull request not opened"
+            echo
+            echo "$BEHIND upstream commit(s) were merged into \`$BRANCH\` and pushed,"
+            echo "but this workflow token is not allowed to create pull requests."
+            echo
+            echo "Enable **Allow GitHub Actions to create and approve pull requests**"
+            echo "(Settings → Actions → General → Workflow permissions), then re-run"
+            echo "this workflow — or open the pull request by hand:"
+            echo
+            echo "$SERVER_URL/$REPOSITORY/compare/development...$BRANCH?expand=1"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Merged $BEHIND upstream commit(s) into $BRANCH, but the pull request could not be opened. See the job summary for the compare link."
 
       - name: Fail when the merge needs a human
         if: steps.sync.outputs.conflict == 'true'
