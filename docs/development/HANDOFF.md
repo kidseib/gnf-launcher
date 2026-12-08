@@ -1692,17 +1692,19 @@ number. The v1.0.4 release (`471074686`, tag `e031eec42`, portable
 date” — but read the permission note below before trusting a future watch run.
 No version bump, tag or release was made (product version stays `1.0.5`).
 
-| Commit      | Role                                        | Fork CI                                                                                 | Upstream watch                                                                                                               |
-| ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `392b16ffd` | port onto `SteamStoreSession`               | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                                                            |
-| `309eb1dad` | `--no-ff` merge of `1582ab849`              | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success                                      |
-| `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)               | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success                                      |
-| `495056ea0` | orchestrator Store-session test             | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                                                            |
-| `f1b65baf0` | docs (this section + run ids)               | [47973495583](https://github.com/kidseib/gnf-launcher/actions/runs/47973495583) success | —                                                                                                                            |
-| `dc1437987` | 401 meaning on both sync paths              | [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216) success | —                                                                                                                            |
-| `fec7ce8db` | docs: correct the test record               | [48012276546](https://github.com/kidseib/gnf-launcher/actions/runs/48012276546) success | [48012286079](https://github.com/kidseib/gnf-launcher/actions/runs/48012286079) **failed** — see below                       |
-| `476c47fef` | `--no-ff` merge of `d8eece5d0`              | — (first pushed inside `08cc7ecfe`)                                                     | —                                                                                                                            |
-| `08cc7ecfe` | Community dedupe, 429 test, watch tolerance | [48014205194](https://github.com/kidseib/gnf-launcher/actions/runs/48014205194) success | — (drift zero ran on the docs head: [48015350544](https://github.com/kidseib/gnf-launcher/actions/runs/48015350544) success) |
+| Commit      | Role                                        | Fork CI                                                                                 | Upstream watch                                                                                                             |
+| ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `392b16ffd` | port onto `SteamStoreSession`               | [47966616768](https://github.com/kidseib/gnf-launcher/actions/runs/47966616768) success | —                                                                                                                          |
+| `309eb1dad` | `--no-ff` merge of `1582ab849`              | [47966931357](https://github.com/kidseib/gnf-launcher/actions/runs/47966931357) success | [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288) success                                    |
+| `f9ef8ac04` | docs (HANDOFF, UPSTREAM_SYNC)               | [47969109190](https://github.com/kidseib/gnf-launcher/actions/runs/47969109190) success | [47969120184](https://github.com/kidseib/gnf-launcher/actions/runs/47969120184) success                                    |
+| `495056ea0` | orchestrator Store-session test             | [47971841916](https://github.com/kidseib/gnf-launcher/actions/runs/47971841916) success | —                                                                                                                          |
+| `f1b65baf0` | docs (this section + run ids)               | [47973495583](https://github.com/kidseib/gnf-launcher/actions/runs/47973495583) success | —                                                                                                                          |
+| `dc1437987` | 401 meaning on both sync paths              | [47975398216](https://github.com/kidseib/gnf-launcher/actions/runs/47975398216) success | —                                                                                                                          |
+| `fec7ce8db` | docs: correct the test record               | [48012276546](https://github.com/kidseib/gnf-launcher/actions/runs/48012276546) success | [48012286079](https://github.com/kidseib/gnf-launcher/actions/runs/48012286079) **failed** — see below                     |
+| `476c47fef` | `--no-ff` merge of `d8eece5d0`              | — (first pushed inside `08cc7ecfe`)                                                     | —                                                                                                                          |
+| `08cc7ecfe` | Community dedupe, 429 test, watch tolerance | [48014205194](https://github.com/kidseib/gnf-launcher/actions/runs/48014205194) success | — (drift zero ran on `2c8b2ed09`: [48015350544](https://github.com/kidseib/gnf-launcher/actions/runs/48015350544) success) |
+| `1b7a94ddd` | conditional watch tolerance                 | [48017212614](https://github.com/kidseib/gnf-launcher/actions/runs/48017212614) success | [48017212706](https://github.com/kidseib/gnf-launcher/actions/runs/48017212706) success (drift zero)                       |
+| `6851992c5` | refusal precedence + its test               | [48019279365](https://github.com/kidseib/gnf-launcher/actions/runs/48019279365) success | — (the docs head after this one is covered by the per-branch lists)                                                        |
 
 `development` contains `upstream/main` twice over: `1582ab849` from the first
 merge (`309eb1dad`), then `d8eece5d0` from a second `--no-ff` merge
@@ -1757,7 +1759,10 @@ read Steam's own files when it could not.
   session (the window cannot be reopened later), keeps the local read plus
   `mergeLocalSteamLibraryWithStored` as the degraded path, and keeps
   1.0.4/1.0.5 behaviour: achievements never discard a downloaded library, and a
-  per-game sync falls back to Steam's local playtime.
+  per-game sync falls back to Steam's local playtime. When Steam's files cannot
+  answer either, the refusal that names the account problem survives: “make
+  your profile public”, not this PC's “nothing installed” or “nothing local”.
+  “Steam is signed out” still wins, because that one is about this PC.
 - From upstream's side of that file the merge takes two newer fixes: a Family
   read that fails fails the sync instead of publishing a library without the
   shared games, and a 403 is a private profile rather than a session problem
@@ -1767,19 +1772,22 @@ read Steam's own files when it could not.
   that silently omits the shared games is worse than a sync that has to be
   retried, which is why the upstream behaviour was kept rather than softened.
 
-**Tests.** Fork CI on `08cc7ecfe`: **3,419 tests, 3,397 pass, 0 fail, 22
+**Tests.** Fork CI on `6851992c5`: **3,420 tests, 3,398 pass, 0 fail, 22
 skipped**; seams 22/22, both typechecks, format clean, and the Save Sync
-real-file job is 70/70. The Steam directory alone is 221 tests (220 pass, 1
-skipped, 0 fail); `yarn test:sync` is 70/70. `steam-sync-source.test.ts` (20
+real-file job is 70/70. The Steam directory alone is 222 tests (221 pass, 1
+skipped, 0 fail); `yarn test:sync` is 70/70. `steam-sync-source.test.ts` (21
 tests) drives both paths with fixtures: a working Store session read end to end
 through the real protobuf `GetOwnedGames` request, and the fallback for a
 signed-out local Steam, an expired session, a 401 (both on the library path and
 on the per-game path), a private profile, an empty library, a broken
 owned-games fetch (must fail, not fall back), a 429 on the same request (a rate
 limit is not an empty library either), a missing Steam install (the refusal
-wins), cancellation, and per-game playtime from local files. Each of those
-mutation-checks: adding 429 or 500 to the fallback set, or removing the
-401/account/private clauses, turns a named test red.
+wins), cancellation, per-game playtime from local files, and a private
+profile paired with a local library that answers empty (the refusal the user
+can act on must win over “nothing local”). Each of those mutation-checks:
+adding 429 or 500 to the fallback set, removing the 401/account/private
+clauses, or narrowing the refusal precedence back to “not installed” turns a
+named test red.
 `steam-sync-orchestrator.test.ts` (5 tests) loads the real orchestrator with
 the app services stubbed and Steam's own modules real, which pins what the
 helper cannot: one hidden session for the whole web phase, a 401 becoming the

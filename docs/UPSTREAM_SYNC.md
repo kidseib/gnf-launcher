@@ -44,11 +44,12 @@
 watch` [47968794288](https://github.com/kidseib/gnf-launcher/actions/runs/47968794288)
   on `development` at `309eb1dad`: success (“development is up to date with
   upstream”).
-- Follow-up on the same branch: `08cc7ecfe` (one Community-session policy for
-  both paths, a 429 fallback test, upstream's `SteamRateLimitedError` restored)
-  is the newest verified head — Fork CI
-  [48014205194](https://github.com/kidseib/gnf-launcher/actions/runs/48014205194),
-  **3,419 tests / 3,397 pass / 0 fail / 22 skipped**.
+- Follow-up on the same branch: `6851992c5` (one Community-session policy for
+  both paths, a 429 fallback test, upstream's `SteamRateLimitedError` restored,
+  and the web refusal kept when Steam's own files answer with nothing) is the
+  newest verified head — Fork CI
+  [48019279365](https://github.com/kidseib/gnf-launcher/actions/runs/48019279365),
+  **3,420 tests / 3,398 pass / 0 fail / 22 skipped**.
 - Second drift the same day: upstream moved to `d8eece5d0` (three souvenir-retry
   commits; `src/types/souvenir.types.ts` and the grouped-souvenir worker only).
   No conflicts and nothing under `src/main/services/steam-integration/` touched;
