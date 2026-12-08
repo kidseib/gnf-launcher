@@ -1,0 +1,177 @@
+{
+  "scale": 1,
+  "saveSyncShipped": false,
+  "when": "2026-12-08T09:24:58.776Z",
+  "results": [
+    {
+      "name": "App boots with a rendered shell",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "First launch lands on Home, no onboarding overlay",
+      "ok": true,
+      "detail": "{\"hash\":\"\",\"onboarding\":false}"
+    },
+    {
+      "name": "Title bar shows the product version",
+      "ok": true,
+      "detail": "v1.0.5"
+    },
+    {
+      "name": "Home renders featured catalogue cards",
+      "ok": true,
+      "detail": "12 card(s)"
+    },
+    {
+      "name": "Home shows no service error",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Home hero renders",
+      "ok": true,
+      "detail": "FEATURED STEAM S-GAME presents Phantom Blade Zero, a fusion "
+    },
+    {
+      "name": "Library lists the seeded games",
+      "ok": true,
+      "detail": "3 card(s)"
+    },
+    {
+      "name": "A game without cover art shows its title on the tile",
+      "ok": true,
+      "detail": "[\"Counter-Strike 2\",\"Fixture With A Missing Executa\",\"The Extraordinarily Long Title\"]"
+    },
+    {
+      "name": "The long title stays inside its tile",
+      "ok": true,
+      "detail": "{\"text\":\"The Extraordinarily Long Title of a Game Whose Name Refuses to Fit in Any Card: Definitive Remastered Collector's Edition\",\"width\":187.59375,\"scrollWidth\":188}"
+    },
+    {
+      "name": "Library does not scroll horizontally",
+      "ok": true,
+      "detail": "overflow 0px"
+    },
+    {
+      "name": "Search input accepts text",
+      "ok": true,
+      "detail": "Counter"
+    },
+    {
+      "name": "Search narrows the library to the matching game",
+      "ok": true,
+      "detail": "1 card(s) Counter-Strike 2"
+    },
+    {
+      "name": "Catalogue renders results",
+      "ok": true,
+      "detail": "30 result(s), count=220,365 results"
+    },
+    {
+      "name": "Catalogue filters are populated",
+      "ok": true,
+      "detail": "61 control(s)"
+    },
+    {
+      "name": "Catalogue does not scroll horizontally",
+      "ok": true,
+      "detail": "overflow 0px"
+    },
+    {
+      "name": "Game details open from the library",
+      "ok": true,
+      "detail": "#/game/steam/730?title=Counter-Strike+2"
+    },
+    {
+      "name": "Play launches the seeded executable",
+      "ok": true,
+      "detail": "fixture marker written"
+    },
+    {
+      "name": "Global sidebar marks Settings active after navigating there",
+      "ok": true,
+      "detail": "Settings"
+    },
+    {
+      "name": "Extensions section renders",
+      "ok": true,
+      "detail": "Extensions Build your launcher Add providers, tools and workflows to your game library. Install package Load folder Browse Installed (3) Tru"
+    },
+    {
+      "name": "Extensions section has no horizontal overflow",
+      "ok": true,
+      "detail": "overflow 0px"
+    },
+    {
+      "name": "GNF_SAVE_SYNC=0 hides the Save sync entry",
+      "ok": true,
+      "detail": "entry present: false"
+    },
+    {
+      "name": "GNF_SAVE_SYNC=0 leaves the other sections",
+      "ok": true,
+      "detail": "General | Downloads | Download sources | Notifications | Content & gameplay | Screenshots | Hydra Services | Integrations | Extensions | Compatibility | Big Picture | Emulation"
+    },
+    {
+      "name": "GNF_SAVE_SYNC=0 leaves no save-sync handler behind",
+      "ok": true,
+      "detail": "Error invoking remote method 'getSaveSyncDashboard': Error: No handler registered for 'getSaveSyncDashboard'"
+    },
+    {
+      "name": "Appearance has no built-in light/dark switch to verify",
+      "ok": true,
+      "detail": "selects=0, buttons=[\"Seems like you don't have any themes yet, but no worries, click here to create your first masterpiece.\"]"
+    },
+    {
+      "name": "Empty theme library explains itself",
+      "ok": true,
+      "detail": "General App basics Downloads path Update Language Bahasa Indonesia Català Dansk Deutsch Eesti English Español Français I"
+    },
+    {
+      "name": "Minimum-size window has no horizontal overflow",
+      "ok": true,
+      "detail": "overflow 0px"
+    },
+    {
+      "name": "Sidebar filter field is not covered by the profile row at minimum size",
+      "ok": true,
+      "detail": "input height=33px, overlap=0px"
+    },
+    {
+      "name": "Sidebar stays inside the viewport at minimum size",
+      "ok": true,
+      "detail": "0 clipped item(s)"
+    },
+    {
+      "name": "Home answers offline with an error or an honest empty state, not an endless spinner",
+      "ok": true,
+      "detail": "0 skeleton(s)"
+    },
+    {
+      "name": "Seeded library still loads offline",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "name": "No uncaught renderer exceptions during the run",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "shots": [
+    "1x-01-home.png",
+    "1x-02-library.png",
+    "1x-03-search.png",
+    "1x-04-catalogue.png",
+    "1x-05-game-details.png",
+    "1x-06-extensions.png",
+    "1x-07-settings-no-save-sync.png",
+    "1x-08-settings-general.png",
+    "1x-09-min-window.png",
+    "1x-10-offline-home.png",
+    "1x-11-offline-library.png"
+  ],
+  "failed": 0,
+  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at gS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-C0-D_6kJ.js:1:228841)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at gS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-C0-D_6kJ.js:1:228841)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n01:24:55.226 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
+}

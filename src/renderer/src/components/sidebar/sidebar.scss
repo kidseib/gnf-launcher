@@ -58,7 +58,13 @@
   }
 
   &__nav {
-    flex-shrink: 0;
+    // The menu shrinks before the library block does: at the window minimum
+    // height it scrolls instead of letting the search field slide under the
+    // profile row.
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
     padding-bottom: 2px;
   }
 
@@ -100,7 +106,9 @@
 
   &__section--games {
     flex: 1;
-    min-height: 0;
+    // Heading plus search row. The game list may collapse at the minimum
+    // height, but the field used to find a game stays reachable.
+    min-height: 65px;
     gap: 7px;
     padding-bottom: 0;
     margin-bottom: 0;

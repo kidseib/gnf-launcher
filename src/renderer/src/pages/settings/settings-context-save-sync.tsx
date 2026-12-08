@@ -399,7 +399,7 @@ export function SettingsContextSaveSync() {
       <header className="settings-context-save-sync__header">
         <CloudIcon size={22} />
         <div>
-          <h3>Save sync</h3>
+          <h3>Personal save backups</h3>
           <p>
             Free personal save backups, without an account or a GNF server.
             Point GNF at a folder you already control — Google Drive, OneDrive,

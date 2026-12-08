@@ -188,7 +188,10 @@ export const LibraryGameCard = memo(function LibraryGameCard({
     if (imageError || !activeImageSource) {
       return (
         <div className="library-game-card__cover-placeholder">
-          <ImageIcon size={48} />
+          <ImageIcon size={40} />
+          {/* Without a cover the tile is otherwise a nameless grey box, so the
+              title is the only thing that tells one imported game from another. */}
+          <span className="library-game-card__cover-title">{game.title}</span>
         </div>
       );
     }
