@@ -1,12 +1,13 @@
 {
   "scale": 1,
+  "mode": "default",
   "saveSyncShipped": true,
-  "when": "2026-12-08T09:53:20.691Z",
+  "when": "2026-12-08T10:18:49.597Z",
   "results": [
     {
       "name": "App boots with the sidebar and a rendered page",
       "ok": true,
-      "detail": "11 nav item(s), 647 chars"
+      "detail": "12 nav item(s), 982 chars"
     },
     {
       "name": "First launch lands on Home, no onboarding overlay",
@@ -114,9 +115,19 @@
       "detail": "gog=true, itch=true, actions=6"
     },
     {
+      "name": "Downloads shows its empty state, not a blank panel",
+      "ok": true,
+      "detail": "Such empty You haven't downloaded anything with GNF yet, but it's never too late to start. Browse catalogue"
+    },
+    {
       "name": "Settings lists Save sync beside Extensions",
       "ok": true,
       "detail": "true"
+    },
+    {
+      "name": "Global sidebar follows the Settings section on screen",
+      "ok": true,
+      "detail": "Settings"
     },
     {
       "name": "Save sync panel renders",
@@ -126,7 +137,7 @@
     {
       "name": "Save sync shows the seeded folder as reachable",
       "ok": true,
-      "detail": "Folder you control C:\\Users\\error\\AppData\\Local\\Temp\\gnf-qa-1x-KOL7KL\\qa-fixture\\save-sync-folder Reachable"
+      "detail": "Folder you control C:\\Users\\error\\AppData\\Local\\Temp\\gnf-qa-1x-cVNu5X\\qa-fixture\\save-sync-folder Reachable"
     },
     {
       "name": "The Save sync page names its section only once",
@@ -197,6 +208,7 @@
     "1x-05-game-details.png",
     "1x-06-extensions.png",
     "1x-12-integrations.png",
+    "1x-13-downloads.png",
     "1x-07-save-sync.png",
     "1x-08-settings-general.png",
     "1x-09-min-window.png",
@@ -204,5 +216,5 @@
     "1x-11-offline-library.png"
   ],
   "failed": 0,
-  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:238699)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:238699)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n01:53:17.229 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
+  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:174452)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at JS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-KHNMMxgU.js:1:174452)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n02:18:46.138 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
 }

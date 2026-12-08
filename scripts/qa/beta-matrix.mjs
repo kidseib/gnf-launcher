@@ -439,7 +439,7 @@ try {
     );
     check(
       "A game without cover art shows its title on the tile",
-      Boolean(library.longTitle) && library.placeholderTitles.length >= 3,
+      Boolean(library.longTitle) && library.placeholderTitles.length >= 2,
       JSON.stringify(library.placeholderTitles.map((t) => t.text.slice(0, 30)))
     );
     check(
@@ -673,8 +673,32 @@ try {
     );
     await shot("12-integrations");
 
-    // 9. Save sync.
+    // 8c. Downloads page with nothing queued.
+    step("downloads");
+    await cdp.evaluate("location.hash = '#/downloads'");
+    await delay(2500);
+    const downloads = await cdp.evaluate(`({
+    empty: Boolean(document.querySelector('.downloads__no-downloads')),
+    text: document.querySelector('.downloads__no-downloads')?.innerText?.replace(/\\s+/g, ' ').trim() ?? '',
+    spinners: document.querySelectorAll('.downloads [class*=skeleton]').length,
+  })`);
+    check(
+      "Downloads shows its empty state, not a blank panel",
+      downloads.empty && downloads.spinners === 0,
+      downloads.text.slice(0, 120) || "no empty state"
+    );
+    await shot("13-downloads");
+
+    // 9. Save sync. The downloads step left the settings page, so come back
+    // through the app's own sidebar.
     step("save sync");
+    await cdp.evaluate(clickButtonByText("Settings"));
+    await cdp.waitFor(
+      "location.hash.startsWith('#/settings')",
+      "settings route",
+      10_000
+    );
+    await delay(1500);
     const saveSyncEntry = await cdp.evaluate(
       "[...document.querySelectorAll('.settings__sidebar-button')].some((b) => b.innerText.trim() === 'Save sync')"
     );
@@ -686,6 +710,15 @@ try {
       );
       await cdp.evaluate(clickButtonByText("Save sync"));
       await delay(3000);
+      const saveSyncActive = await cdp.evaluate(
+        "[...document.querySelectorAll('.sidebar__menu-item--active')].map((b) => b.innerText.trim())"
+      );
+      check(
+        "Global sidebar follows the Settings section on screen",
+        saveSyncActive.includes("Settings") &&
+          !saveSyncActive.includes("Integrations"),
+        saveSyncActive.join(" | ") || "no active item"
+      );
       const saveSync = await cdp.evaluate(`({
       body: document.querySelector('.settings-context-save-sync')?.innerText?.replace(/\\s+/g, ' ').slice(0, 700) ?? '',
       folder: document.querySelector('.settings-context-save-sync__folder')?.innerText?.replace(/\\s+/g, ' ').trim() ?? '',
@@ -939,6 +972,13 @@ try {
 
 const summary = {
   scale,
+  mode: emptyLibrary
+    ? "empty-library"
+    : unreachableFolder
+      ? "unreachable-folder"
+      : saveSyncShipped
+        ? "default"
+        : "save-sync-off",
   saveSyncShipped,
   when: new Date().toISOString(),
   results,

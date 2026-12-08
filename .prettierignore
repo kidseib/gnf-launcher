@@ -1,5 +1,7 @@
 out
 dist
+# QA evidence: screenshots and the harness's generated JSON reports.
+docs/screenshots/
 /legendary/
 /hydra-native/
 /.cache/

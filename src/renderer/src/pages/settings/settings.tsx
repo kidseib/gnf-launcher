@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
   SettingsContextConsumer,
   SettingsContextProvider,
@@ -68,6 +69,7 @@ function SettingsSidebarButton({
 
 export default function Settings() {
   const { t } = useTranslation("settings");
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const { userDetails } = useUserDetails();
   const { isFeatureEnabled, Feature } = useFeature();
@@ -254,7 +256,14 @@ export default function Settings() {
                         )}
                         <SettingsSidebarButton
                           active={currentCategory.id === category.id}
-                          onClick={() => setCurrentCategoryId(category.id)}
+                          onClick={() => {
+                            setCurrentCategoryId(category.id);
+                            // Keep the tab in the URL so the global sidebar
+                            // highlights the section actually on screen.
+                            const next = new URLSearchParams(searchParams);
+                            next.set("tab", category.id);
+                            setSearchParams(next, { replace: true });
+                          }}
                         >
                           <span className="settings__sidebar-button-icon">
                             {category.icon}

@@ -26,6 +26,13 @@ import {
 } from "@renderer/features";
 import { routes, SIDEBAR_ROUTE_GROUPS } from "./routes";
 
+// These Settings tabs have their own top-level sidebar entry.
+const SETTINGS_TABS_WITH_OWN_ENTRY = new Set([
+  "plugins",
+  "integrations",
+  "download_sources",
+]);
+
 import "./sidebar.scss";
 import { GnfBrand } from "@renderer/pages/settings/gnf-brand";
 
@@ -537,7 +544,11 @@ export function Sidebar() {
                       currentLocation === path ||
                       (location.pathname === "/settings" &&
                         path.startsWith("/settings") &&
-                        targetTab === currentTab);
+                        (targetTab === currentTab ||
+                          // Sections without their own global entry stay
+                          // under Settings in the sidebar.
+                          (targetTab === "general" &&
+                            !SETTINGS_TABS_WITH_OWN_ENTRY.has(currentTab))));
 
                     return (
                       <Fragment key={nameKey}>
