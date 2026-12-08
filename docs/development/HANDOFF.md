@@ -1704,7 +1704,8 @@ number. The v1.0.4 release (`471074686`, tag `e031eec42`, portable
 **Status:** landed on `development` and pushed. `development` is level with
 `upstream/main` again after a second clean merge, so the watch reports “up to
 date” — but read the permission note below before trusting a future watch run.
-No version bump, tag or release was made (product version stays `1.0.5`).
+No version bump, tag or release was made at the time (the product version was
+`1.0.5`).
 
 | Commit      | Role                                        | Fork CI                                                                                 | Upstream watch                                                                                                             |
 | ----------- | ------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
