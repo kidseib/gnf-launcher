@@ -2,8 +2,8 @@
 
 **Verdict: ready for beta testers on this machine, with the list of unproven
 accounts below.** The app was built from `development` and driven as a real
-Electron window: **39 checks passed at 100% and 39 at 125% scaling**, plus
-38 on an unreachable-save-folder profile, 34 on a `GNF_SAVE_SYNC=0` build and
+Electron window: **40 checks passed at 100% and 40 at 125% scaling**, plus
+39 on an unreachable-save-folder profile, 34 on a `GNF_SAVE_SYNC=0` build and
 8 on an empty-library profile. Four UI defects the run exposed are fixed in
 this change set. Everything that needs a live Steam, GOG, Epic or itch.io
 account — and everything that needs a real download — is still unproven.
@@ -33,15 +33,15 @@ account — and everything that needs a real download — is still unproven.
    games arrive with covers.
 7. Link Steam and run one sync: owned games import, a second sync adds no
    duplicates, restart keeps them.
-8. About/version: the title bar reads `v1.0.5`.
+8. Version: there is no About screen in this build; the title bar reads `v1.0.5`.
 
 ## Runs and where the evidence lives
 
 | Run                                            | Result    | Screenshots           |
 | ---------------------------------------------- | --------- | --------------------- |
-| 100% scale, seeded library + save folder       | **39/39** | `1x/`                 |
-| 125% scale, same seed                          | **39/39** | `1.25x/`              |
-| unmounted save folder (`--unreachable-folder`) | **38/38** | `unreachable-folder/` |
+| 100% scale, seeded library + save folder       | **40/40** | `1x/`                 |
+| 125% scale, same seed                          | **40/40** | `1.25x/`              |
+| unmounted save folder (`--unreachable-folder`) | **39/39** | `unreachable-folder/` |
 | `GNF_SAVE_SYNC=0` build                        | **34/34** | `1x-no-save-sync/`    |
 | empty library (`--empty-library`)              | **8/8**   | `empty-library/`      |
 
@@ -77,29 +77,29 @@ Driven through the app's own UI over the Chrome DevTools Protocol; “fixture”
 means the library records were seeded into the isolated profile, while the
 app, renderer and IPC were real.
 
-| Area                     | Result                                                                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| First launch             | Lands on Home, no onboarding overlay, version `v1.0.5` in the title bar, sidebar and page render                                                                         |
-| Home                     | Hero, catalogue cards, no service error, no stuck skeleton                                                                                                               |
-| Empty library            | “Your library is empty” with the catalogue hint, zero cards — `empty-library/1x-02-library-empty.png`                                                                    |
-| Library with games       | 3 seeded games; art-less tiles carry the title; the long title stays inside its tile (text width and card bottom); no horizontal scroll                                  |
-| Search                   | Typing `Counter` narrows Library to the one matching game                                                                                                                |
-| Catalogue                | 220,365 results, 61 filter controls; applying a filter narrows to 34 results with one active chip; no horizontal overflow                                                |
-| Game details             | Opens from a library card, Play action present                                                                                                                           |
-| Launch                   | Play on a seeded `custom` game started its executable (fixture marker file)                                                                                              |
-| Extensions               | Section renders with its sections; no horizontal overflow                                                                                                                |
-| Integrations, signed out | Steam, Epic, RetroAchievements, RecomplAI, GOG and itch.io entry points with Sign in actions                                                                             |
-| Downloads                | Empty state (“Such empty · You haven't downloaded anything…”) with a catalogue action, no skeleton                                                                       |
-| Save sync, reachable     | Folder shown as **Reachable** with its full path; “Test this location” writes a probe and reads it back, twice; games list with per-game switches; one page title only   |
-| Save sync, unreachable   | Folder `Z:\…` shown **Unavailable** with “The folder is unreachable right now. Games still save locally… retry after reconnecting the drive.”                            |
-| Settings navigation      | The global sidebar highlights Settings while Save sync is shown, and Integrations only on its own section                                                                |
-| `GNF_SAVE_SYNC=0`        | No Save sync entry; `getSaveSyncDashboard` answers “No handler registered”; other sections intact                                                                        |
-| Appearance               | The theme library explains it is empty; there is **no built-in light/dark switch** to test (themes are imported or created)                                              |
-| Minimum size (1024×600)  | No horizontal overflow, no clipped sidebar items, filter field clear of the profile row, nav scrolls, sidebar keeps a full library row plus part of the next (56px list) |
-| Sidebar at normal size   | Game list still fills the space above the profile row at 1440×900                                                                                                        |
-| 125% scaling             | The same 39 checks pass; no clipped controls or overflow                                                                                                                 |
-| Offline, after a reload  | Home renders the featured hero and Continue card from cache with no skeleton and **no offline banner**; Library still shows its 3 cards                                  |
-| Renderer health          | No uncaught renderer exceptions during any run                                                                                                                           |
+| Area                     | Result                                                                                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| First launch             | Lands on Home, no onboarding overlay, version `v1.0.5` in the title bar, sidebar and page render                                                                                                                         |
+| Home                     | Hero, catalogue cards, no service error, no stuck skeleton                                                                                                                                                               |
+| Empty library            | “Your library is empty” with the catalogue hint, zero cards — `empty-library/1x-02-library-empty.png`                                                                                                                    |
+| Library with games       | 3 seeded games; art-less tiles carry the title; the long title stays inside its tile (text width and card bottom); no horizontal scroll                                                                                  |
+| Search                   | Typing `Counter` narrows Library to the one matching game                                                                                                                                                                |
+| Catalogue                | 220,365 results, 61 filter controls; the “New on GNF: Recomps” promo is dismissed, the 1980s platform filter narrows the grid to 5,547 with one active chip, and no dialog is left over the shot; no horizontal overflow |
+| Game details             | Opens from a library card, Play action present                                                                                                                                                                           |
+| Launch                   | Play on a seeded `custom` game started its executable (fixture marker file)                                                                                                                                              |
+| Extensions               | Section renders with its sections; no horizontal overflow                                                                                                                                                                |
+| Integrations, signed out | Steam, Epic, RetroAchievements, RecomplAI, GOG and itch.io entry points with Sign in actions                                                                                                                             |
+| Downloads                | Empty state (“Such empty · You haven't downloaded anything…”) with a catalogue action, no skeleton                                                                                                                       |
+| Save sync, reachable     | Folder shown as **Reachable** with its full path; “Test this location” writes a probe and reads it back, twice; games list with per-game switches; one page title only                                                   |
+| Save sync, unreachable   | Folder `Z:\…` shown **Unavailable** with “The folder is unreachable right now. Games still save locally… retry after reconnecting the drive.”                                                                            |
+| Settings navigation      | The global sidebar highlights Settings while Save sync is shown, and Integrations only on its own section; the section survives a reload                                                                                 |
+| `GNF_SAVE_SYNC=0`        | No Save sync entry; `getSaveSyncDashboard` answers “No handler registered”; other sections intact                                                                                                                        |
+| Appearance               | The theme library explains it is empty; there is **no built-in light/dark switch** to test (themes are imported or created)                                                                                              |
+| Minimum size (1024×600)  | No horizontal overflow, no clipped sidebar items, filter field clear of the profile row, nav scrolls, sidebar keeps a full library row plus part of the next (56px list)                                                 |
+| Sidebar at normal size   | Game list still fills the space above the profile row at 1440×900                                                                                                                                                        |
+| 125% scaling             | The same 40 checks pass; no clipped controls or overflow                                                                                                                                                                 |
+| Offline, after a reload  | Home renders the featured hero and Continue card from cache with no skeleton and **no offline banner**; Library still shows its 3 cards                                                                                  |
+| Renderer health          | No uncaught renderer exceptions during any run                                                                                                                                                                           |
 
 ## What the run found, and what was fixed
 
@@ -159,6 +159,8 @@ copy; a tester may find it odd, but it is not a layout defect.
 - **Achievements while signed out**: `/achievements` needs `objectId`, `shop`
   and `userId`; without them it stays on a skeleton, so it is not linked and not
   in the matrix.
+- **About screen**: the build has none; the version is only in the title bar and
+  the window title, so there is nothing else to open.
 - **Offline** was emulated in the renderer (`Network.emulateNetworkConditions`),
   not by disabling the machine's adapter; the main process still had a
   connection. No offline banner exists — cached content is shown instead.

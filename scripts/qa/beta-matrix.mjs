@@ -527,25 +527,57 @@ try {
       catalogue.overflowX <= 0,
       `overflow ${catalogue.overflowX}px`
     );
+    // A promo modal can open over the catalogue; close it so the shot and the
+    // filter act on the grid, and say whether it was there.
+    const promoDismissed = await cdp.evaluate(`(() => {
+    const close = [...document.querySelectorAll('.modal:not(.modal--closing) .modal__close-button')].find((button) => button.getClientRects().length > 0);
+    if (!close) return false;
+    close.click();
+    return true;
+  })()`);
+    await delay(800);
     const filterClicked = await cdp.evaluate(`(() => {
-    const box = document.querySelector('.catalogue__filters-container input[type=checkbox], .catalogue__filters-container .checkbox-field input');
+    const sections = [...document.querySelectorAll('.filter-section')];
+    const platforms = sections.find((section) => /platform/i.test(section.innerText));
+    const scope = platforms ?? document.querySelector('.catalogue__filters-container');
+    if (!scope) return null;
+    const box = scope.querySelector('input[type=checkbox], .checkbox-field input');
     if (!box) return null;
     box.scrollIntoView({ block: 'center' });
     box.click();
-    return box.closest('label')?.innerText?.trim().slice(0, 40) ?? 'filter';
+    return {
+      label: (box.closest('label')?.innerText ?? 'filter').replace(/\\s+/g, ' ').trim().slice(0, 40),
+      section: platforms ? 'platforms' : 'any',
+    };
   })()`);
     await delay(4000);
+    // Selecting a platform can open a promo; close every promo that appears so
+    // the check and the screenshot show the catalogue itself.
+    const promoTitles = await cdp.evaluate(`(async () => {
+    const titles = [];
+    for (let i = 0; i < 3; i += 1) {
+      const close = [...document.querySelectorAll('.modal:not(.modal--closing) .modal__close-button')].find((button) => button.getClientRects().length > 0);
+      if (!close) break;
+      titles.push(document.querySelector('.modal__header-title')?.innerText?.trim() ?? '');
+      close.click();
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+    return titles;
+  })()`);
+    await delay(1500);
     const filtered = await cdp.evaluate(`({
     count: document.querySelector('.catalogue__result-count')?.innerText?.trim() ?? null,
-    checked: document.querySelectorAll('.catalogue__filters-container input:checked').length,
+    checked: document.querySelectorAll('.filter-section input:checked, .catalogue__filters-container input:checked').length,
     chips: document.querySelectorAll('.filter-item').length,
+    dialogs: document.querySelectorAll('.modal[role=dialog]:not(.modal--closing)').length,
   })`);
     check(
       "Applying a catalogue filter changes the result set",
       Boolean(filterClicked) &&
         filtered.checked > 0 &&
+        filtered.dialogs === 0 &&
         (filtered.count !== catalogue.count || filtered.chips > 0),
-      `${filterClicked}: count ${catalogue.count} -> ${filtered.count}, chips=${filtered.chips}`
+      `${filterClicked?.section}: ${filterClicked?.label} -> count ${catalogue.count} to ${filtered.count}, checked=${filtered.checked}, chips=${filtered.chips}, dialogs=${filtered.dialogs}, promos=${JSON.stringify(promoTitles)}, initial=${promoDismissed}`
     );
     await shot("04-catalogue");
 
@@ -796,6 +828,18 @@ try {
           JSON.stringify(secondTest).slice(0, 160)
         );
       }
+      await cdp.evaluate("location.reload()");
+      await delay(6000);
+      const afterReload = await cdp.evaluate(`({
+      active: [...document.querySelectorAll('.sidebar__menu-item--active')].map((b) => b.innerText.trim()),
+      body: document.querySelector('.settings-context-save-sync')?.innerText?.slice(0, 200) ?? '',
+    })`);
+      check(
+        "The chosen settings section survives a reload",
+        /Personal save backups/.test(afterReload.body) &&
+          afterReload.active.includes("Settings"),
+        afterReload.active.join(" | ") || "no active item"
+      );
       await shot("07-save-sync");
     } else {
       check(
@@ -829,8 +873,6 @@ try {
     await delay(2000);
     const appearance = await cdp.evaluate(`({
     text: document.querySelector('.settings__panel')?.innerText?.replace(/\\s+/g, ' ').slice(0, 900) ?? '',
-    themeSelects: [...document.querySelectorAll('select')].filter((s) => [...s.options].some((o) => /dark|light/i.test(o.textContent))).length,
-    themeButtons: [...document.querySelectorAll('button')].map((b) => b.innerText.trim()).filter((t) => /theme|light|dark/i.test(t)),
   })`);
     check(
       "Empty theme library explains itself",

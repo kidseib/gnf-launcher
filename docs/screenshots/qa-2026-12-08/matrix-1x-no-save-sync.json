@@ -2,12 +2,12 @@
   "scale": 1,
   "mode": "save-sync-off",
   "saveSyncShipped": false,
-  "when": "2026-12-08T10:25:12.720Z",
+  "when": "2026-12-08T11:07:21.802Z",
   "results": [
     {
       "name": "App boots with the sidebar and a rendered page",
       "ok": true,
-      "detail": "12 nav item(s), 982 chars"
+      "detail": "11 nav item(s), 655 chars"
     },
     {
       "name": "First launch lands on Home, no onboarding overlay",
@@ -82,7 +82,7 @@
     {
       "name": "Applying a catalogue filter changes the result set",
       "ok": true,
-      "detail": "filter: count 220,365 results -> 34 results, chips=1"
+      "detail": "platforms: filter -> count 220,365 results to 5,547 results, checked=1, chips=1, dialogs=0, promos=[], initial=true"
     },
     {
       "name": "Game details open from the library",
@@ -191,5 +191,5 @@
     "1x-11-offline-library.png"
   ],
   "failed": 0,
-  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at gS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-C0-D_6kJ.js:1:230021)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at gS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-C0-D_6kJ.js:1:230021)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n02:25:09.310 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
+  "appOutputTail": "  'MULTIPART_HOSTER_DOWNLOADS',\n  'RECOMPILATIONS',\n  'RECOMPILATION_CLOUD_SAVES',\n  'LEADERBOARD_WRITES',\n  'LEADERBOARD_REPORTS',\n  'NEO_DISCORD_APPROVED',\n  'NEO_DISCORD_CLOUD',\n  'SOUVENIR_MODERATION'\n]\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at gS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-C0-D_6kJ.js:1:229432)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\nError occurred in handler for 'refreshLibraryAssets': Error: library/refresh-failed\n    at gS (file:///C:/Users/error/.config/freebuff-desktop/local-projects/6ab59ae6-e569-476d-a7a3-440b7053933c/gnf-launcher/out/main/chunks/index-C0-D_6kJ.js:1:229432)\n    at async Session.<anonymous> (node:electron/js2c/browser_init:2:116457)\n03:07:18.314 (renderer)     > Image failed to load for Counter-Strike 2 {\n  failedUrl: 'https://shared.steamstatic.com/store_item_assets/steam/apps/730/library_600x900_2x.jpg',\n  level: 0\n}\n"
 }

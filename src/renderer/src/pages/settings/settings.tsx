@@ -69,7 +69,7 @@ function SettingsSidebarButton({
 
 export default function Settings() {
   const { t } = useTranslation("settings");
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
 
   const { userDetails } = useUserDetails();
   const { isFeatureEnabled, Feature } = useFeature();
@@ -259,9 +259,12 @@ export default function Settings() {
                           onClick={() => {
                             setCurrentCategoryId(category.id);
                             // Keep the tab in the URL so the global sidebar
-                            // highlights the section actually on screen.
-                            const next = new URLSearchParams(searchParams);
-                            next.set("tab", category.id);
+                            // highlights the section actually on screen. The
+                            // other params belong to one-shot deep links and
+                            // must not outlive the section they opened.
+                            const next = new URLSearchParams({
+                              tab: category.id,
+                            });
                             setSearchParams(next, { replace: true });
                           }}
                         >
