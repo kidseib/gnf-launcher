@@ -37,7 +37,7 @@ const getPublicDocumentsPath = () => {
 
 const getLocalAppDataPath = () => {
   if (process.platform === "win32") {
-    return path.join(appData, "..", "Local");
+    return path.join(getAppDataPath(), "..", "Local");
   }
 
   const user = SystemPath.getPath("home").split("/").pop();
@@ -59,13 +59,6 @@ const GAME_DIRECTORY_ONLY_CRACKERS = new Set([
   Cracker.ali213,
 ]);
 
-//TODO: change to a automatized method
-const publicDocuments = getPublicDocumentsPath();
-const programData = getProgramDataPath();
-const appData = getAppDataPath();
-const documents = getDocumentsPath();
-const localAppData = getLocalAppDataPath();
-
 const crackers = [
   Cracker.codex,
   Cracker.goldberg,
@@ -85,11 +78,11 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.codex) {
     return [
       {
-        folderPath: path.join(publicDocuments, "Steam", "CODEX"),
+        folderPath: path.join(getPublicDocumentsPath(), "Steam", "CODEX"),
         fileLocation: ["<objectId>", "achievements.ini"],
       },
       {
-        folderPath: path.join(appData, "Steam", "CODEX"),
+        folderPath: path.join(getAppDataPath(), "Steam", "CODEX"),
         fileLocation: ["<objectId>", "achievements.ini"],
       },
     ];
@@ -98,7 +91,7 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.rune) {
     return [
       {
-        folderPath: path.join(publicDocuments, "Steam", "RUNE"),
+        folderPath: path.join(getPublicDocumentsPath(), "Steam", "RUNE"),
         fileLocation: ["<objectId>", "achievements.ini"],
       },
     ];
@@ -107,11 +100,11 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.onlineFix) {
     return [
       {
-        folderPath: path.join(publicDocuments, "OnlineFix"),
+        folderPath: path.join(getPublicDocumentsPath(), "OnlineFix"),
         fileLocation: ["<objectId>", "Stats", "Achievements.ini"],
       },
       {
-        folderPath: path.join(publicDocuments, "OnlineFix"),
+        folderPath: path.join(getPublicDocumentsPath(), "OnlineFix"),
         fileLocation: ["<objectId>", "Achievements.ini"],
       },
     ];
@@ -120,11 +113,11 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.goldberg) {
     return [
       {
-        folderPath: path.join(appData, "Goldberg SteamEmu Saves"),
+        folderPath: path.join(getAppDataPath(), "Goldberg SteamEmu Saves"),
         fileLocation: ["<objectId>", "achievements.json"],
       },
       {
-        folderPath: path.join(appData, "GSE Saves"),
+        folderPath: path.join(getAppDataPath(), "GSE Saves"),
         fileLocation: ["<objectId>", "achievements.json"],
       },
     ];
@@ -137,19 +130,19 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.rld) {
     return [
       {
-        folderPath: path.join(programData, "RLD!"),
+        folderPath: path.join(getProgramDataPath(), "RLD!"),
         fileLocation: ["<objectId>", "achievements.ini"],
       },
       {
-        folderPath: path.join(programData, "Steam", "Player"),
+        folderPath: path.join(getProgramDataPath(), "Steam", "Player"),
         fileLocation: ["<objectId>", "stats", "achievements.ini"],
       },
       {
-        folderPath: path.join(programData, "Steam", "RLD!"),
+        folderPath: path.join(getProgramDataPath(), "Steam", "RLD!"),
         fileLocation: ["<objectId>", "stats", "achievements.ini"],
       },
       {
-        folderPath: path.join(programData, "Steam", "dodi"),
+        folderPath: path.join(getProgramDataPath(), "Steam", "dodi"),
         fileLocation: ["<objectId>", "stats", "achievements.ini"],
       },
     ];
@@ -158,11 +151,11 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.empress) {
     return [
       {
-        folderPath: path.join(appData, "EMPRESS", "remote"),
+        folderPath: path.join(getAppDataPath(), "EMPRESS", "remote"),
         fileLocation: ["<objectId>", "achievements.json"],
       },
       {
-        folderPath: path.join(publicDocuments, "EMPRESS"),
+        folderPath: path.join(getPublicDocumentsPath(), "EMPRESS"),
         fileLocation: [
           "<objectId>",
           "remote",
@@ -176,15 +169,15 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.skidrow) {
     return [
       {
-        folderPath: path.join(documents, "SKIDROW"),
+        folderPath: path.join(getDocumentsPath(), "SKIDROW"),
         fileLocation: ["<objectId>", "SteamEmu", "UserStats", "achiev.ini"],
       },
       {
-        folderPath: path.join(documents, "Player"),
+        folderPath: path.join(getDocumentsPath(), "Player"),
         fileLocation: ["<objectId>", "SteamEmu", "UserStats", "achiev.ini"],
       },
       {
-        folderPath: path.join(localAppData, "SKIDROW"),
+        folderPath: path.join(getLocalAppDataPath(), "SKIDROW"),
         fileLocation: ["<objectId>", "SteamEmu", "UserStats", "achiev.ini"],
       },
     ];
@@ -193,7 +186,7 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.creamAPI) {
     return [
       {
-        folderPath: path.join(appData, "CreamAPI"),
+        folderPath: path.join(getAppDataPath(), "CreamAPI"),
         fileLocation: ["<objectId>", "stats", "CreamAPI.Achievements.cfg"],
       },
     ];
@@ -202,7 +195,7 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.smartSteamEmu) {
     return [
       {
-        folderPath: path.join(appData, "SmartSteamEmu"),
+        folderPath: path.join(getAppDataPath(), "SmartSteamEmu"),
         fileLocation: ["<objectId>", "User", "Achievements.ini"],
       },
     ];
@@ -211,7 +204,7 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker === Cracker.flt) {
     return [
       // {
-      //   folderPath: path.join(appData, "FLT"),
+      //   folderPath: path.join(getAppDataPath(), "FLT"),
       //   fileLocation: ["stats"],
       // },
     ];
@@ -220,11 +213,11 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker == Cracker.rle) {
     return [
       {
-        folderPath: path.join(appData, "RLE"),
+        folderPath: path.join(getAppDataPath(), "RLE"),
         fileLocation: ["<objectId>", "achievements.ini"],
       },
       {
-        folderPath: path.join(appData, "RLE"),
+        folderPath: path.join(getAppDataPath(), "RLE"),
         fileLocation: ["<objectId>", "Achievements.ini"],
       },
     ];
@@ -233,7 +226,7 @@ const getPathFromCracker = (cracker: Cracker) => {
   if (cracker == Cracker.razor1911) {
     return [
       {
-        folderPath: path.join(appData, ".1911"),
+        folderPath: path.join(getAppDataPath(), ".1911"),
         fileLocation: ["<objectId>", "achievement"],
       },
     ];
