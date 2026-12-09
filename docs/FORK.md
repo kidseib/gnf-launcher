@@ -47,7 +47,8 @@ reason instead of crashing before a window exists.
 ## Release channels and tags
 
 The beta line publishes with electron-builder channel `beta` and a plain SemVer
-prerelease tag such as the current `v1.0.0-beta.6`. electron-updater resolves
+prerelease tag. From 1.0.7 the releases use numeric versions on the `latest`
+channel; `v1.0.11` is current. electron-updater resolves
 those tags on the prerelease channel. `scripts/check-release-channel.mjs` fails
 packaging if the version and `electron-builder.yml` disagree.
 
@@ -79,7 +80,7 @@ prerelease selects the release, while the version inside `mi-stable.yml`
 passes the old `-mi.N` policy. `scripts/release-metadata.mjs` owns that
 mapping and `scripts/check-release-channel.mjs` asserts the channel. The
 bridge contains the GNF update policy, so its next check switches to the
-`beta` channel and offers the current `v1.0.0-beta.6` line. Always publish the
+`beta` channel and offers the current release line (`v1.0.11`). Always publish the
 bridge before advertising the GNF beta to existing users.
 
 ## Portable builds

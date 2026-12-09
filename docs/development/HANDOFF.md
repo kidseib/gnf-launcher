@@ -1,8 +1,12 @@
 # Agent handoff — GNF Launcher
 
-Read `START_HERE.md` at the repository root first, then this file. The current
-release status is at the top; the dated sections below preserve the Beta.7
-transition and each later release for history.
+Read `START_HERE.md` at the repository root first, then this file. The dated
+sections below preserve the Beta.7 transition and each later release for
+history.
+
+**Current release: `1.0.11`** (Windows x64 and Linux x64). Beta.7 was never
+published. **1.0.8 never shipped**; its empty draft release and stray tag were
+deleted on 2026-12-09.
 
 ## 1.0.9 release-reliability session — 2026-12-09
 
@@ -11,10 +15,10 @@ release commit `834f7ee34255f2c1ae2d34df2d2603d7c5d27395`, tag `v1.0.9`. This se
 the release gate independent of the internet, and make each platform compile
 once before testing and publishing.
 
-The first cut, `v1.0.8` at `9883b61`, is **not a release**: its build passed but
+The first cut, `v1.0.8` at `9883b61`, **never shipped**: its build passed but
 the saved-artifact test job stopped because `npm install ws` refused the repo's
-`please-use-yarn` engine rule. It has no assets and is set to draft. Do not
-reuse or move `v1.0.8`.
+`please-use-yarn` engine rule. It had no assets. The empty draft release and
+its stray tag were deleted on 2026-12-09.
 
 ### 1.0.7 state at session start
 
@@ -112,8 +116,8 @@ the existing tag-triggered workflows as the fallback until the new path has two
 clean runs. Add a release-time metric (tag to published) and a guard that
 refuses a tag whose version is not unused.
 
-**Priority 4 — auto-updates.** Verify a 1.0.7 installation updates to 1.0.8 and
-a 1.0.8 installation refuses a downgrade. Test an interrupted download, a
+**Priority 4 — auto-updates.** Verify a 1.0.7 installation updates to 1.0.11
+and a 1.0.11 installation refuses a downgrade. Test an interrupted download, a
 checksum mismatch, and a failed install, then confirm the app still starts and
 retries. Portable self-update stays a download-and-verify banner: it must never
 replace the running EXE. Keep stable and tester feeds separate and prove a

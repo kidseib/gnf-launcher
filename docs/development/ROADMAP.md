@@ -1,8 +1,7 @@
 # GNF Launcher roadmap
 
-**Status date:** 2026-12-08 (1.0.7 repair candidate)
-**Current Windows test release:** `v1.0.6` (prerelease, published)
-**Candidate:** `v1.0.7` on `codex/gnf-1.0.7-unified-install`; no tag or release yet
+**Status date:** 2026-12-09
+**Current release:** `v1.0.11` for Windows x64 and Linux x64
 **Active branch:** `development`
 **Stable promotion branch:** `main`
 
@@ -20,12 +19,12 @@ Status meanings:
 - **Planned** — approved direction, not implemented or not ready to use.
 - **Unverified** — no evidence yet. Do not describe it as working.
 
-## 1.0.7 candidate priorities
+## Latest release priorities
 
 - Partial: Recomp imported metadata and search, GOG authentication and library,
   unified store/source selector, source host/directory links, installed
   tester update feed and portable release notices. See [HANDOFF.md](./HANDOFF.md) for test evidence and remaining
-  live flows. Do not call the candidate released until CI and acceptance pass.
+  live flows.
 - Planned: safe, verified automatic portable executable replacement with
   rollback; wider provider catalogue discovery and install support.
 

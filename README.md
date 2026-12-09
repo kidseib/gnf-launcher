@@ -38,8 +38,8 @@ The Windows builds are **unsigned**. Check each file against
 **Current release:** `1.0.11` · **Upstream base:** Hydra `4.4.2` ·
 **Plugin SDK:** 2/3/4 · **Active branch:** `development`
 
-[Beta.7 candidate notes](./docs/release-notes/1.0.0-beta.7.md) ·
-[Candidate manifest](./docs/development/BETA7_CANDIDATE.md) ·
+[Beta.7 notes (never published)](./docs/release-notes/1.0.0-beta.7.md) ·
+[Beta.7 candidate manifest (historical)](./docs/development/BETA7_CANDIDATE.md) ·
 [Local agent start](./START_HERE.md) ·
 [Agent handoff](./docs/development/HANDOFF.md)
 
