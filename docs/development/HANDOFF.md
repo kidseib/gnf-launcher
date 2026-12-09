@@ -4,6 +4,106 @@ Read `START_HERE.md` at the repository root first, then this file. The current
 release status is at the top; the dated sections below preserve the Beta.7
 transition and each later release for history.
 
+## 1.0.9 release-reliability session — 2026-12-09
+
+Session start **02:31 UTC**, base `e11ef055` (1.0.7 merged and published),
+release commit `deda924fcfb48e608a6efb4bf4bee65c75a44326`, tag `v1.0.9`. This session did only two things: make
+the release gate independent of the internet, and make each platform compile
+once before testing and publishing.
+
+The first cut, `v1.0.8` at `9883b61`, is **not a release**: its build passed but
+the saved-artifact test job stopped because `npm install ws` refused the repo's
+`please-use-yarn` engine rule. It has no assets and is set to draft. Do not
+reuse or move `v1.0.8`.
+
+### 1.0.7 state at session start
+
+`v1.0.7` is published (prerelease, 2026-12-09T01:21Z) with the setup, portable,
+blockmap, AppImage, deb, rpm, both updater YAMLs and both checksum files. The
+Windows and Linux release workflows succeeded at `e11ef055`. The AUR update job
+failed (`48204091455`); AUR is outside this session.
+
+The reported Windows failure was the **runtime smoke check**: it waits for live
+catalogue cards and live artwork, and the public artwork API timed out after
+20 seconds. The build was good; the check depended on an outside service.
+
+### What changed
+
+- `scripts/smoke-packaged-runtime.mjs` now takes `--suite=core|live|all`.
+  `core` checks only local behaviour: shell renders, local library loads,
+  Settings and Big Picture render, download-source validation returns a real
+  error, and the renderer throws nothing. `live` keeps the catalogue, artwork,
+  game-detail and game-asset checks. Default is `all` for manual runs.
+- Both release workflows now have three jobs: `build` (compile, test, checksum,
+  upload artifact), `test` (download that artifact, verify its checksums, run
+  the packaged `core` checks on the delivered formats), and `release` (download
+  the same artifact, verify again, publish). A failed test or upload never
+  recompiles.
+- The live check runs as a separate `continue-on-error` step. An API outage or
+a slow artwork response cannot fail the release.
+- Publishing uploads only asset names that are absent. `--clobber` is gone, so
+a published file is never replaced. A retry after a partial upload fills the
+missing names and keeps the rest.
+- Windows publishes exactly the setup and portable it tested. Linux publishes
+exactly the AppImage, deb and rpm it tested. Each release job re-downloads the
+published files and verifies `SHA256SUMS-*.txt`.
+- Version is `1.0.9`; notes are in `release-notes/1.0.9.md`.
+
+### Evidence
+
+Fill this table from the runs, not from expectation.
+
+| Check | Result |
+|---|---|
+| Typecheck (Windows/Linux) | PENDING |
+| Unit suite (Windows/Linux) | PENDING |
+| Windows packaged `core` (portable, installed) | PENDING |
+| Windows `live` advisory | PENDING |
+| Linux packaged `core` (AppImage, deb, rpm) | PENDING |
+| Published assets re-downloaded + checksums | PENDING |
+
+### Measured release cost
+
+1.0.7 baseline, start to publish: Windows **34 min**, Linux **43 min**. The new
+pipeline adds one artifact download and a separate test job, so total time is
+not expected to fall. The gain is retry cost: a failed packaged test now re-runs
+the test job only, not the 20–25 minute build.
+
+### Updater rollback — the one-step way back
+
+The Windows updater reads **`latest.yml`** from the release it selects. A tester
+build is a plain numeric version marked as a GitHub **prerelease**; installed
+builds only opt into that feed when their own release is marked prerelease, so
+a stable install never receives a tester build.
+
+If a tester build breaks:
+
+1. **Set that GitHub release to draft.** The tester scan ignores drafts, so no
+   other tester is offered it. This is the one step.
+2. Tell affected testers to install the previous `gnf-launcher-<version>-setup.exe`
+   from the earlier release. Profiles and portable data are preserved; do not
+   delete `latest.yml`, the tag or any asset.
+3. Never delete or move a published tag, and never overwrite an asset. Publish
+   a higher version built from the last good commit instead.
+
+### Next session — plan only, not started
+
+**Priority 3 — automated releases.** Add one maintainer-triggered workflow
+(`workflow_dispatch`) that validates the version and tag, runs tests, builds
+both platforms once, stages a draft release, uploads assets, re-downloads and
+verifies every checksum, and only then publishes as a tester prerelease. Keep
+the existing tag-triggered workflows as the fallback until the new path has two
+clean runs. Add a release-time metric (tag to published) and a guard that
+refuses a tag whose version is not unused.
+
+**Priority 4 — auto-updates.** Verify a 1.0.7 installation updates to 1.0.8 and
+a 1.0.8 installation refuses a downgrade. Test an interrupted download, a
+checksum mismatch, and a failed install, then confirm the app still starts and
+retries. Portable self-update stays a download-and-verify banner: it must never
+replace the running EXE. Keep stable and tester feeds separate and prove a
+stable install is never offered a tester build. Record the exact recovery steps
+for each failure.
+
 ## 1.0.7 repair candidate — 2026-12-08
 
 Work is isolated on `codex/gnf-1.0.7-unified-install` from development

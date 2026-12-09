@@ -131,10 +131,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb libfuse2 rpm cpio
 
-      # The smoke runner needs only the WebSocket client; skip the app
-      # postinstall so no native code is compiled in the test job.
+      # The smoke runner needs only the WebSocket client. npm refuses this repo
+      # because package.json tells users to install with yarn, so fetch the
+      # tarball directly and compile nothing in the test job.
       - name: Install smoke dependencies
-        run: npm install ws@8.18.0 --no-save --ignore-scripts
+        run: |
+          mkdir -p node_modules/ws
+          curl -fsSL https://registry.npmjs.org/ws/-/ws-8.18.0.tgz \
+            | tar -xz -C node_modules/ws --strip-components=1
+          node --input-type=commonjs -e "require('ws'); console.log('ws ready')"
 
       - uses: actions/download-artifact@v4
         with:
