@@ -1,8 +1,11 @@
 name: Release (Windows)
 
 # Signed-out build of the installer and portable executable with checksums.
-# Publishing only happens for GNF semantic tags (`v1.0.0-beta.1`) after the
-# build succeeds. Build one with `git tag v1.0.0-beta.1 && git push --tags`.
+# Build once, save the binaries, test exactly those files, then publish the same
+# files. A failed test or upload is retried without recompiling.
+#
+# Gating smoke checks use --suite=core and need no external service. The live
+# catalogue/artwork check is advisory and never fails a release.
 
 on:
   push:
@@ -19,7 +22,7 @@ permissions:
 
 jobs:
   build:
-    name: Windows x64 installer + portable
+    name: Windows x64 build + checksums
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -49,7 +52,6 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      # Packaging builds the Epic prerequisite helper for the gnu Windows target.
       - name: Prepare Windows cross toolchain
         shell: pwsh
         run: |
@@ -72,8 +74,7 @@ jobs:
       - name: Verify build configuration
         run: yarn validate:config
 
-      # Upstream availability must not block packaging a verified build; the
-      # step records the outage but is not a release gate.
+      # Upstream availability must not block packaging a verified build.
       - name: Verify public service endpoints (advisory)
         continue-on-error: true
         run: yarn check:services
@@ -81,9 +82,6 @@ jobs:
       - name: Typecheck
         run: yarn typecheck
 
-      # The suite is portable across both targets: Windows-specific fixtures use
-      # canonical temp paths and platform-aware separators. Keep this strict so a
-      # Windows regression blocks packaging.
       - name: Unit tests
         id: windows-tests
         shell: pwsh
@@ -105,29 +103,6 @@ jobs:
       - name: Build installer and portable executable
         run: yarn build:win --publish never
 
-      - name: Unpacked runtime smoke test
-        run: node scripts/smoke-packaged-runtime.mjs --app dist/win-unpacked
-
-      # Exercise the actual portable wrapper, not just the unpacked app.
-      - name: Portable executable runtime smoke test
-        shell: pwsh
-        run: |
-          $portable = Get-ChildItem dist -Filter '*-portable.exe' | Select-Object -First 1
-          if (-not $portable) { throw "No portable executable was produced" }
-          node scripts/smoke-packaged-runtime.mjs --app $portable.FullName
-
-      # Install silently to a clean directory and drive the installed app.
-      - name: Installed runtime smoke test
-        shell: pwsh
-        run: |
-          $installer = Get-ChildItem dist -Filter '*-setup.exe' | Select-Object -First 1
-          if (-not $installer) { throw "No installer was produced" }
-          $target = Join-Path $env:RUNNER_TEMP 'GNFInstalled'
-          if (Test-Path $target) { Remove-Item -Recurse -Force $target }
-          Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$target" -Wait
-          if (-not (Test-Path $target)) { throw "Silent installation produced no directory" }
-          node scripts/smoke-packaged-runtime.mjs --app $target
-
       - name: Prepare checksums
         shell: pwsh
         run: |
@@ -136,7 +111,7 @@ jobs:
             Copy-Item dist/mi.yml dist/mi-stable.yml -Force
           }
           $artifacts = @(Get-ChildItem dist -File | Where-Object {
-            $_.Name -match '\.(exe|blockmap)$' -or
+            $_.Name -match '\\.(exe|blockmap)$' -or
             $_.Name -in @($yml, 'mi.yml', 'mi-stable.yml')
           })
           if ($artifacts.Count -eq 0) { throw "No distributables were produced" }
@@ -147,6 +122,8 @@ jobs:
           $lines | Set-Content -Encoding ascii dist/SHA256SUMS-windows.txt
           Get-Content dist/SHA256SUMS-windows.txt
 
+      # Save the exact binaries before any runtime test. Every later job uses
+      # this artifact instead of compiling again.
       - uses: actions/upload-artifact@v4
         with:
           name: gnf-launcher-windows-x64
@@ -160,10 +137,73 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  release:
-    name: Publish release assets
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/mi-v')
+  test:
+    name: Windows x64 runtime checks (saved artifacts)
     needs: build
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+
+      # The smoke runner needs only the WebSocket client; skip the app
+      # postinstall so no native code is compiled in the test job.
+      - name: Install smoke dependencies
+        run: npm install ws@8.18.0 --no-save --ignore-scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: gnf-launcher-windows-x64
+          path: dist
+
+      - name: Verify downloaded checksums
+        shell: pwsh
+        run: |
+          $expected = Get-Content dist/SHA256SUMS-windows.txt | Where-Object { $_ -match '\\S' }
+          foreach ($line in $expected) {
+            $hash, $name = $line -split '\\s+', 2
+            $file = Join-Path dist $name
+            if (-not (Test-Path $file)) { throw "Missing downloaded asset $name" }
+            $actual = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
+            if ($actual -ne $hash) { throw "Checksum mismatch for $name" }
+          }
+
+      - name: Portable runtime checks (core gate)
+        shell: pwsh
+        run: |
+          $portable = Get-ChildItem dist -Filter '*-portable.exe' | Select-Object -First 1
+          if (-not $portable) { throw "No portable executable was produced" }
+          node scripts/smoke-packaged-runtime.mjs --app $portable.FullName --suite=core
+
+      # Optional cargo: the live API may be down or slow. Never fails the build.
+      - name: Live discovery diagnostics (advisory)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $portable = Get-ChildItem dist -Filter '*-portable.exe' | Select-Object -First 1
+          node scripts/smoke-packaged-runtime.mjs --app $portable.FullName --suite=live
+
+      # Install silently to a clean directory and drive the installed app.
+      - name: Installed runtime checks (core gate)
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $installer) { throw "No installer was produced" }
+          $target = Join-Path $env:RUNNER_TEMP 'GNFInstalled'
+          if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$target" -Wait
+          if (-not (Test-Path $target)) { throw "Silent installation produced no directory" }
+          node scripts/smoke-packaged-runtime.mjs --app $target --suite=core
+
+  release:
+    name: Publish saved Windows assets
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/mi-v')
+    needs: test
     runs-on: ubuntu-latest
     concurrency:
       group: gnf-release-${{ github.repository }}-${{ github.ref_name }}
@@ -185,11 +225,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: gnf-launcher-windows-x64
+          path: dist
 
       - name: Verify checksums before publishing
+        working-directory: dist
         run: sha256sum -c SHA256SUMS-windows.txt
 
-      - name: Publish
+      - name: Publish only missing assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -203,17 +245,28 @@ jobs:
             gh release create "$RELEASE_TAG" --verify-tag "${prerelease[@]}" \
               --title "GNF Launcher $RELEASE_TAG" \
               --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
-          files=()
-          add_file() {
-            if [ ! -e "$1" ]; then return 0; fi
-            for existing in "${files[@]}"; do
-              if [ "$existing" = "$1" ]; then return 0; fi
-            done
-            files+=("$1")
-          }
-          for f in ./*.exe ./*.blockmap; do add_file "$f"; done
-          add_file "./${{ steps.meta.outputs.windows_yml }}"
-          add_file ./mi.yml
-          add_file ./mi-stable.yml
-          add_file SHA256SUMS-windows.txt
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+
+          # A published asset is immutable. Upload only names that are absent,
+          # so a retry after a partial upload never replaces a file.
+          existing=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          shopt -s nullglob
+          for file in dist/*.exe dist/*.blockmap dist/*.yml dist/SHA256SUMS-windows.txt; do
+            name=$(basename "$file")
+            if grep -Fxq "$name" <<<"$existing"; then
+              echo "keep   $name (already published)"
+              continue
+            fi
+            echo "upload $name"
+            gh release upload "$RELEASE_TAG" "$file"
+          done
+
+      - name: Verify published assets are downloadable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p verify && cd verify
+          gh release download "$RELEASE_TAG" --pattern 'SHA256SUMS-windows.txt' \
+            --pattern '*.exe' --pattern '*.blockmap' --pattern '*.yml'
+          sha256sum -c SHA256SUMS-windows.txt

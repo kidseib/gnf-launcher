@@ -30,6 +30,15 @@ const args = process.argv.slice(2);
 const appArgIndex = args.indexOf("--app");
 const explicitApp = appArgIndex >= 0 ? args[appArgIndex + 1] : undefined;
 const headed = args.includes("--headed");
+// `core` proves the packaged app starts and its local surfaces work without
+// any external service. `live` adds discovery, catalogue and artwork checks
+// that need the public API. Release gating uses core; live is a diagnostic.
+const suiteArg = args.find((arg) => arg.startsWith("--suite="))?.split("=")[1];
+const suite = suiteArg ?? "all";
+if (!["all", "core", "live"].includes(suite)) {
+  console.error(`Unknown --suite=${suiteArg}; expected all, core or live`);
+  process.exit(2);
+}
 
 const findExecutableInDirectory = async (directory) => {
   const preferred = [
@@ -346,6 +355,7 @@ const main = async () => {
       "application shell"
     );
 
+    if (suite !== "core") {
     // Home: signed-out Hot Now must render cards from the API.
     await cdp.evaluate("location.hash = '#/'");
     const homeCards = await cdp.waitFor(
@@ -450,6 +460,7 @@ const main = async () => {
       "game details content"
     );
     check("Game details render", Boolean(details), details);
+    }
 
     // Settings route.
     await cdp.evaluate("location.hash = '#/settings'");

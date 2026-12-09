@@ -1,7 +1,9 @@
 name: Release (Linux)
 
-# AppImage, deb and rpm with checksums. Publishing only happens for GNF
-# semantic tags (`v1.0.0-beta.1`).
+# AppImage, deb and rpm with checksums. Build once, save the packages, test
+# exactly those files, then publish the same files. Gating checks use
+# --suite=core and need no external service; the live catalogue/artwork check
+# is advisory.
 
 on:
   push:
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    name: Linux x64 AppImage + deb + rpm
+    name: Linux x64 build + checksums
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
@@ -48,8 +50,6 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      # Linux packaging cross-builds the Windows Epic prerequisite helper, so it
-      # needs the mingw linker and the gnu Rust target (mirrors upstream build.yml).
       - name: Install build prerequisites
         run: |
           rustup target add x86_64-pc-windows-gnu
@@ -71,8 +71,7 @@ jobs:
       - name: Verify build configuration
         run: yarn validate:config
 
-      # Upstream availability must not block packaging a verified build; the
-      # step records the outage but is not a release gate.
+      # Upstream availability must not block packaging a verified build.
       - name: Verify public service endpoints (advisory)
         continue-on-error: true
         run: yarn check:services
@@ -84,43 +83,6 @@ jobs:
 
       - name: Build AppImage, deb and rpm
         run: yarn build:linux --publish never
-
-      - name: Unpacked runtime smoke test
-        run: xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app dist/linux-unpacked
-
-      # AppImage, deb and rpm are separate delivery formats. Drive the payload
-      # of each one so packaging, not only electron-builder's staging directory,
-      # is covered by the runtime check.
-      - name: AppImage runtime smoke test
-        run: |
-          appimage=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
-          if [ -z "$appimage" ]; then echo 'No AppImage was produced'; exit 1; fi
-          mkdir -p "$RUNNER_TEMP/appimage"
-          (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
-          xvfb-run -a node scripts/smoke-packaged-runtime.mjs \
-            --app "$RUNNER_TEMP/appimage/squashfs-root"
-
-      - name: deb runtime smoke test
-        run: |
-          deb=$(find dist -maxdepth 1 -name '*.deb' -print -quit)
-          if [ -z "$deb" ]; then echo 'No deb was produced'; exit 1; fi
-          mkdir -p "$RUNNER_TEMP/deb"
-          dpkg-deb -x "$deb" "$RUNNER_TEMP/deb"
-          app_dir=$(find "$RUNNER_TEMP/deb/opt" -mindepth 1 -maxdepth 1 -type d -print -quit)
-          if [ -z "$app_dir" ]; then echo 'No application directory in deb'; exit 1; fi
-          xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app "$app_dir"
-
-      - name: rpm runtime smoke test
-        run: |
-          rpm=$(find dist -maxdepth 1 -name '*.rpm' -print -quit)
-          if [ -z "$rpm" ]; then echo 'No rpm was produced'; exit 1; fi
-          mkdir -p "$RUNNER_TEMP/rpm"
-          cd "$RUNNER_TEMP/rpm"
-          rpm2cpio "$GITHUB_WORKSPACE/$rpm" | cpio -idm --quiet
-          app_dir=$(find opt -mindepth 1 -maxdepth 1 -type d -print -quit)
-          if [ -z "$app_dir" ]; then echo 'No application directory in rpm'; exit 1; fi
-          cd "$GITHUB_WORKSPACE"
-          xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app "$RUNNER_TEMP/rpm/$app_dir"
 
       - name: Prepare checksums
         run: |
@@ -135,6 +97,7 @@ jobs:
           sha256sum $files > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
 
+      # Save the exact packages before any runtime test.
       - uses: actions/upload-artifact@v4
         with:
           name: gnf-launcher-linux-x64
@@ -151,10 +114,83 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  release:
-    name: Publish release assets
-    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/mi-v')
+  test:
+    name: Linux x64 runtime checks (saved artifacts)
     needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+
+      - name: Install runtime prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libfuse2 rpm cpio
+
+      # The smoke runner needs only the WebSocket client; skip the app
+      # postinstall so no native code is compiled in the test job.
+      - name: Install smoke dependencies
+        run: npm install ws@8.18.0 --no-save --ignore-scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: gnf-launcher-linux-x64
+          path: dist
+
+      - name: Verify downloaded checksums
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS-linux.txt
+
+      - name: AppImage runtime checks (core gate)
+        run: |
+          chmod +x dist/*.AppImage
+          appimage=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
+          if [ -z "$appimage" ]; then echo 'No AppImage was produced'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/appimage"
+          (cd "$RUNNER_TEMP/appimage" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
+          xvfb-run -a node scripts/smoke-packaged-runtime.mjs \
+            --app "$RUNNER_TEMP/appimage/squashfs-root" --suite=core
+
+      - name: Live discovery diagnostics (advisory)
+        continue-on-error: true
+        run: |
+          chmod +x dist/*.AppImage
+          appimage=$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)
+          mkdir -p "$RUNNER_TEMP/appimage-live"
+          (cd "$RUNNER_TEMP/appimage-live" && "$GITHUB_WORKSPACE/$appimage" --appimage-extract >/dev/null)
+          xvfb-run -a node scripts/smoke-packaged-runtime.mjs \
+            --app "$RUNNER_TEMP/appimage-live/squashfs-root" --suite=live
+
+      - name: deb runtime checks (core gate)
+        run: |
+          deb=$(find dist -maxdepth 1 -name '*.deb' -print -quit)
+          if [ -z "$deb" ]; then echo 'No deb was produced'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/deb"
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/deb"
+          app_dir=$(find "$RUNNER_TEMP/deb/opt" -mindepth 1 -maxdepth 1 -type d -print -quit)
+          if [ -z "$app_dir" ]; then echo 'No application directory in deb'; exit 1; fi
+          xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app "$app_dir" --suite=core
+
+      - name: rpm runtime checks (core gate)
+        run: |
+          rpm=$(find dist -maxdepth 1 -name '*.rpm' -print -quit)
+          if [ -z "$rpm" ]; then echo 'No rpm was produced'; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/rpm"
+          cd "$RUNNER_TEMP/rpm"
+          rpm2cpio "$GITHUB_WORKSPACE/$rpm" | cpio -idm --quiet
+          app_dir=$(find opt -mindepth 1 -maxdepth 1 -type d -print -quit)
+          if [ -z "$app_dir" ]; then echo 'No application directory in rpm'; exit 1; fi
+          cd "$GITHUB_WORKSPACE"
+          xvfb-run -a node scripts/smoke-packaged-runtime.mjs --app "$RUNNER_TEMP/rpm/$app_dir" --suite=core
+
+  release:
+    name: Publish saved Linux assets
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/mi-v')
+    needs: test
     runs-on: ubuntu-latest
     concurrency:
       group: gnf-release-${{ github.repository }}-${{ github.ref_name }}
@@ -176,11 +212,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: gnf-launcher-linux-x64
+          path: dist
 
       - name: Verify checksums before publishing
+        working-directory: dist
         run: sha256sum -c SHA256SUMS-linux.txt
 
-      - name: Publish
+      - name: Publish only missing assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -194,18 +232,28 @@ jobs:
             gh release create "$RELEASE_TAG" --verify-tag "${prerelease[@]}" \
               --title "GNF Launcher $RELEASE_TAG" \
               --notes "GNF Launcher build. Packaging and runtime smoke checks are verified by this workflow; the installer is unsigned and has not been exercised through the GUI."
-          files=()
-          add_file() {
-            if [ ! -e "$1" ]; then return 0; fi
-            for existing in "${files[@]}"; do
-              if [ "$existing" = "$1" ]; then return 0; fi
-            done
-            files+=("$1")
-          }
-          for f in ./*.AppImage ./*.deb ./*.rpm ./*.blockmap; do add_file "$f"; done
-          add_file "./${{ steps.meta.outputs.linux_yml }}"
-          add_file ./mi-linux.yml
-          add_file ./mi-stable-linux.yml
-          add_file ./mi-stable.yml
-          add_file SHA256SUMS-linux.txt
-          gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+
+          # A published asset is immutable. Upload only names that are absent.
+          existing=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          shopt -s nullglob
+          for file in dist/*.AppImage dist/*.deb dist/*.rpm dist/*.blockmap dist/*.yml dist/SHA256SUMS-linux.txt; do
+            name=$(basename "$file")
+            if grep -Fxq "$name" <<<"$existing"; then
+              echo "keep   $name (already published)"
+              continue
+            fi
+            echo "upload $name"
+            gh release upload "$RELEASE_TAG" "$file"
+          done
+
+      - name: Verify published assets are downloadable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p verify && cd verify
+          gh release download "$RELEASE_TAG" --pattern 'SHA256SUMS-linux.txt' \
+            --pattern '*.AppImage' --pattern '*.deb' --pattern '*.rpm' \
+            --pattern '*.blockmap' --pattern '*.yml'
+          sha256sum -c SHA256SUMS-linux.txt
