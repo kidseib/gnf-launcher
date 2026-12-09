@@ -356,110 +356,112 @@ const main = async () => {
     );
 
     if (suite !== "core") {
-    // Home: signed-out Hot Now must render cards from the API.
-    await cdp.evaluate("location.hash = '#/'");
-    const homeCards = await cdp.waitFor(
-      "document.querySelectorAll('.home__cards .game-card, .home__cards a[href*=\"#/game/\"]').length",
-      "Home catalogue cards"
-    );
-    check(
-      "Home renders catalogue cards",
-      homeCards >= 1,
-      `${homeCards} card(s)`
-    );
-    check(
-      "Home is not showing the service error",
-      !(await cdp.evaluate("Boolean(document.querySelector('.home__error'))")),
-      ""
-    );
+      // Home: signed-out Hot Now must render cards from the API.
+      await cdp.evaluate("location.hash = '#/'");
+      const homeCards = await cdp.waitFor(
+        "document.querySelectorAll('.home__cards .game-card, .home__cards a[href*=\"#/game/\"]').length",
+        "Home catalogue cards"
+      );
+      check(
+        "Home renders catalogue cards",
+        homeCards >= 1,
+        `${homeCards} card(s)`
+      );
+      check(
+        "Home is not showing the service error",
+        !(await cdp.evaluate(
+          "Boolean(document.querySelector('.home__error'))"
+        )),
+        ""
+      );
 
-    // Remote artwork is decoded asynchronously. Reading naturalWidth once can
-    // race the image load on a cold profile, so poll until the card image has
-    // actually decoded instead of treating 0 as a permanent failure.
-    const homeArtwork = await cdp
-      .waitFor(
-        `(() => {
+      // Remote artwork is decoded asynchronously. Reading naturalWidth once can
+      // race the image load on a cold profile, so poll until the card image has
+      // actually decoded instead of treating 0 as a permanent failure.
+      const homeArtwork = await cdp
+        .waitFor(
+          `(() => {
           const image = document.querySelector('.home__cards img');
           if (!image) return null;
           const src = image.currentSrc || image.src;
           if (!src.startsWith('http') || image.naturalWidth === 0) return null;
           return { src, width: image.naturalWidth };
         })()`,
-        "Home artwork",
-        20_000
-      )
-      .catch(() => null);
-    check(
-      "Home artwork loads",
-      Boolean(homeArtwork?.src?.startsWith("http")) && homeArtwork.width > 0,
-      homeArtwork
-        ? `${homeArtwork.width}px ${homeArtwork.src?.slice(0, 80)}`
-        : "no decoded image"
-    );
+          "Home artwork",
+          20_000
+        )
+        .catch(() => null);
+      check(
+        "Home artwork loads",
+        Boolean(homeArtwork?.src?.startsWith("http")) && homeArtwork.width > 0,
+        homeArtwork
+          ? `${homeArtwork.width}px ${homeArtwork.src?.slice(0, 80)}`
+          : "no decoded image"
+      );
 
-    // Artwork pipeline used by the library must resolve public assets.
-    const gameAssets = await cdp.evaluate(
-      `window.electron.getGameAssets('730', 'steam').then((assets) => ({ icon: assets?.iconUrl ?? null, library: assets?.libraryHeroImageUrl ?? assets?.libraryImageUrl ?? null })).catch((error) => ({ error: String(error?.message ?? error) }))`
-    );
-    check(
-      "Game artwork pipeline returns public images",
-      Boolean(gameAssets?.icon || gameAssets?.library),
-      JSON.stringify(gameAssets).slice(0, 240)
-    );
+      // Artwork pipeline used by the library must resolve public assets.
+      const gameAssets = await cdp.evaluate(
+        `window.electron.getGameAssets('730', 'steam').then((assets) => ({ icon: assets?.iconUrl ?? null, library: assets?.libraryHeroImageUrl ?? assets?.libraryImageUrl ?? null })).catch((error) => ({ error: String(error?.message ?? error) }))`
+      );
+      check(
+        "Game artwork pipeline returns public images",
+        Boolean(gameAssets?.icon || gameAssets?.library),
+        JSON.stringify(gameAssets).slice(0, 240)
+      );
 
-    // Catalogue: results and filter metadata.
-    await cdp.evaluate("location.hash = '#/catalogue'");
-    const catalogueCards = await cdp.waitFor(
-      "document.querySelectorAll('.catalogue__games-container .game-item').length",
-      "Catalogue results"
-    );
-    check(
-      "Catalogue renders results",
-      catalogueCards >= 1,
-      `${catalogueCards} result(s)`
-    );
+      // Catalogue: results and filter metadata.
+      await cdp.evaluate("location.hash = '#/catalogue'");
+      const catalogueCards = await cdp.waitFor(
+        "document.querySelectorAll('.catalogue__games-container .game-item').length",
+        "Catalogue results"
+      );
+      check(
+        "Catalogue renders results",
+        catalogueCards >= 1,
+        `${catalogueCards} result(s)`
+      );
 
-    const resultCountText = await cdp.evaluate(
-      "document.querySelector('.catalogue__result-count')?.textContent ?? ''"
-    );
-    const resultCount = Number(
-      resultCountText.match(/[\d.,]+/)?.[0]?.replace(/[.,]/g, "") ?? ""
-    );
-    check(
-      "Catalogue count is populated",
-      Number.isFinite(resultCount) && resultCount > 0,
-      resultCountText.trim()
-    );
+      const resultCountText = await cdp.evaluate(
+        "document.querySelector('.catalogue__result-count')?.textContent ?? ''"
+      );
+      const resultCount = Number(
+        resultCountText.match(/[\d.,]+/)?.[0]?.replace(/[.,]/g, "") ?? ""
+      );
+      check(
+        "Catalogue count is populated",
+        Number.isFinite(resultCount) && resultCount > 0,
+        resultCountText.trim()
+      );
 
-    const filters = await cdp.evaluate(`(() => {
+      const filters = await cdp.evaluate(`(() => {
       const sections = [...document.querySelectorAll('.catalogue__filters-container section, .catalogue__filters-container .filter-section')];
       return {
         sections: sections.length,
         items: document.querySelectorAll('.catalogue__filters-container input, .catalogue__filters-container button').length,
       };
     })()`);
-    check(
-      "Catalogue filters are populated",
-      filters.items >= 1,
-      JSON.stringify(filters)
-    );
+      check(
+        "Catalogue filters are populated",
+        filters.items >= 1,
+        JSON.stringify(filters)
+      );
 
-    // Game details from the first result.
-    await cdp.evaluate(
-      "document.querySelector('.catalogue__games-container .game-item__content-link')?.click()"
-    );
-    await cdp.waitFor(
-      "location.hash.startsWith('#/game/')",
-      "game details route"
-    );
-    const details = await cdp.waitFor(
-      `(() => {
+      // Game details from the first result.
+      await cdp.evaluate(
+        "document.querySelector('.catalogue__games-container .game-item__content-link')?.click()"
+      );
+      await cdp.waitFor(
+        "location.hash.startsWith('#/game/')",
+        "game details route"
+      );
+      const details = await cdp.waitFor(
+        `(() => {
         const wrapper = document.querySelector('.game-details__wrapper');
         return wrapper ? document.body.innerText.trim().slice(0, 160) : '';
       })()`,
-      "game details content"
-    );
-    check("Game details render", Boolean(details), details);
+        "game details content"
+      );
+      check("Game details render", Boolean(details), details);
     }
 
     // Settings route.

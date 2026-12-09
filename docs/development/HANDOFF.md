@@ -40,27 +40,27 @@ catalogue cards and live artwork, and the public artwork API timed out after
   the same artifact, verify again, publish). A failed test or upload never
   recompiles.
 - The live check runs as a separate `continue-on-error` step. An API outage or
-a slow artwork response cannot fail the release.
+  a slow artwork response cannot fail the release.
 - Publishing uploads only asset names that are absent. `--clobber` is gone, so
-a published file is never replaced. A retry after a partial upload fills the
-missing names and keeps the rest.
+  a published file is never replaced. A retry after a partial upload fills the
+  missing names and keeps the rest.
 - Windows publishes exactly the setup and portable it tested. Linux publishes
-exactly the AppImage, deb and rpm it tested. Each release job re-downloads the
-published files and verifies `SHA256SUMS-*.txt`.
+  exactly the AppImage, deb and rpm it tested. Each release job re-downloads the
+  published files and verifies `SHA256SUMS-*.txt`.
 - Version is `1.0.9`; notes are in `release-notes/1.0.9.md`.
 
 ### Evidence
 
 Fill this table from the runs, not from expectation.
 
-| Check | Result |
-|---|---|
-| Typecheck (Windows/Linux) | PENDING |
-| Unit suite (Windows/Linux) | PENDING |
+| Check                                         | Result  |
+| --------------------------------------------- | ------- |
+| Typecheck (Windows/Linux)                     | PENDING |
+| Unit suite (Windows/Linux)                    | PENDING |
 | Windows packaged `core` (portable, installed) | PENDING |
-| Windows `live` advisory | PENDING |
-| Linux packaged `core` (AppImage, deb, rpm) | PENDING |
-| Published assets re-downloaded + checksums | PENDING |
+| Windows `live` advisory                       | PENDING |
+| Linux packaged `core` (AppImage, deb, rpm)    | PENDING |
+| Published assets re-downloaded + checksums    | PENDING |
 
 ### Measured release cost
 
