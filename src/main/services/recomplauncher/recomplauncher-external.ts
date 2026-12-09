@@ -22,7 +22,7 @@ const UNINSTALL_ROOTS = [
 
 const VALUE_LINE = /^\s{4}([^\s]+)\s+REG_[A-Z_]+\s+(.*)$/;
 
-const decode = (value: string) => value.replace(/\u0000/g, "").trim();
+const decode = (value: string) => value.split("\u0000").join("").trim();
 
 const parseValues = (output: string) => {
   const values: Record<string, string> = {};

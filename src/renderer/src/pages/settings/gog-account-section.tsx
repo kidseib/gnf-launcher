@@ -252,18 +252,19 @@ export function GogAccountSection() {
       <div className="gog-account">
         <p className="gog-account__copy">
           GNF signs in with your own GOG account, imports the games you own and
-          installs them itself: it downloads GOG's build, checks the SHA-256 GOG
-          publishes, then unpacks it into GNF's managed GOG folder. Tokens stay
-          encrypted on this computer and never appear in logs.
+          installs them itself: it downloads GOG&apos;s build, checks the
+          SHA-256 GOG publishes, then unpacks it into GNF&apos;s managed GOG
+          folder. Tokens stay encrypted on this computer and never appear in
+          logs.
         </p>
 
         {signingIn && (
           <div className="gog-account__signin">
             <p className="gog-account__copy">
-              GNF opened GOG's sign-in window. Finish signing in there and GNF
-              links the account by itself, imports your games and returns here.
-              Keep the sign-in inside GNF; GOG's own return page cannot hand a
-              code back to a normal browser tab.
+              GNF opened GOG&apos;s sign-in window. Finish signing in there and
+              GNF links the account by itself, imports your games and returns
+              here. Keep the sign-in inside GNF; GOG&apos;s own return page
+              cannot hand a code back to a normal browser tab.
             </p>
             <div className="gog-account__signin-row">
               <input

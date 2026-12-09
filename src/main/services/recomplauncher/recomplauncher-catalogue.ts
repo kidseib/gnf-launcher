@@ -24,7 +24,12 @@ export const RECOMP_CATALOGUE_URL =
   "https://recomplauncher.com/pc-catalog-web.json";
 export const RECOMP_ARTWORK_ORIGIN = "https://recomplauncher.com";
 const MAX_APPS = 10_000;
-const ARTWORK_HOSTS = new Set(["recomplauncher.com", "www.recomplauncher.com"]);
+const ARTWORK_HOSTS = new Set([
+  "recomplauncher.com",
+  "www.recomplauncher.com",
+  "recompstore.com",
+  "www.recompstore.com",
+]);
 
 const text = (value: unknown, maxLength: number): string | null => {
   if (typeof value !== "string") return null;
@@ -42,7 +47,13 @@ export const resolveRecompArtwork = (value: unknown): string | null => {
   if (typeof value !== "string" || value.length === 0) return null;
   try {
     const url = new URL(value, RECOMP_ARTWORK_ORIGIN);
-    if (url.protocol !== "https:" || !ARTWORK_HOSTS.has(url.hostname)) {
+    if (
+      url.protocol !== "https:" ||
+      !ARTWORK_HOSTS.has(url.hostname) ||
+      url.username ||
+      url.password ||
+      url.port
+    ) {
       return null;
     }
     return url.toString();
@@ -52,10 +63,20 @@ export const resolveRecompArtwork = (value: unknown): string | null => {
 };
 
 const entryFromApp = (app: Record<string, unknown>): RecompCatalogueEntry => {
-  const cover = resolveRecompArtwork(app.cover);
-  const icon = resolveRecompArtwork(app.icon);
-  const blurb = text(app.blurb, 2_000);
-  const author = text(app.author, 200);
+  const cover =
+    resolveRecompArtwork(app.project_cover) ??
+    resolveRecompArtwork(app.cover) ??
+    resolveRecompArtwork(app.project_grid);
+  const icon =
+    resolveRecompArtwork(app.project_icon) ?? resolveRecompArtwork(app.icon);
+  const about = app.about as
+    | { summary?: unknown; developer?: unknown }
+    | undefined;
+  const blurb =
+    text(app.blurb, 2_000) ??
+    text(app.description, 2_000) ??
+    text(about?.summary, 2_000);
+  const author = text(app.author, 200) ?? text(about?.developer, 200);
   const tags = Array.isArray(app.tags)
     ? app.tags
         .map((tag) => text(tag, 48))

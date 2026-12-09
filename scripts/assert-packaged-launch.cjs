@@ -279,6 +279,8 @@ const launchCheck = async (executable) => {
       const cleanup =
         await cleanupModule.cleanupNewPortableExtractions(snapshot);
       if (cleanup.remaining.length > 0) {
+        // Cleanup failure must fail the smoke even if the launch succeeded.
+        // eslint-disable-next-line no-unsafe-finally
         throw new Error(
           `Portable extraction cleanup left ${cleanup.remaining.join(", ")}`
         );

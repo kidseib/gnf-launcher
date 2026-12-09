@@ -28,6 +28,7 @@ import { setFilters, clearFilters } from "@renderer/features";
 import { levelDBService } from "@renderer/services/leveldb.service";
 import { orderBy } from "lodash-es";
 import "./settings-download-sources.scss";
+import { getDownloadSourceWebsite } from "./download-source-website";
 import { logger } from "@renderer/logger";
 
 export function SettingsDownloadSources() {
@@ -219,6 +220,21 @@ export function SettingsDownloadSources() {
       />
 
       <p>{t("download_sources_description")}</p>
+      <a
+        className="settings-download-sources__website"
+        href="https://library.hydra.wiki/sources/"
+        onClick={(event) => {
+          event.preventDefault();
+          void window.electron
+            .openExternal("https://library.hydra.wiki/sources/")
+            .catch((error) =>
+              logger.error("Could not open source directory", error)
+            );
+        }}
+      >
+        <LinkIcon />{" "}
+        {t("get_download_sources", { defaultValue: "Get download sources" })}
+      </a>
 
       <div className="settings-download-sources__header">
         <Button
@@ -297,13 +313,35 @@ export function SettingsDownloadSources() {
             downloadSource.status === DownloadSourceStatus.PendingMatching ||
             downloadSource.status === DownloadSourceStatus.Matching;
 
+          const website = getDownloadSourceWebsite(downloadSource.url);
           return (
             <li
               key={downloadSource.id}
               className={`settings-download-sources__item ${isSyncingDownloadSources ? "settings-download-sources__item--syncing" : ""} ${isPendingOrMatching ? "settings-download-sources__item--pending" : ""}`}
             >
               <div className="settings-download-sources__item-header">
-                <h2>{downloadSource.name}</h2>
+                <div className="settings-download-sources__source-name">
+                  <h2>{downloadSource.name}</h2>
+                  {website && (
+                    <a
+                      className="settings-download-sources__website"
+                      href={website.href}
+                      title={t("download_source_host", {
+                        defaultValue: "Source website / feed host",
+                      })}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        void window.electron
+                          .openExternal(website.href)
+                          .catch((error) =>
+                            logger.error("Could not open source website", error)
+                          );
+                      }}
+                    >
+                      <LinkIcon /> {website.host}
+                    </a>
+                  )}
+                </div>
 
                 <div style={{ display: "flex" }}>
                   <Badge>

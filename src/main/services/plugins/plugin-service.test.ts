@@ -1473,6 +1473,7 @@ test("browses an SDK 3 owned game without writing library state or exposing loca
       {
         pluginId,
         providerId,
+        name: "Test",
         actions: ["install"],
         jobs: ["install"],
         supportsPause: true,

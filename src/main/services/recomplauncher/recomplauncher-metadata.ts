@@ -60,16 +60,4 @@ export const recompMetadataChanged = (before: Game, after: Game) =>
   !sameList(before.developers, after.developers) ||
   !sameList(before.tags, after.tags);
 
-/**
- * The catalogue id for a library object id. Imported games are stored as
- * `recomplauncher-<catalogue id>`; anything else is not ours to touch.
- */
-export const recompCatalogueKeyForObjectId = (
-  objectId: string
-): string | null => {
-  const prefix = "recomplauncher-";
-  if (!objectId.startsWith(prefix) || objectId.length <= prefix.length) {
-    return null;
-  }
-  return objectId.slice(prefix.length);
-};
+export { recompCatalogueKeyForObjectId } from "../../../shared/plugins/recomplauncher.js";

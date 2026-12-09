@@ -115,6 +115,16 @@ test("only recomplauncher object ids map to a catalogue id", () => {
     recompCatalogueKeyForObjectId("recomplauncher-zelda64recomp"),
     "zelda64recomp"
   );
+  assert.equal(
+    recompCatalogueKeyForObjectId(
+      "gg.gamesnotfound.recomplauncher_gg.gamesnotfound.recomplauncher.library_recomplauncher-zelda64recomp"
+    ),
+    "zelda64recomp"
+  );
+  assert.equal(
+    recompCatalogueKeyForObjectId("unrelated_recomplauncher-zelda64recomp"),
+    null
+  );
   assert.equal(recompCatalogueKeyForObjectId("recomplauncher-"), null);
   assert.equal(recompCatalogueKeyForObjectId("steam-123"), null);
   assert.equal(recompCatalogueKeyForObjectId("custom-abc"), null);

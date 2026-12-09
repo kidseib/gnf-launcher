@@ -1,10 +1,16 @@
+/* global hydra */
 "use strict";
 
 const CATALOG_ORIGIN = "https://recomplauncher.com";
 const CATALOG_URL = `${CATALOG_ORIGIN}/pc-catalog-web.json`;
 const INSTALLED_PREFIX = "recomplauncher-";
 const MAX_APPS = 10_000;
-const artworkHosts = new Set(["recomplauncher.com", "www.recomplauncher.com"]);
+const artworkHosts = new Set([
+  "recomplauncher.com",
+  "www.recomplauncher.com",
+  "recompstore.com",
+  "www.recompstore.com",
+]);
 
 function text(value, maxLength = 500) {
   if (typeof value !== "string") return null;
@@ -20,15 +26,21 @@ function catalogueId(value) {
 }
 
 function artwork(value) {
-  if (typeof value !== "string" || value.length === 0) return null;
-  try {
-    const url = new URL(value, CATALOG_ORIGIN);
-    if (url.protocol !== "https:" || !artworkHosts.has(url.hostname))
-      return null;
-    return url.toString();
-  } catch {
+  // Plugins run in a primitive-only VM; the host URL constructor is not
+  // available. Accept only absolute HTTPS artwork on an official hostname
+  // or root-relative media paths; the host validates URLs again on import.
+  if (
+    typeof value !== "string" ||
+    value.length > 2048 ||
+    /[\\\s]/.test(value) ||
+    [...value].some((character) => character.charCodeAt(0) < 32)
+  )
     return null;
+  if (value.startsWith("/") && !value.startsWith("//")) {
+    return `${CATALOG_ORIGIN}${value}`;
   }
+  const match = /^https:\/\/([A-Za-z0-9.-]+)(?:[/?#]|$)/i.exec(value);
+  return match && artworkHosts.has(match[1].toLowerCase()) ? value : null;
 }
 
 function installationFields(game) {
@@ -77,6 +89,11 @@ async function installedGames() {
       executablePath: text(game.executablePath, 4096),
       installFolder: text(game.installFolder, 4096),
       installed: true,
+      coverImageUrl: artwork(game.coverImageUrl),
+      iconUrl: artwork(game.iconUrl),
+      description: text(game.description, 2000),
+      developers: Array.isArray(game.developers) ? game.developers : [],
+      tags: Array.isArray(game.tags) ? game.tags : [],
     });
   }
   return { games, skipped };
@@ -125,8 +142,11 @@ async function catalogueGames(installed, skippedInstalled) {
     games.push({
       objectId,
       title,
-      iconUrl: artwork(app.icon),
-      coverImageUrl: artwork(app.cover),
+      iconUrl: artwork(app.project_icon) ?? artwork(app.icon),
+      coverImageUrl:
+        artwork(app.project_cover) ??
+        artwork(app.cover) ??
+        artwork(app.project_grid),
       description: text(app.blurb, 2000),
       developers: text(app.author, 200) ? [text(app.author, 200)] : [],
       tags: Array.isArray(app.tags)

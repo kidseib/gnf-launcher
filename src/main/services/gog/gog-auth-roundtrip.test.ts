@@ -54,34 +54,50 @@ const startFixture = async () => {
       return;
     }
 
-    if (url.pathname === "/userData.json") {
-      send(200, { username: "fixture-player", userId: "42" });
+    if (url.pathname === "/users/42") {
+      if (request.headers.authorization !== "Bearer fixture-access-token") {
+        send(401, {});
+        return;
+      }
+      send(200, { username: "fixture-player", id: "42" });
       return;
     }
 
     if (url.pathname === "/users/42/releases") {
+      if (request.headers.authorization !== "Bearer fixture-access-token") {
+        send(401, {});
+        return;
+      }
       send(200, {
         items: [
-          {
-            product: {
-              id: "1443370743",
-              title: "Fixture Game",
-              images: {
-                cover: "https://img.example/cover.jpg",
-                icon: "https://img.example/icon.png",
-              },
-            },
-          },
-          {
-            product: {
-              id: 1207664663,
-              title: "Another Fixture",
-              images: { logo: "//img.example/logo.jpg" },
-            },
-          },
+          { platform_id: "gog", external_id: "1443370743", owned: true },
+          { platform_id: "gog", external_id: "1207664663", owned: true },
+          { platform_id: "steam", external_id: "999", owned: true },
         ],
       });
       return;
+    }
+
+    if (request.headers.authorization === "Bearer fixture-access-token") {
+      if (url.pathname === "/products/1443370743") {
+        send(200, {
+          id: "1443370743",
+          title: "Fixture Game",
+          images: {
+            cover: "https://img.example/cover.jpg",
+            icon: "https://img.example/icon.png",
+          },
+        });
+        return;
+      }
+      if (url.pathname === "/products/1207664663") {
+        send(200, {
+          id: 1207664663,
+          title: "Another Fixture",
+          images: { logo: "//img.example/logo.jpg" },
+        });
+        return;
+      }
     }
 
     send(404, { error: "not_found" });
@@ -155,6 +171,7 @@ test("the captured GOG return, exchange and library read survive a restart", asy
 
     const account = await fetchGogAccount({
       accessToken: tokens.accessToken,
+      userId: tokens.userId,
       fetchJson: httpFetch,
       endpoints,
     });

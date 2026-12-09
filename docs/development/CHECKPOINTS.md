@@ -1,5 +1,20 @@
 # Checkpoints
 
+## 2026-12-08 — 1.0.7 repair branch
+
+- Baseline: development `b871dfd26`. Working branch:
+  `codex/gnf-1.0.7-unified-install`; no release or stable-main modification.
+- Recomp identity/artwork repair and GOG bearer/owned release handling; local
+  search, separate store/source chooser, source website and directory links,
+  portable release notification (manual replacement).
+- Targeted: 110/110 with Node 24 TS transform fallback; 22/22 seams;
+  release channel and service config validated. Dependency install then
+  completed; node/web typecheck, repo-wide Prettier, renderer and plugin
+  service tests (60/60 with x64 test-only archive tool), and updater policy
+  tests (15/15) passed. Local bundle build was resource-killed; full CI,
+  packaging, live accounts and installed tester update are pending. No
+  changes to signed package/index assets.
+
 Every checkpoint is a commit + tag that can be built and rolled back to. An entry
 is only valid once its verification column is filled in honestly.
 

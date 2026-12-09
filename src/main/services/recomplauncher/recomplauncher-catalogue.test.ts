@@ -10,7 +10,10 @@ import {
   loadRecompCatalogue,
   resolveRecompArtwork,
 } from "./recomplauncher-catalogue.js";
-import { enrichRecompLauncherGames } from "./recomplauncher-enrich.js";
+import {
+  enrichRecompLauncherGames,
+  fillRecompProviderMetadata,
+} from "./recomplauncher-enrich.js";
 import { toRecompLauncherProviderGames } from "./recomplauncher-library.js";
 
 const APP = (id: string, cover: string | null = `/media/${id}-cover.jpg`) => ({
@@ -302,4 +305,97 @@ test("nothing is read or written when the catalogue is empty", async () => {
     },
   });
   assert.equal(reads, 0);
+});
+
+test("SDK 3 namespaced Recomp records are enriched in place", async () => {
+  const catalogue = indexRecompCatalogue({ apps: [APP("zelda64recomp")] });
+  const original = baseGame({
+    objectId:
+      "gg.gamesnotfound.recomplauncher_gg.gamesnotfound.recomplauncher.library_recomplauncher-zelda64recomp",
+  });
+  const key = `custom:${original.objectId}`;
+  const { rows, store } = memoryStore([[key, original]]);
+  const result = await enrichRecompLauncherGames({
+    games: [
+      {
+        shop: "custom",
+        objectId: "recomplauncher-zelda64recomp",
+        title: "Zelda",
+      },
+    ],
+    catalogue,
+    store,
+  });
+  assert.equal(result.enriched, 1);
+  assert.equal(rows[0][0], key);
+  assert.equal(rows[0][1].objectId, original.objectId);
+  assert.equal(rows[0][1].executablePath, original.executablePath);
+  assert.equal(
+    rows[0][1].libraryHeroImageUrl,
+    "https://recomplauncher.com/media/zelda64recomp-cover.jpg"
+  );
+  assert.equal(rows[0][1].description, "zelda64recomp blurb");
+});
+
+test("real PC catalogue project artwork and official media origin are supported", () => {
+  const result = indexRecompCatalogue({
+    apps: [
+      {
+        id: "shipwright",
+        project_grid:
+          "https://recompstore.com/media/pc-shipwright-grid-a380dc4c.jpg",
+        project_icon:
+          "https://recompstore.com/media/pc-shipwright-icon-842eaae7.png",
+        about: {
+          summary: "Original game summary",
+          developer: "Original developer",
+        },
+      },
+    ],
+  }).get("recomplauncher-shipwright");
+  assert.equal(
+    result?.coverImageUrl,
+    "https://recompstore.com/media/pc-shipwright-grid-a380dc4c.jpg"
+  );
+  assert.equal(
+    result?.iconUrl,
+    "https://recompstore.com/media/pc-shipwright-icon-842eaae7.png"
+  );
+  assert.equal(result?.description, "Original game summary");
+  assert.equal(
+    resolveRecompArtwork("https://recompstore.com:8443/media/a.png"),
+    null
+  );
+  assert.equal(
+    resolveRecompArtwork(
+      "https://username:password@recompstore.com/media/a.png"
+    ),
+    null
+  );
+});
+
+test("signed-provider imports that omit bridge metadata are filled before storage", () => {
+  const objectId =
+    "gg.gamesnotfound.recomplauncher_gg.gamesnotfound.recomplauncher.library_recomplauncher-zelda64recomp";
+  const games = fillRecompProviderMetadata(
+    [
+      {
+        shop: "custom",
+        objectId,
+        title: "Zelda",
+        coverImageUrl: null,
+        iconUrl: "https://example.test/mine.png",
+        tags: [],
+      },
+    ],
+    indexRecompCatalogue({ apps: [APP("zelda64recomp")] })
+  );
+  assert.equal(games[0].objectId, objectId);
+  assert.equal(
+    games[0].coverImageUrl,
+    "https://recomplauncher.com/media/zelda64recomp-cover.jpg"
+  );
+  assert.equal(games[0].iconUrl, "https://example.test/mine.png");
+  assert.equal(games[0].description, "zelda64recomp blurb");
+  assert.deepEqual(games[0].tags, ["Widescreen", "Mods"]);
 });

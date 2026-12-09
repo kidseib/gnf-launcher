@@ -399,6 +399,7 @@ export const completeGogSignIn = async (
   });
   const account = await fetchGogAccount({
     accessToken: tokens.accessToken,
+    userId: tokens.userId,
     fetchJson: gogFetchJson,
     endpoints: endpoints(),
   });

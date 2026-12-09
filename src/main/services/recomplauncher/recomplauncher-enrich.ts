@@ -7,6 +7,7 @@ import type { RecompCatalogueEntry } from "./recomplauncher-catalogue.js";
 import {
   mergeRecompCatalogueEntry,
   recompMetadataChanged,
+  recompCatalogueKeyForObjectId,
 } from "./recomplauncher-metadata.js";
 
 /**
@@ -58,9 +59,14 @@ export const enrichRecompLauncherGames = async ({
 
   for (const [storedKey, game] of existing) {
     signal?.throwIfAborted();
+    const id =
+      game.shop === "custom"
+        ? recompCatalogueKeyForObjectId(game.objectId)
+        : null;
     const entry =
-      wanted.get(storedKey) ??
-      wanted.get(providerIdentityKey(game.shop, game.objectId));
+      id !== null
+        ? wanted.get(providerIdentityKey("custom", `recomplauncher-${id}`))
+        : null;
     if (!entry || game.isDeleted) continue;
 
     const next = mergeRecompCatalogueEntry(game, entry);
@@ -71,3 +77,30 @@ export const enrichRecompLauncherGames = async ({
 
   return { enriched };
 };
+
+/** Existing signed packages can omit metadata returned by the host bridge.
+ * Fill it before persisting the provider's library import, without changing
+ * package contents, identity, ownership, or a field the provider did supply. */
+export const fillRecompProviderMetadata = (
+  games: readonly ProviderGame[],
+  catalogue: ReadonlyMap<string, RecompCatalogueEntry>
+): ProviderGame[] =>
+  games.map((game) => {
+    const id =
+      game.shop === "custom"
+        ? recompCatalogueKeyForObjectId(game.objectId)
+        : null;
+    const source =
+      id === null ? undefined : catalogue.get(`recomplauncher-${id}`);
+    if (!source) return game;
+    return {
+      ...game,
+      coverImageUrl: game.coverImageUrl ?? source.coverImageUrl,
+      iconUrl: game.iconUrl ?? source.iconUrl,
+      description: game.description?.trim()
+        ? game.description
+        : source.description,
+      developers: game.developers?.length ? game.developers : source.developers,
+      tags: game.tags?.length ? game.tags : source.tags,
+    };
+  });

@@ -873,8 +873,13 @@ describe("Epic managed UI lifecycle", () => {
             onClick,
             children,
             className,
+            disabled,
           }: React.ComponentProps<"button">) =>
-            React.createElement("button", { onClick, className }, children),
+            React.createElement(
+              "button",
+              { onClick, className, disabled },
+              children
+            ),
           Modal: ({
             visible,
             children,
@@ -883,7 +888,8 @@ describe("Epic managed UI lifecycle", () => {
             children: React.ReactNode;
           }) =>
             visible ? React.createElement("section", null, children) : null,
-          TextField: () => null,
+          TextField: ({ value, onChange }: React.ComponentProps<"input">) =>
+            React.createElement("input", { value, onChange }),
           CheckboxField: () => null,
           SteamIcon: () => null,
         },
@@ -941,6 +947,18 @@ describe("Epic managed UI lifecycle", () => {
       return requests.at(-1)!.requestId;
     };
     await render(element());
+    // Filtering configured sources must not hide an owned store installation.
+    const input = document.querySelector<HTMLInputElement>("input");
+    assert.ok(input);
+    await React.act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value"
+      )?.set;
+      setValue?.call(input, "no matching download source");
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+    assert.ok(document.querySelector(".repacks-modal__repack-button"));
     const modalRequest = await openInstall();
     const requestCount = requests.length;
     await render(element(game, false));

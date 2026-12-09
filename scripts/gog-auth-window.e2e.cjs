@@ -19,8 +19,12 @@ const path = require("node:path");
 const projectRoot = path.resolve(__dirname, "..");
 
 // The harness must never flash a window at the person running it.
-BrowserWindow.prototype.show = function showNothing() {};
-BrowserWindow.prototype.focus = function focusNothing() {};
+BrowserWindow.prototype.show = function showNothing() {
+  // Deliberately keep the fixture window hidden.
+};
+BrowserWindow.prototype.focus = function focusNothing() {
+  // Deliberately do not steal desktop focus.
+};
 
 const loadedUrls = [];
 const createdWindows = [];

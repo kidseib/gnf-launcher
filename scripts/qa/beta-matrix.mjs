@@ -37,6 +37,9 @@ const argValue = (name, fallback) => {
 };
 
 const root = path.resolve(import.meta.dirname, "../..");
+const expectedVersion = JSON.parse(
+  await fs.readFile(path.join(root, "package.json"), "utf8")
+).version;
 const electron = path.join(root, "node_modules/electron/dist/electron.exe");
 const scale = Number(argValue("--scale", "1"));
 const outDir = path.resolve(
@@ -359,7 +362,7 @@ try {
   );
   check(
     "Title bar shows the product version",
-    bootstrap.version === "v1.0.6",
+    bootstrap.version === `v${expectedVersion}`,
     String(bootstrap.version)
   );
 
