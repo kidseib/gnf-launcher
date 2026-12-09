@@ -17,6 +17,7 @@ export interface GogEndpoints {
   embed: string;
   api: string;
   library: string;
+  users: string;
 }
 
 const PRODUCTION_ENDPOINTS: GogEndpoints = {
@@ -24,6 +25,7 @@ const PRODUCTION_ENDPOINTS: GogEndpoints = {
   embed: "https://embed.gog.com",
   api: "https://api.gog.com",
   library: "https://galaxy-library.gog.com",
+  users: "https://users.gog.com",
 };
 
 /**
@@ -37,7 +39,7 @@ export const resolveGogEndpoints = (
   const override = env.GNF_GOG_FIXTURE_BASE?.trim();
   if (!override) return { ...PRODUCTION_ENDPOINTS };
   const base = override.replace(/\/+$/, "");
-  return { auth: base, embed: base, api: base, library: base };
+  return { auth: base, embed: base, api: base, library: base, users: base };
 };
 
 export const isGogFixtureMode = (
@@ -256,6 +258,20 @@ export interface GogTokens {
   userId: string | null;
 }
 
+const gogUserId = (value: unknown): string | null => {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) {
+    return String(value);
+  }
+  return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value)
+    ? value
+    : null;
+};
+
+const bearer = (accessToken: string) => ({
+  accept: "application/json",
+  Authorization: `Bearer ${accessToken}`,
+});
+
 const toTokens = (
   payload: Record<string, unknown>,
   fallbackRefresh?: string | null
@@ -270,8 +286,8 @@ const toTokens = (
       ? payload.expires_in
       : null;
   const userId =
-    text(payload.user_id, 64) ??
-    text((payload as { user?: { id?: unknown } }).user?.id, 64);
+    gogUserId(payload.user_id) ??
+    gogUserId((payload as { user?: { id?: unknown } }).user?.id);
   return {
     accessToken,
     refreshToken: text(payload.refresh_token, 8_192) ?? fallbackRefresh ?? null,
@@ -313,6 +329,12 @@ export const exchangeGogCode = async ({
     const status = (error as { status?: unknown } | null)?.status;
     if (status === 400 || status === 401) {
       throw new GogError("gog/bad-code", SENTENCES["gog/bad-code"]);
+    }
+    if (error instanceof GogError && error.code === "gog/bad-response") {
+      throw new GogError(
+        "gog/bad-response",
+        "GOG returned an unreadable token exchange response. Start sign-in again."
+      );
     }
     throw error;
   }
@@ -366,32 +388,50 @@ export interface GogAccount {
   username: string;
 }
 
+/** The Galaxy token is not an embed website cookie. GOG's users service
+ * accepts the OAuth Bearer token and the user_id returned by token exchange. */
 export const fetchGogAccount = async ({
   accessToken,
+  userId,
   fetchJson,
   endpoints,
 }: {
   accessToken: string;
+  userId: string | null;
   fetchJson: GogFetchJson;
   endpoints: GogEndpoints;
 }): Promise<GogAccount> => {
-  const params = new URLSearchParams({ access_token: accessToken });
-  const payload = await readJson(
-    fetchJson,
-    `${endpoints.embed}/userData.json?${params.toString()}`,
-    { headers: { accept: "application/json" } }
-  );
-  const username =
-    text(payload.username, 128) ??
-    text(payload.name, 128) ??
-    text(payload.email, 128);
-  if (!username) {
-    throw new GogError("gog/bad-response", SENTENCES["gog/bad-response"]);
+  const id = gogUserId(userId);
+  if (!id) {
+    throw new GogError(
+      "gog/bad-response",
+      "GOG sign-in did not return an account identifier. Start sign-in again."
+    );
   }
-  return {
-    username,
-    userId: text(payload.userId, 64) ?? text(payload.user_id, 64),
-  };
+  try {
+    const payload = await readJson(
+      fetchJson,
+      `${endpoints.users}/users/${encodeURIComponent(id)}`,
+      { headers: bearer(accessToken) }
+    );
+    const returnedId = gogUserId(payload.id);
+    const username = text(payload.username, 128) ?? text(payload.name, 128);
+    if (!username || (returnedId !== null && returnedId !== id)) {
+      throw new GogError(
+        "gog/bad-response",
+        "GOG returned an unreadable account profile response. Try connecting again."
+      );
+    }
+    return { username, userId: id };
+  } catch (error) {
+    if (error instanceof GogError && error.code === "gog/bad-response") {
+      throw new GogError(
+        "gog/bad-response",
+        "GOG returned an unreadable account profile response. Try connecting again."
+      );
+    }
+    throw error;
+  }
 };
 
 export interface GogOwnedGame {
@@ -432,10 +472,39 @@ const image = (value: unknown): string | null =>
 
 const GOG_LIBRARY_PAGE = 200;
 const GOG_LIBRARY_MAX_PAGES = 60;
+const GOG_METADATA_CONCURRENCY = 8;
+
+const ownedProduct = (
+  objectId: string,
+  product: Record<string, unknown>
+): GogOwnedGame | null => {
+  const title = text(product.title, 500);
+  if (!title) return null;
+  const images =
+    product.images && typeof product.images === "object"
+      ? (product.images as Record<string, unknown>)
+      : {};
+  return {
+    objectId,
+    title,
+    coverImageUrl:
+      image(images.cover) ??
+      image(images.logo2x) ??
+      image(images.logo) ??
+      image(images.background),
+    iconUrl:
+      image(images.icon2x) ?? image(images.icon) ?? image(images.sidebarIcon),
+    installed: false,
+    executablePath: null,
+    installFolder: null,
+    providerVersion: null,
+  };
+};
 
 /**
- * Reads the owned catalogue from GOG's release feed. Games are keyed by product
- * id so the library entry survives reinstalls and store refreshes.
+ * Galaxy's releases endpoint returns ownership IDs, not product metadata.
+ * Resolve owned GOG IDs through the product API in bounded parallel batches.
+ * Never import linked external-platform products or explicitly unowned entries.
  */
 export const fetchGogOwnedGames = async ({
   accessToken,
@@ -451,54 +520,94 @@ export const fetchGogOwnedGames = async ({
   onPage?: (processed: number, total: number | null) => void;
 }): Promise<GogOwnedGame[]> => {
   const games = new Map<string, GogOwnedGame>();
+  const ids = new Set<string>();
   let cursor: string | null = null;
   const seen = new Set<string>();
+  const headers = bearer(accessToken);
 
   for (let page = 0; page < GOG_LIBRARY_MAX_PAGES; page += 1) {
-    const params = new URLSearchParams({
-      access_token: accessToken,
-      limit: String(GOG_LIBRARY_PAGE),
-    });
+    const params = new URLSearchParams({ limit: String(GOG_LIBRARY_PAGE) });
     if (cursor) params.set("page_token", cursor);
     const payload = await readJson(
       fetchJson,
       `${endpoints.library}/users/${encodeURIComponent(userId)}/releases?${params.toString()}`,
-      { headers: { accept: "application/json" } }
+      { headers }
     );
-    const items = Array.isArray(payload.items) ? payload.items : [];
-    for (const raw of items) {
+    if (!Array.isArray(payload.items)) {
+      throw new GogError(
+        "gog/bad-response",
+        "GOG returned an unreadable owned library response. Try syncing again."
+      );
+    }
+    for (const raw of payload.items) {
       if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
       const entry = raw as Record<string, unknown>;
+      if (typeof entry.platform_id === "string" && entry.platform_id !== "gog")
+        continue;
+      if (entry.owned === false) continue;
+      if (entry.platform_id === "gog") {
+        // The real Galaxy schema requires explicit ownership.
+        const id = entry.owned === true ? numericId(entry.external_id) : null;
+        if (id) ids.add(id);
+        continue;
+      }
+      // Compatibility with older full-product feeds (and packaged fixtures).
       const product =
         entry.product && typeof entry.product === "object"
           ? (entry.product as Record<string, unknown>)
           : entry;
       const objectId = numericId(product.id) ?? numericId(entry.product_id);
-      const title = text(product.title, 500);
-      if (!objectId || !title) continue;
-      const existing = games.get(objectId);
-      if (existing) continue;
-      const images =
-        product.images && typeof product.images === "object"
-          ? (product.images as Record<string, unknown>)
-          : {};
-      games.set(objectId, {
-        objectId,
-        title,
-        coverImageUrl: image(images.cover) ?? image(images.logo),
-        iconUrl: image(images.icon) ?? image(images.sidebarIcon),
-        installed: false,
-        executablePath: null,
-        installFolder: null,
-        providerVersion: null,
-      });
+      if (!objectId || games.has(objectId)) continue;
+      const game = ownedProduct(objectId, product);
+      if (game) games.set(objectId, game);
     }
-    onPage?.(games.size, null);
+    onPage?.(games.size + ids.size, null);
     const next = text(payload.next_page_token, 512);
     if (!next) break;
-    if (seen.has(next)) break;
+    if (seen.has(next) || page + 1 === GOG_LIBRARY_MAX_PAGES) {
+      throw new GogError(
+        "gog/bad-response",
+        "GOG did not return a complete owned library. Try syncing again."
+      );
+    }
     seen.add(next);
     cursor = next;
+  }
+
+  const missing = [...ids].filter((id) => !games.has(id));
+  for (
+    let offset = 0;
+    offset < missing.length;
+    offset += GOG_METADATA_CONCURRENCY
+  ) {
+    const batch = missing.slice(offset, offset + GOG_METADATA_CONCURRENCY);
+    const resolved = await Promise.all(
+      batch.map(async (id) => {
+        try {
+          const product = await readJson(
+            fetchJson,
+            `${endpoints.api}/products/${id}`,
+            { headers }
+          );
+          const game = ownedProduct(id, product);
+          if (game === null) {
+            throw new GogError(
+              "gog/bad-response",
+              "GOG returned unreadable game metadata. Try syncing again."
+            );
+          }
+          return game;
+        } catch (error) {
+          // GOG's database also contains delisted products with no public
+          // metadata. Skip these, never invent a title or a usable install.
+          if ((error as { status?: unknown } | null)?.status === 404)
+            return null;
+          throw error;
+        }
+      })
+    );
+    for (const game of resolved) if (game) games.set(game.objectId, game);
+    onPage?.(games.size, ids.size);
   }
 
   return [...games.values()].sort((left, right) =>

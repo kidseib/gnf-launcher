@@ -12,6 +12,8 @@ import {
   shouldAllowPrerelease,
 } from "@main/update-policy";
 
+import { getPortableUpdateNotice, type PortableUpdateNotice } from "../portable-update";
+
 const { autoUpdater } = updater;
 const sendEventsForDebug = false;
 
@@ -24,6 +26,8 @@ const getCurrentCandidateVersion = (): string | null =>
   ).updateInfoAndProvider?.info?.version ?? null;
 
 export class UpdateManager {
+  private static portableUpdate: PortableUpdateNotice | null = null;
+  private static portableCheck: Promise<void> | null = null;
   private static hasNotified = false;
   private static newVersion = "";
   private static approvedVersion: string | null = null;
@@ -69,6 +73,7 @@ export class UpdateManager {
   public static getUpdateState() {
     return {
       approvedVersion: this.approvedVersion,
+      portableUpdate: this.portableUpdate,
       downloadedVersion: this.downloadedVersion,
       isDownloading: this.isDownloading,
       canInstall: this.canInstallDownloadedUpdate(),
@@ -114,9 +119,26 @@ export class UpdateManager {
 
   public static async checkForUpdates() {
     if (isPortableBuild) {
-      logger.info(
-        "Skipping update check: portable builds are updated by replacing the executable"
-      );
+      // Portable binaries cannot safely replace themselves while running. Surface
+      // the newer official release without enabling electron-updater installation.
+      if (app.isPackaged && process.platform === "win32") {
+        this.portableCheck ??= (async () => {
+          try {
+            const response = await fetch(
+              "https://api.github.com/repos/kidseib/gnf-launcher/releases/latest",
+              { headers: { Accept: "application/vnd.github+json" }, redirect: "error", signal: AbortSignal.timeout(10_000) }
+            );
+            if (!response.ok) return;
+            this.portableUpdate = getPortableUpdateNotice(app.getVersion(), await response.json());
+            if (this.portableUpdate) {
+              this.sendEvent({ type: "update-available", info: { version: this.portableUpdate.version, portableReleaseUrl: this.portableUpdate.releaseUrl } });
+            }
+          } catch (error) {
+            logger.warn("Portable update check failed", error);
+          }
+        })().finally(() => { this.portableCheck = null; });
+        await this.portableCheck;
+      }
       return false;
     }
 

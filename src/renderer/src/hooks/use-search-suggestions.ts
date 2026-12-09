@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { matchLocalLibrary } from "./local-library-search";
 import { useAppSelector } from "./redux";
 import { debounce } from "lodash-es";
 import { logger } from "@renderer/logger";
@@ -25,71 +26,24 @@ export function useSearchSuggestions(
   const library = useAppSelector((state) => state.library.value);
   const abortControllerRef = useRef<AbortController | null>(null);
   const cacheRef = useRef<Map<string, SearchSuggestion[]>>(new Map());
-  const librarySearchIndex = useMemo(
-    () =>
-      library
-        .filter((game) => Boolean(game.title))
-        .map((game) => ({
-          titleLower: game.title.toLowerCase(),
-          game,
-        })),
-    [library]
-  );
-
   const getLibrarySuggestions = useCallback(
-    (searchQuery: string, limit: number = 3): SearchSuggestion[] => {
-      const normalizedQuery = searchQuery.trim().toLowerCase();
-      if (normalizedQuery.length < 2) return [];
-
-      const matches: SearchSuggestion[] = [];
-
-      for (const { game, titleLower } of librarySearchIndex) {
-        if (matches.length >= limit) break;
-
-        if (titleLower.includes(normalizedQuery)) {
-          matches.push({
-            title: game.title,
-            objectId: game.objectId,
-            shop: game.shop,
-            iconUrl: game.iconUrl,
-            source: "library",
-          });
-          continue;
-        }
-
-        let queryIndex = 0;
-
-        for (
-          let index = 0;
-          index < titleLower.length && queryIndex < normalizedQuery.length;
-          index++
-        ) {
-          if (titleLower[index] === normalizedQuery[queryIndex]) {
-            queryIndex++;
-          }
-        }
-
-        if (queryIndex === normalizedQuery.length) {
-          matches.push({
-            title: game.title,
-            objectId: game.objectId,
-            shop: game.shop,
-            iconUrl: game.iconUrl,
-            source: "library",
-          });
-        }
-      }
-
-      return matches;
-    },
-    [librarySearchIndex]
+    (searchQuery: string, limit = 3): SearchSuggestion[] =>
+      matchLocalLibrary(library, searchQuery, limit, true).map((game) => ({
+        title: game.title,
+        objectId: game.objectId,
+        shop: game.shop,
+        iconUrl: game.customIconUrl ?? game.iconUrl,
+        source: "library",
+      })),
+    [library]
   );
 
   const fetchCatalogueSuggestions = useCallback(
     async (
       searchQuery: string,
       limit: number = 3,
-      shopParam: SuggestionShop = "steam"
+      shopParam: SuggestionShop = "steam",
+      localMatches: SearchSuggestion[] = []
     ) => {
       if (!searchQuery.trim() || searchQuery.length < 2) {
         setSuggestions([]);
@@ -100,8 +54,19 @@ export function useSearchSuggestions(
       const cacheKey = `${searchQuery.toLowerCase()}_${limit}_${shopParam}`;
       const cachedResults = cacheRef.current.get(cacheKey);
 
+      const merged = (remote: SearchSuggestion[]) => {
+        const keys = new Set(
+          localMatches.map((item) => `${item.shop}:${item.objectId}`)
+        );
+        return [
+          ...localMatches,
+          ...remote.filter(
+            (item) => !keys.has(`${item.shop}:${item.objectId}`)
+          ),
+        ];
+      };
       if (cachedResults) {
-        setSuggestions(cachedResults);
+        setSuggestions(merged(cachedResults));
         setIsLoading(false);
         return;
       }
@@ -139,10 +104,10 @@ export function useSearchSuggestions(
         );
 
         cacheRef.current.set(cacheKey, catalogueSuggestions);
-        setSuggestions(catalogueSuggestions);
+        setSuggestions(merged(catalogueSuggestions));
       } catch (error) {
         if (!abortController.signal.aborted) {
-          setSuggestions([]);
+          setSuggestions(localMatches);
           logger.error("Failed to fetch catalogue suggestions", error);
         }
       } finally {
@@ -172,7 +137,9 @@ export function useSearchSuggestions(
       setSuggestions(librarySuggestions);
       setIsLoading(false);
     } else {
-      debouncedFetchCatalogue(query, 3, shop);
+      const localMatches = getLibrarySuggestions(query, 3);
+      setSuggestions(localMatches);
+      debouncedFetchCatalogue(query, 3, shop, localMatches);
     }
 
     return () => {

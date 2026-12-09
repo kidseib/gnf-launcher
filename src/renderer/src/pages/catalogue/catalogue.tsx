@@ -27,6 +27,7 @@ import { Button } from "@renderer/components/button/button";
 import { SelectField } from "@renderer/components/select-field/select-field";
 import { setFilters, setMode, setPage } from "@renderer/features";
 import { useCatalogue } from "@renderer/hooks/use-catalogue";
+import { localProviderCatalogueMatches } from "@renderer/hooks/local-library-search";
 import { logger } from "@renderer/logger";
 import { useLaunchboxFilters } from "@renderer/hooks/use-launchbox-filters";
 import { debounce } from "lodash-es";
@@ -152,6 +153,7 @@ export default function Catalogue() {
   const { steamGenres, steamUserTags, filters, page, mode } = useAppSelector(
     (state) => state.catalogueSearch
   );
+  const library = useAppSelector((state) => state.library.value);
   const launchboxFilters = useLaunchboxFilters(mode === "classics");
   const deferredTitleFilter = useDeferredValue(filters.title);
 
@@ -168,6 +170,13 @@ export default function Catalogue() {
 
   const [results, setResults] = useState<CatalogueSearchResult[]>([]);
   const [resultsMode, setResultsMode] = useState(mode);
+  const localMatches = useMemo(
+    () =>
+      mode === "modern" && page === 1
+        ? localProviderCatalogueMatches(library, deferredTitleFilter, results)
+        : [],
+    [library, deferredTitleFilter, results, mode, page]
+  );
 
   const [itemsCount, setItemsCount] = useState(0);
 
@@ -850,6 +859,14 @@ export default function Catalogue() {
             "catalogue__games-container--classics": mode === "classics",
           })}
         >
+          {localMatches.length > 0 && (
+            <>
+              <h3>{t("library", { ns: "sidebar" })}</h3>
+              {localMatches.map((game) => (
+                <GameItem key={game.id} game={game} />
+              ))}
+            </>
+          )}
           {loadError ? (
             <div className="catalogue__error" role="alert">
               <div>

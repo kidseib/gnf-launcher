@@ -51,6 +51,7 @@ test("a fixture base replaces every GOG origin and nothing else", () => {
     embed: "http://127.0.0.1:8123",
     api: "http://127.0.0.1:8123",
     library: "http://127.0.0.1:8123",
+    users: "http://127.0.0.1:8123",
   });
   assert.equal(
     resolveGogEndpoints({}).embed,
@@ -206,7 +207,8 @@ test("an expired token is reported as a session problem, and offline as offline"
   await assert.rejects(
     fetchGogAccount({
       accessToken: "access-1",
-      fetchJson: fakeFetch([[/\/userData\.json/, () => json({}, 503)]]),
+      userId: "42",
+      fetchJson: fakeFetch([[/\/users\/42$/, () => json({}, 503)]]),
       endpoints: ENDPOINTS,
     }),
     /could not be reached/
@@ -215,6 +217,7 @@ test("an expired token is reported as a session problem, and offline as offline"
   await assert.rejects(
     fetchGogAccount({
       accessToken: "access-1",
+      userId: "42",
       fetchJson: async () => {
         throw Object.assign(new Error("dns"), { code: "ENOTFOUND" });
       },
@@ -227,12 +230,12 @@ test("an expired token is reported as a session problem, and offline as offline"
 test("the account name comes from the token's own user data", async () => {
   const account = await fetchGogAccount({
     accessToken: "access-1",
-    fetchJson: fakeFetch([
-      [
-        /\/userData\.json/,
-        () => json({ username: "fixture-player", userId: "42" }),
-      ],
-    ]),
+    userId: "42",
+    fetchJson: async (url, init) => {
+      assert.equal(url, "https://users.gog.com/users/42");
+      assert.equal(init?.headers?.Authorization, "Bearer access-1");
+      return json({ username: "fixture-player", id: "42" });
+    },
     endpoints: ENDPOINTS,
   });
   assert.deepEqual(account, { username: "fixture-player", userId: "42" });
@@ -436,4 +439,67 @@ test("a signed link is only accepted over https, except against a fixture base",
   } finally {
     delete process.env.GNF_GOG_FIXTURE_BASE;
   }
+});
+
+test("real Galaxy release records use Bearer auth and resolve GOG-owned metadata", async () => {
+  const requested: string[] = [];
+  const games = await fetchGogOwnedGames({
+    accessToken: "access-1",
+    userId: "42",
+    endpoints: ENDPOINTS,
+    fetchJson: async (raw, init) => {
+      const url = new URL(raw);
+      assert.equal(init?.headers?.Authorization, "Bearer access-1");
+      assert.equal(url.searchParams.has("access_token"), false);
+      requested.push(url.pathname);
+      if (url.pathname === "/users/42/releases") {
+        return json({
+          items: [
+            { platform_id: "gog", external_id: "123", owned: true },
+            { platform_id: "gog", external_id: "123", owned: true },
+            { platform_id: "gog", external_id: "124", owned: false },
+            { platform_id: "steam", external_id: "125", owned: true },
+            { platform_id: "gog", external_id: "126" },
+          ],
+        });
+      }
+      assert.equal(url.pathname, "/products/123");
+      return json({
+        id: 123,
+        title: "Owned game",
+        images: {
+          logo2x: "//gog.example/cover.jpg",
+          icon: "//gog.example/icon.png",
+        },
+      });
+    },
+  });
+  assert.deepEqual(requested, ["/users/42/releases", "/products/123"]);
+  assert.equal(games.length, 1);
+  assert.equal(games[0]?.title, "Owned game");
+  assert.equal(games[0]?.coverImageUrl, "https://gog.example/cover.jpg");
+  assert.equal(games[0]?.iconUrl, "https://gog.example/icon.png");
+});
+
+test("an unreadable account profile or missing token identity has a stage-specific error", async () => {
+  await assert.rejects(
+    fetchGogAccount({
+      accessToken: "secret",
+      userId: "42",
+      endpoints: ENDPOINTS,
+      fetchJson: async () => json({ isLoggedIn: false }),
+    }),
+    /unreadable account profile response/
+  );
+  await assert.rejects(
+    fetchGogAccount({
+      accessToken: "secret",
+      userId: null,
+      endpoints: ENDPOINTS,
+      fetchJson: async () => {
+        assert.fail("No request without a user id");
+      },
+    }),
+    /account identifier/
+  );
 });

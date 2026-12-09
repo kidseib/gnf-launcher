@@ -7,6 +7,7 @@ import type { RecompCatalogueEntry } from "./recomplauncher-catalogue.js";
 import {
   mergeRecompCatalogueEntry,
   recompMetadataChanged,
+  recompCatalogueKeyForObjectId,
 } from "./recomplauncher-metadata.js";
 
 /**
@@ -58,9 +59,14 @@ export const enrichRecompLauncherGames = async ({
 
   for (const [storedKey, game] of existing) {
     signal?.throwIfAborted();
+    const id =
+      game.shop === "custom"
+        ? recompCatalogueKeyForObjectId(game.objectId)
+        : null;
     const entry =
-      wanted.get(storedKey) ??
-      wanted.get(providerIdentityKey(game.shop, game.objectId));
+      id !== null
+        ? wanted.get(providerIdentityKey("custom", `recomplauncher-${id}`))
+        : null;
     if (!entry || game.isDeleted) continue;
 
     const next = mergeRecompCatalogueEntry(game, entry);

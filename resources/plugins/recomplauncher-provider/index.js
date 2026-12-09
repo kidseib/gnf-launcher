@@ -4,7 +4,12 @@ const CATALOG_ORIGIN = "https://recomplauncher.com";
 const CATALOG_URL = `${CATALOG_ORIGIN}/pc-catalog-web.json`;
 const INSTALLED_PREFIX = "recomplauncher-";
 const MAX_APPS = 10_000;
-const artworkHosts = new Set(["recomplauncher.com", "www.recomplauncher.com"]);
+const artworkHosts = new Set([
+  "recomplauncher.com",
+  "www.recomplauncher.com",
+  "recompstore.com",
+  "www.recompstore.com",
+]);
 
 function text(value, maxLength = 500) {
   if (typeof value !== "string") return null;
@@ -23,7 +28,13 @@ function artwork(value) {
   if (typeof value !== "string" || value.length === 0) return null;
   try {
     const url = new URL(value, CATALOG_ORIGIN);
-    if (url.protocol !== "https:" || !artworkHosts.has(url.hostname))
+    if (
+      url.protocol !== "https:" ||
+      !artworkHosts.has(url.hostname) ||
+      url.username ||
+      url.password ||
+      url.port
+    )
       return null;
     return url.toString();
   } catch {
@@ -77,6 +88,11 @@ async function installedGames() {
       executablePath: text(game.executablePath, 4096),
       installFolder: text(game.installFolder, 4096),
       installed: true,
+      coverImageUrl: artwork(game.coverImageUrl),
+      iconUrl: artwork(game.iconUrl),
+      description: text(game.description, 2000),
+      developers: Array.isArray(game.developers) ? game.developers : [],
+      tags: Array.isArray(game.tags) ? game.tags : [],
     });
   }
   return { games, skipped };
@@ -125,8 +141,11 @@ async function catalogueGames(installed, skippedInstalled) {
     games.push({
       objectId,
       title,
-      iconUrl: artwork(app.icon),
-      coverImageUrl: artwork(app.cover),
+      iconUrl: artwork(app.project_icon) ?? artwork(app.icon),
+      coverImageUrl:
+        artwork(app.project_cover) ??
+        artwork(app.cover) ??
+        artwork(app.project_grid),
       description: text(app.blurb, 2000),
       developers: text(app.author, 200) ? [text(app.author, 200)] : [],
       tags: Array.isArray(app.tags)

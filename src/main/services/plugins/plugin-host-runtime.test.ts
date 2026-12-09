@@ -290,6 +290,11 @@ test("runs the shipped RecompLauncher provider through its capability bridge", a
           title: "Test",
           executablePath: "/games/test/game",
           installFolder: "/games/test",
+          coverImageUrl: "https://recompstore.com/media/test.jpg",
+          iconUrl: "https://recompstore.com/media/test.png",
+          description: "Native port",
+          developers: ["Team"],
+          tags: ["Mods"],
         },
       ],
       skipped: 1,
@@ -309,6 +314,11 @@ test("runs the shipped RecompLauncher provider through its capability bridge", a
       executablePath: "/games/test/game",
       installFolder: "/games/test",
       installed: true,
+      coverImageUrl: "https://recompstore.com/media/test.jpg",
+      iconUrl: "https://recompstore.com/media/test.png",
+      description: "Native port",
+      developers: ["Team"],
+      tags: ["Mods"],
     },
   ]);
 });

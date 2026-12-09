@@ -1659,6 +1659,7 @@ declare global {
     ) => () => Electron.IpcRenderer;
     checkForUpdates: () => Promise<boolean>;
     getUpdateState: () => Promise<{
+      portableUpdate?: { version: string; releaseUrl: string } | null;
       approvedVersion: string | null;
       isDownloading: boolean;
       downloadedVersion: string | null;

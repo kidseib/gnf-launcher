@@ -47,10 +47,11 @@ const refreshRecompLauncherMetadata = async (
   // loop cannot disturb the iterator.
   for (const [key, game] of await gamesSublevel.iterator().all()) {
     if (game.shop !== "custom" || game.isDeleted) continue;
-    if (!recompCatalogueKeyForObjectId(game.objectId)) continue;
+    const catalogueId = recompCatalogueKeyForObjectId(game.objectId);
+    if (!catalogueId) continue;
     scanned += 1;
 
-    const entry = catalogue.get(game.objectId);
+    const entry = catalogue.get(`recomplauncher-${catalogueId}`);
     if (!entry) continue;
 
     const next = mergeRecompCatalogueEntry(game, entry);

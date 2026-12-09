@@ -25,6 +25,7 @@ import { getCloudSaveVisibility } from "./cloud-save-visibility";
 import { SimilarGames } from "./similar-games/similar-games";
 
 import { AuthPage, getDisplayedPlayTimeInMilliseconds } from "@shared";
+import { recompCatalogueKeyForObjectId } from "../../../../shared/plugins/recomplauncher.js";
 import { cloudSyncContext, gameDetailsContext } from "@renderer/context";
 
 import cloudIconAnimated from "@renderer/assets/icons/cloud-animated.gif";
@@ -150,7 +151,8 @@ export function GameDetailsContent() {
   }, [shopDetails, t, game?.shop, catalogueAbout]);
 
   const isRecompLauncherGame =
-    game?.shop === "custom" && game.objectId.startsWith("recomplauncher-");
+    game?.shop === "custom" &&
+    Boolean(recompCatalogueKeyForObjectId(game.objectId));
   const [recompArtBusy, setRecompArtBusy] = useState(false);
 
   /** Pulls this game's art and metadata from the catalogue, then reloads. */
