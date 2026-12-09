@@ -106,6 +106,7 @@ export type PluginSettingValue = string | boolean;
 
 /** The active provider that can install a custom-catalogue game. */
 export interface PluginProviderInstallTarget {
+  name?: string;
   pluginId: string;
   providerId: string;
   actions: PluginProviderAction[];

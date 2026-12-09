@@ -1214,6 +1214,7 @@ export class PluginService {
         return {
           pluginId: plugin.manifest.id,
           providerId: provider.id,
+          name: provider.name,
           actions: [...provider.actions],
           jobs: [...(provider.jobs ?? [])],
           supportsPause: provider.supportsPause === true,

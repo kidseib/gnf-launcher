@@ -38,7 +38,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { gameDetailsContext } from "@renderer/context";
 import { logger } from "@renderer/logger";
 import {
-  canDownloadOnSteam,
   handleClassicsLaunchError,
 } from "@renderer/helpers";
 import { DiscSelectionModal } from "../modals/disc-selection-modal";
@@ -53,7 +52,6 @@ import {
   isLibraryGameDownloading,
   getEpicLaunchOptions,
   getEpicMemberDownload,
-  getOfficialStoreMembers,
 } from "@shared";
 
 export function HeroPanelActions() {
@@ -67,7 +65,6 @@ export function HeroPanelActions() {
     game,
     downloadGame,
     presentation,
-    repacks,
     isGameRunning,
     shop,
     objectId,
@@ -148,9 +145,6 @@ export function HeroPanelActions() {
   );
   const [canRetryOffline, setCanRetryOffline] = useState(false);
   const [canRetryLocalSaves, setCanRetryLocalSaves] = useState(false);
-  const officialMembers = getOfficialStoreMembers(
-    presentation?.members ?? (game ? [game] : [])
-  );
   const [pendingClassicsLaunch, setPendingClassicsLaunch] = useState<{
     discPath: string | undefined;
   } | null>(null);
@@ -916,7 +910,7 @@ export function HeroPanelActions() {
         onClick={() => setShowRepacksModal(true)}
         theme="outline"
         disabled={isGameDownloading}
-        className={`hero-panel-actions__action ${repacks.length === 0 && !canDownloadOnSteam(officialMembers.steam) && !officialMembers.epic ? "hero-panel-actions__action--disabled" : ""}`}
+        className="hero-panel-actions__action"
       >
         <DownloadIcon />
         {t("download")}
@@ -924,7 +918,7 @@ export function HeroPanelActions() {
     );
   };
 
-  if (repacks.length && !game) {
+  if (!game) {
     return (
       <>
         {addGameToLibraryButton}
@@ -985,6 +979,7 @@ export function HeroPanelActions() {
           </div>
         </Modal>
         {gameActionButton()}
+        {(game.executablePath || game.shop === "itch" || game.shop === "custom") && showDownloadOptionsButton}
         <div className="hero-panel-actions__separator" />
         <Button
           onClick={toggleGameFavorite}
