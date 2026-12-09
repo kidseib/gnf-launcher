@@ -27,18 +27,25 @@ Do not tag or promote until full CI and Windows acceptance pass.
   offers a Steam store link, never a native install claim.
 - Settings → Download sources includes recorded feed host links and the Hydra
   source directory link. A feed host is not a verified publisher homepage.
-- Installed Windows builds retain approved updater behavior. Portable Windows
-  builds automatically detect numeric releases with a portable and checksum
-  asset; a tester on a published numeric prerelease can see newer test releases.
-  The banner opens the official release page, does not replace the running
-  portable binary, and does not verify a download itself.
+- Installed Windows builds retain approved updater behavior. A tester whose
+  own published numeric release is marked prerelease can detect a newer numeric
+  test release and use its exact release-specific updater manifest, subject to
+  the existing version and download-approval gate. Stable installations retain
+  the normal feed. Portable Windows builds automatically detect numeric
+  releases with a portable and checksum asset. The banner opens the official
+  release page, does not replace the running portable binary, and does not
+  verify a download itself.
 
-Local evidence: 110 targeted tests passed using Node 24's TS transform and
-relative import resolver (including plugin host, GOG, Recomp, local search,
-update policy, portable notices and source links). 22 seams and release channel
-validation passed; service configuration passed. Full dependencies are still
-fetching in this environment; full typecheck, renderer tests, full suite and
-packaged Windows runtime are pending CI. No release assets were modified.
+Local evidence: 110 initial targeted tests passed using Node 24's TS
+transform and relative import resolver, then project dependency installation
+completed. Node/web typecheck and repo-wide Prettier check passed. Renderer
+and plugin-service tests passed 60/60 with a compatible x64 test-only 7-Zip
+binary (the sandbox cannot execute the bundled i386 binary). Additional updater
+policy tests passed 15/15 after extending the installed tester feed.
+22 seams, release channel and service configuration passed. The local bundle
+build was killed by the resource limit during concurrent full-suite testing;
+full suite and packaged Windows runtime are pending GitHub CI. No release
+assets were modified.
 
 Acceptance: reimport Recomp and search for a known installed title; GOG email
 code → connected account → owned list; Steam/Epic/itch/provider options on

@@ -1,3 +1,4 @@
+/* global hydra */
 "use strict";
 
 const CATALOG_ORIGIN = "https://recomplauncher.com";
@@ -31,7 +32,8 @@ function artwork(value) {
   if (
     typeof value !== "string" ||
     value.length > 2048 ||
-    /[\\\s\u0000-\u001f]/.test(value)
+    /[\\\s]/.test(value) ||
+    [...value].some((character) => character.charCodeAt(0) < 32)
   )
     return null;
   if (value.startsWith("/") && !value.startsWith("//")) {

@@ -23,8 +23,8 @@ Status meanings:
 ## 1.0.7 candidate priorities
 
 - Partial: Recomp imported metadata and search, GOG authentication and library,
-  unified store/source selector, source host/directory links and portable
-  release notices. See [HANDOFF.md](./HANDOFF.md) for test evidence and remaining
+  unified store/source selector, source host/directory links, installed
+  tester update feed and portable release notices. See [HANDOFF.md](./HANDOFF.md) for test evidence and remaining
   live flows. Do not call the candidate released until CI and acceptance pass.
 - Planned: safe, verified automatic portable executable replacement with
   rollback; wider provider catalogue discovery and install support.

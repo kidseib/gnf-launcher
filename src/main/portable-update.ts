@@ -85,3 +85,66 @@ export function selectPortableUpdateNotice(
       : best;
   }, null);
 }
+
+/** Installed testers on a published numeric prerelease can safely read its
+ * successor's exact latest.yml, including a newer GitHub-marked prerelease.
+ * Stable installs never opt into this feed. */
+export function selectWindowsTesterUpdate(
+  currentVersion: string,
+  releases: unknown
+): { version: string; feedUrl: string } | null {
+  if (
+    !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(currentVersion) ||
+    !Array.isArray(releases) ||
+    !releases.some(
+      (release) =>
+        release &&
+        release.tag_name === `v${currentVersion}` &&
+        release.draft === false &&
+        release.prerelease === true
+    )
+  )
+    return null;
+
+  let best: { version: string; feedUrl: string } | null = null;
+  for (const release of releases) {
+    if (
+      !release ||
+      typeof release !== "object" ||
+      release.draft !== false ||
+      typeof release.prerelease !== "boolean" ||
+      typeof release.tag_name !== "string" ||
+      !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(release.tag_name) ||
+      !Array.isArray(release.assets)
+    )
+      continue;
+
+    const version = release.tag_name.slice(1);
+    if (
+      !isGnfVersion(version) ||
+      compareProductVersions(version, currentVersion) !== 1
+    )
+      continue;
+    const names = release.assets.flatMap((asset: unknown) =>
+      asset &&
+      typeof asset === "object" &&
+      "name" in asset &&
+      typeof asset.name === "string"
+        ? [asset.name]
+        : []
+    );
+    if (
+      !names.includes("latest.yml") ||
+      !names.includes("SHA256SUMS-windows.txt") ||
+      !names.includes(`gnf-launcher-${version}-setup.exe`)
+    )
+      continue;
+    if (!best || compareProductVersions(version, best.version) === 1) {
+      best = {
+        version,
+        feedUrl: `https://github.com/kidseib/gnf-launcher/releases/download/v${version}/`,
+      };
+    }
+  }
+  return best;
+}

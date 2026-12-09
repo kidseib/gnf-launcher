@@ -14,10 +14,25 @@ import {
 
 import {
   selectPortableUpdateNotice,
+  selectWindowsTesterUpdate,
   type PortableUpdateNotice,
 } from "../portable-update";
 
+import { getUpdateFeed } from "../branding";
+
 const { autoUpdater } = updater;
+
+const readOfficialReleases = async (): Promise<unknown> => {
+  const response = await fetch(
+    "https://api.github.com/repos/kidseib/gnf-launcher/releases?per_page=30",
+    {
+      headers: { Accept: "application/vnd.github+json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    }
+  );
+  return response.ok ? response.json() : null;
+};
 const sendEventsForDebug = false;
 
 /** The candidate electron-updater currently holds, after policy approval. */
@@ -30,7 +45,7 @@ const getCurrentCandidateVersion = (): string | null =>
 
 export class UpdateManager {
   private static portableUpdate: PortableUpdateNotice | null = null;
-  private static portableCheck: Promise<void> | null = null;
+  private static updateCheck: Promise<boolean> | null = null;
   private static hasNotified = false;
   private static newVersion = "";
   private static approvedVersion: string | null = null;
@@ -120,48 +135,61 @@ export class UpdateManager {
     return false;
   }
 
-  public static async checkForUpdates() {
+  public static checkForUpdates(): Promise<boolean> {
+    this.updateCheck ??= this.performUpdateCheck().finally(() => {
+      this.updateCheck = null;
+    });
+    return this.updateCheck;
+  }
+
+  private static async performUpdateCheck() {
     if (isPortableBuild) {
-      // Portable binaries cannot safely replace themselves while running. Surface
-      // the newer official release without enabling electron-updater installation.
+      // Portable binaries cannot safely replace themselves while running.
       if (app.isPackaged && process.platform === "win32") {
-        this.portableCheck ??= (async () => {
-          try {
-            const response = await fetch(
-              "https://api.github.com/repos/kidseib/gnf-launcher/releases?per_page=30",
-              {
-                headers: { Accept: "application/vnd.github+json" },
-                redirect: "error",
-                signal: AbortSignal.timeout(10_000),
-              }
-            );
-            if (!response.ok) return;
-            this.portableUpdate = selectPortableUpdateNotice(
-              app.getVersion(),
-              await response.json()
-            );
-            if (this.portableUpdate) {
-              this.sendEvent({
-                type: "update-available",
-                info: {
-                  version: this.portableUpdate.version,
-                  portableReleaseUrl: this.portableUpdate.releaseUrl,
-                },
-              });
-            }
-          } catch (error) {
-            logger.warn("Portable update check failed", error);
+        try {
+          this.portableUpdate = selectPortableUpdateNotice(
+            app.getVersion(),
+            await readOfficialReleases()
+          );
+          if (this.portableUpdate) {
+            this.sendEvent({
+              type: "update-available",
+              info: {
+                version: this.portableUpdate.version,
+                portableReleaseUrl: this.portableUpdate.releaseUrl,
+              },
+            });
           }
-        })().finally(() => {
-          this.portableCheck = null;
-        });
-        await this.portableCheck;
+        } catch (error) {
+          logger.warn("Portable update check failed", error);
+        }
       }
       return false;
     }
 
     const isAutoInstallAvailable = await this.isAutoInstallEnabled();
     const currentVersion = app.getVersion();
+    if (this.isDownloading) return isAutoInstallAvailable;
+
+    // Numeric GitHub prereleases are not discoverable via the normal stable
+    // GitHub provider, even though they ship latest.yml. Only a build whose own
+    // published release is marked as a test can opt into an exact test feed.
+    let testerUpdate: ReturnType<typeof selectWindowsTesterUpdate> = null;
+    if (app.isPackaged && process.platform === "win32") {
+      try {
+        testerUpdate = selectWindowsTesterUpdate(
+          currentVersion,
+          await readOfficialReleases()
+        );
+      } catch (error) {
+        logger.warn("Tester release lookup failed; using standard feed", error);
+      }
+    }
+    autoUpdater.setFeedURL(
+      testerUpdate
+        ? { provider: "generic", url: testerUpdate.feedUrl, channel: "latest" }
+        : getUpdateFeed()
+    );
 
     // The first GNF beta is an intentional epoch jump from the legacy
     // `4.4.2-mi.N` line. electron-updater would hide it as a downgrade, so
@@ -176,6 +204,13 @@ export class UpdateManager {
     autoUpdater
       .removeAllListeners()
       .on("update-available", (info: UpdateInfo) => {
+        if (testerUpdate && info.version !== testerUpdate.version) {
+          this.approvedVersion = null;
+          logger.warn(
+            "Ignoring tester update: manifest version does not match release tag"
+          );
+          return;
+        }
         const decision = decideUpdate({
           currentVersion,
           candidateVersion: info.version,
@@ -253,9 +288,12 @@ export class UpdateManager {
       // and never install one just because the app quits.
       autoUpdater.autoDownload = false;
       autoUpdater.autoInstallOnAppQuit = isAutoInstallAvailable;
-      autoUpdater.checkForUpdates().then((result) => {
+      try {
+        const result = await autoUpdater.checkForUpdates();
         logger.log(`Check for updates result: ${result}`);
-      });
+      } catch (error) {
+        logger.warn("Update check failed", error);
+      }
     } else if (sendEventsForDebug) {
       this.mockValuesForDebug();
     }
