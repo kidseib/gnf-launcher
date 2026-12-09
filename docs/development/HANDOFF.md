@@ -53,21 +53,31 @@ catalogue cards and live artwork, and the public artwork API timed out after
 
 Fill this table from the runs, not from expectation.
 
-| Check                                         | Result  |
-| --------------------------------------------- | ------- |
-| Typecheck (Windows/Linux)                     | PENDING |
-| Unit suite (Windows/Linux)                    | PENDING |
-| Windows packaged `core` (portable, installed) | PENDING |
-| Windows `live` advisory                       | PENDING |
-| Linux packaged `core` (AppImage, deb, rpm)    | PENDING |
-| Published assets re-downloaded + checksums    | PENDING |
+| Check                                             | Result                      |
+| ------------------------------------------------- | --------------------------- |
+| Typecheck and unit suite (Windows)                | PASS, run `48218324373`     |
+| Windows `core` (portable and installed)           | PASS                        |
+| Windows `live` advisory (real API)                | PASS, the API answered      |
+| Typecheck and unit suite (Linux)                  | PASS, run `48218324196`     |
+| Linux `core` (AppImage, deb, rpm)                 | PASS                        |
+| Published Windows assets re-downloaded and hashed | PASS, see hashes below      |
+| Published Linux assets re-downloaded and hashed   | PASS, `sha256sum -c` all OK |
+
+The setup SHA-512 matches `latest.yml`, and GitHub's stored asset digests match
+the downloaded SHA-256 values. **Defect carried by this release:** the Windows
+`SHA256SUMS-windows.txt` lists only `latest.yml` (78 bytes) because the
+packaging filter escaped the dot twice. The workflow is fixed on `development`
+(`a0d7b27`). No asset was replaced; the verified hashes are in the release
+body.
 
 ### Measured release cost
 
-1.0.7 baseline, start to publish: Windows **34 min**, Linux **43 min**. The new
-pipeline adds one artifact download and a separate test job, so total time is
-not expected to fall. The gain is retry cost: a failed packaged test now re-runs
-the test job only, not the 20–25 minute build.
+1.0.7 baseline, start to publish: Windows **34 min**, Linux **43 min**.
+1.0.9 with the new pipeline: Windows **24 min** (10 min faster), Linux **44 min**
+(1 min slower; its runner spent longer installing dependencies). The lasting
+gain is retry cost: a failed packaged test re-runs only the test job, not the
+20–25 minute build. The 1.0.8 cut proved this — its build stayed valid while the
+test job failed.
 
 ### Updater rollback — the one-step way back
 
