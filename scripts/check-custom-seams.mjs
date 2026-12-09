@@ -161,7 +161,6 @@ for (const seam of forbiddenSeams) {
   }
 }
 
-const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
 if (failures.length > 0) {
   console.error("Custom seam check failed:\n");
   for (const failure of failures) console.error(`  - ${failure}`);

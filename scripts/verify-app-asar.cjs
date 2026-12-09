@@ -6,7 +6,6 @@
 // per-file hash matches the bytes on disk.
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
-const path = require("node:path");
 const { readAsarHeader } = require("app-builder-lib/out/asar/asar");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

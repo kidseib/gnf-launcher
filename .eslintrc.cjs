@@ -11,6 +11,16 @@ module.exports = {
     "@electron-toolkit/eslint-config-ts/recommended",
     "plugin:prettier/recommended",
   ],
+  overrides: [
+    {
+      files: [
+        "examples/plugins/catalogue-provider/index.js",
+        "resources/plugins/gog-provider/index.js",
+        "resources/plugins/itch-provider/index.js",
+      ],
+      globals: { hydra: "readonly" },
+    },
+  ],
   rules: {
     "@typescript-eslint/explicit-function-return-type": "off",
     "@typescript-eslint/no-unused-vars": [

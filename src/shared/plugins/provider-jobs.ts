@@ -184,6 +184,8 @@ export const normalizeProviderJobProgress = (
 /** Safe display title for a provider-built destination. */
 export const providerJobFolderName = (title: string): string => {
   const cleaned = title
+    // Remove Windows-reserved punctuation and ASCII control characters.
+    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
