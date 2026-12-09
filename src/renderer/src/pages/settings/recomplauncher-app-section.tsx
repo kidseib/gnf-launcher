@@ -212,6 +212,7 @@ export function RecompLauncherAppSection() {
     }
   };
 
+  const recompSite = getSourceWebsite("RecompLauncher");
   const managed = status?.source === "managed";
   const external = status?.source === "external";
   const damaged = Boolean(
@@ -228,23 +229,20 @@ export function RecompLauncherAppSection() {
   return (
     <SettingsIntegrationCard
       title={
-        <a
-          className="settings-integration-card__title-link"
-          href={
-            getSourceWebsite("RecompLauncher") ?? "https://recomplauncher.com"
-          }
-          onClick={(event) => {
-            event.preventDefault();
-            void window.electron
-              .openExternal(
-                getSourceWebsite("RecompLauncher") ??
-                  "https://recomplauncher.com"
-              )
-              .catch(() => {});
-          }}
-        >
-          RecompLauncher
-        </a>
+        recompSite ? (
+          <a
+            className="settings-integration-card__title-link"
+            href={recompSite}
+            onClick={(event) => {
+              event.preventDefault();
+              void window.electron.openExternal(recompSite).catch(() => {});
+            }}
+          >
+            RecompLauncher
+          </a>
+        ) : (
+          "RecompLauncher"
+        )
       }
       logo={<Boxes size={20} />}
       status={statusLabel(status, progress, error)}

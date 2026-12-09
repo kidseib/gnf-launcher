@@ -525,6 +525,7 @@ test("provider metadata keeps description, release date, publisher and every scr
     description: "A full description.",
     developers: ["Studio"],
     publishers: ["Publisher"],
+    tags: ["Action", "Roguelike"],
     releaseDate: "2024-03-01",
     screenshots: [
       "https://images.example/one.jpg",
@@ -534,7 +535,9 @@ test("provider metadata keeps description, release date, publisher and every scr
 
   assert.equal(created.description, "A full description.");
   assert.equal(created.releaseDate, "2024-03-01");
+  assert.deepEqual(created.developers, ["Studio"]);
   assert.deepEqual(created.publishers, ["Publisher"]);
+  assert.deepEqual(created.tags, ["Action", "Roguelike"]);
   assert.deepEqual(created.screenshots, [
     "https://images.example/one.jpg",
     "https://images.example/two.jpg",
@@ -545,11 +548,15 @@ test("provider metadata keeps description, release date, publisher and every scr
     objectId: "custom-metadata",
     title: "Custom Metadata",
     releaseDate: "2025-01-02",
+    developers: ["New Studio"],
     publishers: ["New Publisher"],
+    tags: ["Puzzle"],
     screenshots: ["https://images.example/three.jpg"],
   });
 
   assert.equal(merged.releaseDate, "2025-01-02");
+  assert.deepEqual(merged.developers, ["New Studio"]);
   assert.deepEqual(merged.publishers, ["New Publisher"]);
+  assert.deepEqual(merged.tags, ["Puzzle"]);
   assert.deepEqual(merged.screenshots, ["https://images.example/three.jpg"]);
 });

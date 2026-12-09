@@ -85,7 +85,7 @@ const screenshotList = (value: unknown): string[] => {
       return resolveRecompArtwork(candidate);
     })
     .filter((url): url is string => Boolean(url))
-    .slice(0, 40);
+    .slice(0, 200);
 };
 
 const entryFromApp = (app: Record<string, unknown>): RecompCatalogueEntry => {
@@ -99,9 +99,9 @@ const entryFromApp = (app: Record<string, unknown>): RecompCatalogueEntry => {
     | { summary?: unknown; developer?: unknown; publisher?: unknown }
     | undefined;
   const blurb =
-    text(app.blurb, 2_000) ??
-    text(app.description, 2_000) ??
-    text(about?.summary, 2_000);
+    text(app.blurb, 100_000) ??
+    text(app.description, 100_000) ??
+    text(about?.summary, 100_000);
   const author = text(app.author, 200) ?? text(about?.developer, 200);
   const publisher = text(app.publisher, 200) ?? text(about?.publisher, 200);
   const releaseDate =

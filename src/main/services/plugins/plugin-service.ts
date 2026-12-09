@@ -266,7 +266,7 @@ const validateProviderGames = (
       coverImageUrl: optionalUrl(game.coverImageUrl, "cover"),
       description:
         typeof game.description === "string" && game.description.trim()
-          ? game.description.trim().slice(0, 2_000)
+          ? game.description.trim().slice(0, 100_000)
           : null,
       developers: Array.isArray(game.developers)
         ? game.developers
@@ -302,18 +302,16 @@ const validateProviderGames = (
         ? game.screenshots
             .filter((value): value is string => typeof value === "string")
             .map((value) => {
+              if (value.length > 2_048) return null;
               try {
                 const parsed = new URL(value);
-                return parsed.protocol === "https:" ||
-                  parsed.protocol === "http:"
-                  ? parsed.toString()
-                  : null;
+                return parsed.protocol === "https:" ? parsed.toString() : null;
               } catch {
                 return null;
               }
             })
             .filter((value): value is string => Boolean(value))
-            .slice(0, 40)
+            .slice(0, 200)
         : [],
       executablePath:
         typeof game.executablePath === "string" && game.executablePath.trim()

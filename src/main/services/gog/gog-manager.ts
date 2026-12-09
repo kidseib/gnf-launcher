@@ -335,6 +335,16 @@ const refreshExpiredSession = async (
  */
 let sessionRefreshInFlight: Promise<GogSession | null> | null = null;
 
+/** One refresh at a time, whatever triggered it. */
+const refreshSessionOnce = (session: GogSession) => {
+  if (!sessionRefreshInFlight) {
+    sessionRefreshInFlight = refreshExpiredSession(session).finally(() => {
+      sessionRefreshInFlight = null;
+    });
+  }
+  return sessionRefreshInFlight;
+};
+
 /**
  * Refreshes an expired token and, when the refresh itself is rejected, signs the
  * profile out instead of retrying with a dead token forever.
@@ -343,12 +353,7 @@ const readSession = async (): Promise<GogSession | null> => {
   const session = await sessionStore.load();
   if (!session) return null;
   if (!isGogSessionExpired(session)) return session;
-  if (!sessionRefreshInFlight) {
-    sessionRefreshInFlight = refreshExpiredSession(session).finally(() => {
-      sessionRefreshInFlight = null;
-    });
-  }
-  return sessionRefreshInFlight;
+  return refreshSessionOnce(session);
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -534,8 +539,39 @@ export const fetchGogLibrary = async ({
     });
   } catch (error) {
     // A 401/403 on a clock-valid token is a rejected session too, not only
-    // an expired one. Keep the status card from claiming Connected.
+    // an expired one. Refresh once and retry before making the user reconnect;
+    // GOG can reject an access token after a server-side revoke even though
+    // its stored expiry has not passed.
     if (error instanceof GogError && error.code === "gog/session-expired") {
+      if (session.refreshToken) {
+        try {
+          const refreshed = await refreshSessionOnce(session);
+          if (refreshed) {
+            games = await fetchGogOwnedGamesWithRetry({
+              accessToken: refreshed.accessToken,
+              userId: refreshed.userId ?? "",
+            });
+            libraryCache = {
+              at: Date.now(),
+              userId: refreshed.userId ?? "",
+              games,
+            };
+            return games;
+          }
+        } catch (refreshError) {
+          // A refresh outage is not a rejected session. Keep the encrypted
+          // credentials so the next sync can try again; only GOG saying the
+          // refresh token is dead clears them below.
+          if (
+            !(
+              refreshError instanceof GogError &&
+              refreshError.code === "gog/session-expired"
+            )
+          ) {
+            throw refreshError;
+          }
+        }
+      }
       await sessionStore.clear();
       await markSessionExpired();
     }

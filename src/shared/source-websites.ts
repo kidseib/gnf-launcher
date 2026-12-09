@@ -20,7 +20,6 @@ export const SOURCE_SITES: Readonly<Record<string, string>> = {
   epicgames: "https://store.epicgames.com",
   epicgamesstore: "https://store.epicgames.com",
   itch: "https://itch.io",
-  itch_io: "https://itch.io",
   itchio: "https://itch.io",
   amazon: "https://gaming.amazon.com",
   amazongames: "https://gaming.amazon.com",

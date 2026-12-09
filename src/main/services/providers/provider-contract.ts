@@ -309,16 +309,20 @@ export const mergeProviderGame = (
     // backend has; it is filled on import and kept when the provider stops
     // sending one.
     ...(incoming.description?.trim()
-      ? { description: incoming.description.trim().slice(0, 2_000) }
+      ? { description: incoming.description.trim().slice(0, 100_000) }
+      : {}),
+    ...(incoming.developers?.length
+      ? { developers: incoming.developers.slice(0, 20) }
       : {}),
     ...(incoming.publishers?.length
       ? { publishers: incoming.publishers.slice(0, 20) }
       : {}),
+    ...(incoming.tags?.length ? { tags: incoming.tags.slice(0, 20) } : {}),
     ...(incoming.releaseDate?.trim()
       ? { releaseDate: incoming.releaseDate.trim().slice(0, 40) }
       : {}),
     ...(incoming.screenshots?.length
-      ? { screenshots: incoming.screenshots.slice(0, 40) }
+      ? { screenshots: incoming.screenshots.slice(0, 200) }
       : {}),
     executablePath,
     installFolderPath,
@@ -362,16 +366,20 @@ export const createProviderLibraryGame = (
   logoImageUrl: null,
   libraryHeroImageUrl: incoming.coverImageUrl ?? null,
   ...(incoming.description?.trim()
-    ? { description: incoming.description.trim().slice(0, 2_000) }
+    ? { description: incoming.description.trim().slice(0, 100_000) }
+    : {}),
+  ...(incoming.developers?.length
+    ? { developers: incoming.developers.slice(0, 20) }
     : {}),
   ...(incoming.publishers?.length
     ? { publishers: incoming.publishers.slice(0, 20) }
     : {}),
+  ...(incoming.tags?.length ? { tags: incoming.tags.slice(0, 20) } : {}),
   ...(incoming.releaseDate?.trim()
     ? { releaseDate: incoming.releaseDate.trim().slice(0, 40) }
     : {}),
   ...(incoming.screenshots?.length
-    ? { screenshots: incoming.screenshots.slice(0, 40) }
+    ? { screenshots: incoming.screenshots.slice(0, 200) }
     : {}),
   remoteId: null,
   isDeleted: false,

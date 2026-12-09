@@ -321,7 +321,30 @@ export function SettingsDownloadSources() {
             >
               <div className="settings-download-sources__item-header">
                 <div className="settings-download-sources__source-name">
-                  <h2>{downloadSource.name}</h2>
+                  <h2>
+                    {website ? (
+                      <a
+                        className="settings-download-sources__source-name-link"
+                        href={website.href}
+                        title={website.host}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          void window.electron
+                            .openExternal(website.href)
+                            .catch((error) =>
+                              logger.error(
+                                "Could not open source website",
+                                error
+                              )
+                            );
+                        }}
+                      >
+                        {downloadSource.name}
+                      </a>
+                    ) : (
+                      downloadSource.name
+                    )}
+                  </h2>
                   {website && (
                     <a
                       className="settings-download-sources__website"

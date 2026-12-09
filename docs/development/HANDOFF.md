@@ -2042,3 +2042,21 @@ Four owner requests, one tester prerelease.
   `https://recomplauncher.com/pc-catalog-web.json`, and launched through
   RecompLauncher. The RecompLauncher integration card title opens
   `https://recomplauncher.com`.
+
+## 1.0.11 — provider metadata completion — 2026-12-09
+
+Audit of 1.0.10 found that `validateProviderGames` accepted `developers` and
+`tags`, but `createProviderLibraryGame` and `mergeProviderGame` never wrote
+them. Only RecompLauncher kept a developer, through its separate catalogue
+merge; every other custom integration lost both lists.
+
+- Both fields are now persisted on create and update, and the provider test
+  asserts them.
+- The description cap is 100,000 characters (was 2,000); screenshots keep up to
+  200 HTTPS URLs of at most 2,048 characters each, and one bad URL is skipped.
+- Settings → Download Sources makes the source name the link. The RecompLauncher
+  card resolves its site once from `source-websites.ts`; no fallback URL.
+- `fetchGogLibrary` refreshes once and retries when GOG rejects a clock-valid
+  access token with 401. A transient refresh failure keeps the credentials.
+- 1.0.10 was published before this fix; its Windows assets stay immutable.
+  1.0.11 is the build testers should install.
