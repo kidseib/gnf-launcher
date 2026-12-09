@@ -7,7 +7,7 @@ transition and each later release for history.
 ## 1.0.9 release-reliability session — 2026-12-09
 
 Session start **02:31 UTC**, base `e11ef055` (1.0.7 merged and published),
-release commit `deda924fcfb48e608a6efb4bf4bee65c75a44326`, tag `v1.0.9`. This session did only two things: make
+release commit `834f7ee34255f2c1ae2d34df2d2603d7c5d27395`, tag `v1.0.9`. This session did only two things: make
 the release gate independent of the internet, and make each platform compile
 once before testing and publishing.
 
