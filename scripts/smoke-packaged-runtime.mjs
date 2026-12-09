@@ -484,8 +484,11 @@ const main = async () => {
     );
     check("Big Picture renders", Boolean(bigPicture), "");
 
-    // Download-source validation must return a specific error, not a generic one.
-    const sourceError = await cdp.evaluate(`(async () => {
+    if (suite !== "core") {
+      // This fetches example.com, so it belongs to the live suite. `core` must
+      // make no external request at all.
+      // Download-source validation must return a specific error, not a generic one.
+      const sourceError = await cdp.evaluate(`(async () => {
       try {
         await window.electron.addDownloadSource('https://example.com/not-a-source.json');
         return 'unexpected-success';
@@ -493,15 +496,16 @@ const main = async () => {
         return String(error?.message ?? error);
       }
     })()`);
-    check(
-      "Download-source validation reports the service reason",
-      typeof sourceError === "string" &&
-        sourceError !== "unexpected-success" &&
-        /download-source|source-unreachable|rejected|unreachable/i.test(
-          sourceError
-        ),
-      String(sourceError).slice(0, 200)
-    );
+      check(
+        "Download-source validation reports the service reason",
+        typeof sourceError === "string" &&
+          sourceError !== "unexpected-success" &&
+          /download-source|source-unreachable|rejected|unreachable/i.test(
+            sourceError
+          ),
+        String(sourceError).slice(0, 200)
+      );
+    }
 
     // Offline/local library path must remain available without an account.
     const librarySize = await cdp.evaluate(

@@ -53,15 +53,15 @@ catalogue cards and live artwork, and the public artwork API timed out after
 
 Fill this table from the runs, not from expectation.
 
-| Check                                             | Result                      |
-| ------------------------------------------------- | --------------------------- |
-| Typecheck and unit suite (Windows)                | PASS, run `48218324373`     |
-| Windows `core` (portable and installed)           | PASS                        |
-| Windows `live` advisory (real API)                | PASS, the API answered      |
-| Typecheck and unit suite (Linux)                  | PASS, run `48218324196`     |
-| Linux `core` (AppImage, deb, rpm)                 | PASS                        |
-| Published Windows assets re-downloaded and hashed | PASS, see hashes below      |
-| Published Linux assets re-downloaded and hashed   | PASS, `sha256sum -c` all OK |
+| Check                                             | Result                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------------ |
+| Typecheck and unit suite (Windows)                | PASS, run `48218324373`                                            |
+| Windows `core` (portable and installed)           | PASS                                                               |
+| Windows `live` advisory (real API)                | Step reported success; `continue-on-error` means this is not proof |
+| Typecheck and unit suite (Linux)                  | PASS, run `48218324196`                                            |
+| Linux `core` (AppImage, deb, rpm)                 | PASS                                                               |
+| Published Windows assets re-downloaded and hashed | PASS, see hashes below                                             |
+| Published Linux assets re-downloaded and hashed   | PASS, `sha256sum -c` all OK                                        |
 
 The setup SHA-512 matches `latest.yml`, and GitHub's stored asset digests match
 the downloaded SHA-256 values. **Defect carried by this release:** the Windows
@@ -97,6 +97,12 @@ If a tester build breaks:
    a higher version built from the last good commit instead.
 
 ### Next session — plan only, not started
+
+**Known policy gap to close first.** `release-metadata.mjs` decides
+`prerelease` from a `-` in the version, so a numeric `1.0.9` makes the workflow
+create a normal release. `v1.0.9` is a prerelease only because it was created
+before the workflows ran. Before the next cut, make the channel an explicit
+input (`tester` or `stable`) and refuse to publish a tester build without it.
 
 **Priority 3 — automated releases.** Add one maintainer-triggered workflow
 (`workflow_dispatch`) that validates the version and tag, runs tests, builds
