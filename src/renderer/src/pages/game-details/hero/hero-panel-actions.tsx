@@ -37,9 +37,7 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { gameDetailsContext } from "@renderer/context";
 import { logger } from "@renderer/logger";
-import {
-  handleClassicsLaunchError,
-} from "@renderer/helpers";
+import { handleClassicsLaunchError } from "@renderer/helpers";
 import { DiscSelectionModal } from "../modals/disc-selection-modal";
 import { EpicCloudSaveConflictModal } from "../modals/epic-cloud-save-conflict-modal";
 
@@ -979,7 +977,10 @@ export function HeroPanelActions() {
           </div>
         </Modal>
         {gameActionButton()}
-        {(game.executablePath || game.shop === "itch" || game.shop === "custom") && showDownloadOptionsButton}
+        {(game.executablePath ||
+          game.shop === "itch" ||
+          game.shop === "custom") &&
+          showDownloadOptionsButton}
         <div className="hero-panel-actions__separator" />
         <Button
           onClick={toggleGameFavorite}

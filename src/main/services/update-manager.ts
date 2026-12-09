@@ -12,7 +12,10 @@ import {
   shouldAllowPrerelease,
 } from "@main/update-policy";
 
-import { getPortableUpdateNotice, type PortableUpdateNotice } from "../portable-update";
+import {
+  selectPortableUpdateNotice,
+  type PortableUpdateNotice,
+} from "../portable-update";
 
 const { autoUpdater } = updater;
 const sendEventsForDebug = false;
@@ -125,18 +128,33 @@ export class UpdateManager {
         this.portableCheck ??= (async () => {
           try {
             const response = await fetch(
-              "https://api.github.com/repos/kidseib/gnf-launcher/releases/latest",
-              { headers: { Accept: "application/vnd.github+json" }, redirect: "error", signal: AbortSignal.timeout(10_000) }
+              "https://api.github.com/repos/kidseib/gnf-launcher/releases?per_page=30",
+              {
+                headers: { Accept: "application/vnd.github+json" },
+                redirect: "error",
+                signal: AbortSignal.timeout(10_000),
+              }
             );
             if (!response.ok) return;
-            this.portableUpdate = getPortableUpdateNotice(app.getVersion(), await response.json());
+            this.portableUpdate = selectPortableUpdateNotice(
+              app.getVersion(),
+              await response.json()
+            );
             if (this.portableUpdate) {
-              this.sendEvent({ type: "update-available", info: { version: this.portableUpdate.version, portableReleaseUrl: this.portableUpdate.releaseUrl } });
+              this.sendEvent({
+                type: "update-available",
+                info: {
+                  version: this.portableUpdate.version,
+                  portableReleaseUrl: this.portableUpdate.releaseUrl,
+                },
+              });
             }
           } catch (error) {
             logger.warn("Portable update check failed", error);
           }
-        })().finally(() => { this.portableCheck = null; });
+        })().finally(() => {
+          this.portableCheck = null;
+        });
         await this.portableCheck;
       }
       return false;

@@ -10,7 +10,10 @@ import {
   loadRecompCatalogue,
   resolveRecompArtwork,
 } from "./recomplauncher-catalogue.js";
-import { enrichRecompLauncherGames } from "./recomplauncher-enrich.js";
+import {
+  enrichRecompLauncherGames,
+  fillRecompProviderMetadata,
+} from "./recomplauncher-enrich.js";
 import { toRecompLauncherProviderGames } from "./recomplauncher-library.js";
 
 const APP = (id: string, cover: string | null = `/media/${id}-cover.jpg`) => ({
@@ -369,4 +372,30 @@ test("real PC catalogue project artwork and official media origin are supported"
     ),
     null
   );
+});
+
+test("signed-provider imports that omit bridge metadata are filled before storage", () => {
+  const objectId =
+    "gg.gamesnotfound.recomplauncher_gg.gamesnotfound.recomplauncher.library_recomplauncher-zelda64recomp";
+  const games = fillRecompProviderMetadata(
+    [
+      {
+        shop: "custom",
+        objectId,
+        title: "Zelda",
+        coverImageUrl: null,
+        iconUrl: "https://example.test/mine.png",
+        tags: [],
+      },
+    ],
+    indexRecompCatalogue({ apps: [APP("zelda64recomp")] })
+  );
+  assert.equal(games[0].objectId, objectId);
+  assert.equal(
+    games[0].coverImageUrl,
+    "https://recomplauncher.com/media/zelda64recomp-cover.jpg"
+  );
+  assert.equal(games[0].iconUrl, "https://example.test/mine.png");
+  assert.equal(games[0].description, "zelda64recomp blurb");
+  assert.deepEqual(games[0].tags, ["Widescreen", "Mods"]);
 });

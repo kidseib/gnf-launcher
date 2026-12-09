@@ -25,21 +25,20 @@ function catalogueId(value) {
 }
 
 function artwork(value) {
-  if (typeof value !== "string" || value.length === 0) return null;
-  try {
-    const url = new URL(value, CATALOG_ORIGIN);
-    if (
-      url.protocol !== "https:" ||
-      !artworkHosts.has(url.hostname) ||
-      url.username ||
-      url.password ||
-      url.port
-    )
-      return null;
-    return url.toString();
-  } catch {
+  // Plugins run in a primitive-only VM; the host URL constructor is not
+  // available. Accept only absolute HTTPS artwork on an official hostname
+  // or root-relative media paths; the host validates URLs again on import.
+  if (
+    typeof value !== "string" ||
+    value.length > 2048 ||
+    /[\\\s\u0000-\u001f]/.test(value)
+  )
     return null;
+  if (value.startsWith("/") && !value.startsWith("//")) {
+    return `${CATALOG_ORIGIN}${value}`;
   }
+  const match = /^https:\/\/([A-Za-z0-9.-]+)(?:[/?#]|$)/i.exec(value);
+  return match && artworkHosts.has(match[1].toLowerCase()) ? value : null;
 }
 
 function installationFields(game) {

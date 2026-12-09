@@ -19,18 +19,38 @@ import {
  * entries keep favourites, collections, artwork and playtime because the
  * provider importer merges by the stable `recomplauncher-<id>` identity.
  */
-/** The public PC catalogue, fetched once per operation; a failure is empty. */
+/** Reuse the successful catalogue read across the privileged bridge and
+ * the subsequent provider import/refresh. Failed fetches are never cached. */
+const CATALOGUE_CACHE_MS = 5 * 60_000;
+let cachedCatalogue:
+  | { expires: number; value: Map<string, RecompCatalogueEntry> }
+  | undefined;
+let pendingCatalogue: Promise<Map<string, RecompCatalogueEntry>> | undefined;
 export const fetchRecompCatalogue = (): Promise<
   Map<string, RecompCatalogueEntry>
-> =>
-  loadRecompCatalogue(async () => {
+> => {
+  if (cachedCatalogue && cachedCatalogue.expires > Date.now()) {
+    return Promise.resolve(cachedCatalogue.value);
+  }
+  if (pendingCatalogue) return pendingCatalogue;
+  pendingCatalogue = loadRecompCatalogue(async () => {
     const response = await fetch(RECOMP_CATALOGUE_URL, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(20_000),
     });
     if (!response.ok) throw new Error("recomplauncher/catalogue-unavailable");
     return response.json();
-  });
+  })
+    .then((value) => {
+      if (value.size > 0)
+        cachedCatalogue = { value, expires: Date.now() + CATALOGUE_CACHE_MS };
+      return value;
+    })
+    .finally(() => {
+      pendingCatalogue = undefined;
+    });
+  return pendingCatalogue;
+};
 
 export const collectRecompLauncherGames = async (
   options: RecompLauncherDiscoveryOptions = {},

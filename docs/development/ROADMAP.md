@@ -1,8 +1,8 @@
 # GNF Launcher roadmap
 
-**Status date:** 2026-12-05 (external Beta.7 candidate pass)
-**Current release:** `v1.0.0-beta.6` (prerelease, published)
-**Candidate:** `v1.0.0-beta.7` source; no tag or release yet
+**Status date:** 2026-12-08 (1.0.7 repair candidate)
+**Current Windows test release:** `v1.0.6` (prerelease, published)
+**Candidate:** `v1.0.7` on `codex/gnf-1.0.7-unified-install`; no tag or release yet
 **Active branch:** `development`
 **Stable promotion branch:** `main`
 
@@ -19,6 +19,15 @@ Status meanings:
   provider or packaged-app check.
 - **Planned** — approved direction, not implemented or not ready to use.
 - **Unverified** — no evidence yet. Do not describe it as working.
+
+## 1.0.7 candidate priorities
+
+- Partial: Recomp imported metadata and search, GOG authentication and library,
+  unified store/source selector, source host/directory links and portable
+  release notices. See [HANDOFF.md](./HANDOFF.md) for test evidence and remaining
+  live flows. Do not call the candidate released until CI and acceptance pass.
+- Planned: safe, verified automatic portable executable replacement with
+  rollback; wider provider catalogue discovery and install support.
 
 ## Working
 
@@ -151,9 +160,9 @@ Status meanings:
 
 - `main` holds the validated promotion line; `development` is the only active
   development branch.
-- Beta.6 remains the current prerelease until a newer verified release exists.
-  Beta.4 and Beta.5 are tags without published release objects and must not be
-  presented as released versions.
+- The historical Beta.4 and Beta.5 tags have no release objects. The current
+  Windows test release is 1.0.6; use plain numeric product versions going forward.
+  Verify CI and acceptance before publishing 1.0.7.
 - Do not bump the version, add a new integration or redesign a surface during a
   maintenance task. Beta.7 starts only from an explicit development request.
 - Every status claim must link to evidence in the checkpoint ledger or be labelled

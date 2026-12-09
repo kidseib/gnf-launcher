@@ -212,7 +212,10 @@ export interface SteamGame {
 }
 
 export type AppUpdaterEvent =
-  | { type: "update-available"; info: { version: string; portableReleaseUrl?: string } }
+  | {
+      type: "update-available";
+      info: { version: string; portableReleaseUrl?: string };
+    }
   | { type: "update-downloaded" };
 
 /* Events */

@@ -9,6 +9,9 @@ test("source website uses the recorded HTTP(S) host without leaking feed paths o
   );
   assert.equal(getDownloadSourceWebsite("file:///tmp/feed.json"), null);
   assert.equal(getDownloadSourceWebsite("javascript:alert(1)"), null);
-  assert.equal(getDownloadSourceWebsite("https://user:pass@example.org/feed.json"), null);
+  assert.equal(
+    getDownloadSourceWebsite("https://user:pass@example.org/feed.json"),
+    null
+  );
   assert.equal(getDownloadSourceWebsite("not a URL"), null);
 });

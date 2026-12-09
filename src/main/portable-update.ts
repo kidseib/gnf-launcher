@@ -1,4 +1,7 @@
-import { compareProductVersions, isGnfVersion } from "../shared/version-scheme.js";
+import {
+  compareProductVersions,
+  isGnfVersion,
+} from "../shared/version-scheme.js";
 
 export interface PortableUpdateNotice {
   version: string;
@@ -8,7 +11,8 @@ export interface PortableUpdateNotice {
 /** Only a published numeric GNF release with a portable and checksum qualifies. */
 export function getPortableUpdateNotice(
   currentVersion: string,
-  release: unknown
+  release: unknown,
+  allowTestReleases = false
 ): PortableUpdateNotice | null {
   if (!release || typeof release !== "object") return null;
   const { tag_name, draft, prerelease, assets } = release as {
@@ -19,20 +23,65 @@ export function getPortableUpdateNotice(
   };
   if (
     draft !== false ||
-    prerelease !== false ||
+    (prerelease !== false && !(allowTestReleases && prerelease === true)) ||
     typeof tag_name !== "string" ||
     !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag_name) ||
     !Array.isArray(assets)
-  ) return null;
+  )
+    return null;
   const version = tag_name.slice(1);
-  if (!isGnfVersion(version) || compareProductVersions(version, currentVersion) !== 1) return null;
+  if (
+    !isGnfVersion(version) ||
+    compareProductVersions(version, currentVersion) !== 1
+  )
+    return null;
   const names = assets.flatMap((asset: unknown) =>
-    asset && typeof asset === "object" && "name" in asset && typeof asset.name === "string"
-      ? [asset.name] : []
+    asset &&
+    typeof asset === "object" &&
+    "name" in asset &&
+    typeof asset.name === "string"
+      ? [asset.name]
+      : []
   );
-  if (!names.includes(`gnf-launcher-${version}-portable.exe`) || !names.includes("SHA256SUMS-windows.txt")) return null;
+  if (
+    !names.some((name) =>
+      [
+        `gnf-launcher-${version}-portable.exe`,
+        `GNF-Launcher-${version}-Windows-Portable.exe`,
+      ].includes(name)
+    ) ||
+    !names.includes("SHA256SUMS-windows.txt")
+  )
+    return null;
   return {
     version,
     releaseUrl: `https://github.com/kidseib/gnf-launcher/releases/tag/${tag_name}`,
   };
+}
+
+/** Existing numeric test releases opt their testers into future test notices,
+ * but a normal published build does not get experimental releases. */
+export function selectPortableUpdateNotice(
+  currentVersion: string,
+  releases: unknown
+): PortableUpdateNotice | null {
+  if (!Array.isArray(releases)) return null;
+  const allowTestReleases = releases.some(
+    (release) =>
+      release &&
+      release.tag_name === `v${currentVersion}` &&
+      release.draft === false &&
+      release.prerelease === true
+  );
+  return releases.reduce<PortableUpdateNotice | null>((best, release) => {
+    const notice = getPortableUpdateNotice(
+      currentVersion,
+      release,
+      allowTestReleases
+    );
+    if (!notice) return best;
+    return !best || compareProductVersions(notice.version, best.version) === 1
+      ? notice
+      : best;
+  }, null);
 }

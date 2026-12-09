@@ -51,7 +51,10 @@ import type {
 } from "../../../shared/plugins/types.js";
 
 import { ITCH_PLUGIN_ID } from "../../../shared/plugins/itch.js";
-import { RECOMP_PLUGIN_ID } from "../../../shared/plugins/recomplauncher.js";
+import {
+  RECOMP_PLUGIN_ID,
+  RECOMP_PROVIDER_ID,
+} from "../../../shared/plugins/recomplauncher.js";
 import { SAVE_SYNC_SHIPPED } from "../../../shared/save-sync-feature.js";
 import type { SaveSyncExtensionInfo } from "../../../shared/plugins/save-sync-state.js";
 import {
@@ -1582,12 +1585,22 @@ export class PluginService {
       this.operationProgress.delete(pluginId);
     }
     assertActive();
-    const games = validateProviderGames(
+    let games = validateProviderGames(
       enumeration.games,
       provider.shop,
       providerLibraryPrefix(plugin.manifest, provider),
       provider.legacyObjectIdPrefix
     );
+    if (pluginId === RECOMP_PLUGIN_ID && providerId === RECOMP_PROVIDER_ID) {
+      const { fetchRecompCatalogue } = await import(
+        "@main/services/recomplauncher"
+      );
+      const { fillRecompProviderMetadata } = await import(
+        "@main/services/recomplauncher/recomplauncher-enrich"
+      );
+      games = fillRecompProviderMetadata(games, await fetchRecompCatalogue());
+      assertActive();
+    }
     const skipped =
       typeof enumeration.skipped === "number" &&
       Number.isSafeInteger(enumeration.skipped) &&

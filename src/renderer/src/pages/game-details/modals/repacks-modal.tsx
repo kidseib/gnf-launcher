@@ -88,9 +88,10 @@ export function RepacksModal({
 
   const { game, presentation, repacks, updateGame, catalogueGame } =
     useContext(gameDetailsContext);
-  const { steam: steamGame, epic: epicGame } = getOfficialStoreMembers(
-    [...(presentation?.members ?? []), ...(game ? [game] : [])]
-  );
+  const { steam: steamGame, epic: epicGame } = getOfficialStoreMembers([
+    ...(presentation?.members ?? []),
+    ...(game ? [game] : []),
+  ]);
   const { installationAvailable: epicAvailable, connection } =
     useEpicManagedConnection();
   const { updateLibrary } = useLibrary();
@@ -100,25 +101,29 @@ export function RepacksModal({
   } | null>(null);
   const [providerBusy, setProviderBusy] = useState(false);
   const [installError, setInstallError] = useState<string | null>(null);
-  const providerObjectId = game?.shop === "custom" && !game.executablePath
-    ? game.objectId
-    : null;
+  const providerObjectId =
+    game?.shop === "custom" && !game.executablePath ? game.objectId : null;
   useEffect(() => {
     setProvider(null);
     if (!visible || !providerObjectId) return;
     let cancelled = false;
-    void window.electron.getPluginProviderInstallTarget?.("custom", providerObjectId)
+    void window.electron
+      .getPluginProviderInstallTarget?.("custom", providerObjectId)
       .then((target) => {
         if (!cancelled && target?.actions.includes("install"))
           setProvider({ objectId: providerObjectId, target });
       })
       .catch(() => {});
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [visible, providerObjectId]);
-  const activeProvider = provider?.objectId === providerObjectId ? provider : null;
-  const itchGame = game?.shop === "itch" && !game.isDeleted && !game.executablePath
-    ? game
-    : null;
+  const activeProvider =
+    provider?.objectId === providerObjectId ? provider : null;
+  const itchGame =
+    game?.shop === "itch" && !game.isDeleted && !game.executablePath
+      ? game
+      : null;
   const [epicInstallGame, setEpicInstallGame] = useState<LibraryGame | null>(
     null
   );
@@ -294,12 +299,21 @@ export function RepacksModal({
     (isSteamImportedGame(steamGame) && isNonSteamExecutable);
   const showEpicOption =
     epicAvailable && isEpicMemberInCurrentScope(epicGame, connection);
-  const steamStoreId = catalogueGame?.shop === "steam"
-    ? catalogueGame.objectId
-    : game?.shop === "steam" ? game.objectId : null;
-  const showSteamStore = !steamGame && !!steamStoreId && /^[1-9]\d{0,9}$/.test(steamStoreId);
-  const hasStoreOptions = showSteamOption || showEpicOption || showSteamStore ||
-    !!epicGame || !!activeProvider || !!itchGame;
+  const steamStoreId =
+    catalogueGame?.shop === "steam"
+      ? catalogueGame.objectId
+      : game?.shop === "steam"
+        ? game.objectId
+        : null;
+  const showSteamStore =
+    !steamGame && !!steamStoreId && /^[1-9]\d{0,9}$/.test(steamStoreId);
+  const hasStoreOptions =
+    showSteamOption ||
+    showEpicOption ||
+    showSteamStore ||
+    !!epicGame ||
+    !!activeProvider ||
+    !!itchGame;
 
   const handleSteamOptionClick = async () => {
     if (!steamGame) return;
@@ -338,9 +352,14 @@ export function RepacksModal({
           setInstallError(t("provider_install_failed"));
         }
       } else if (itchGame) {
-        const result = await window.electron.runStoreProviderAction("itch", itchGame.objectId, "install");
+        const result = await window.electron.runStoreProviderAction(
+          "itch",
+          itchGame.objectId,
+          "install"
+        );
         if (result.kind === "external" || result.kind === "launch") onClose();
-        else if (result.kind === "message" || result.kind === "failed") setInstallError(result.message);
+        else if (result.kind === "message" || result.kind === "failed")
+          setInstallError(result.message);
         else setInstallError(t("provider_install_failed"));
       }
     } catch {
@@ -386,39 +405,103 @@ export function RepacksModal({
       >
         {hasStoreOptions && (
           <div className="repacks-modal__repacks">
-            <h3>{t("official_install_options", { defaultValue: "Stores and integrations" })}</h3>
+            <h3>
+              {t("official_install_options", {
+                defaultValue: "Stores and integrations",
+              })}
+            </h3>
             {showSteamOption && steamGame && (
-              <Button theme="dark" onClick={() => void handleSteamOptionClick()} className="repacks-modal__repack-button">
-                <p className="repacks-modal__repack-title repacks-modal__steam-title"><SteamIcon size={16} />{steamGame.title}</p>
-                <p className="repacks-modal__repack-info">{t("download_on_steam")}</p>
+              <Button
+                theme="dark"
+                onClick={() => void handleSteamOptionClick()}
+                className="repacks-modal__repack-button"
+              >
+                <p className="repacks-modal__repack-title repacks-modal__steam-title">
+                  <SteamIcon size={16} />
+                  {steamGame.title}
+                </p>
+                <p className="repacks-modal__repack-info">
+                  {t("download_on_steam")}
+                </p>
               </Button>
             )}
             {showSteamStore && (
-              <Button theme="dark" onClick={() => void window.electron.openExternal(`https://store.steampowered.com/app/${steamStoreId}/`).catch(() => setInstallError(t("provider_install_failed")))} className="repacks-modal__repack-button">
-                <p className="repacks-modal__repack-title repacks-modal__steam-title"><SteamIcon size={16} />{t("view_steam_store", { defaultValue: "View on Steam (ownership not verified)" })}</p>
+              <Button
+                theme="dark"
+                onClick={() =>
+                  void window.electron
+                    .openExternal(
+                      `https://store.steampowered.com/app/${steamStoreId}/`
+                    )
+                    .catch(() => setInstallError(t("provider_install_failed")))
+                }
+                className="repacks-modal__repack-button"
+              >
+                <p className="repacks-modal__repack-title repacks-modal__steam-title">
+                  <SteamIcon size={16} />
+                  {t("view_steam_store", {
+                    defaultValue: "View on Steam (ownership not verified)",
+                  })}
+                </p>
               </Button>
             )}
             {epicGame && (
-              <Button theme="dark" disabled={!showEpicOption} onClick={() => {
-                if (!showEpicOption) return;
-                epicInstallTiming.beginOptions(epicGame.objectId);
-                setEpicInstallGame(epicGame);
-              }} className="repacks-modal__repack-button">
-                <p className="repacks-modal__repack-title repacks-modal__steam-title"><EpicLogo width={16} height={16} aria-hidden="true" />{epicGame.title}</p>
-                <p className="repacks-modal__repack-info">{showEpicOption ? t("download_on_epic") : t("store_connection_required", { defaultValue: "Verify your store connection to install" })}</p>
+              <Button
+                theme="dark"
+                disabled={!showEpicOption}
+                onClick={() => {
+                  if (!showEpicOption) return;
+                  epicInstallTiming.beginOptions(epicGame.objectId);
+                  setEpicInstallGame(epicGame);
+                }}
+                className="repacks-modal__repack-button"
+              >
+                <p className="repacks-modal__repack-title repacks-modal__steam-title">
+                  <EpicLogo width={16} height={16} aria-hidden="true" />
+                  {epicGame.title}
+                </p>
+                <p className="repacks-modal__repack-info">
+                  {showEpicOption
+                    ? t("download_on_epic")
+                    : t("store_connection_required", {
+                        defaultValue: "Verify your store connection to install",
+                      })}
+                </p>
               </Button>
             )}
             {(activeProvider || itchGame) && (
-              <Button theme="dark" disabled={providerBusy} onClick={() => void handleProviderInstall()} className="repacks-modal__repack-button">
+              <Button
+                theme="dark"
+                disabled={providerBusy}
+                onClick={() => void handleProviderInstall()}
+                className="repacks-modal__repack-button"
+              >
                 <p className="repacks-modal__repack-title">{game?.title}</p>
-                <p className="repacks-modal__repack-info">{providerBusy ? t("installing", { ns: "downloads" }) : t("install_via_provider", { defaultValue: "Install via {{provider}}", provider: activeProvider?.target.name ?? (itchGame ? "itch.io" : t("integration", { defaultValue: "integration" })) })}</p>
+                <p className="repacks-modal__repack-info">
+                  {providerBusy
+                    ? t("installing", { ns: "downloads" })
+                    : t("install_via_provider", {
+                        defaultValue: "Install via {{provider}}",
+                        provider:
+                          activeProvider?.target.name ??
+                          (itchGame
+                            ? "itch.io"
+                            : t("integration", {
+                                defaultValue: "integration",
+                              })),
+                      })}
+                </p>
               </Button>
             )}
             {installError && <p role="alert">{installError}</p>}
             <div className="repacks-modal__separator" />
           </div>
         )}
-        <h3>{t("configured_download_sources", { defaultValue: "Configured download sources" })}</h3>
+        <h3>
+          {t("configured_download_sources", {
+            defaultValue: "Configured download sources",
+          })}
+        </h3>
         <div
           className={`repacks-modal__filter-container ${isFilterDrawerOpen ? "repacks-modal__filter-container--drawer-open" : ""}`}
         >
@@ -476,67 +559,71 @@ export function RepacksModal({
         </div>
 
         <div className="repacks-modal__repacks">
-          {filteredRepacks.length === 0
-            ? (
-                <div className="repacks-modal__no-results">
-                  <div className="repacks-modal__no-results-content">
-                    <div className="repacks-modal__no-results-text">
-                      {t("no_repacks_found")}
-                    </div>
-                    <div className="repacks-modal__no-results-button">
-                      <Button type="button" theme="primary" onClick={() => {
-                        onClose();
-                        navigate("/settings?tab=download_sources");
-                      }}>
-                        <PlusCircleIcon />
-                        {t("add_download_source", { ns: "settings" })}
-                      </Button>
-                    </div>
-                  </div>
+          {filteredRepacks.length === 0 ? (
+            <div className="repacks-modal__no-results">
+              <div className="repacks-modal__no-results-content">
+                <div className="repacks-modal__no-results-text">
+                  {t("no_repacks_found")}
                 </div>
-              )
-            : filteredRepacks.map((repack) => {
-                const isLastDownloadedOption =
-                  checkIfLastDownloadedOption(repack);
-                const availabilityStatus = getRepackAvailabilityStatus(repack);
-                const tooltipId = `availability-orb-${repack.id}`;
-
-                return (
+                <div className="repacks-modal__no-results-button">
                   <Button
-                    key={repack.id}
-                    theme="dark"
-                    onClick={() => handleRepackClick(repack)}
-                    className="repacks-modal__repack-button"
+                    type="button"
+                    theme="primary"
+                    onClick={() => {
+                      onClose();
+                      navigate("/settings?tab=download_sources");
+                    }}
                   >
-                    <span
-                      className={`repacks-modal__availability-orb repacks-modal__availability-orb--${availabilityStatus}`}
-                      data-tooltip-id={tooltipId}
-                      data-tooltip-content={t(`source_${availabilityStatus}`)}
-                    />
-                    <Tooltip id={tooltipId} />
-
-                    <p className="repacks-modal__repack-title">
-                      {repack.title}
-                      {userPreferences?.enableNewDownloadOptionsBadges !==
-                        false &&
-                        isNewRepack(repack) && (
-                          <span className="repacks-modal__new-badge">
-                            {t("new_download_option")}
-                          </span>
-                        )}
-                    </p>
-
-                    {isLastDownloadedOption && (
-                      <Badge>{t("last_downloaded_option")}</Badge>
-                    )}
-
-                    <p className="repacks-modal__repack-info">
-                      {repack.fileSize} - {repack.downloadSourceName} -{" "}
-                      {repack.uploadDate ? formatDate(repack.uploadDate) : ""}
-                    </p>
+                    <PlusCircleIcon />
+                    {t("add_download_source", { ns: "settings" })}
                   </Button>
-                );
-              })}
+                </div>
+              </div>
+            </div>
+          ) : (
+            filteredRepacks.map((repack) => {
+              const isLastDownloadedOption =
+                checkIfLastDownloadedOption(repack);
+              const availabilityStatus = getRepackAvailabilityStatus(repack);
+              const tooltipId = `availability-orb-${repack.id}`;
+
+              return (
+                <Button
+                  key={repack.id}
+                  theme="dark"
+                  onClick={() => handleRepackClick(repack)}
+                  className="repacks-modal__repack-button"
+                >
+                  <span
+                    className={`repacks-modal__availability-orb repacks-modal__availability-orb--${availabilityStatus}`}
+                    data-tooltip-id={tooltipId}
+                    data-tooltip-content={t(`source_${availabilityStatus}`)}
+                  />
+                  <Tooltip id={tooltipId} />
+
+                  <p className="repacks-modal__repack-title">
+                    {repack.title}
+                    {userPreferences?.enableNewDownloadOptionsBadges !==
+                      false &&
+                      isNewRepack(repack) && (
+                        <span className="repacks-modal__new-badge">
+                          {t("new_download_option")}
+                        </span>
+                      )}
+                  </p>
+
+                  {isLastDownloadedOption && (
+                    <Badge>{t("last_downloaded_option")}</Badge>
+                  )}
+
+                  <p className="repacks-modal__repack-info">
+                    {repack.fileSize} - {repack.downloadSourceName} -{" "}
+                    {repack.uploadDate ? formatDate(repack.uploadDate) : ""}
+                  </p>
+                </Button>
+              );
+            })
+          )}
         </div>
       </Modal>
     </>

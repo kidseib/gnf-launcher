@@ -4,6 +4,48 @@ Read `START_HERE.md` at the repository root first, then this file. The current
 release status is at the top; the dated sections below preserve the Beta.7
 transition and each later release for history.
 
+## 1.0.7 repair candidate — 2026-12-08
+
+Work is isolated on `codex/gnf-1.0.7-unified-install` from development
+`b871dfd26`. The package version is 1.0.7; **not a published release**.
+Do not tag or promote until full CI and Windows acceptance pass.
+
+- RecompLauncher: joins legacy and SDK-scoped imported IDs to the catalogue,
+  fills missing art/description/developer/tag fields without overwriting user
+  settings, and handles artwork in the plugin sandbox. The privileged host
+  fills metadata for existing signed packages; no signing/index bypass.
+- Global search and modern Catalogue now include existing local provider
+  entries, preserving their operational IDs. Catalogue matches are separate
+  from API-filtered results; this does not claim all remote provider catalogues
+  are available globally before import.
+- GOG: bearer-based identity and owned Galaxy release API response support,
+  bounded product metadata lookup and actionable profile failures. Real-account
+  sign-in, token refresh, and installation still need Windows testing.
+- Download options now separate store/integration routes from configured
+  source filtering, include provider-managed installs where supported, and
+  keep Steam ownership and Epic connection checks. Unverified ownership only
+  offers a Steam store link, never a native install claim.
+- Settings → Download sources includes recorded feed host links and the Hydra
+  source directory link. A feed host is not a verified publisher homepage.
+- Installed Windows builds retain approved updater behavior. Portable Windows
+  builds automatically detect numeric releases with a portable and checksum
+  asset; a tester on a published numeric prerelease can see newer test releases.
+  The banner opens the official release page, does not replace the running
+  portable binary, and does not verify a download itself.
+
+Local evidence: 110 targeted tests passed using Node 24's TS transform and
+relative import resolver (including plugin host, GOG, Recomp, local search,
+update policy, portable notices and source links). 22 seams and release channel
+validation passed; service configuration passed. Full dependencies are still
+fetching in this environment; full typecheck, renderer tests, full suite and
+packaged Windows runtime are pending CI. No release assets were modified.
+
+Acceptance: reimport Recomp and search for a known installed title; GOG email
+code → connected account → owned list; Steam/Epic/itch/provider options on
+a known owned game with and without source filters; source links; portable
+update banner from an older build (installed update separately). Preserve all
+original Hydra and extension functionality.
+
 ## Current release status — 2026-12-08
 
 - **GNF Launcher 1.0.6** is the current Windows test prerelease:

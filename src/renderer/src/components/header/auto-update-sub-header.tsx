@@ -7,7 +7,9 @@ import type { AppUpdaterEvent } from "@types";
 export function AutoUpdateSubHeader() {
   const [isReadyToInstall, setIsReadyToInstall] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [portableReleaseUrl, setPortableReleaseUrl] = useState<string | null>(null);
+  const [portableReleaseUrl, setPortableReleaseUrl] = useState<string | null>(
+    null
+  );
   const [newVersion, setNewVersion] = useState<string | null>(null);
 
   const { t } = useTranslation("header");
@@ -81,10 +83,21 @@ export function AutoUpdateSubHeader() {
         <button
           type="button"
           className="auto-update-sub-header__new-version-button"
-          onClick={() => void window.electron.openExternal(portableReleaseUrl).catch(() => undefined)}
+          onClick={() =>
+            void window.electron
+              .openExternal(portableReleaseUrl)
+              .catch(() => undefined)
+          }
         >
-          <SyncIcon className="auto-update-sub-header__new-version-icon" size={12} />
-          {t("portable_update_available", { defaultValue: "Version {{version}} available — view portable update", version: newVersion })}
+          <SyncIcon
+            className="auto-update-sub-header__new-version-icon"
+            size={12}
+          />
+          {t("portable_update_available", {
+            defaultValue:
+              "Version {{version}} available — view portable update",
+            version: newVersion,
+          })}
         </button>
       </header>
     );

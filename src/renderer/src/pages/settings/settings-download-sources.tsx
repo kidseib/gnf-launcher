@@ -225,11 +225,15 @@ export function SettingsDownloadSources() {
         href="https://library.hydra.wiki/sources/"
         onClick={(event) => {
           event.preventDefault();
-          void window.electron.openExternal("https://library.hydra.wiki/sources/")
-            .catch((error) => logger.error("Could not open source directory", error));
+          void window.electron
+            .openExternal("https://library.hydra.wiki/sources/")
+            .catch((error) =>
+              logger.error("Could not open source directory", error)
+            );
         }}
       >
-        <LinkIcon /> {t("get_download_sources", { defaultValue: "Get download sources" })}
+        <LinkIcon />{" "}
+        {t("get_download_sources", { defaultValue: "Get download sources" })}
       </a>
 
       <div className="settings-download-sources__header">
@@ -322,11 +326,16 @@ export function SettingsDownloadSources() {
                     <a
                       className="settings-download-sources__website"
                       href={website.href}
-                      title={t("download_source_host", { defaultValue: "Source website / feed host" })}
+                      title={t("download_source_host", {
+                        defaultValue: "Source website / feed host",
+                      })}
                       onClick={(event) => {
                         event.preventDefault();
-                        void window.electron.openExternal(website.href)
-                          .catch((error) => logger.error("Could not open source website", error));
+                        void window.electron
+                          .openExternal(website.href)
+                          .catch((error) =>
+                            logger.error("Could not open source website", error)
+                          );
                       }}
                     >
                       <LinkIcon /> {website.host}
