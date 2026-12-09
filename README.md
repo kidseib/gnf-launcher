@@ -45,6 +45,28 @@ The Windows builds are **unsigned**. Check each file against
 
 </div>
 
+## Is it safe?
+
+Every release file is public on VirusTotal, a free service that runs a file
+through many antivirus engines and shows what each one found. Open a report to see
+every engine's result.
+
+<!-- virustotal:start -->
+
+Report for each GNF Launcher 1.0.11 file. The scan is public; anyone with
+the link can open it.
+
+- `gnf-launcher-1.0.11-setup.exe` — not scanned yet — [VirusTotal report](https://www.virustotal.com/gui/file/f946f4ce9a0dbdf546e7237786c91ef98bffb976d358831f97b1062279ae26b1)
+- `gnf-launcher-1.0.11-portable.exe` — not scanned yet — [VirusTotal report](https://www.virustotal.com/gui/file/13e82be2fded3d1486ba3ea1821c959899f82e2de4b3bb34dca5550d19775453)
+- `gnf-launcher-1.0.11.AppImage` — not scanned yet — [VirusTotal report](https://www.virustotal.com/gui/file/916b4cdfb6ba64c44adbf3ba9126fa78ac6376897b3a8359f0f1b96d83e78b27)
+- `gnf-launcher_1.0.11_amd64.deb` — not scanned yet — [VirusTotal report](https://www.virustotal.com/gui/file/7cc44d31b444688ad66139602b05c9c556dd0de531816032b4880039c71e7ec2)
+- `gnf-launcher-1.0.11.x86_64.rpm` — not scanned yet — [VirusTotal report](https://www.virustotal.com/gui/file/f4d58d943dae08dc9ec505769dc5fc881fe0a50e238d967be593235083ef5e85)
+
+The report pages are created by the release workflow after it publishes the
+files.
+
+<!-- virustotal:end -->
+
 ## How to install
 
 **Windows:** pick the file that ends in `-setup.exe` to install GNF on this PC.
