@@ -276,3 +276,13 @@ jobs:
           gh release download "$RELEASE_TAG" --pattern 'SHA256SUMS-windows.txt' \
             --pattern '*.exe' --pattern '*.blockmap' --pattern '*.yml'
           sha256sum -c SHA256SUMS-windows.txt
+
+      # Optional: needs the VIRUSTOTAL_API_KEY secret. Without it the script
+      # prints "skipped, no key" and the release still succeeds.
+      - name: Scan published assets with VirusTotal
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: node scripts/virustotal-scan.mjs --dist dist --release-notes
