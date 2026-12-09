@@ -101,6 +101,11 @@ export const fillRecompProviderMetadata = (
         ? game.description
         : source.description,
       developers: game.developers?.length ? game.developers : source.developers,
+      publishers: game.publishers?.length ? game.publishers : source.publishers,
+      releaseDate: game.releaseDate ?? source.releaseDate,
+      screenshots: game.screenshots?.length
+        ? game.screenshots
+        : source.screenshots,
       tags: game.tags?.length ? game.tags : source.tags,
     };
   });

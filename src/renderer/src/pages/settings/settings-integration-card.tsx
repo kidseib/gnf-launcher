@@ -10,7 +10,7 @@ import "./settings-integration-card.scss";
 type IntegrationStatusTone = "neutral" | "success" | "warning";
 
 interface SettingsIntegrationCardProps {
-  title: string;
+  title: ReactNode;
   logo: ReactNode;
   status: string;
   statusTone?: IntegrationStatusTone;

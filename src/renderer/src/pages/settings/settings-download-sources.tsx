@@ -313,7 +313,7 @@ export function SettingsDownloadSources() {
             downloadSource.status === DownloadSourceStatus.PendingMatching ||
             downloadSource.status === DownloadSourceStatus.Matching;
 
-          const website = getDownloadSourceWebsite(downloadSource.url);
+          const website = getDownloadSourceWebsite(downloadSource.name);
           return (
             <li
               key={downloadSource.id}
@@ -327,7 +327,7 @@ export function SettingsDownloadSources() {
                       className="settings-download-sources__website"
                       href={website.href}
                       title={t("download_source_host", {
-                        defaultValue: "Source website / feed host",
+                        defaultValue: "Source website",
                       })}
                       onClick={(event) => {
                         event.preventDefault();

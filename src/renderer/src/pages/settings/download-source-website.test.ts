@@ -1,17 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getDownloadSourceWebsite } from "./download-source-website.js";
 
-test("source website uses the recorded HTTP(S) host without leaking feed paths or queries", () => {
-  assert.deepEqual(
-    getDownloadSourceWebsite("https://example.org/feed.json?token=secret"),
-    { host: "example.org", href: "https://example.org" }
-  );
-  assert.equal(getDownloadSourceWebsite("file:///tmp/feed.json"), null);
-  assert.equal(getDownloadSourceWebsite("javascript:alert(1)"), null);
+import { getDownloadSourceWebsite } from "./download-source-website.js";
+import { getSourceWebsite } from "../../../../shared/source-websites.js";
+
+test("source names open their own official site", () => {
+  assert.deepEqual(getDownloadSourceWebsite("FitGirl"), {
+    host: "fitgirl.site",
+    href: "https://fitgirl.site",
+  });
+  assert.equal(getSourceWebsite("Steam"), "https://store.steampowered.com");
+  assert.equal(getSourceWebsite("GOG"), "https://gog.com");
   assert.equal(
-    getDownloadSourceWebsite("https://user:pass@example.org/feed.json"),
-    null
+    getSourceWebsite("RecompLauncher"),
+    "https://recomplauncher.com"
   );
-  assert.equal(getDownloadSourceWebsite("not a URL"), null);
+});
+
+test("an unknown source stays plain text, never the feed host", () => {
+  assert.equal(getDownloadSourceWebsite("Some Private Tracker"), null);
+  assert.equal(getDownloadSourceWebsite(""), null);
+  assert.equal(getSourceWebsite("https://hydralauncher.gg/plugin/x"), null);
 });

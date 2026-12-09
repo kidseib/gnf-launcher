@@ -128,7 +128,12 @@ export interface Game extends LibraryCatalogueMetadata {
    */
   description?: string;
   developers?: string[];
+  publishers?: string[];
   tags?: string[];
+  /** Release date a provider catalogue supplied, kept exactly as given. */
+  releaseDate?: string;
+  /** Real screenshots listed by the provider catalogue. */
+  screenshots?: string[];
   /** Version reported by the provider that installed this copy. */
   providerVersion?: string | null;
   steamShortcutAppId?: number;

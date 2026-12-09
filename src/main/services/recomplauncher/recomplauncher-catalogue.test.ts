@@ -399,3 +399,29 @@ test("signed-provider imports that omit bridge metadata are filled before storag
   assert.equal(games[0].description, "zelda64recomp blurb");
   assert.deepEqual(games[0].tags, ["Widescreen", "Mods"]);
 });
+
+test("release date, publisher and all listed screenshots are indexed", () => {
+  const index = indexRecompCatalogue({
+    apps: [
+      {
+        ...APP("zelda64recomp"),
+        released: "2025-08-27",
+        released_at: "2025-08-27T00:58:35Z",
+        publisher: "Example Publisher",
+        screenshots: [
+          "/media/zelda64recomp-1.jpg",
+          "/media/zelda64recomp-2.jpg",
+          "https://cdn.example.com/ignored.jpg",
+        ],
+      },
+    ],
+  });
+  const entry = index.get("recomplauncher-zelda64recomp");
+  assert.ok(entry);
+  assert.equal(entry.releaseDate, "2025-08-27");
+  assert.deepEqual(entry.publishers, ["Example Publisher"]);
+  assert.deepEqual(entry.screenshots, [
+    "https://recomplauncher.com/media/zelda64recomp-1.jpg",
+    "https://recomplauncher.com/media/zelda64recomp-2.jpg",
+  ]);
+});

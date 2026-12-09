@@ -41,6 +41,15 @@ export const mergeRecompCatalogueEntry = (
   if (!game.developers?.length && entry.developers?.length) {
     next.developers = [...entry.developers];
   }
+  if (!game.publishers?.length && entry.publishers?.length) {
+    next.publishers = [...entry.publishers];
+  }
+  if (!game.releaseDate && entry.releaseDate) {
+    next.releaseDate = entry.releaseDate;
+  }
+  if (!game.screenshots?.length && entry.screenshots?.length) {
+    next.screenshots = [...entry.screenshots];
+  }
   if (!game.tags?.length && entry.tags?.length) {
     next.tags = [...entry.tags];
   }
@@ -58,6 +67,9 @@ export const recompMetadataChanged = (before: Game, after: Game) =>
   before.logoImageUrl !== after.logoImageUrl ||
   (before.description ?? "") !== (after.description ?? "") ||
   !sameList(before.developers, after.developers) ||
+  !sameList(before.publishers, after.publishers) ||
+  (before.releaseDate ?? "") !== (after.releaseDate ?? "") ||
+  !sameList(before.screenshots, after.screenshots) ||
   !sameList(before.tags, after.tags);
 
 export { recompCatalogueKeyForObjectId } from "../../../shared/plugins/recomplauncher.js";

@@ -17,7 +17,11 @@ export interface RecompCatalogueEntry {
   iconUrl?: string;
   description?: string;
   developers?: string[];
+  publishers?: string[];
   tags?: string[];
+  releaseDate?: string;
+  /** Real screenshots the catalogue lists, from RecompLauncher's own site. */
+  screenshots?: string[];
 }
 
 export const RECOMP_CATALOGUE_URL =
@@ -62,6 +66,28 @@ export const resolveRecompArtwork = (value: unknown): string | null => {
   }
 };
 
+const dateText = (value: unknown): string | null => {
+  const raw = text(value, 40);
+  if (!raw || Number.isNaN(Date.parse(raw))) return null;
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw;
+};
+
+const screenshotList = (value: unknown): string[] => {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((entry) => {
+      const candidate =
+        typeof entry === "string"
+          ? entry
+          : entry && typeof entry === "object"
+            ? (entry as Record<string, unknown>).url
+            : null;
+      return resolveRecompArtwork(candidate);
+    })
+    .filter((url): url is string => Boolean(url))
+    .slice(0, 40);
+};
+
 const entryFromApp = (app: Record<string, unknown>): RecompCatalogueEntry => {
   const cover =
     resolveRecompArtwork(app.project_cover) ??
@@ -70,13 +96,21 @@ const entryFromApp = (app: Record<string, unknown>): RecompCatalogueEntry => {
   const icon =
     resolveRecompArtwork(app.project_icon) ?? resolveRecompArtwork(app.icon);
   const about = app.about as
-    | { summary?: unknown; developer?: unknown }
+    | { summary?: unknown; developer?: unknown; publisher?: unknown }
     | undefined;
   const blurb =
     text(app.blurb, 2_000) ??
     text(app.description, 2_000) ??
     text(about?.summary, 2_000);
   const author = text(app.author, 200) ?? text(about?.developer, 200);
+  const publisher = text(app.publisher, 200) ?? text(about?.publisher, 200);
+  const releaseDate =
+    dateText(app.released) ??
+    dateText(app.released_at) ??
+    dateText(app.release_date);
+  const screenshots = screenshotList(
+    app.screenshots ?? app.project_screenshots
+  );
   const tags = Array.isArray(app.tags)
     ? app.tags
         .map((tag) => text(tag, 48))
@@ -89,6 +123,9 @@ const entryFromApp = (app: Record<string, unknown>): RecompCatalogueEntry => {
     ...(icon ? { iconUrl: icon } : {}),
     ...(blurb ? { description: blurb } : {}),
     ...(author ? { developers: [author] } : {}),
+    ...(publisher ? { publishers: [publisher] } : {}),
+    ...(releaseDate ? { releaseDate } : {}),
+    ...(screenshots.length > 0 ? { screenshots } : {}),
     ...(tags.length > 0 ? { tags } : {}),
   };
 };

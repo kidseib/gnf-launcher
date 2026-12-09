@@ -7,6 +7,7 @@ import type {
   RecompLauncherAppProgress,
   RecompLauncherAppStatus,
 } from "@types";
+import { getSourceWebsite } from "../../../../shared/source-websites.js";
 import { SettingsIntegrationCard } from "./settings-integration-card";
 import "./recomplauncher-app-section.scss";
 
@@ -226,7 +227,25 @@ export function RecompLauncherAppSection() {
 
   return (
     <SettingsIntegrationCard
-      title="RecompLauncher"
+      title={
+        <a
+          className="settings-integration-card__title-link"
+          href={
+            getSourceWebsite("RecompLauncher") ?? "https://recomplauncher.com"
+          }
+          onClick={(event) => {
+            event.preventDefault();
+            void window.electron
+              .openExternal(
+                getSourceWebsite("RecompLauncher") ??
+                  "https://recomplauncher.com"
+              )
+              .catch(() => {});
+          }}
+        >
+          RecompLauncher
+        </a>
+      }
       logo={<Boxes size={20} />}
       status={statusLabel(status, progress, error)}
       statusTone={statusTone(status, progress, error)}

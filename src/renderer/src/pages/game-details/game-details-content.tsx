@@ -121,6 +121,15 @@ export function GameDetailsContent() {
     return game?.description?.trim() ? game.description : null;
   }, [shopDetails, game]);
 
+  // Release date and publisher exist only when the source gave them; the
+  // line is omitted, not filled with placeholders, when it did not.
+  const catalogueMeta = useMemo(() => {
+    const parts: string[] = [];
+    if (game?.releaseDate) parts.push(game.releaseDate);
+    if (game?.publishers?.length) parts.push(game.publishers.join(", "));
+    return parts.join(" · ");
+  }, [game?.releaseDate, game?.publishers]);
+
   const aboutTheGame = useMemo(() => {
     if (catalogueAbout) {
       const document = new DOMParser().parseFromString(
@@ -607,6 +616,10 @@ export function GameDetailsContent() {
           <div className="game-details__description-content">
             <DescriptionHeader />
 
+            {catalogueMeta && (
+              <p className="game-details__catalogue-meta">{catalogueMeta}</p>
+            )}
+
             {(showPrompt || isPromptPending) && (
               <ReviewPromptBanner
                 pending={!showPrompt}
@@ -648,6 +661,24 @@ export function GameDetailsContent() {
               >
                 {isDescriptionExpanded ? t("show_less") : t("show_more")}
               </button>
+            )}
+
+            {game?.screenshots && game.screenshots.length > 0 && (
+              <section className="game-details__catalogue-gallery">
+                <h2 className="game-details__catalogue-gallery-title">
+                  {t("screenshots", { defaultValue: "Screenshots" })}
+                </h2>
+                <div className="game-details__catalogue-gallery-grid">
+                  {game.screenshots.map((screenshot) => (
+                    <img
+                      key={screenshot}
+                      src={screenshot}
+                      alt=""
+                      loading="lazy"
+                    />
+                  ))}
+                </div>
+              </section>
             )}
 
             {shop && objectId && (

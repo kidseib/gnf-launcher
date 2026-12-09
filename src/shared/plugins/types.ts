@@ -241,7 +241,12 @@ export interface PluginProviderGame {
   coverImageUrl?: string | null;
   description?: string | null;
   developers?: string[];
+  publishers?: string[];
   tags?: string[];
+  /** Release date the source gives, in any unambiguous date form. */
+  releaseDate?: string | null;
+  /** Every real screenshot URL the source lists. */
+  screenshots?: string[];
   executablePath?: string | null;
   installFolder?: string | null;
   installedSizeInBytes?: number | null;
@@ -361,7 +366,10 @@ export interface PluginProviderCatalogue {
     | "iconUrl"
     | "description"
     | "developers"
+    | "publishers"
     | "tags"
+    | "releaseDate"
+    | "screenshots"
     | "installed"
   >[];
   skipped: number;

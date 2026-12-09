@@ -65,7 +65,12 @@ export interface ProviderGame {
   coverImageUrl?: string | null;
   description?: string | null;
   developers?: string[];
+  publishers?: string[];
   tags?: string[];
+  /** Release date the source gives, in any unambiguous date form. */
+  releaseDate?: string | null;
+  /** Every real screenshot the source lists. */
+  screenshots?: string[];
   /** Resolved launch executable, when the provider can find one. */
   executablePath?: string | null;
   /** Install folder, when the game is installed through the provider. */
@@ -306,6 +311,15 @@ export const mergeProviderGame = (
     ...(incoming.description?.trim()
       ? { description: incoming.description.trim().slice(0, 2_000) }
       : {}),
+    ...(incoming.publishers?.length
+      ? { publishers: incoming.publishers.slice(0, 20) }
+      : {}),
+    ...(incoming.releaseDate?.trim()
+      ? { releaseDate: incoming.releaseDate.trim().slice(0, 40) }
+      : {}),
+    ...(incoming.screenshots?.length
+      ? { screenshots: incoming.screenshots.slice(0, 40) }
+      : {}),
     executablePath,
     installFolderPath,
     installedSizeInBytes: itchUninstalled
@@ -349,6 +363,15 @@ export const createProviderLibraryGame = (
   libraryHeroImageUrl: incoming.coverImageUrl ?? null,
   ...(incoming.description?.trim()
     ? { description: incoming.description.trim().slice(0, 2_000) }
+    : {}),
+  ...(incoming.publishers?.length
+    ? { publishers: incoming.publishers.slice(0, 20) }
+    : {}),
+  ...(incoming.releaseDate?.trim()
+    ? { releaseDate: incoming.releaseDate.trim().slice(0, 40) }
+    : {}),
+  ...(incoming.screenshots?.length
+    ? { screenshots: incoming.screenshots.slice(0, 40) }
     : {}),
   remoteId: null,
   isDeleted: false,

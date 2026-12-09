@@ -1,9 +1,15 @@
-/** A source records its feed URL, not necessarily the publisher homepage. */
-export function getDownloadSourceWebsite(value: string) {
+import { getSourceWebsite } from "../../../../shared/source-websites.js";
+
+/**
+ * The link shown next to a source name. It comes from the shared source table
+ * only: a feed URL is never used, because a feed (or plugin) host is not the
+ * source's website. A source without an entry is rendered as plain text.
+ */
+export function getDownloadSourceWebsite(name: string) {
+  const website = getSourceWebsite(name);
+  if (!website) return null;
   try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    if (url.username || url.password) return null;
+    const url = new URL(website);
     return { host: url.host, href: url.origin };
   } catch {
     return null;

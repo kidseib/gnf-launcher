@@ -516,3 +516,40 @@ test("stopping a provider during the merge prevents subsequent writes", async ()
   );
   assert.deepEqual(written, ["custom:recomp-1"]);
 });
+
+test("provider metadata keeps description, release date, publisher and every screenshot", () => {
+  const created = createProviderLibraryGame({
+    shop: "custom",
+    objectId: "custom-metadata",
+    title: "Custom Metadata",
+    description: "A full description.",
+    developers: ["Studio"],
+    publishers: ["Publisher"],
+    releaseDate: "2024-03-01",
+    screenshots: [
+      "https://images.example/one.jpg",
+      "https://images.example/two.jpg",
+    ],
+  });
+
+  assert.equal(created.description, "A full description.");
+  assert.equal(created.releaseDate, "2024-03-01");
+  assert.deepEqual(created.publishers, ["Publisher"]);
+  assert.deepEqual(created.screenshots, [
+    "https://images.example/one.jpg",
+    "https://images.example/two.jpg",
+  ]);
+
+  const merged = mergeProviderGame(makeGame(), {
+    shop: "custom",
+    objectId: "custom-metadata",
+    title: "Custom Metadata",
+    releaseDate: "2025-01-02",
+    publishers: ["New Publisher"],
+    screenshots: ["https://images.example/three.jpg"],
+  });
+
+  assert.equal(merged.releaseDate, "2025-01-02");
+  assert.deepEqual(merged.publishers, ["New Publisher"]);
+  assert.deepEqual(merged.screenshots, ["https://images.example/three.jpg"]);
+});

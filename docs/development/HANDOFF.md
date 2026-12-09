@@ -2005,3 +2005,40 @@ against Steam itself: confirm owned games import with artwork, Library and
 search visibility, a second sync with no duplicates, and persistence after a
 restart. Then the live GOG round trip from the 1.0.5 section (GOG's current
 email/authenticator page) and the save-sync two-profile real-file exercise.
+
+## 1.0.10 — owner follow-up — 2026-12-09
+
+Four owner requests, one tester prerelease.
+
+- **GOG first attempt.** Root cause is a token rotation race, not a timed
+  request: `getGogAccountStatus`, the library read and the provider import can
+  all call `readSession` while the stored token is expired. GOG rotates the
+  refresh token on every exchange, so two parallel refreshes left the loser
+  holding a token that had just been replaced; GOG rejected it and a later
+  manual retry succeeded. `readSession` now shares one in-flight refresh
+  (`gog-manager.ts`). A transient owned-games failure (`gog/offline`,
+  `gog/rate-limited`, `gog/bad-response`) is retried three times with 400 ms and
+  1,200 ms waits, then the existing single sentence is shown. Not reproduced
+  against a live GOG account in this session.
+- **Custom integration metadata.** The provider protocol already allowed more
+  than the host kept: `browseProvider` projected only objectId, title, cover,
+  icon, description, developers, tags and installed. `PluginProviderGame` and
+  `ProviderGame` now carry `publishers`, `releaseDate` and `screenshots`;
+  validation drops bad URLs individually; `mergeProviderGame` and
+  `createProviderLibraryGame` persist them; the game page shows the date and
+  publisher line and a screenshot gallery when the fields exist. The Recomp
+  catalogue parser reads `released`, `publisher` and `screenshots`, and the
+  existing "Update art & metadata" action fills them.
+- **Source table.** `src/shared/source-websites.ts` is the only source-name to
+  website mapping. Settings → Download Sources resolves the name there; the
+  feed host fallback is gone, so a Hydra or plugin page can never be opened as
+  a source site, and an unknown source stays text. "Get download sources"
+  remains unchanged.
+- **RecompLauncher read path.** Confirmed on the owner's machine:
+  `%APPDATA%\com.recomplauncher.app\library.json`. `recomplauncher-library.ts`
+  also accepts `RECOMPLAUNCHER_LIBRARY_PATH` (a `library.json` file or its data
+  folder) and Linux Tauri/Flatpak locations. Installed entries are imported as
+  `custom` games with the RecompLauncher executable, enriched from
+  `https://recomplauncher.com/pc-catalog-web.json`, and launched through
+  RecompLauncher. The RecompLauncher integration card title opens
+  `https://recomplauncher.com`.

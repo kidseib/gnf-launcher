@@ -288,14 +288,9 @@ const createInstallIo = ({
 
 const endpoints = () => resolveGogEndpoints();
 
-/**
- * Refreshes an expired token and, when the refresh itself is rejected, signs the
- * profile out instead of retrying with a dead token forever.
- */
-const readSession = async (): Promise<GogSession | null> => {
-  const session = await sessionStore.load();
-  if (!session) return null;
-  if (!isGogSessionExpired(session)) return session;
+const refreshExpiredSession = async (
+  session: GogSession
+): Promise<GogSession | null> => {
   if (!session.refreshToken) {
     await sessionStore.clear();
     await markSessionExpired();
@@ -328,6 +323,76 @@ const readSession = async (): Promise<GogSession | null> => {
     }
     throw error;
   }
+};
+
+/**
+ * GOG rotates the refresh token on every exchange. The status card, the library
+ * read and the provider import can all see the same expired session at once;
+ * two parallel refreshes then race, the loser presents a token that was just
+ * rotated away, and GOG rejects it. One in-flight refresh is shared by every
+ * caller, which is what made the first sync attempt fail and a later retry
+ * succeed.
+ */
+let sessionRefreshInFlight: Promise<GogSession | null> | null = null;
+
+/**
+ * Refreshes an expired token and, when the refresh itself is rejected, signs the
+ * profile out instead of retrying with a dead token forever.
+ */
+const readSession = async (): Promise<GogSession | null> => {
+  const session = await sessionStore.load();
+  if (!session) return null;
+  if (!isGogSessionExpired(session)) return session;
+  if (!sessionRefreshInFlight) {
+    sessionRefreshInFlight = refreshExpiredSession(session).finally(() => {
+      sessionRefreshInFlight = null;
+    });
+  }
+  return sessionRefreshInFlight;
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const TRANSIENT_GOG_ERRORS = new Set([
+  "gog/offline",
+  "gog/rate-limited",
+  "gog/bad-response",
+]);
+
+/**
+ * Three attempts, two short waits. Only a transient failure is retried; a
+ * rejected session or a bad code is reported at once so the user is not left
+ * watching pointless retries.
+ */
+const fetchGogOwnedGamesWithRetry = async ({
+  accessToken,
+  userId,
+}: {
+  accessToken: string;
+  userId: string;
+}): Promise<GogOwnedGame[]> => {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await fetchGogOwnedGames({
+        accessToken,
+        userId,
+        fetchJson: gogFetchJson,
+        endpoints: endpoints(),
+      });
+    } catch (error) {
+      lastError = error;
+      if (
+        !(error instanceof GogError) ||
+        !TRANSIENT_GOG_ERRORS.has(error.code) ||
+        attempt === 2
+      ) {
+        throw error;
+      }
+      await wait(attempt === 0 ? 400 : 1_200);
+    }
+  }
+  throw lastError;
 };
 
 export const getGogAccountStatus = async (): Promise<GogAccountStatus> => {
@@ -463,11 +528,9 @@ export const fetchGogLibrary = async ({
   }
   let games: GogOwnedGame[];
   try {
-    games = await fetchGogOwnedGames({
+    games = await fetchGogOwnedGamesWithRetry({
       accessToken: session.accessToken,
       userId: session.userId ?? "",
-      fetchJson: gogFetchJson,
-      endpoints: endpoints(),
     });
   } catch (error) {
     // A 401/403 on a clock-valid token is a rejected session too, not only

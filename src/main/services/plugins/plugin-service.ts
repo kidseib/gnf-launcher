@@ -282,6 +282,39 @@ const validateProviderGames = (
             .filter((value) => value.length > 0)
             .slice(0, 20)
         : [],
+      publishers: Array.isArray(game.publishers)
+        ? game.publishers
+            .filter((value): value is string => typeof value === "string")
+            .map((value) => value.trim().slice(0, 200))
+            .filter((value) => value.length > 0)
+            .slice(0, 20)
+        : [],
+      releaseDate:
+        typeof game.releaseDate === "string" &&
+        game.releaseDate.trim().length > 0 &&
+        game.releaseDate.trim().length <= 40 &&
+        !Number.isNaN(Date.parse(game.releaseDate.trim()))
+          ? game.releaseDate.trim()
+          : null,
+      // One bad screenshot URL must not fail the whole import; drop it and
+      // keep the rest of the gallery.
+      screenshots: Array.isArray(game.screenshots)
+        ? game.screenshots
+            .filter((value): value is string => typeof value === "string")
+            .map((value) => {
+              try {
+                const parsed = new URL(value);
+                return parsed.protocol === "https:" ||
+                  parsed.protocol === "http:"
+                  ? parsed.toString()
+                  : null;
+              } catch {
+                return null;
+              }
+            })
+            .filter((value): value is string => Boolean(value))
+            .slice(0, 40)
+        : [],
       executablePath:
         typeof game.executablePath === "string" && game.executablePath.trim()
           ? game.executablePath.trim()
@@ -1407,7 +1440,10 @@ export class PluginService {
             iconUrl,
             description,
             developers,
+            publishers,
             tags,
+            releaseDate,
+            screenshots,
             installed,
           }) => ({
             objectId,
@@ -1416,7 +1452,10 @@ export class PluginService {
             ...(iconUrl ? { iconUrl } : {}),
             ...(description ? { description } : {}),
             ...(developers?.length ? { developers } : {}),
+            ...(publishers?.length ? { publishers } : {}),
             ...(tags?.length ? { tags } : {}),
+            ...(releaseDate ? { releaseDate } : {}),
+            ...(screenshots?.length ? { screenshots } : {}),
             ...(installed === undefined ? {} : { installed }),
           })
         ),
