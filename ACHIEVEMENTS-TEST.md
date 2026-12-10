@@ -23,12 +23,12 @@ npx vite --config tools/visual-qa/vite.config.ts --host 0.0.0.0 --port 3000
 
 Open one of these (the part after `#` is the app route):
 
-| Case                  | URL query before `#` |
-| --------------------- | -------------------- |
-| Normal list           | (none)               |
-| Failed request        | `?qa-achievements=error` |
+| Case                      | URL query before `#`     |
+| ------------------------- | ------------------------ |
+| Normal list               | (none)                   |
+| Failed request            | `?qa-achievements=error` |
 | Game with no achievements | `?qa-achievements=empty` |
-| One very long description | `?qa-achievements=long` |
+| One very long description | `?qa-achievements=long`  |
 
 All four use `#/achievements?objectId=620&shop=steam&title=Portal%202`.
 To see the old code, check out the parent commit in a worktree and repeat:
@@ -57,15 +57,15 @@ fault 1.
 
 ## What the fixed build does
 
-| Case | Result |
-| --- | --- |
-| Normal list | 12 / 20, 60%, progress bar, unlocked rows with colour icon, check mark, unlock date, souvenir thumbnail and unlock percentage. Screenshot `01-list-fixed.png`. |
-| Click an unlocked achievement | Panel opens with name, description, icon, unlock date, "78.4% of players unlocked this achievement", points and the souvenir image. Screenshot `02-detail-fixed.png`. |
-| Same click when the souvenir image fails | Panel still shows name, description, icon, date and progress, plus "The souvenir image could not be loaded." No empty box. Screenshot `03-detail-image-missing-fixed.png`. |
-| Locked achievements | Grey icon (on purpose, means locked), no souvenir button, no unlock date, unlock percentage still shown. A hidden locked one shows "Hidden achievement / Click to reveal". Screenshot `04-locked-list-fixed.png`. |
-| Game with no achievements | "0 / 0", 0%, and "This game has no achievements." (the old text said "No achievements match your search" with no search active). Screenshot `05-no-achievements-fixed.png`. |
-| Very long description (492 characters) | Whole text is shown in the panel, the panel scrolls if needed, nothing is cut off or outside the window. Screenshot `06-long-description-fixed.png`. |
-| Failed request | "Achievements could not be loaded. Check your connection and try again." with a **Try again** button. No skeleton stays on screen. Screenshot `10-after-error-message.png`. |
+| Case                                     | Result                                                                                                                                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Normal list                              | 12 / 20, 60%, progress bar, unlocked rows with colour icon, check mark, unlock date, souvenir thumbnail and unlock percentage. Screenshot `01-list-fixed.png`.                                                    |
+| Click an unlocked achievement            | Panel opens with name, description, icon, unlock date, "78.4% of players unlocked this achievement", points and the souvenir image. Screenshot `02-detail-fixed.png`.                                             |
+| Same click when the souvenir image fails | Panel still shows name, description, icon, date and progress, plus "The souvenir image could not be loaded." No empty box. Screenshot `03-detail-image-missing-fixed.png`.                                        |
+| Locked achievements                      | Grey icon (on purpose, means locked), no souvenir button, no unlock date, unlock percentage still shown. A hidden locked one shows "Hidden achievement / Click to reveal". Screenshot `04-locked-list-fixed.png`. |
+| Game with no achievements                | "0 / 0", 0%, and "This game has no achievements." (the old text said "No achievements match your search" with no search active). Screenshot `05-no-achievements-fixed.png`.                                       |
+| Very long description (492 characters)   | Whole text is shown in the panel, the panel scrolls if needed, nothing is cut off or outside the window. Screenshot `06-long-description-fixed.png`.                                                              |
+| Failed request                           | "Achievements could not be loaded. Check your connection and try again." with a **Try again** button. No skeleton stays on screen. Screenshot `10-after-error-message.png`.                                       |
 
 ## Changes in this commit
 
@@ -79,12 +79,12 @@ fault 1.
 
 ## Checks run here
 
-| Check | Result |
-| --- | --- |
-| `npm run typecheck` (node + web) | exit 0 |
-| `npm test` | 3445 tests, 3423 pass, 0 fail, 22 skipped, exit 0 |
+| Check                                             | Result                                               |
+| ------------------------------------------------- | ---------------------------------------------------- |
+| `npm run typecheck` (node + web)                  | exit 0                                               |
+| `npm test`                                        | 3445 tests, 3423 pass, 0 fail, 22 skipped, exit 0    |
 | `npx prettier@3.6.2 --check` on the changed files | exit 0, "All matched files use Prettier code style!" |
-| Renderer QA (10 screenshots) | each one looked at; results in the table above |
+| Renderer QA (10 screenshots)                      | each one looked at; results in the table above       |
 
 ## What could not be done
 
