@@ -44,7 +44,16 @@
     line-height: 1.5;
   }
 
-  &__unlock {
+  &__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--text-secondary);
+  }
+
+  &__unlock,
+  &__percentage,
+  &__points {
     color: var(--text-secondary);
   }
 

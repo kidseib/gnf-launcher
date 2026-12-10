@@ -15,6 +15,8 @@ const achievement = (
     hidden: false,
     unlocked: true,
     unlockTime: 1_700_000_000_000,
+    globalUnlockPercentage: 23.4,
+    points: 15,
     imageUrl: "https://example.test/souvenir.png",
     ...overrides,
   }) as UserAchievement;
@@ -26,6 +28,8 @@ it("shows the local name, description and icon", () => {
   assert.equal(view.description, "Fill in the map.");
   assert.equal(view.icon, "https://example.test/cartographer.png");
   assert.equal(view.souvenir, "https://example.test/souvenir.png");
+  assert.equal(view.unlockPercentage, 23.4);
+  assert.equal(view.points, 15);
 });
 
 it("falls back to the raw name and gray icon when the catalogue data is thin", () => {
@@ -49,6 +53,15 @@ it("has no fields to show when a row carries no icons at all", () => {
   );
 
   assert.equal(view.icon, null);
+});
+
+it("has no progress numbers when the row does not carry them", () => {
+  const view = getAchievementDetailView(
+    achievement({ globalUnlockPercentage: null, points: undefined })
+  );
+
+  assert.equal(view.unlockPercentage, null);
+  assert.equal(view.points, null);
 });
 
 it("does not offer a souvenir for a locked achievement", () => {

@@ -11,6 +11,8 @@ export interface AchievementDetailView {
   icon: string | null;
   unlocked: boolean;
   unlockTime: number | null;
+  unlockPercentage: number | null;
+  points: number | null;
   souvenir: string | null;
 }
 
@@ -24,6 +26,8 @@ export const getAchievementDetailView = (
     | "icongray"
     | "unlocked"
     | "unlockTime"
+    | "globalUnlockPercentage"
+    | "points"
     | "imageUrl"
   >
 ): AchievementDetailView => ({
@@ -32,5 +36,7 @@ export const getAchievementDetailView = (
   icon: achievement.icon?.trim() || achievement.icongray?.trim() || null,
   unlocked: Boolean(achievement.unlocked),
   unlockTime: achievement.unlockTime ?? null,
+  unlockPercentage: achievement.globalUnlockPercentage ?? null,
+  points: achievement.points ?? null,
   souvenir: achievement.unlocked ? (achievement.imageUrl ?? null) : null,
 });

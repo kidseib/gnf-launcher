@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserAchievement } from "@types";
-import { formatAchievementUnlockDateTime } from "@shared";
+import {
+  formatAchievementUnlockDateTime,
+  formatAchievementUnlockPercentage,
+} from "@shared";
 import { Modal } from "@renderer/components";
 import { AchievementIcon } from "./achievement-icon";
 import { getAchievementDetailView } from "./achievement-detail";
@@ -37,12 +40,7 @@ export function AchievementDetailModal({
       : t("locked");
 
   return (
-    <Modal
-      visible={view !== null}
-      onClose={onClose}
-      title={view?.title}
-      description={view?.description ?? undefined}
-    >
+    <Modal visible={view !== null} onClose={onClose} title={view?.title}>
       {view && (
         <div className="achievement-detail">
           <div className="achievement-detail__header">
@@ -63,9 +61,26 @@ export function AchievementDetailModal({
                   {view.description}
                 </p>
               )}
-              <small className="achievement-detail__unlock">
-                {unlockLabel}
-              </small>
+              <div className="achievement-detail__meta">
+                <small className="achievement-detail__unlock">
+                  {unlockLabel}
+                </small>
+                {view.unlockPercentage != null && (
+                  <small className="achievement-detail__percentage">
+                    {t("unlock_percentage_tooltip", {
+                      percentage: formatAchievementUnlockPercentage(
+                        view.unlockPercentage,
+                        i18n.language
+                      ),
+                    })}
+                  </small>
+                )}
+                {view.points != null && (
+                  <small className="achievement-detail__points">
+                    {t("achievement_earn_points", { points: view.points })}
+                  </small>
+                )}
+              </div>
             </div>
           </div>
 

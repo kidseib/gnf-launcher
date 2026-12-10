@@ -17,6 +17,7 @@ import { HashRouter, Route, Routes } from "react-router-dom";
 import resources from "@locales";
 import { CollectionContextMenuProvider } from "@renderer/context";
 import { GameOptionsModalProvider } from "@renderer/context/game-options-modal/game-options-modal.context";
+import Achievements from "@renderer/pages/achievements/achievements";
 import Catalogue from "@renderer/pages/catalogue/catalogue";
 import Downloads from "@renderer/pages/downloads/downloads";
 import Home from "@renderer/pages/home/home";
@@ -110,6 +111,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                 <Route path="/library" element={<Library />} />
                 <Route path="/downloads" element={<Downloads />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/achievements" element={<Achievements />} />
               </Route>
               <Route path="/qa/save-sync" element={<SaveSyncFixture />} />
             </Routes>

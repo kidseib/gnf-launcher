@@ -207,6 +207,8 @@ export function AchievementList({
     [collapsedSetKeys, visibleAchievements, visibleSetGroups]
   );
 
+  const hasActiveFilter = search.trim() !== "" || status !== "all";
+
   const { listRef, virtualizer, getRowProps } = useVirtualAchievementList({
     count: entries.length,
     scrollElement,
@@ -447,7 +449,13 @@ export function AchievementList({
 
       {entries.length === 0 ? (
         <ul className="achievements__list">
-          <li className="achievements__empty">{t("no_achievements_found")}</li>
+          <li className="achievements__empty">
+            {t(
+              hasActiveFilter
+                ? "no_achievements_found"
+                : "no_achievements_for_game"
+            )}
+          </li>
         </ul>
       ) : (
         <ul

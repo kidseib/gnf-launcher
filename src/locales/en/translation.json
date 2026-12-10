@@ -2789,6 +2789,7 @@
     "click_to_reveal": "Click to reveal",
     "select_to_reveal": "Select to reveal",
     "no_achievements_found": "No achievements match your search",
+    "no_achievements_for_game": "This game has no achievements.",
     "unlocked": "Unlocked",
     "all_achievements": "All achievements",
     "locked": "Locked",
