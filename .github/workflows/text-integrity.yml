@@ -17,7 +17,9 @@ jobs:
 
       - name: Verify LF line endings
         run: |
-          files_with_cr="$(git grep -Il $'\r' -- . || true)"
+          # Windows batch files must keep CRLF: cmd.exe can fail to find a
+          # goto/call label in an LF-only file. Every other text file is LF.
+          files_with_cr="$(git grep -Il $'\r' -- . ':!*.bat' ':!*.cmd' || true)"
 
           if [ -n "$files_with_cr" ]; then
             echo "Tracked text files must use LF line endings. Files containing CR characters:"
