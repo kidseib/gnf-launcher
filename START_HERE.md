@@ -4,10 +4,13 @@ Last updated: 2026-12-06 (local Windows candidate build verified). This file is 
 entry point for the local Freebuff agent. Read it, then `AGENTS.md`, `docs/development/HANDOFF.md`,
 `docs/development/ROADMAP.md` and `docs/development/CHECKPOINTS.md`.
 
-The product is **GNF Launcher**, a maintained fork of Hydra. Beta.7 is complete
-in source and validated with staging packages, but it is **not published**. Do
-not create a GitHub release, move a tag, replace an existing asset, or publish
-`main` until the owner approves the release.
+**Historical handoff, dated 2026-12-06.** Beta.7 was never published. The
+current release is **1.0.11**; **1.0.8 never shipped**. The refs below record
+the Beta.7 candidate and are not release instructions.
+
+The product is **GNF Launcher**, a maintained fork of Hydra. Do not create a
+GitHub release, move a tag, replace an existing asset, or publish `main`
+without the owner's approval.
 
 ## 1. Repositories and verified refs
 

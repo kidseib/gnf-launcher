@@ -38,8 +38,8 @@ The Windows builds are **unsigned**. Check each file against
 **Current release:** `1.0.11` · **Upstream base:** Hydra `4.4.2` ·
 **Plugin SDK:** 2/3/4 · **Active branch:** `development`
 
-[Beta.7 candidate notes](./docs/release-notes/1.0.0-beta.7.md) ·
-[Candidate manifest](./docs/development/BETA7_CANDIDATE.md) ·
+[Beta.7 notes (never published)](./docs/release-notes/1.0.0-beta.7.md) ·
+[Beta.7 candidate manifest (historical)](./docs/development/BETA7_CANDIDATE.md) ·
 [Local agent start](./START_HERE.md) ·
 [Agent handoff](./docs/development/HANDOFF.md)
 
@@ -72,6 +72,16 @@ files.
 **Windows:** pick the file that ends in `-setup.exe` to install GNF on this PC.
 Pick the file that ends in `-portable.exe` to run GNF from a folder without an
 install; the portable build keeps its data next to the launcher.
+
+**Move portable data to an install:** put
+[`scripts/move-portable-data-to-installed.bat`](./scripts/move-portable-data-to-installed.bat)
+into the portable folder, next to the portable exe and `GNF-Portable-Data`.
+Close GNF, then start the file. It asks for the folder of the installed GNF,
+shows the source and destination, and asks one Y/N question. It copies the
+portable settings, sources, accounts, sessions, library, themes, screenshots
+and downloads into `%APPDATA%\GNFLauncher`. It backs up files it overwrites
+and never changes the portable folder. Start it with `--dry-run` to list what
+would be copied.
 
 **Linux:** the AppImage runs after `chmod +x` on the file. Use the `.deb` on
 Debian and Ubuntu, or the `.rpm` on Fedora.

@@ -54,6 +54,7 @@ export const gameDetailsContext = createContext<GameDetailsContext>({
   gameOptionsInitialCategory: "general",
   stats: null,
   achievements: null,
+  achievementsError: false,
   hasNSFWContentBlocked: false,
   lastDownloadedOption: null,
   isTransferring: false,
@@ -94,6 +95,7 @@ export function GameDetailsContextProvider({
   const [achievements, setAchievements] = useState<UserAchievement[] | null>(
     null
   );
+  const [achievementsError, setAchievementsError] = useState(false);
   const [game, setGame] = useState<LibraryGame | null>(null);
   const [hasNSFWContentBlocked, setHasNSFWContentBlocked] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -183,6 +185,7 @@ export function GameDetailsContextProvider({
   }, [operationalShop, operationalObjectId]);
 
   const fetchGameDetails = useCallback(async () => {
+    setAchievementsError(false);
     if (abortControllerRef.current) abortControllerRef.current.abort();
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
@@ -233,7 +236,9 @@ export function GameDetailsContextProvider({
                 setAchievements(achievements ?? []);
               })
               .catch(() => {
-                if (!isStaleAchievementResult()) setAchievements([]);
+                if (isStaleAchievementResult()) return;
+                setAchievementsError(true);
+                setAchievements([]);
               });
           } else {
             globalThis.window.electron
@@ -242,7 +247,12 @@ export function GameDetailsContextProvider({
                 if (isStaleAchievementResult()) return;
                 if (achievements) setAchievements(achievements);
               })
-              .catch(() => void 0);
+              .catch(() => {
+                // Keep the page usable: report the failure instead of leaving
+                // the list on an endless skeleton.
+                if (isStaleAchievementResult()) return;
+                setAchievementsError(true);
+              });
           }
         }
       });
@@ -378,6 +388,7 @@ export function GameDetailsContextProvider({
     setIsGameRunning(false);
     setAchievements(null);
     setGameOptionsInitialCategory("general");
+    setAchievementsError(false);
     if (syncHeaderTitle) dispatch(setHeaderTitle(gameTitle));
     refreshGameDetails().catch(() => {});
   }, [
@@ -652,6 +663,7 @@ export function GameDetailsContextProvider({
         showRepacksModal,
         stats,
         achievements,
+        achievementsError,
         hasNSFWContentBlocked,
         lastDownloadedOption: null,
         isTransferring,

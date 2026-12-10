@@ -1,5 +1,8 @@
 # Beta.7 — what needs you, and nothing else
 
+> **Resolved — kept as history.** Beta.7 was never published. The work shipped
+> in the 1.0.x line; `1.0.11` is the current release. `1.0.8` never shipped.
+
 Everything below is verified on the packaged Windows build from
 [`47509028717`](https://github.com/kidseib/gnf-launcher/actions/runs/47509028717)
 (`e7ca043f9`, SHA-256 `c696fbce4a1527ffd1d530d203a79dae7481da3dc732392071b80624277064a9`)
@@ -36,8 +39,8 @@ it; I will not choose a repack feed on your behalf.
 
 ## 3. Publication approval
 
-Beta.7 is not tagged or published. Tag, release assets and update feeds are
-untouched, and `v1.0.0-beta.6` remains the published prerelease. The five
+Beta.7 was never tagged or published. Tag, release assets and update feeds were
+left untouched at the time. `1.0.11` is now the current release. The five
 release-gate checks in `docs/release-notes/1.0.0-beta.7.md` still need one pass
 on your machine, then publication needs your explicit approval.
 

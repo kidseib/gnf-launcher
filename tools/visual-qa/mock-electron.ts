@@ -101,6 +101,8 @@ const catalogueSeed = [
     lastPlayed: "2026-11-10T18:20:00.000Z",
     favorite: false,
     installed: true,
+    unlockedAchievementCount: 12,
+    achievementCount: 20,
   },
 ];
 
@@ -439,6 +441,313 @@ const getSaveSyncOverview = () =>
     ? emptySaveSyncOverview
     : saveSyncOverview;
 
+// ---------------------------------------------------------------------------
+// Achievements QA fixtures (game 620, 20 achievements: 12 unlocked, 8 locked)
+// ---------------------------------------------------------------------------
+
+const achievementIcon = (index: number, locked: boolean) => {
+  const hue = (index * 37 + 190) % 360;
+  const from = locked ? "hsl(220 8% 42%)" : `hsl(${hue} 85% 62%)`;
+  const to = locked ? "hsl(220 10% 26%)" : `hsl(${(hue + 48) % 360} 80% 45%)`;
+
+  return `data:image/svg+xml,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="${from}"/>
+      <stop offset="1" stop-color="${to}"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="18" fill="#0d1020"/>
+  <circle cx="64" cy="64" r="40" fill="url(#g)"/>
+  <path d="M45 65l13 13 25-27" fill="none" stroke="#0b0f18" stroke-width="10"
+    stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`)}`;
+};
+
+const achievementSouvenir = (index: number) => {
+  const hue = (index * 37 + 190) % 360;
+
+  return `data:image/svg+xml,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="hsl(${hue} 70% 32%)"/>
+      <stop offset="1" stop-color="hsl(${(hue + 60) % 360} 60% 12%)"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#s)"/>
+  <circle cx="470" cy="110" r="80" fill="rgba(255,255,255,0.16)"/>
+  <circle cx="180" cy="280" r="120" fill="rgba(0,0,0,0.22)"/>
+  <text x="48" y="310" font-family="sans-serif" font-size="30" font-weight="700"
+    fill="rgba(255,255,255,0.82)">QA SOUVENIR</text>
+</svg>`)}`;
+};
+
+// Port 9 refuses at once, so the panel reaches its error state quickly.
+const missingSouvenir = "http://127.0.0.1:9/qa-missing-souvenir.png";
+
+const LONG_ACHIEVEMENT_DESCRIPTION =
+  "Finish the chamber without portals, without stepping in goo and without " +
+  "using a single excursion funnel. The long route is the only route here, " +
+  "and every corner is watched by a turret that will not miss twice. Read the " +
+  "paint on the walls, use the faith plates in the order the arrows suggest, " +
+  "and keep the companion cube off the floor until the very last relay is " +
+  "powered. If you drop the cube, or if a single turret sees you for more " +
+  "than half a second, the test restarts from the beginning.";
+
+interface AchievementSeed {
+  name: string;
+  title: string;
+  description: string;
+  unlocked: boolean;
+  percentage: number;
+  points: number;
+  hidden?: boolean;
+}
+
+const achievementSeed: AchievementSeed[] = [
+  {
+    name: "ACH_WAKE_UP",
+    title: "Wake Up",
+    description: "Complete the first test chamber.",
+    unlocked: true,
+    percentage: 78.4,
+    points: 10,
+  },
+  {
+    name: "ACH_HIGH_FIVE",
+    title: "High Five",
+    description: "Give a turret a hug.",
+    unlocked: true,
+    percentage: 41.2,
+    points: 15,
+  },
+  {
+    name: "ACH_FRIENDLY_FIRE",
+    title: "Friendly Fire",
+    description: "Use a turret to destroy another turret.",
+    unlocked: true,
+    percentage: 33.9,
+    points: 15,
+  },
+  {
+    name: "ACH_PIT_BOSS",
+    title: "Pit Boss",
+    description: "Survive the goo pit without a scratch.",
+    unlocked: true,
+    percentage: 22.7,
+    points: 20,
+  },
+  {
+    name: "ACH_BRIDGE_OVER",
+    title: "Bridge Over Troubled Water",
+    description: "Cross the excursion funnel bridge.",
+    unlocked: true,
+    percentage: 19.5,
+    points: 20,
+  },
+  {
+    name: "ACH_DOUBLE_JUMP",
+    title: "Double Jump",
+    description: "Bounce on two faith plates in one arc.",
+    unlocked: true,
+    percentage: 15.8,
+    points: 20,
+  },
+  {
+    name: "ACH_LASER_SHOW",
+    title: "Laser Show",
+    description: "Redirect a laser through three relays.",
+    unlocked: true,
+    percentage: 12.3,
+    points: 20,
+  },
+  {
+    name: "ACH_CUBE_LOVE",
+    title: "Cube Love",
+    description: "Bring your companion cube home.",
+    unlocked: true,
+    percentage: 9.6,
+    points: 25,
+  },
+  {
+    name: "ACH_STEAM_PIPE",
+    title: "Steam Pipe",
+    description: "Clear the steam vent puzzle.",
+    unlocked: true,
+    percentage: 7.1,
+    points: 25,
+  },
+  {
+    name: "ACH_SILENT_RUN",
+    title: "Silent Run",
+    description: "Finish a chamber without portals.",
+    unlocked: true,
+    percentage: 4.8,
+    points: 30,
+  },
+  {
+    name: "ACH_GEL_MASTER",
+    title: "Gel Master",
+    description: "Cover 90% of a room in repulsion gel.",
+    unlocked: true,
+    percentage: 3.2,
+    points: 30,
+  },
+  {
+    name: "ACH_SPEED_DEMON",
+    title: "Speed Demon",
+    description: "Finish a chamber in under 30 seconds.",
+    unlocked: true,
+    percentage: 1.4,
+    points: 40,
+  },
+  {
+    name: "ACH_TURRET_TANGO",
+    title: "Turret Tango",
+    description: "Dance past ten turrets.",
+    unlocked: false,
+    percentage: 12,
+    points: 20,
+  },
+  {
+    name: "ACH_HARD_LIGHT",
+    title: "Hard Light",
+    description: "Build a bridge with only light.",
+    unlocked: false,
+    percentage: 8.4,
+    points: 25,
+  },
+  {
+    name: "ACH_OVERGROWN",
+    title: "Overgrown",
+    description: "Find the hidden garden.",
+    unlocked: false,
+    percentage: 5.5,
+    points: 25,
+    hidden: true,
+  },
+  {
+    name: "ACH_BOX_OF_ROCKS",
+    title: "Box of Rocks",
+    description: "Ship the box of rocks.",
+    unlocked: false,
+    percentage: 4.4,
+    points: 25,
+  },
+  {
+    name: "ACH_NEW_FRIEND",
+    title: "New Friend",
+    description: "Keep the cube to the end.",
+    unlocked: false,
+    percentage: 3,
+    points: 30,
+  },
+  {
+    name: "ACH_PORTAL_FLUID",
+    title: "Portal Fluid",
+    description: "Paint every surface.",
+    unlocked: false,
+    percentage: 2.2,
+    points: 30,
+  },
+  {
+    name: "ACH_END_CREDITS",
+    title: "End Credits",
+    description: "Watch the credits to the end.",
+    unlocked: false,
+    percentage: 1.1,
+    points: 40,
+  },
+  {
+    name: "ACH_PERFECT_TEN",
+    title: "Perfect Ten",
+    description: "Unlock every other achievement.",
+    unlocked: false,
+    percentage: 0.4,
+    points: 50,
+  },
+];
+
+const achievementsVariant = new URLSearchParams(window.location.search).get(
+  "qa-achievements"
+);
+
+const buildAchievements = (): Record<string, unknown>[] => {
+  if (achievementsVariant === "empty") return [];
+
+  const buildOne = (seed: AchievementSeed, index: number) => ({
+    name: seed.name,
+    displayName: seed.title,
+    description: seed.description,
+    hidden: seed.hidden ?? false,
+    icon: achievementIcon(index, !seed.unlocked),
+    icongray: achievementIcon(index, true),
+    points: seed.points,
+    globalUnlockPercentage: seed.percentage,
+    unlocked: seed.unlocked,
+    unlockTime: seed.unlocked ? Date.UTC(2026, 10, 2 + index, 18, 24, 0) : null,
+    imageUrl: seed.unlocked
+      ? index === 6
+        ? missingSouvenir
+        : achievementSouvenir(index)
+      : null,
+  });
+
+  if (achievementsVariant === "long") {
+    const [first] = achievementSeed;
+    return [
+      buildOne(
+        {
+          ...first,
+          title: "The Long Way Around",
+          description: LONG_ACHIEVEMENT_DESCRIPTION,
+        },
+        0
+      ),
+    ];
+  }
+
+  return achievementSeed.map(buildOne);
+};
+
+const achievementHero = `data:image/svg+xml,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="400">
+  <defs>
+    <linearGradient id="h" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#1c2a4a"/>
+      <stop offset="0.55" stop-color="#2b1d45"/>
+      <stop offset="1" stop-color="#0b0d17"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="400" fill="url(#h)"/>
+  <circle cx="1280" cy="90" r="210" fill="rgba(120,180,255,0.14)"/>
+  <circle cx="380" cy="330" r="240" fill="rgba(255,120,200,0.10)"/>
+</svg>`)}`;
+
+const achievementAssets = {
+  objectId: "620",
+  shop: "steam",
+  title: "Portal 2",
+  iconUrl: null,
+  libraryHeroImageUrl: achievementHero,
+  libraryImageUrl: null,
+  logoImageUrl: null,
+  logoPosition: null,
+  coverImageUrl: null,
+  downloadSources: [],
+  images: {},
+};
+
+const achievementShopDetails = {
+  objectId: "620",
+  name: "Portal 2",
+  type: "game",
+  content_descriptors: { ids: [] },
+  assets: achievementAssets,
+};
+
 const api: Record<string, any> = {
   platform: "linux",
   hasNativeWindowDecorations: false,
@@ -561,6 +870,20 @@ const api: Record<string, any> = {
   getPluginRepositories: async () => pluginRepositories,
   getTrustedPluginKeys: async () => [],
   listPluginProviderJobs: async () => activeProviderJobs,
+  getGameShopDetails: async (objectId: string) =>
+    objectId === "620" ? achievementShopDetails : null,
+  getGameAssets: async (objectId: string) =>
+    objectId === "620" ? achievementAssets : null,
+  getGameByObjectId: async (_shop: string, objectId: string) =>
+    library.find((game) => game.objectId === objectId) ?? null,
+  getUnlockedAchievements: async (objectId: string) => {
+    if (objectId !== "620") return [];
+    // The remote call fails the way a signed-out or offline client sees it.
+    if (achievementsVariant === "error") {
+      throw new Error("401 auth/invalid-token");
+    }
+    return buildAchievements();
+  },
   getGameStats: async () => ({
     downloadCount: 184_000,
     playerCount: 2_300,

@@ -18,7 +18,7 @@ import {
 import HydraIcon from "@renderer/assets/icons/gnf.svg?react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import cn from "classnames";
-import { FullscreenMediaModal, TextField } from "@renderer/components";
+import { TextField } from "@renderer/components";
 import { RetroAchievementsConnectBanner } from "@renderer/components/retro-achievements-connect-banner/retro-achievements-connect-banner";
 import {
   buildAchievementListEntries,
@@ -40,6 +40,7 @@ import {
 } from "./achievement-select";
 import { AchievementSetHeader } from "./achievement-set-header";
 import { AchievementIcon, AchievementIconPreload } from "./achievement-icon";
+import { AchievementDetailModal } from "./achievement-detail-modal";
 import { useVirtualAchievementList } from "./use-virtual-achievement-list";
 import {
   useCollapsedAchievementSets,
@@ -81,10 +82,8 @@ export function AchievementList({
   const { revealedNames, lastRevealedName, revealAchievement } =
     useRevealedAchievements();
   const { collapsedSetKeys, toggleSet } = useCollapsedAchievementSets();
-  const [souvenir, setSouvenir] = useState<{
-    src: string;
-    alt: string;
-  } | null>(null);
+  const [detailAchievement, setDetailAchievement] =
+    useState<UserAchievement | null>(null);
 
   const isUnlockedByViewer = useCallback(
     (achievement: Pick<UserAchievement, "name" | "unlocked">) =>
@@ -208,6 +207,8 @@ export function AchievementList({
     [collapsedSetKeys, visibleAchievements, visibleSetGroups]
   );
 
+  const hasActiveFilter = search.trim() !== "" || status !== "all";
+
   const { listRef, virtualizer, getRowProps } = useVirtualAchievementList({
     count: entries.length,
     scrollElement,
@@ -326,14 +327,7 @@ export function AchievementList({
             <button
               type="button"
               className="achievements__item-souvenir"
-              onClick={() =>
-                setSouvenir({
-                  src: achievement.imageUrl!,
-                  alt: t("souvenir_alt", {
-                    achievement: achievement.displayName,
-                  }),
-                })
-              }
+              onClick={() => setDetailAchievement(achievement)}
               title={t("view_souvenir")}
             >
               <img
@@ -455,7 +449,13 @@ export function AchievementList({
 
       {entries.length === 0 ? (
         <ul className="achievements__list">
-          <li className="achievements__empty">{t("no_achievements_found")}</li>
+          <li className="achievements__empty">
+            {t(
+              hasActiveFilter
+                ? "no_achievements_found"
+                : "no_achievements_for_game"
+            )}
+          </li>
         </ul>
       ) : (
         <ul
@@ -496,12 +496,9 @@ export function AchievementList({
         </ul>
       )}
 
-      <FullscreenMediaModal
-        visible={souvenir !== null}
-        src={souvenir?.src}
-        alt={souvenir?.alt}
-        upscale
-        onClose={() => setSouvenir(null)}
+      <AchievementDetailModal
+        achievement={detailAchievement}
+        onClose={() => setDetailAchievement(null)}
       />
     </div>
   );

@@ -8,6 +8,8 @@ import {
   GameDetailsContextProvider,
 } from "@renderer/context";
 import { SkeletonTheme } from "react-loading-skeleton";
+import { useTranslation } from "react-i18next";
+import { Button } from "@renderer/components";
 import { AchievementsSkeleton } from "./achievements-skeleton";
 import { AchievementsContent } from "./achievements-content";
 
@@ -19,6 +21,7 @@ export default function Achievements() {
   const userId = searchParams.get("userId");
 
   const { userDetails } = useUserDetails();
+  const { t } = useTranslation("achievement");
 
   const [comparedAchievements, setComparedAchievements] =
     useState<ComparedAchievements | null>(null);
@@ -70,7 +73,29 @@ export default function Achievements() {
       lockAchievementIdentity
     >
       <GameDetailsContextConsumer>
-        {({ isLoading, achievements }) => {
+        {({
+          isLoading,
+          achievements,
+          achievementsError,
+          refreshGameDetails,
+        }) => {
+          // A failed request must say so instead of showing grey boxes.
+          const hasNothingLoaded =
+            achievements === null || achievements.length === 0;
+          if (!isLoading && achievementsError && hasNothingLoaded) {
+            return (
+              <div className="achievements__error">
+                <p>{t("achievements_unavailable")}</p>
+                <Button
+                  theme="outline"
+                  onClick={() => void refreshGameDetails()}
+                >
+                  {t("try_again")}
+                </Button>
+              </div>
+            );
+          }
+
           const showSkeleton =
             isLoading ||
             achievements === null ||
