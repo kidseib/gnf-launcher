@@ -73,6 +73,16 @@ files.
 Pick the file that ends in `-portable.exe` to run GNF from a folder without an
 install; the portable build keeps its data next to the launcher.
 
+**Move portable data to an install:** put
+[`scripts/move-portable-data-to-installed.bat`](./scripts/move-portable-data-to-installed.bat)
+into the portable folder, next to the portable exe and `GNF-Portable-Data`.
+Close GNF, then start the file. It asks for the folder of the installed GNF,
+shows the source and destination, and asks one Y/N question. It copies the
+portable settings, sources, accounts, sessions, library, themes, screenshots
+and downloads into `%APPDATA%\GNFLauncher`. It backs up files it overwrites
+and never changes the portable folder. Start it with `--dry-run` to list what
+would be copied.
+
 **Linux:** the AppImage runs after `chmod +x` on the file. Use the `.deb` on
 Debian and Ubuntu, or the `.rpm` on Fedora.
 
