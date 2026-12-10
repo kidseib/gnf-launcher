@@ -189,7 +189,16 @@ export function AchievementsContent({
   const logoImage =
     game?.customLogoImageUrl || shopDetails?.assets?.logoImageUrl || "";
 
-  if (!objectId || !shop || !gameTitle || !userDetails) return null;
+  if (!objectId || !shop || !gameTitle) return null;
+
+  // Never leave a blank page: say what is missing.
+  if (!userDetails) {
+    return (
+      <div className="achievements-content__empty">
+        {t("sign_in_to_see_achievements", { ns: "game_details" })}
+      </div>
+    );
+  }
 
   return (
     <div className="achievements-content__achievements-list">

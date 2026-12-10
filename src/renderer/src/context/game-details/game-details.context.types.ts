@@ -38,6 +38,8 @@ export interface GameDetailsContext {
   gameOptionsInitialCategory: GameOptionsCategoryId;
   stats: GameStats | null;
   achievements: UserAchievement[] | null;
+  /** The achievement request failed; `achievements` may still be null. */
+  achievementsError: boolean;
   hasNSFWContentBlocked: boolean;
   lastDownloadedOption: GameRepack | null;
   isTransferring: boolean;
