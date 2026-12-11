@@ -21,12 +21,12 @@ integrations.
 
 ## Download
 
-**GNF Launcher 1.0.11** for Windows x64 and Linux x64.
+**GNF Launcher 1.0.12** for Windows x64 and Linux x64.
 
-[![Windows installer](https://img.shields.io/badge/Windows_installer-v1.0.11-7B2CFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.11/gnf-launcher-1.0.11-setup.exe)
-[![Windows portable](https://img.shields.io/badge/Windows_portable-v1.0.11-0B6BFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.11/gnf-launcher-1.0.11-portable.exe)
+[![Windows installer](https://img.shields.io/badge/Windows_installer-v1.0.12-7B2CFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12-setup.exe)
+[![Windows portable](https://img.shields.io/badge/Windows_portable-v1.0.12-0B6BFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12-portable.exe)
 
-**Linux:** [AppImage](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.11/gnf-launcher-1.0.11.AppImage) · [deb](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.11/gnf-launcher_1.0.11_amd64.deb) · [RPM](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.11/gnf-launcher-1.0.11.x86_64.rpm)
+**Linux:** [AppImage](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12.AppImage) · [deb](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher_1.0.12_amd64.deb) · [RPM](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12.x86_64.rpm)
 
 **All releases and checksums:** [https://github.com/kidseib/gnf-launcher/releases](https://github.com/kidseib/gnf-launcher/releases)
 
@@ -35,7 +35,7 @@ The Windows builds are **unsigned**. Check each file against
 
 <!-- downloads:end -->
 
-**Current release:** `1.0.11` · **Upstream base:** Hydra `4.4.2` ·
+**Current release:** `1.0.12` · **Upstream base:** Hydra `4.4.2` ·
 **Plugin SDK:** 2/3/4 · **Active branch:** `development`
 
 [Beta.7 notes (never published)](./docs/release-notes/1.0.0-beta.7.md) ·
@@ -222,7 +222,7 @@ The newest release also carries `SHA256SUMS-windows.txt` and
 `latest-linux.yml` for the updater. Windows builds are **unsigned**. Verify the
 checksum before running an installer downloaded from anywhere else. The old
 `hydra-more-integrations` URLs redirect here. Release notes are in
-[`docs/release-notes/1.0.11.md`](./docs/release-notes/1.0.11.md).
+[`docs/release-notes/1.0.12.md`](./docs/release-notes/1.0.12.md).
 
 ## Brand
 
