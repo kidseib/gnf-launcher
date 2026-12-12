@@ -1,6 +1,9 @@
 name: Docs status 1.0.13
 
 on:
+  push:
+    branches:
+      - docs/1.0.13-status
   workflow_dispatch:
 
 permissions:
@@ -102,12 +105,9 @@ jobs:
         run: |
           git config user.name "GNF Agent"
           git config user.email "gnf-agent@users.noreply.github.com"
+          git rm --quiet .github/workflows/docs-status-1.0.13.yml
           git add docs/development/HANDOFF.md docs/development/ROADMAP.md \
             docs/development/CHECKPOINTS.md docs/FORK.md \
             docs/development/OWNER-ACTIONS-beta7.md
-          if git diff --cached --quiet; then
-            echo "no docs change"
-            exit 0
-          fi
           git commit -m "docs: record 1.0.13 as the current release"
           git push
