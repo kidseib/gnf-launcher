@@ -21,12 +21,12 @@ integrations.
 
 ## Download
 
-**GNF Launcher 1.0.12** for Windows x64 and Linux x64.
+**GNF Launcher 1.0.13** for Windows x64 and Linux x64.
 
-[![Windows installer](https://img.shields.io/badge/Windows_installer-v1.0.12-7B2CFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12-setup.exe)
-[![Windows portable](https://img.shields.io/badge/Windows_portable-v1.0.12-0B6BFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12-portable.exe)
+[![Windows installer](https://img.shields.io/badge/Windows_installer-v1.0.13-7B2CFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13-setup.exe)
+[![Windows portable](https://img.shields.io/badge/Windows_portable-v1.0.13-0B6BFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13-portable.exe)
 
-**Linux:** [AppImage](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12.AppImage) · [deb](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher_1.0.12_amd64.deb) · [RPM](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.12/gnf-launcher-1.0.12.x86_64.rpm)
+**Linux:** [AppImage](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13.AppImage) · [deb](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher_1.0.13_amd64.deb) · [RPM](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13.x86_64.rpm)
 
 **All releases and checksums:** [https://github.com/kidseib/gnf-launcher/releases](https://github.com/kidseib/gnf-launcher/releases)
 
@@ -35,7 +35,7 @@ The Windows builds are **unsigned**. Check each file against
 
 <!-- downloads:end -->
 
-**Current release:** `1.0.12` · **Upstream base:** Hydra `4.4.2` ·
+**Current release:** `1.0.13` · **Upstream base:** Hydra `4.4.2` ·
 **Plugin SDK:** 2/3/4 · **Active branch:** `development`
 
 [Beta.7 notes (never published)](./docs/release-notes/1.0.0-beta.7.md) ·
@@ -53,14 +53,14 @@ every engine's result.
 
 <!-- virustotal:start -->
 
-Report for each GNF Launcher 1.0.12 file. The scan is public; anyone with
+Report for each GNF Launcher 1.0.13 file. The scan is public; anyone with
 the link can open it.
 
-- `gnf-launcher-1.0.12-setup.exe` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/1a224bb73bd7e44be62fe501ad00948f07d4e9cce0ac4dffb8b28b78ed141cf0)
-- `gnf-launcher-1.0.12-portable.exe` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/5ca41f0ace2b2cbdba7e910c85d0b23713314a1d77fc2693120ff9b6d79e7e3b)
-- `gnf-launcher-1.0.12.AppImage` — scan running — [VirusTotal report](https://www.virustotal.com/gui/file/dd647efa6c410fd3e2e00983536270ddd43718ffa36b39c7a96e9ccbabdfc77f)
-- `gnf-launcher_1.0.12_amd64.deb` — scan running — [VirusTotal report](https://www.virustotal.com/gui/file/bcb9c7c659c0360a08f265b0877dc517d993f4832478bedc93943669cbba0119)
-- `gnf-launcher-1.0.12.x86_64.rpm` — scan running — [VirusTotal report](https://www.virustotal.com/gui/file/1bc268ed1f196bee37e74e983019cac63376312f5d433905f6e855ea20647fd6)
+- `gnf-launcher-1.0.13-setup.exe` — not scanned yet — no report link
+- `gnf-launcher-1.0.13-portable.exe` — not scanned yet — no report link
+- `gnf-launcher-1.0.13.AppImage` — not scanned yet — no report link
+- `gnf-launcher_1.0.13_amd64.deb` — not scanned yet — no report link
+- `gnf-launcher-1.0.13.x86_64.rpm` — not scanned yet — no report link
 
 The report pages are created by the release workflow after it publishes the
 files.
@@ -222,7 +222,7 @@ The newest release also carries `SHA256SUMS-windows.txt` and
 `latest-linux.yml` for the updater. Windows builds are **unsigned**. Verify the
 checksum before running an installer downloaded from anywhere else. The old
 `hydra-more-integrations` URLs redirect here. Release notes are in
-[`docs/release-notes/1.0.12.md`](./docs/release-notes/1.0.12.md).
+[`docs/release-notes/1.0.13.md`](./docs/release-notes/1.0.13.md).
 
 ## Brand
 
@@ -310,7 +310,7 @@ Read [`AGENTS.md`](./AGENTS.md) for permanent rules. Start current work at
 [roadmap](./docs/development/ROADMAP.md), the
 [checkpoint ledger](./docs/development/CHECKPOINTS.md) and the approved
 [visual roadmap](./docs/design/GNF_VISUAL_ROADMAP.md). Archived planning files
-are under [`docs/archive/`](./docs/archive).
+are under [`docs/archive`](./docs/archive).
 
 ## Attribution
 
