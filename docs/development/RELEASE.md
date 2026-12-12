@@ -13,6 +13,7 @@ hand.
    The script reads the version from `package.json` and rewrites only the text
    between `<!-- downloads:start -->` and `<!-- downloads:end -->`. It builds
    the tag `v<version>` and these asset names:
+
    - `gnf-launcher-<version>-setup.exe`
    - `gnf-launcher-<version>-portable.exe`
    - `gnf-launcher-<version>.AppImage`
@@ -24,6 +25,10 @@ hand.
 
    Pass `--check` to fail without writing when the block is stale. Use it before
    you push a tag.
+
+   Before the tag exists, the script writes the download buttons and leaves the
+   report links empty, because the SHA-256 values come from the published
+   release. Run it again after the release publishes to fill them in.
 
 3. Run `yarn format-check`.
 4. Commit, then tag `v<version>` and push the tag. The release workflows build,

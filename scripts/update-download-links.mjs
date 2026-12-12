@@ -11,7 +11,9 @@
  * Only the text between the `downloads` and `virustotal` comments is rewritten.
  * Asset SHA-256 values come from GitHub's release API, so the report links work
  * before the scan has run. Pass --results with the JSON from
- * scripts/virustotal-scan.mjs to add the detection counts.
+ * scripts/virustotal-scan.mjs to add the detection counts. Without --results the
+ * counts already in README.md are kept, so a run does not erase a finished scan
+ * and --check does not call the scan rows stale.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -26,6 +28,8 @@ const REPO_URL = `https://github.com/${REPO}`;
 const API_URL = `https://api.github.com/repos/${REPO}`;
 const REPORT_URL = "https://www.virustotal.com/gui/file";
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
+
+class UnpublishedTagError extends Error {}
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -97,11 +101,11 @@ The Windows builds are **unsigned**. Check each file against
 
 ${DOWNLOAD_END}`;
 
-const scanBlock = (entries) => {
+const scanBlock = (entries, previousCounts = new Map()) => {
   const rows = entries.map((entry) => {
     const count =
       entry.flagged === null
-        ? "not scanned yet"
+        ? (previousCounts.get(entry.name) ?? "not scanned yet")
         : `${entry.flagged} / ${entry.total} engines`;
     const report = entry.sha256
       ? `[VirusTotal report](${REPORT_URL}/${entry.sha256})`
@@ -140,6 +144,7 @@ const fetchDigests = async () => {
     );
   }
   if (!response.ok) {
+    if (response.status === 404) throw new UnpublishedTagError(`v${version}`);
     throw new Error(
       `GitHub returned HTTP ${response.status} for ${tag}. Publish the tag first, or pass --results from a scan.`
     );
@@ -177,7 +182,19 @@ const replaceBlock = (text, start, end, content) => {
 
 const scanEntries = async (scanned) => {
   const missingSha = assetOrder.filter((name) => !scanned?.get(name)?.sha256);
-  const digests = missingSha.length ? await fetchDigests() : new Map();
+  let unpublished = false;
+  let digests = new Map();
+  if (missingSha.length) {
+    try {
+      digests = await fetchDigests();
+    } catch (error) {
+      if (!(error instanceof UnpublishedTagError)) throw error;
+      unpublished = true;
+      console.warn(
+        `${tag} is not published yet. The report links stay empty until the tag exists; run this again after the release publishes.`
+      );
+    }
+  }
 
   const entries = assetOrder.map((name) => {
     const result = scanned?.get(name);
@@ -190,7 +207,7 @@ const scanEntries = async (scanned) => {
   });
 
   const withoutSha = entries.filter((entry) => !entry.sha256);
-  if (withoutSha.length) {
+  if (!unpublished && withoutSha.length) {
     throw new Error(
       `No SHA-256 value for ${withoutSha
         .map((entry) => entry.name)
@@ -200,15 +217,27 @@ const scanEntries = async (scanned) => {
   return entries;
 };
 
+const readScanCounts = (text) => {
+  const start = text.indexOf(SCAN_START);
+  const end = text.indexOf(SCAN_END, start);
+  const counts = new Map();
+  if (start < 0 || end < 0) return counts;
+  for (const line of text.slice(start, end).split("\n")) {
+    const match = line.match(/^- `([^`]+)` — (.+?) — \[/);
+    if (match) counts.set(match[1], match[2]);
+  }
+  return counts;
+};
+
 const main = async () => {
+  const readme = readFileSync(readmePath, "utf8");
   const scanned = resultsArg ? readResults() : null;
   const entries = await scanEntries(scanned);
-  const readme = readFileSync(readmePath, "utf8");
   const next = replaceBlock(
     replaceBlock(readme, DOWNLOAD_START, DOWNLOAD_END, downloadBlock),
     SCAN_START,
     SCAN_END,
-    scanBlock(entries)
+    scanBlock(entries, readScanCounts(readme))
   );
 
   if (next === readme) {
