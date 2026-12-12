@@ -1,9 +1,12 @@
 # GNF Launcher roadmap
 
-**Status date:** 2026-12-09
-**Current release:** `v1.0.11` for Windows x64 and Linux x64
+**Status date:** 2026-12-12
+**Current release:** `v1.0.13` for Windows x64 and Linux x64
 **Active branch:** `development`
 **Stable promotion branch:** `main`
+
+**1.0.13 (2026-12-12):** maintenance release. It carries the download-page
+fix and the achievements repair carried over from 1.0.12.
 
 This is the single authoritative status page. The historical direction lives in
 [`DIRECTION.md`](./DIRECTION.md), the release ledger in

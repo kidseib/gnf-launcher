@@ -4,9 +4,18 @@ Read `START_HERE.md` at the repository root first, then this file. The dated
 sections below preserve the Beta.7 transition and each later release for
 history.
 
-**Current release: `1.0.11`** (Windows x64 and Linux x64). Beta.7 was never
-published. **1.0.8 never shipped**; its empty draft release and stray tag were
-deleted on 2026-12-09.
+**Current release: `1.0.13`** (Windows x64 and Linux x64), 2026-12-12.
+Beta.7 was never published. **1.0.8 never shipped**; its empty draft release and
+stray tag were deleted on 2026-12-09.
+
+1.0.13 is a maintenance release. It carries the download-page fix (the release
+script keeps the VirusTotal counts already in `README.md`, and a run before the
+tag writes the buttons instead of failing) and the achievements repair carried
+over from 1.0.12.
+
+**Still open:** the Windows builds are unsigned, and nobody has clicked through
+an installed build by hand. The packaged runtime checks in CI are not a manual
+GUI test.
 
 ## 1.0.9 release-reliability session — 2026-12-09
 

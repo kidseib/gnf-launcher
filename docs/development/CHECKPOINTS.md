@@ -1,5 +1,18 @@
 # Checkpoints
 
+## 2026-12-12 — 1.0.13 maintenance release
+
+- Version 1.0.13 from `development` `3ceee08e`, tag `v1.0.13`. The launcher code
+  is the same as 1.0.12. The release carries the download-page fix (the release
+  script keeps the VirusTotal counts already in `README.md`, and a run before
+  the tag writes the buttons instead of failing) and the achievements repair
+  carried over from 1.0.12.
+- Windows and Linux release workflows passed: typecheck, unit suite, packaging,
+  packaged `core` checks, checksum verification and publish. Ten assets are
+  published. Windows builds are unsigned and no manual install was run.
+- Local: full suite 3445 tests / 3423 pass / 0 fail / 22 skipped (the native
+  addon is not built in the cloud runner); `yarn build` exit 0.
+
 ## 2026-12-08 — 1.0.7 repair branch
 
 - Baseline: development `b871dfd26`. Working branch:
