@@ -1,0 +1,113 @@
+name: Docs status 1.0.13
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Record 1.0.13 in the status docs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+
+          def patch(path, old, new):
+              p = Path(path)
+              text = p.read_text(encoding="utf-8")
+              found = text.count(old)
+              if found != 1:
+                  raise SystemExit(f"{path}: expected 1 match, found {found}")
+              p.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+          handoff = "docs/development/HANDOFF.md"
+          old_top = """**Current release: `1.0.11`** (Windows x64 and Linux x64). Beta.7 was never
+          published. **1.0.8 never shipped**; its empty draft release and stray tag were
+          deleted on 2026-12-09.
+          """
+          new_top = """**Current release: `1.0.13`** (Windows x64 and Linux x64), 2026-12-12.
+          Beta.7 was never published. **1.0.8 never shipped**; its empty draft release and
+          stray tag were deleted on 2026-12-09.
+
+          1.0.13 is a maintenance release. It carries the download-page fix (the release
+          script keeps the VirusTotal counts already in `README.md`, and a run before the
+          tag writes the buttons instead of failing) and the achievements repair carried
+          over from 1.0.12.
+
+          **Still open:** the Windows builds are unsigned, and nobody has clicked through
+          an installed build by hand. The packaged runtime checks in CI are not a manual
+          GUI test.
+          """
+          patch(handoff, old_top, new_top)
+
+          patch(
+              "docs/development/ROADMAP.md",
+              "**Status date:** 2026-12-09\n"
+              "**Current release:** `v1.0.11` for Windows x64 and Linux x64\n"
+              "**Active branch:** `development`\n"
+              "**Stable promotion branch:** `main`\n",
+              "**Status date:** 2026-12-12\n"
+              "**Current release:** `v1.0.13` for Windows x64 and Linux x64\n"
+              "**Active branch:** `development`\n"
+              "**Stable promotion branch:** `main`\n\n"
+              "**1.0.13 (2026-12-12):** maintenance release. It carries the download-page\n"
+              "fix and the achievements repair carried over from 1.0.12.\n",
+          )
+
+          patch("docs/FORK.md", "channel; `v1.0.11` is current.", "channel; `v1.0.13` is current.")
+          patch(
+              "docs/FORK.md",
+              "offers the current release line (`v1.0.11`)",
+              "offers the current release line (`v1.0.13`)",
+          )
+
+          owners = "docs/development/OWNER-ACTIONS-beta7.md"
+          patch(owners, "`1.0.11` is now the current release.", "`1.0.13` is now the current release.")
+          patch(owners, "`1.0.11` is the current release.", "`1.0.13` is the current release.")
+
+          entry = """# Checkpoints
+
+          ## 2026-12-12 — 1.0.13 maintenance release
+
+          - Version 1.0.13 from `development` `3ceee08e`, tag `v1.0.13`. The launcher code
+            is the same as 1.0.12. The release carries the download-page fix (the release
+            script keeps the VirusTotal counts already in `README.md`, and a run before
+            the tag writes the buttons instead of failing) and the achievements repair
+            carried over from 1.0.12.
+          - Windows and Linux release workflows passed: typecheck, unit suite, packaging,
+            packaged `core` checks, checksum verification and publish. Ten assets are
+            published. Windows builds are unsigned and no manual install was run.
+          - Local: full suite 3445 tests / 3423 pass / 0 fail / 22 skipped (the native
+            addon is not built in the cloud runner); `yarn build` exit 0.
+
+          ## 2026-12-08 — 1.0.7 repair branch"""
+          patch(
+              "docs/development/CHECKPOINTS.md",
+              "# Checkpoints\n\n## 2026-12-08 — 1.0.7 repair branch",
+              entry,
+          )
+          print("docs updated")
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "GNF Agent"
+          git config user.email "gnf-agent@users.noreply.github.com"
+          git add docs/development/HANDOFF.md docs/development/ROADMAP.md \
+            docs/development/CHECKPOINTS.md docs/FORK.md \
+            docs/development/OWNER-ACTIONS-beta7.md
+          if git diff --cached --quiet; then
+            echo "no docs change"
+            exit 0
+          fi
+          git commit -m "docs: record 1.0.13 as the current release"
+          git push
