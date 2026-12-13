@@ -42,9 +42,8 @@ export * from "./window-title-bar/window-title-bar";
 export * from "./error-boundary/error-fallback";
 export * from "./error-boundary/error-boundary";
 export * from "./content-report-modal/content-report-modal";
-export * from "./rich-text-editor/rich-text-editor";
-export * from "./rich-text-editor/use-rich-text-editor";
-export * from "./rich-text-editor/rich-text-limit";
+// The rich-text editor and its TipTap runtime are deliberately not re-exported
+// here. This barrel is in the entry bundle, so re-exporting them loaded the
+// whole editor in every window. Import them from their own modules instead.
 export * from "./inline-edit-field/inline-edit-field";
-export * from "./rich-text-content/rich-text-content";
 export * from "./hydra-cloud-badge/hydra-cloud-badge";

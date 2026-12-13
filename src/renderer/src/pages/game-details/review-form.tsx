@@ -3,7 +3,8 @@ import { Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "react-tooltip";
 import type { Editor } from "@tiptap/react";
-import { Button, RichTextEditorField } from "@renderer/components";
+import { Button } from "@renderer/components";
+import { RichTextEditorField } from "@renderer/components/rich-text-editor/rich-text-editor";
 import "./review-form.scss";
 
 interface ReviewFormProps {

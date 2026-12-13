@@ -1,11 +1,9 @@
 import { useTranslation } from "react-i18next";
 
 import { escapeHtmlText } from "@shared";
-import {
-  Button,
-  RichTextEditorField,
-  useRichTextEditor,
-} from "@renderer/components";
+import { Button } from "@renderer/components";
+import { RichTextEditorField } from "@renderer/components/rich-text-editor/rich-text-editor";
+import { useRichTextEditor } from "@renderer/components/rich-text-editor/use-rich-text-editor";
 
 import "./review-replies.scss";
 
