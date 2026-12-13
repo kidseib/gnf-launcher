@@ -11,13 +11,13 @@ import { ReviewGateNotice } from "./review-gate-notice";
 import { ReviewThread } from "./review-thread";
 import { ReviewSortOptions } from "./review-sort-options";
 import "./game-reviews.scss";
+import { Button } from "@renderer/components";
 import {
-  Button,
   RichTextLimit,
-  clearRichTextEditorIfUnchanged,
   measureRichTextDocText,
   pasteWithinRichTextLimit,
-} from "@renderer/components";
+} from "@renderer/components/rich-text-editor/rich-text-limit";
+import { clearRichTextEditorIfUnchanged } from "@renderer/components/rich-text-editor/use-rich-text-editor";
 import { useToast } from "@renderer/hooks";
 import { REVIEW_MIN_PLAYTIME_IN_MS } from "@renderer/constants";
 import { getDisplayedPlayTimeInMilliseconds } from "@shared";
