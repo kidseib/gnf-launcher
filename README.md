@@ -56,11 +56,11 @@ every engine's result.
 Report for each GNF Launcher 1.0.14 file. The scan is public; anyone with
 the link can open it.
 
-- `gnf-launcher-1.0.14-setup.exe` — not scanned yet — no report link
-- `gnf-launcher-1.0.14-portable.exe` — not scanned yet — no report link
-- `gnf-launcher-1.0.14.AppImage` — not scanned yet — no report link
-- `gnf-launcher_1.0.14_amd64.deb` — not scanned yet — no report link
-- `gnf-launcher-1.0.14.x86_64.rpm` — not scanned yet — no report link
+- `gnf-launcher-1.0.14-setup.exe` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/be3b2c49e934671dc09a439fd1ea1585064489acf783bee578e3cb3e3bd64666)
+- `gnf-launcher-1.0.14-portable.exe` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/c221707e9040616fdd28f26fb8945ebfb81ad20060255b5861e0142906b78c6f)
+- `gnf-launcher-1.0.14.AppImage` — 2 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/94057ca575cd5155b7c1c52f5e144d2b2385639c9bfe9254891c05e1b11222df)
+- `gnf-launcher_1.0.14_amd64.deb` — 1 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/a8bd2e0cf3647d053a7b10efc8361dabccbf4ecf9cb2a9c3b843cc79d57a87fa)
+- `gnf-launcher-1.0.14.x86_64.rpm` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/95bbdefa49afbc6a8dcc94d08703bdb3801b9c3a1c1be4a5f8ccd50509cc1531)
 
 The report pages are created by the release workflow after it publishes the
 files.
