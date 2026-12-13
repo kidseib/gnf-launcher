@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import {
+  readProcessedImage,
+  rememberProcessedImage,
+} from "./processed-image-cache";
 
 export interface ProcessedImageSize {
   width: number;
@@ -7,7 +11,6 @@ export interface ProcessedImageSize {
 
 const MAX_CONCURRENT_REQUESTS = 4;
 
-const processedImageCache = new Map<string, string>();
 const inFlightRequests = new Map<string, Promise<string>>();
 const pendingQueue: (() => void)[] = [];
 
@@ -43,7 +46,7 @@ const isRemoteImageUrl = (imageUrl: string) =>
 const requestProcessedImage = (imageUrl: string, size: ProcessedImageSize) => {
   const cacheKey = getCacheKey(imageUrl, size);
 
-  const cached = processedImageCache.get(cacheKey);
+  const cached = readProcessedImage(cacheKey);
   if (cached) return Promise.resolve(cached);
 
   const inFlight = inFlightRequests.get(cacheKey);
@@ -62,7 +65,7 @@ const requestProcessedImage = (imageUrl: string, size: ProcessedImageSize) => {
     )
     .then((processedImageUrl) => {
       const resolved = processedImageUrl ?? imageUrl;
-      processedImageCache.set(cacheKey, resolved);
+      rememberProcessedImage(cacheKey, resolved);
       inFlightRequests.delete(cacheKey);
       return resolved;
     });
@@ -80,7 +83,7 @@ export function useProcessedImage(
   const [processedImageUrl, setProcessedImageUrl] = useState<string | null>(
     () =>
       imageUrl
-        ? (processedImageCache.get(getCacheKey(imageUrl, size)) ?? imageUrl)
+        ? (readProcessedImage(getCacheKey(imageUrl, size)) ?? imageUrl)
         : null
   );
 
@@ -101,8 +104,7 @@ export function useProcessedImage(
     let cancelled = false;
 
     setProcessedImageUrl(
-      processedImageCache.get(getCacheKey(imageUrl, { width, height })) ??
-        imageUrl
+      readProcessedImage(getCacheKey(imageUrl, { width, height })) ?? imageUrl
     );
 
     requestProcessedImage(imageUrl, { width, height }).then((resolved) => {
