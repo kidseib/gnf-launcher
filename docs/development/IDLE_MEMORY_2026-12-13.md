@@ -38,11 +38,11 @@ main-process timers at idle only poll game state and installers.
 
 ## Measured — same production build, start-screen payload
 
-| Item                       | Before               | After                  |
-| -------------------------- | -------------------- | ---------------------- |
-| JavaScript parsed at start | 9,849 kB, 1 chunk    | 5,514 kB, 36 modules   |
-| CSS parsed at start        | 1,283 kB             | 264 kB                 |
-| TipTap editor in the entry | yes, 556 kB chunk    | no, loads with reviews |
+| Item                       | Before            | After                  |
+| -------------------------- | ----------------- | ---------------------- |
+| JavaScript parsed at start | 9,849 kB, 1 chunk | 5,514 kB, 36 modules   |
+| CSS parsed at start        | 1,283 kB          | 264 kB                 |
+| TipTap editor in the entry | yes, 556 kB chunk | no, loads with reviews |
 
 The remaining 5,514 kB is the shared shell: React, the router, Redux, i18n with
 every locale, Sentry, the UI kit the sidebar and title bar use, and the scan
@@ -73,4 +73,4 @@ saving is in the renderer, not in the GPU process.
 - New cache test 2/2; Prettier and ESLint clean on the changed files.
 - `electron-vite build` exit 0.
 - **No GUI click-through and no packaged run.** Browsing, game details,
-downloads and the update banner were not exercised by hand.
+  downloads and the update banner were not exercised by hand.

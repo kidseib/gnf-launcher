@@ -13,7 +13,6 @@ hand.
    The script reads the version from `package.json` and rewrites only the text
    between `<!-- downloads:start -->` and `<!-- downloads:end -->`. It builds
    the tag `v<version>` and these asset names:
-
    - `gnf-launcher-<version>-setup.exe`
    - `gnf-launcher-<version>-portable.exe`
    - `gnf-launcher-<version>.AppImage`
