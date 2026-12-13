@@ -21,12 +21,12 @@ integrations.
 
 ## Download
 
-**GNF Launcher 1.0.13** for Windows x64 and Linux x64.
+**GNF Launcher 1.0.14** for Windows x64 and Linux x64.
 
-[![Windows installer](https://img.shields.io/badge/Windows_installer-v1.0.13-7B2CFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13-setup.exe)
-[![Windows portable](https://img.shields.io/badge/Windows_portable-v1.0.13-0B6BFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13-portable.exe)
+[![Windows installer](https://img.shields.io/badge/Windows_installer-v1.0.14-7B2CFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.14/gnf-launcher-1.0.14-setup.exe)
+[![Windows portable](https://img.shields.io/badge/Windows_portable-v1.0.14-0B6BFF?style=for-the-badge&logo=windows)](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.14/gnf-launcher-1.0.14-portable.exe)
 
-**Linux:** [AppImage](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13.AppImage) · [deb](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher_1.0.13_amd64.deb) · [RPM](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.13/gnf-launcher-1.0.13.x86_64.rpm)
+**Linux:** [AppImage](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.14/gnf-launcher-1.0.14.AppImage) · [deb](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.14/gnf-launcher_1.0.14_amd64.deb) · [RPM](https://github.com/kidseib/gnf-launcher/releases/download/v1.0.14/gnf-launcher-1.0.14.x86_64.rpm)
 
 **All releases and checksums:** [https://github.com/kidseib/gnf-launcher/releases](https://github.com/kidseib/gnf-launcher/releases)
 
@@ -35,7 +35,7 @@ The Windows builds are **unsigned**. Check each file against
 
 <!-- downloads:end -->
 
-**Current release:** `1.0.13` · **Upstream base:** Hydra `4.4.2` ·
+**Current release:** `1.0.14` · **Upstream base:** Hydra `4.4.2` ·
 **Plugin SDK:** 2/3/4 · **Active branch:** `development`
 
 [Beta.7 notes (never published)](./docs/release-notes/1.0.0-beta.7.md) ·
@@ -53,14 +53,14 @@ every engine's result.
 
 <!-- virustotal:start -->
 
-Report for each GNF Launcher 1.0.13 file. The scan is public; anyone with
+Report for each GNF Launcher 1.0.14 file. The scan is public; anyone with
 the link can open it.
 
-- `gnf-launcher-1.0.13-setup.exe` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/c172a7350e987edb2572cb7aa04daa9350fb2df6955c77b937dc22fe267a5bd4)
-- `gnf-launcher-1.0.13-portable.exe` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/87645f9c6c2ca241e4574ca118412bcf0d8808c1c52e449a1d8485f8aefb59a0)
-- `gnf-launcher-1.0.13.AppImage` — 2 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/e37ac2c6a49d17c097885ad1011492167e1823aed35de500e4a57c8cec94758c)
-- `gnf-launcher_1.0.13_amd64.deb` — 1 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/d7bd9f38a92c1603db4110f9b62f27852a9f6aa8d6448ffefdfa2296a975dbc5)
-- `gnf-launcher-1.0.13.x86_64.rpm` — 0 / 73 engines — [VirusTotal report](https://www.virustotal.com/gui/file/bd7e1222f3dd108022d59d67cfde4d2a3756eb73c32f427cd85fea94fb379330)
+- `gnf-launcher-1.0.14-setup.exe` — not scanned yet — no report link
+- `gnf-launcher-1.0.14-portable.exe` — not scanned yet — no report link
+- `gnf-launcher-1.0.14.AppImage` — not scanned yet — no report link
+- `gnf-launcher_1.0.14_amd64.deb` — not scanned yet — no report link
+- `gnf-launcher-1.0.14.x86_64.rpm` — not scanned yet — no report link
 
 The report pages are created by the release workflow after it publishes the
 files.
@@ -222,7 +222,7 @@ The newest release also carries `SHA256SUMS-windows.txt` and
 `latest-linux.yml` for the updater. Windows builds are **unsigned**. Verify the
 checksum before running an installer downloaded from anywhere else. The old
 `hydra-more-integrations` URLs redirect here. Release notes are in
-[`docs/release-notes/1.0.13.md`](./docs/release-notes/1.0.13.md).
+[`docs/release-notes/1.0.14.md`](./docs/release-notes/1.0.14.md).
 
 ## Brand
 
