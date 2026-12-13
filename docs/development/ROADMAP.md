@@ -1,6 +1,6 @@
 # GNF Launcher roadmap
 
-**Status date:** 2026-12-12
+**Status date:** 2026-12-13
 **Current release:** `v1.0.13` for Windows x64 and Linux x64
 **Active branch:** `development`
 **Stable promotion branch:** `main`
@@ -28,6 +28,10 @@ Status meanings:
   unified store/source selector, source host/directory links, installed
   tester update feed and portable release notices. See [HANDOFF.md](./HANDOFF.md) for test evidence and remaining
   live flows.
+- Partial: renderer memory. Screens are fetched on demand since 2026-12-13, so
+  the start screen parses 5.5 MB of JavaScript instead of 9.8 MB. The process
+  memory of an installed build is not measured; see
+  [IDLE_MEMORY_2026-12-13.md](./IDLE_MEMORY_2026-12-13.md).
 - Planned: safe, verified automatic portable executable replacement with
   rollback; wider provider catalogue discovery and install support.
 
@@ -37,7 +41,8 @@ Status meanings:
   navigation, and theme-aware active states.
 - Home, Library, Catalogue, Downloads, Extensions, Integrations, Sources,
   Settings and Save Sync surfaces in the renderer, with loading, empty and error
-  states.
+  states. Only Home and the shell load at start: every other screen, and every
+  Big Picture screen, is fetched when its route first opens (2026-12-13).
 - Native download manager, torrent queue, pause/resume/cancel controls and
   completed-download handling.
 - Bulk download-source import/export, deduplication and validation.
@@ -152,6 +157,8 @@ Status meanings:
 ## Unverified
 
 - Packaged Electron GUI click-through on a real Windows or Linux desktop.
+- Process memory of an installed build. The start-screen renderer payload is
+  measured; the RSS of every process is not.
 - Live store accounts, live Hydra Cloud, live GOG, live RecompLauncher and real
   third-party repository installations.
 - A complete two-PC Save Sync recovery and a disabled-plugin mid-job recovery.
