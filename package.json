@@ -101,7 +101,7 @@
     "parse-torrent": "^11.0.18",
     "png-to-ico": "^3.0.1",
     "rc-virtual-list": "^3.18.3",
-    "react-dnd": "^16.0.16",
+    "react-dnd": "^16.0.1",
     "react-dnd-html5-backend": "^16.0.1",
     "react-hook-form": "^7.53.0",
     "react-i18next": "^14.1.0",
