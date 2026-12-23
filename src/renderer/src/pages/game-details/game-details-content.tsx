@@ -24,7 +24,12 @@ import { CloudSaveWidget } from "./cloud-save-v2";
 import { getCloudSaveVisibility } from "./cloud-save-visibility";
 import { SimilarGames } from "./similar-games/similar-games";
 
-import { AuthPage, getDisplayedPlayTimeInMilliseconds } from "@shared";
+import {
+  AuthPage,
+  getDisplayedPlayTimeInMilliseconds,
+  isCenteredDescriptionElement,
+  normalizeDescriptionHtml,
+} from "@shared";
 import { recompCatalogueKeyForObjectId } from "../../../../shared/plugins/recomplauncher.js";
 import { cloudSyncContext, gameDetailsContext } from "@renderer/context";
 
@@ -52,9 +57,21 @@ import {
   isProviderDisabled,
 } from "@renderer/helpers/plugin-errors";
 
+const preserveCenteredMedia = (
+  element: HTMLElement,
+  originalCentered: boolean
+) => {
+  if (!originalCentered) return;
+  // The description stylesheet makes media block-level, which ignores
+  // text-align: center; auto margins keep centered screenshots centered.
+  element.style.marginLeft = "auto";
+  element.style.marginRight = "auto";
+};
+
 const processMediaElements = (document: Document) => {
   const $images = Array.from(document.querySelectorAll("img"));
   $images.forEach(($image) => {
+    const wasCentered = isCenteredDescriptionElement($image);
     $image.loading = "lazy";
     $image.removeAttribute("width");
     $image.removeAttribute("height");
@@ -63,11 +80,13 @@ const processMediaElements = (document: Document) => {
     $image.style.width = "auto";
     $image.style.height = "auto";
     $image.style.boxSizing = "border-box";
+    preserveCenteredMedia($image, wasCentered);
   });
 
   // Handle videos the same way
   const $videos = Array.from(document.querySelectorAll("video"));
   $videos.forEach(($video) => {
+    const wasCentered = isCenteredDescriptionElement($video);
     $video.removeAttribute("width");
     $video.removeAttribute("height");
     $video.removeAttribute("style");
@@ -75,6 +94,7 @@ const processMediaElements = (document: Document) => {
     $video.style.width = "auto";
     $video.style.height = "auto";
     $video.style.boxSizing = "border-box";
+    preserveCenteredMedia($video, wasCentered);
   });
 };
 
@@ -133,7 +153,7 @@ export function GameDetailsContent() {
   const aboutTheGame = useMemo(() => {
     if (catalogueAbout) {
       const document = new DOMParser().parseFromString(
-        catalogueAbout,
+        normalizeDescriptionHtml(catalogueAbout),
         "text/html"
       );
       processMediaElements(document);
@@ -143,7 +163,7 @@ export function GameDetailsContent() {
     const aboutTheGame = shopDetails?.about_the_game;
     if (aboutTheGame) {
       const document = new DOMParser().parseFromString(
-        aboutTheGame,
+        normalizeDescriptionHtml(aboutTheGame),
         "text/html"
       );
 
