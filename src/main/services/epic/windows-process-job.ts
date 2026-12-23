@@ -66,7 +66,10 @@ export async function getManagedEpicProcessCommand(
 // A UAC child is brokered outside the launcher's tree. The elevated supervisor
 // owns a job, including every descendant, and is the only process that cancels it.
 // CreateProcess is suspended so the executable cannot spawn before assignment.
-const EPIC_PREREQUISITE_JOB_SOURCE = String.raw`
+export const EPIC_PREREQUISITE_JOB_FILE = "job.cs";
+export const EPIC_PREREQUISITE_PAYLOAD_FILE = "job.json";
+
+export const EPIC_PREREQUISITE_JOB_SOURCE = String.raw`
 using System;
 using System.ComponentModel;
 using System.IO;
@@ -171,32 +174,58 @@ public static class HydraEpicPrerequisiteJob {
   }
 }`;
 
-export function epicPrerequisiteSupervisorScript(
+/** The installer the supervisor runs, for `job.json`. */
+export function epicPrerequisiteSupervisorPayload(
   executable: string,
   args: string[],
   cancellation: string
 ) {
-  const payload = Buffer.from(
-    JSON.stringify({
-      executable,
-      command: [executable, ...args].map(quoteWindowsEpicArgument).join(" "),
-      cancellation,
-      pollInterval: PREREQUISITE_POLL_INTERVAL_MS,
-    })
-  ).toString("base64");
-  return `$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-try {
-  Add-Type -TypeDefinition @'
-${EPIC_PREREQUISITE_JOB_SOURCE}
-'@
-  $epicPrerequisite = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${payload}')) | ConvertFrom-Json
-  exit [HydraEpicPrerequisiteJob]::Run($epicPrerequisite.executable, $epicPrerequisite.command, $epicPrerequisite.cancellation, $epicPrerequisite.pollInterval)
-} catch {
-  $epicFailure = $_.Exception
-  while ($null -ne $epicFailure.InnerException) { $epicFailure = $epicFailure.InnerException }
-  if ($epicFailure -is [System.ComponentModel.Win32Exception]) { [Console]::Error.WriteLine('HYDRA_PROCESS_SPAWN_ERROR:' + $epicFailure.NativeErrorCode) }
-  exit 1
+  return JSON.stringify({
+    executable,
+    command: [executable, ...args].map(quoteWindowsEpicArgument).join(" "),
+    cancellation,
+    pollInterval: PREREQUISITE_POLL_INTERVAL_MS,
+  });
 }
-`;
+
+const psLiteral = (value: string) => value.replaceAll("'", "''");
+
+/**
+ * The supervisor command: it compiles `job.cs` and runs the installer
+ * `job.json` names, both in `directory`. Neither is a PowerShell script, so
+ * no execution policy applies and no `-EncodedCommand` is needed. Single
+ * quotes only, so it fits inside one double-quoted argument.
+ */
+const joinSupervisorFile = (directory: string, name: string) =>
+  /^(?:[a-zA-Z]:[\\/]|\\\\)/.test(directory)
+    ? path.win32.join(directory, name)
+    : path.join(directory, name);
+
+export function epicPrerequisiteSupervisorCommand(directory: string): string {
+  const jobFile = psLiteral(
+    joinSupervisorFile(directory, EPIC_PREREQUISITE_JOB_FILE)
+  );
+  const payloadFile = psLiteral(
+    joinSupervisorFile(directory, EPIC_PREREQUISITE_PAYLOAD_FILE)
+  );
+  return `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; try { Add-Type -LiteralPath '${jobFile}'; $epicPrerequisite = [IO.File]::ReadAllText('${payloadFile}') | ConvertFrom-Json; exit [HydraEpicPrerequisiteJob]::Run($epicPrerequisite.executable, $epicPrerequisite.command, $epicPrerequisite.cancellation, $epicPrerequisite.pollInterval) } catch { $epicFailure = $_.Exception; while ($null -ne $epicFailure.InnerException) { $epicFailure = $epicFailure.InnerException }; if ($epicFailure -is [System.ComponentModel.Win32Exception]) { [Console]::Error.WriteLine('HYDRA_PROCESS_SPAWN_ERROR:' + $epicFailure.NativeErrorCode) }; exit 1 }`;
+}
+
+/** Arguments of `powershell.exe` that run the supervisor directly. */
+export function epicPrerequisiteSupervisorArguments(
+  directory: string
+): string[] {
+  return [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    epicPrerequisiteSupervisorCommand(directory),
+  ];
+}
+
+/** One argument string for `Start-Process -ArgumentList` when elevating. */
+export function epicPrerequisiteElevatedArgumentList(
+  directory: string
+): string {
+  return `-NoProfile -NonInteractive -Command "${epicPrerequisiteSupervisorCommand(directory)}"`;
 }

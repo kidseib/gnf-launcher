@@ -5,10 +5,17 @@ import path from "node:path";
 import { test } from "node:test";
 import { executeManagedLegendary } from "./legendary-managed-runtime.js";
 import {
-  epicPrerequisiteSupervisorScript,
+  epicPrerequisiteSupervisorArguments,
+  epicPrerequisiteSupervisorCommand,
+  epicPrerequisiteSupervisorPayload,
   runElevatedEpicPrerequisite,
 } from "./prerequisite-runtime.js";
 import { deferred } from "./store-test-helpers.js";
+import {
+  EPIC_PREREQUISITE_JOB_FILE,
+  EPIC_PREREQUISITE_JOB_SOURCE,
+  EPIC_PREREQUISITE_PAYLOAD_FILE,
+} from "./windows-process-job.js";
 
 const powershell = path.win32.join(
   process.env.SystemRoot || String.raw`C:\Windows`,
@@ -18,25 +25,42 @@ const powershell = path.win32.join(
   "powershell.exe"
 );
 const supervised = async (args: string[], cancellation: string) => {
-  const script = path.join(path.dirname(cancellation), "supervisor.ps1");
+  const directory = path.dirname(cancellation);
   await fs.writeFile(
-    script,
-    epicPrerequisiteSupervisorScript(process.execPath, args, cancellation)
+    path.join(directory, EPIC_PREREQUISITE_JOB_FILE),
+    EPIC_PREREQUISITE_JOB_SOURCE
+  );
+  await fs.writeFile(
+    path.join(directory, EPIC_PREREQUISITE_PAYLOAD_FILE),
+    epicPrerequisiteSupervisorPayload(process.execPath, args, cancellation)
   );
   return executeManagedLegendary(
     powershell,
-    [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      script,
-    ],
+    epicPrerequisiteSupervisorArguments(directory),
     os.tmpdir(),
     { signal: new AbortController().signal }
   );
 };
+
+test("prerequisite supervisor avoids encoded commands, execution policy and double quotes", () => {
+  const directory = String.raw`C:\Users\O'Brien\AppData\Local\Temp\hydra`;
+  const command = epicPrerequisiteSupervisorCommand(directory);
+  assert.equal(command.includes('"'), false);
+  assert.equal(/EncodedCommand|ExecutionPolicy|Bypass/.test(command), false);
+  assert.ok(
+    command.includes(
+      String.raw`'C:\Users\O''Brien\AppData\Local\Temp\hydra\job.cs'`
+    )
+  );
+  assert.ok(command.includes("job.json"));
+  const args = epicPrerequisiteSupervisorArguments(directory);
+  assert.deepEqual(args.slice(0, 3), [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+  ]);
+  assert.equal(args.at(-1), command);
+});
 
 test(
   "Windows prerequisite job waits for descendants after the installer parent exits",
@@ -104,16 +128,24 @@ test("UAC cancellation signals the supervisor and keeps the launcher alive until
     [],
     controller.signal,
     async (_binary, args, _directory, options) => {
-      const launcher = Buffer.from(args.at(-1)!, "base64").toString("utf16le");
-      const supervisorPath = /-File "([^"]+)"/
-        .exec(launcher)![1]
+      assert.deepEqual(args.slice(0, 3), [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+      ]);
+      const launcher = args.at(-1)!;
+      assert.equal(
+        /EncodedCommand|ExecutionPolicy|Bypass/.test(launcher),
+        false,
+        "the elevated launcher avoids flags antivirus heuristics look for"
+      );
+      const rawJobJson = /ReadAllText\(''(.*)''\)/.exec(launcher)![1];
+      const jobJsonPath = rawJobJson
+        .replaceAll("''", "'")
         .replaceAll("''", "'");
-      const supervisor = await fs.readFile(supervisorPath, "utf8");
-      const payload = JSON.parse(
-        Buffer.from(
-          /FromBase64String\('([a-zA-Z0-9+/=]+)'\)/.exec(supervisor)![1],
-          "base64"
-        ).toString("utf8")
+      const payload = JSON.parse(await fs.readFile(jobJsonPath, "utf8"));
+      await fs.access(
+        path.join(path.dirname(jobJsonPath), EPIC_PREREQUISITE_JOB_FILE)
       );
       ready.resolve(payload.cancellation);
       await exited.promise;

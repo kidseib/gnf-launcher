@@ -8,17 +8,20 @@ import {
 } from "./legendary-managed-runtime.js";
 
 import {
-  epicPrerequisiteSupervisorScript,
-  quoteWindowsEpicArgument,
+  EPIC_PREREQUISITE_JOB_FILE,
+  EPIC_PREREQUISITE_JOB_SOURCE,
+  EPIC_PREREQUISITE_PAYLOAD_FILE,
+  epicPrerequisiteElevatedArgumentList,
+  epicPrerequisiteSupervisorPayload,
 } from "./windows-process-job.js";
 export {
-  epicPrerequisiteSupervisorScript,
+  epicPrerequisiteSupervisorArguments,
+  epicPrerequisiteSupervisorCommand,
+  epicPrerequisiteSupervisorPayload,
   quoteWindowsEpicArgument,
 } from "./windows-process-job.js";
 
 const WINDOWS_SUCCESS_EXIT_CODES = [0, 3010, 1641];
-const encodeScript = (script: string) =>
-  Buffer.from(script, "utf16le").toString("base64");
 
 export async function runElevatedEpicPrerequisite(
   executable: string,
@@ -39,16 +42,20 @@ export async function runElevatedEpicPrerequisite(
     "v1.0",
     "powershell.exe"
   );
-  const script = epicPrerequisiteSupervisorScript(
-    executable,
-    args,
-    cancellation
+  await fs.writeFile(
+    path.join(directory, EPIC_PREREQUISITE_JOB_FILE),
+    EPIC_PREREQUISITE_JOB_SOURCE,
+    { mode: 0o600, flag: "wx" }
   );
-  const supervisorPath = path.join(directory, "supervisor.ps1");
-  await fs.writeFile(supervisorPath, script, { mode: 0o600, flag: "wx" });
+  await fs.writeFile(
+    path.join(directory, EPIC_PREREQUISITE_PAYLOAD_FILE),
+    epicPrerequisiteSupervisorPayload(executable, args, cancellation),
+    { mode: 0o600, flag: "wx" }
+  );
+  const argumentList = epicPrerequisiteElevatedArgumentList(directory);
   const launcher = `$ErrorActionPreference = 'Stop'
 try {
-  $epicSupervisor = Start-Process -FilePath '${powershell.replaceAll("'", "''")}' -ArgumentList '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ${quoteWindowsEpicArgument(supervisorPath).replaceAll("'", "''")}' -Verb RunAs -PassThru -Wait -WindowStyle Hidden
+  $epicSupervisor = Start-Process -FilePath '${powershell.replaceAll("'", "''")}' -ArgumentList '${argumentList.replaceAll("'", "''")}' -Verb RunAs -PassThru -Wait -WindowStyle Hidden
   if ($null -eq $epicSupervisor.ExitCode) { exit 1 }
   exit $epicSupervisor.ExitCode
 } catch { exit 1 }
@@ -73,12 +80,7 @@ try {
       // Its close is awaited after the supervisor has stopped the entire job.
       await execute(
         powershell,
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-EncodedCommand",
-          encodeScript(launcher),
-        ],
+        ["-NoProfile", "-NonInteractive", "-Command", launcher],
         path.dirname(executable),
         {
           signal: new AbortController().signal,

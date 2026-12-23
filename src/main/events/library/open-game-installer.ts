@@ -201,8 +201,6 @@ const launchInstallerElevated = async (
     args: [
       "-NoProfile",
       "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
       "-Command",
       ELEVATED_INSTALLER_COMMAND,
     ],
