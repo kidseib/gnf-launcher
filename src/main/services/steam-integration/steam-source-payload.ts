@@ -71,16 +71,28 @@ const STEAM_SKIP_TITLE_PATTERN =
 export const isSkippedSteamLibraryTitle = (name: string): boolean =>
   STEAM_SKIP_TITLE_PATTERN.test(name.trim());
 
+export const MAX_PLAY_TIME_SECONDS = 2147483647;
+
+const plausiblePlayTime = (seconds: number): number =>
+  seconds > MAX_PLAY_TIME_SECONDS ? 0 : seconds;
+
+const saturatingMultiply = (value: number, factor: number): number =>
+  Math.min(value * factor, Number.MAX_SAFE_INTEGER);
+
 const readSteamPlayTimeInSeconds = (item: Record<string, unknown>): number => {
   const explicitSeconds = readNonNegativeInt(item.playTimeInSeconds);
   if (explicitSeconds != null) {
-    return explicitSeconds;
+    return plausiblePlayTime(explicitSeconds);
   }
 
   const foreverMinutes = readNonNegativeInt(item.playtime_forever) ?? 0;
   const disconnectedMinutes =
     readNonNegativeInt(item.playtime_disconnected) ?? 0;
-  return (foreverMinutes + disconnectedMinutes) * 60;
+  const totalMinutes = Math.min(
+    foreverMinutes + disconnectedMinutes,
+    Number.MAX_SAFE_INTEGER
+  );
+  return plausiblePlayTime(saturatingMultiply(totalMinutes, 60));
 };
 
 const parseLibraryGame = (item: unknown): SteamSourceLibraryGame | null => {

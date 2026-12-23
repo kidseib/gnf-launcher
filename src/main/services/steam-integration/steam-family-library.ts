@@ -43,10 +43,18 @@ const readSteamId64 = (value: unknown): string | null => {
   return null;
 };
 
+export const MAX_PLAY_TIME_SECONDS = 2147483647;
+
+const plausiblePlayTime = (seconds: number): number =>
+  seconds > MAX_PLAY_TIME_SECONDS ? 0 : seconds;
+
+const saturatingMultiply = (value: number, factor: number): number =>
+  Math.min(value * factor, Number.MAX_SAFE_INTEGER);
+
 const minutesToSeconds = (value: unknown): number => {
   const minutes = readNonNegativeInt(value);
   if (minutes == null) return 0;
-  return minutes * 60;
+  return saturatingMultiply(minutes, 60);
 };
 
 const readNonNegativeInt = (value: unknown): number | null => {
@@ -157,7 +165,7 @@ const parseSharedLibraryApp = (item: unknown): SteamFamilySharedApp | null => {
   return {
     steamAppId,
     name,
-    playTimeInSeconds: minutesToSeconds(item.rt_playtime),
+    playTimeInSeconds: plausiblePlayTime(minutesToSeconds(item.rt_playtime)),
     lastPlayedAt: unixSecondsToIso(item.rt_last_played),
   };
 };
@@ -174,12 +182,12 @@ const readPlayTimeInSeconds = (item: Record<string, unknown>): number => {
   const seconds =
     readNonNegativeInt(item.seconds) ?? readNonNegativeInt(item.seconds_played);
   if (seconds != null) {
-    return seconds;
+    return plausiblePlayTime(seconds);
   }
 
   const playtimeForever = readNonNegativeInt(item.playtime_forever);
   if (playtimeForever != null) {
-    return playtimeForever * 60;
+    return plausiblePlayTime(minutesToSeconds(playtimeForever));
   }
 
   return 0;
@@ -278,9 +286,13 @@ export const parseSteamLastPlayedTimes = (
     playtimeByAppId.set(
       steamAppId,
       pickPreferredPlaytime(playtimeByAppId.get(steamAppId), {
-        playTimeInSeconds:
-          minutesToSeconds(item.playtime_forever) +
-          minutesToSeconds(item.playtime_disconnected),
+        playTimeInSeconds: plausiblePlayTime(
+          Math.min(
+            minutesToSeconds(item.playtime_forever) +
+              minutesToSeconds(item.playtime_disconnected),
+            Number.MAX_SAFE_INTEGER
+          )
+        ),
         lastPlayedAt:
           unixSecondsToIso(item.last_playtime) ??
           unixSecondsToIso(item.first_playtime),

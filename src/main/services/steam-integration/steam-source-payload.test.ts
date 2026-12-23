@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 // @ts-ignore The Node ESM test runner requires the source extension.
 import {
+  MAX_PLAY_TIME_SECONDS,
   isSkippedSteamLibraryTitle,
   parseSteamSourceAchievements,
   parseSteamSourceLibrary,
@@ -79,6 +80,42 @@ describe("parseSteamSourceLibrary", () => {
           steamAppId: "620",
           name: "Portal 2",
           playTimeInSeconds: (7740 + 2400) * 60,
+          lastPlayedAt: null,
+        },
+      ]
+    );
+  });
+
+  it("drops a play time above the API limit", () => {
+    assert.equal(MAX_PLAY_TIME_SECONDS, 2147483647);
+    assert.deepEqual(
+      parseSteamSourceLibrary({
+        response: {
+          games: [
+            {
+              appid: 1546320,
+              name: "Your Chronicle",
+              playTimeInSeconds: 257_569_510_020,
+            },
+            {
+              appid: 620,
+              name: "Portal 2",
+              playtime_forever: 1_000_000_000,
+            },
+          ],
+        },
+      }),
+      [
+        {
+          steamAppId: "1546320",
+          name: "Your Chronicle",
+          playTimeInSeconds: 0,
+          lastPlayedAt: null,
+        },
+        {
+          steamAppId: "620",
+          name: "Portal 2",
+          playTimeInSeconds: 0,
           lastPlayedAt: null,
         },
       ]
