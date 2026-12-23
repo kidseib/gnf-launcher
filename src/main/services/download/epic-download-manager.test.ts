@@ -9,6 +9,7 @@ import ts from "typescript";
 import type { Download, Game } from "../../../types/level.types";
 import type { DownloadProgress } from "../../../types/download.types";
 import { Downloader } from "../../../shared/constants.js";
+import { DownloadEtaMeter, ETA_UNKNOWN } from "../../../shared/download-eta.ts";
 import * as downloadContract from "../../../types/download-contract.js";
 import * as downloaderTypes from "./types.js";
 import * as completion from "./download-completion.js";
@@ -137,7 +138,7 @@ function fixture() {
     "./range-download-state": { configureRangeStateDirectory: () => {} },
     "../system-path": { SystemPath: { getPath: () => os.tmpdir() } },
     "./download/debrid-files": { isDebridPendingError: () => false },
-    "@shared": { Downloader },
+    "@shared": { DownloadEtaMeter, Downloader, ETA_UNKNOWN },
     "../../types": downloadContract,
     "./types": downloaderTypes,
     "./download-completion": completion,
