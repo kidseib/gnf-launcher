@@ -1261,31 +1261,31 @@ class SteamSyncOrchestrator {
         gamesFound: 0,
         gamesProcessed: 0,
       });
-      const linkedExecutableCount = await AchievementWatcherManager.runBatch(
-        async () => {
-          await mergeWithRemoteGames((processed, total) => {
-            if (signal.aborted) return;
-
-            this.setState({
-              status: "running",
-              syncRunId,
-              phase: "merging",
-              gamesFound: total,
-              gamesProcessed: processed,
-            });
-          });
-          steamSyncLogger.log("Remote games merged");
-          WindowManager.sendToAppWindows("on-library-batch-complete");
+      const linkOutcome = await AchievementWatcherManager.runBatch(async () => {
+        await mergeWithRemoteGames((processed, total) => {
+          if (signal.aborted) return;
 
           this.setState({
             status: "running",
             syncRunId,
-            phase: "executables",
-            gamesFound: 0,
-            gamesProcessed: 0,
+            phase: "merging",
+            gamesFound: total,
+            gamesProcessed: processed,
           });
+        });
+        steamSyncLogger.log("Remote games merged");
+        WindowManager.sendToAppWindows("on-library-batch-complete");
 
-          return linkImportedSteamGameExecutables((processed, total) => {
+        this.setState({
+          status: "running",
+          syncRunId,
+          phase: "executables",
+          gamesFound: 0,
+          gamesProcessed: 0,
+        });
+
+        return linkImportedSteamGameExecutables(
+          (processed, total) => {
             if (signal.aborted) return;
 
             this.setState({
@@ -1295,11 +1295,13 @@ class SteamSyncOrchestrator {
               gamesFound: total,
               gamesProcessed: processed,
             });
-          });
-        }
-      );
+          },
+          { isCancelled: () => signal.aborted }
+        );
+      });
       steamSyncLogger.log("Library merge finished", {
-        linkedExecutableCount,
+        linkedExecutableCount: linkOutcome.linked.length,
+        clearedExecutableCount: linkOutcome.cleared,
       });
       void watchSteamLibraries();
       WindowManager.sendToAppWindows("on-library-batch-complete");

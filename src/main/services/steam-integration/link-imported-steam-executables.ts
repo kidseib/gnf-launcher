@@ -36,6 +36,21 @@ export interface SteamExecutableLinkOptions {
   isCancelled?: () => boolean;
 }
 
+export interface SteamExecutableLinkOutcome {
+  linked: string[];
+  cleared: number;
+  changed(): boolean;
+}
+
+const createLinkOutcome = (
+  linked: string[],
+  cleared: number
+): SteamExecutableLinkOutcome => ({
+  linked,
+  cleared,
+  changed: () => cleared > 0 || linked.length > 0,
+});
+
 const loadExecutableCatalogue = (forceRetry = true) =>
   GameExecutables.ensureLoaded(forceRetry).catch(() => false);
 
@@ -293,13 +308,16 @@ export const refreshSteamGameExecutable = async (
 export const linkImportedSteamGameExecutables = async (
   onProgress?: SteamExecutableLinkProgress,
   options: SteamExecutableLinkOptions = {}
-): Promise<number> => {
+): Promise<SteamExecutableLinkOutcome> => {
+  const isCancelled = options.isCancelled ?? (() => false);
+  let cleared = 0;
+
   try {
-    const isCancelled = options.isCancelled ?? (() => false);
     const steamGames = (await gamesSublevel.iterator().all())
       .map(([, game]) => game)
       .filter(isSteamGame);
     const clearedGames = await clearMissingExecutables(steamGames);
+    cleared = clearedGames.length;
     const clearedObjectIds = new Set(clearedGames.map((game) => game.objectId));
     const games = [
       ...steamGames.filter((game) => !clearedObjectIds.has(game.objectId)),
@@ -316,7 +334,7 @@ export const linkImportedSteamGameExecutables = async (
     const total = installed.length;
 
     onProgress?.(0, total);
-    if (total === 0 || isCancelled()) return 0;
+    if (total === 0 || isCancelled()) return createLinkOutcome([], cleared);
 
     const [appInfos, hasCatalogue] = await Promise.all([
       loadSteamAppInfo(installed.map(({ game }) => game.objectId)),
@@ -361,7 +379,7 @@ export const linkImportedSteamGameExecutables = async (
       }
     }
 
-    let linkedCount = 0;
+    const linked: string[] = [];
     const skipped = total - work.length;
     onProgress?.(skipped, total);
 
@@ -383,13 +401,13 @@ export const linkImportedSteamGameExecutables = async (
               item.installDirectory,
               appInfos
             );
-      if (changed) linkedCount += 1;
+      if (changed) linked.push(item.game.objectId);
       onProgress?.(skipped + index + 1, total);
     }
 
-    return linkedCount;
+    return createLinkOutcome(linked, cleared);
   } catch (error) {
     steamSyncLogger.error("Failed to auto-detect Steam executables", error);
-    return 0;
+    return createLinkOutcome([], cleared);
   }
 };

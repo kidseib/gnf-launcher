@@ -175,7 +175,11 @@ async function runSync(fixture: Fixture) {
       },
     },
     "./link-imported-steam-executables": {
-      linkImportedSteamGameExecutables: async () => 0,
+      linkImportedSteamGameExecutables: async () => ({
+        linked: [],
+        cleared: 0,
+        changed: () => false,
+      }),
     },
     "./steam-install-watcher": { watchSteamLibraries: () => {} },
     "../steam": { getSteamLocation: async () => null },
