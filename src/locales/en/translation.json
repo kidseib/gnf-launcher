@@ -1242,6 +1242,8 @@
     "loading": "Loading…"
   },
   "downloads": {
+    "eta_very_long": "in a really long time",
+    "waiting_for_seeds": "Waiting for seeds…",
     "transfers_label": "Transfers",
     "browse_catalogue": "Browse catalogue",
     "reconnecting": "Reconnecting…",

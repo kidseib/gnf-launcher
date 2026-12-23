@@ -15,7 +15,7 @@ import type {
   StartGameDownloadPayload,
 } from "@types";
 import { useDate } from "./use-date";
-import { formatBytes, formatBytesToMbps } from "@shared";
+import { classifyDownloadEta, formatBytes, formatBytesToMbps } from "@shared";
 
 export function useDownload() {
   const { updateLibrary } = useLibrary();
@@ -185,15 +185,14 @@ export function useDownload() {
   };
 
   const calculateETA = () => {
-    if (!lastPacket || lastPacket.timeRemaining < 0) return "";
+    const eta = classifyDownloadEta(lastPacket?.timeRemaining);
+    if (eta.kind !== "in") return "";
 
     try {
-      return formatDistance(
-        addMilliseconds(new Date(), lastPacket.timeRemaining),
-        new Date(),
-        { addSuffix: true }
-      );
-    } catch (err) {
+      return formatDistance(addMilliseconds(new Date(), eta.ms), new Date(), {
+        addSuffix: true,
+      });
+    } catch {
       return "";
     }
   };

@@ -12,8 +12,10 @@ import { updateGameRecord } from "@main/services/game-record-updater";
 import { getEpicDownloadService } from "../epic/download";
 import { epicManagedErrorCode } from "../epic/legendary-managed-runtime";
 import {
+  DownloadEtaMeter,
   Downloader,
   DownloadError,
+  ETA_UNKNOWN,
   FILE_EXTENSIONS_TO_EXTRACT,
   resolveArchiveOrgFile,
 } from "@shared";
@@ -48,7 +50,7 @@ import {
   isQueueVerifyCandidate,
   isVerifyingStatus,
 } from "./types";
-import { calculateETA, getDirSize } from "./helpers";
+import { getDirSize } from "./helpers";
 import {
   extractDownloadFilename,
   getContentDispositionFilename,
@@ -191,6 +193,7 @@ export class DownloadManager {
   private static jsBatch: JsBatchState | null = null;
   private static maxDownloadSpeedBytesPerSecond: number | null = null;
   private static startGeneration = 0;
+  private static readonly etaMeter = new DownloadEtaMeter();
   private static preparationController: AbortController | null = null;
   private static readonly preparedRealDebridDownloads = new Map<
     string,
@@ -543,7 +546,7 @@ export class DownloadManager {
           numPeers: 0,
           numSeeds: 0,
           downloadSpeed: 0,
-          timeRemaining: -1,
+          timeRemaining: ETA_UNKNOWN,
           isDownloadingMetadata: true, // Use this to indicate "preparing"
           isCheckingFiles: false,
           progress: 0,
@@ -687,7 +690,8 @@ export class DownloadManager {
         numPeers: 0,
         numSeeds: 0,
         downloadSpeed,
-        timeRemaining: calculateETA(
+        timeRemaining: this.etaMeter.update(
+          downloadId,
           effectiveFileSize ?? 0,
           bytesDownloaded,
           downloadSpeed
@@ -771,17 +775,24 @@ export class DownloadManager {
         if (!isCurrent()) return null;
       }
 
+      const totalSize =
+        fileSize > 0
+          ? fileSize
+          : (download?.selectedFilesSize ?? download?.fileSize ?? 0);
+
       return {
         numPeers,
         numSeeds,
         downloadSpeed,
-        timeRemaining: calculateETA(
-          fileSize > 0
-            ? fileSize
-            : (download?.selectedFilesSize ?? download?.fileSize ?? 0),
-          bytesDownloaded,
-          downloadSpeed
-        ),
+        timeRemaining:
+          isDownloadingMetadata || isCheckingFiles
+            ? ETA_UNKNOWN
+            : this.etaMeter.update(
+                downloadId,
+                totalSize,
+                bytesDownloaded,
+                downloadSpeed
+              ),
         isDownloadingMetadata,
         isCheckingFiles,
         progress,
@@ -812,7 +823,7 @@ export class DownloadManager {
           gameId: id,
           progress: download.progress,
           downloadSpeed: 0,
-          timeRemaining: -1,
+          timeRemaining: ETA_UNKNOWN,
           numPeers: 0,
           numSeeds: 0,
           isDownloadingMetadata: true,
@@ -3527,6 +3538,8 @@ export class DownloadManager {
     const isHttp = this.isHttpDownloader(download.downloader);
     const downloadId = levelKeys.game(download.shop, download.objectId);
 
+    // A start or resume forgets the speed history before the pause.
+    this.etaMeter.reset();
     this.queueHeldForDiskSpace = false;
 
     // The generation token lets a concurrent cancel/restart for the same id

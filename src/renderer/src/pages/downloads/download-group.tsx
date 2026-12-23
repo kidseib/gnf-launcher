@@ -13,6 +13,7 @@ import {
 } from "@renderer/helpers";
 
 import {
+  classifyDownloadEta,
   Downloader,
   type FinishedDownloadStep,
   formatBytes,
@@ -321,11 +322,12 @@ function HeroDownloadTime({
     return <span className="download-group__progress-time" />;
   }
 
-  const hasEta = !!etaText && etaText.trim() !== "" && etaText !== "0";
+  const eta = classifyDownloadEta(lastPacket?.timeRemaining);
+  const isTorrentDownload = game.download?.downloader === Downloader.Torrent;
+  const hasEta =
+    eta.kind === "in" && !!etaText && etaText.trim() !== "" && etaText !== "0";
   const isDownloadingMetadata =
-    !hasEta &&
-    !!lastPacket?.isDownloadingMetadata &&
-    game.download?.downloader === Downloader.Torrent;
+    !hasEta && !!lastPacket?.isDownloadingMetadata && isTorrentDownload;
 
   let label: ReactNode = tGameDetails("calculating_eta");
   const epicPhase =
@@ -344,6 +346,10 @@ function HeroDownloadTime({
         {t("downloading_metadata")}
       </GuideLink>
     );
+  } else if (eta.kind === "very-long") {
+    label = t("eta_very_long");
+  } else if (eta.kind === "stalled" && isTorrentDownload) {
+    label = t("waiting_for_seeds");
   } else if (hasEta) {
     label = etaText;
   }
@@ -855,19 +861,18 @@ export function DownloadGroup({
   };
 
   const calculateETA = () => {
-    if (
-      !lastPacket ||
-      lastPacket.timeRemaining <= 0 ||
-      !Number.isFinite(lastPacket.timeRemaining)
-    ) {
+    if (!lastPacket) return null;
+
+    const eta = classifyDownloadEta(lastPacket.timeRemaining);
+    if (eta.kind !== "in") return null;
+
+    try {
+      return formatDistance(addMilliseconds(new Date(), eta.ms), new Date(), {
+        addSuffix: true,
+      });
+    } catch {
       return null;
     }
-
-    return formatDistance(
-      addMilliseconds(new Date(), lastPacket.timeRemaining),
-      new Date(),
-      { addSuffix: true }
-    );
   };
 
   const extractGameDownload = useCallback(

@@ -1,4 +1,9 @@
-import { Downloader, formatBitRate, formatBytes } from "@shared";
+import {
+  classifyDownloadEta,
+  Downloader,
+  formatBitRate,
+  formatBytes,
+} from "@shared";
 import { getEpicManagedError } from "@renderer/helpers/epic-managed-error";
 import type { LibraryGame, UserPreferences } from "../../../../types";
 import { getBigPictureDownloadView } from "../../../../types";
@@ -165,21 +170,26 @@ function formatTransfer(
 
 function getEtaLabel(
   timeRemaining: number | null | undefined,
-  formatDistance: ReturnType<typeof useDate>["formatDistance"]
+  formatDistance: ReturnType<typeof useDate>["formatDistance"],
+  t: (key: string, options?: Record<string, unknown>) => string,
+  isTorrent: boolean
 ) {
-  if (
-    timeRemaining == null ||
-    timeRemaining <= 0 ||
-    !Number.isFinite(timeRemaining)
-  ) {
+  const eta = classifyDownloadEta(timeRemaining);
+  if (eta.kind === "very-long") {
+    return t("eta_very_long", { ns: "downloads" });
+  }
+  if (eta.kind === "stalled") {
+    return isTorrent ? t("waiting_for_seeds", { ns: "downloads" }) : null;
+  }
+  if (eta.kind !== "in") return null;
+
+  try {
+    return formatDistance(addMilliseconds(new Date(), eta.ms), new Date(), {
+      addSuffix: true,
+    });
+  } catch {
     return null;
   }
-
-  return formatDistance(
-    addMilliseconds(new Date(), timeRemaining),
-    new Date(),
-    { addSuffix: true }
-  );
 }
 
 function getFinishedAtLabel(
@@ -205,6 +215,7 @@ export function useBigPictureDownloadsPageData() {
   const { layoutState } = useDownloadLayout();
   const { formatDistance, formatTime } = useDate();
   const { t } = useTranslation("big_picture");
+  const { t: tDownloads } = useTranslation("downloads");
   const [userPreferences, setUserPreferences] =
     useState<UserPreferences | null>(null);
   const [renderTick, setRenderTick] = useState(0);
@@ -335,7 +346,12 @@ export function useBigPictureDownloadsPageData() {
       : download.fileSize;
     const eta =
       !isExtracting && shouldUseLivePacket
-        ? getEtaLabel(lastPacket?.timeRemaining, formatDistance)
+        ? getEtaLabel(
+            lastPacket?.timeRemaining,
+            formatDistance,
+            tDownloads,
+            download.downloader === Downloader.Torrent
+          )
         : null;
 
     let statusLabel = "Active";
@@ -411,6 +427,7 @@ export function useBigPictureDownloadsPageData() {
     renderTick,
     userPreferences,
     t,
+    tDownloads,
   ]);
 
   const queuedDownloads = useMemo((): BigPictureDownloadListItem[] => {

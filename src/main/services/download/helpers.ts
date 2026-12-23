@@ -2,20 +2,6 @@ import path from "node:path";
 import fs from "node:fs";
 import { logger } from "../logger";
 
-export const calculateETA = (
-  totalLength: number,
-  completedLength: number,
-  speed: number
-) => {
-  const remainingBytes = totalLength - completedLength;
-
-  if (remainingBytes >= 0 && speed > 0) {
-    return (remainingBytes / speed) * 1000;
-  }
-
-  return -1;
-};
-
 export const getDirSize = async (dir: string): Promise<number> => {
   try {
     const stat = await fs.promises.stat(dir);
