@@ -551,6 +551,13 @@ describe("Steam sharded appinfo", () => {
     );
   });
 
+  it("skips an entry that points outside the shard data", () => {
+    const buffer = buildShard(10, 0, "hl.exe");
+    buffer.writeUInt32LE(0xffffffff, 44 + 4);
+
+    assert.equal(parseSteamAppInfoShard(buffer, new Set([10])).size, 0);
+  });
+
   it("reads shards from the Steam folder and falls back to the legacy file", async (t) => {
     const steam = await fs.promises.mkdtemp(
       path.join(os.tmpdir(), "hydra-appinfo-shard-")

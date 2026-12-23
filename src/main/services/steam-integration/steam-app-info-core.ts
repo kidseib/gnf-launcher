@@ -455,7 +455,7 @@ export const parseSteamAppInfoShard = (
     if (!wanted.has(appId)) continue;
 
     const blobEnd = offset + size;
-    if (blobEnd > data.length) throw truncated();
+    if (blobEnd > data.length) continue;
     const blob = data.subarray(offset, blobEnd);
     if (blob.length <= SHARD_BLOB_HASH_SIZE) continue;
 

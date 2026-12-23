@@ -1384,6 +1384,18 @@ class SteamSyncOrchestrator {
         await this.cancelPendingRun(syncRunId);
       }
       await clearPersistedSyncRunId();
+
+      const linkOutcome = await linkImportedSteamGameExecutables();
+      steamSyncLogger.log(
+        "Installed Steam games linked after the failed sync",
+        {
+          linkedExecutableCount: linkOutcome.linked.length,
+          clearedExecutableCount: linkOutcome.cleared,
+        }
+      );
+      if (linkOutcome.changed()) {
+        WindowManager.sendToAppWindows("on-library-batch-complete");
+      }
     }
   }
 }
