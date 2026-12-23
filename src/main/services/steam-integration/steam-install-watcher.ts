@@ -18,13 +18,13 @@ const LIBRARY_FOLDERS_FILE_NAME = "libraryfolders.vdf";
 let libraryRewatchTimer: NodeJS.Timeout | undefined;
 const reconcileTimers: NodeJS.Timeout[] = [];
 
-const isImportedSteamGame = async (steamAppId: string) => {
+const isSteamLibraryGame = async (steamAppId: string) => {
   const game = await gamesSublevel.get(levelKeys.game("steam", steamAppId));
-  return game?.hasActiveSteamImport === true && game.isDeleted !== true;
+  return game?.shop === "steam" && game.isDeleted !== true;
 };
 
 const refreshInstalledState = async (steamAppId: string) => {
-  if (!(await isImportedSteamGame(steamAppId))) return;
+  if (!(await isSteamLibraryGame(steamAppId))) return;
   if (!(await refreshSteamGameExecutable(steamAppId))) return;
 
   steamSyncLogger.log(`Steam install state changed for ${steamAppId}`);
@@ -50,14 +50,11 @@ const reconcileImportedSteamGames = async () => {
   const installedAppIds = new Set(
     (await getInstalledSteamApps()).map((app) => app.appId)
   );
-  const importedGames = (await gamesSublevel.values().all()).filter(
-    (game) =>
-      game.shop === "steam" &&
-      game.hasActiveSteamImport === true &&
-      game.isDeleted !== true
+  const steamGames = (await gamesSublevel.values().all()).filter(
+    (game) => game.shop === "steam" && game.isDeleted !== true
   );
 
-  for (const game of importedGames) {
+  for (const game of steamGames) {
     if (!game.executablePath && !installedAppIds.has(game.objectId)) continue;
 
     await refreshInstalledState(game.objectId);

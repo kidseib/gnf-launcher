@@ -1,7 +1,10 @@
 import path from "node:path";
 import { getSteamLibraryFolders, getSteamLocation } from "../steam";
 import { steamSyncLogger } from "../logger";
-import { readSteamAppInfo, type SteamAppInfo } from "./steam-app-info-core";
+import {
+  loadSteamAppInfoFromSteam,
+  type SteamAppInfo,
+} from "./steam-app-info-core";
 import {
   listInstalledSteamApps,
   type InstalledSteamApp,
@@ -18,14 +21,14 @@ export const getSteamAppInfoPath = async (): Promise<string | null> => {
 export const loadSteamAppInfo = async (
   appIds: Iterable<string>
 ): Promise<Map<string, SteamAppInfo>> => {
-  const appInfoPath = await getSteamAppInfoPath();
-  if (!appInfoPath) return new Map();
+  const steamLocation = await getSteamLocation().catch(() => null);
+  if (!steamLocation) return new Map();
 
   try {
-    return await readSteamAppInfo(appInfoPath, appIds);
+    return await loadSteamAppInfoFromSteam(steamLocation, appIds);
   } catch (error) {
     steamSyncLogger.error(
-      `Failed to read Steam app info from ${appInfoPath}`,
+      `Failed to read Steam app info from ${steamLocation}`,
       error
     );
     return new Map();

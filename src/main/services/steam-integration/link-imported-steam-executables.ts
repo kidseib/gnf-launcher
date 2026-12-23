@@ -1,3 +1,4 @@
+import path from "node:path";
 import { findGameExecutableInFolder } from "@main/helpers/find-game-executable";
 import { updateGameExecutablePath } from "@main/helpers/update-executable-path";
 import { gamesSublevel, levelKeys } from "@main/level";
@@ -10,12 +11,14 @@ import { GameExecutables } from "../game-executables";
 import { steamSyncLogger } from "../logger";
 import {
   resolveSteamAppExecutable,
+  resolveSteamAppLaunchExecutables,
   type SteamAppInfo,
 } from "./steam-app-info-core";
 import { getSteamLibraryFolders } from "../steam";
 import { getSteamAppInstallDirectories } from "./steam-installation";
 import {
   findInstalledSteamApp,
+  isPathInsideSteamInstallDirectory,
   isStaleSteamLibraryExecutable,
 } from "./steam-installation-core";
 import { loadSteamAppInfo } from "./steam-launch-executables";
@@ -25,8 +28,34 @@ export type SteamExecutableLinkProgress = (
   total: number
 ) => void;
 
+type GameWithManualExecutable = Game & {
+  manualExecutablePath?: string | null;
+};
+
+export interface SteamExecutableLinkOptions {
+  isCancelled?: () => boolean;
+}
+
 const loadExecutableCatalogue = (forceRetry = true) =>
   GameExecutables.ensureLoaded(forceRetry).catch(() => false);
+
+const isSteamGame = (game: Game | undefined): game is Game =>
+  game?.shop === "steam" && game.isDeleted !== true;
+
+const isLinkCandidate = (game: Game): boolean =>
+  isSteamGame(game) && !game.executablePath;
+
+const isManualExecutable = (game: Game, executable: string) =>
+  (game as GameWithManualExecutable).manualExecutablePath === executable;
+
+const sameFile = (left: string, right: string) => {
+  const normalize = (value: string) => {
+    const slashed = value.replaceAll("\\", "/");
+    return process.platform === "win32" ? slashed.toLowerCase() : slashed;
+  };
+
+  return normalize(left) === normalize(right);
+};
 
 const findSteamGameExecutable = async (
   objectId: string,
@@ -58,12 +87,50 @@ const findSteamGameExecutable = async (
     : null;
 };
 
-const linkExecutable = async (candidate: Game, executablePath: string) => {
+const isGuessedExecutable = (objectId: string, executablePath: string) => {
+  const name = path.basename(executablePath).toLowerCase();
+  const known = GameExecutables.getExecutablesForGame(objectId);
+
+  return known?.some((entry) => entry.exe.toLowerCase() === name) ?? false;
+};
+
+const steamExecutableFor = async (
+  objectId: string,
+  current: string,
+  installDirectory: string,
+  appInfos: Map<string, SteamAppInfo>
+): Promise<string | null> => {
+  if (!isPathInsideSteamInstallDirectory(current, installDirectory)) {
+    return null;
+  }
+
+  const info = appInfos.get(objectId);
+  if (!info) return null;
+
+  const launch = await resolveSteamAppLaunchExecutables(info, installDirectory);
+  const best = launch[0];
+  if (!best) return null;
+  if (launch.some((candidate) => sameFile(candidate, current))) return null;
+
+  return best;
+};
+
+const linkExecutable = async (
+  candidate: Game,
+  executablePath: string,
+  previous: string | null
+) => {
   const gameKey = levelKeys.game(candidate.shop, candidate.objectId);
   let didLink = false;
 
   const updatedGame = await updateGameRecord(gameKey, (game) => {
-    if (game.isDeleted || !game.hasActiveSteamImport || game.executablePath) {
+    if (game.isDeleted || game.shop !== "steam") return {};
+    if ((game.executablePath ?? null) !== previous) return {};
+
+    const manualPath = (game as GameWithManualExecutable).manualExecutablePath;
+    if (previous === null) {
+      if (manualPath) return {};
+    } else if (manualPath === previous) {
       return {};
     }
 
@@ -89,12 +156,6 @@ const linkExecutable = async (candidate: Game, executablePath: string) => {
   return true;
 };
 
-const isLinkCandidate = (game: Game | undefined): game is Game =>
-  game?.shop === "steam" &&
-  game.isDeleted !== true &&
-  game.hasActiveSteamImport === true &&
-  !game.executablePath;
-
 const linkCandidate = async (
   game: Game,
   installDirectory: string,
@@ -108,12 +169,36 @@ const linkCandidate = async (
     hasCatalogue
   );
 
-  if (!match || !(await linkExecutable(game, match.executablePath))) {
+  if (!match || !(await linkExecutable(game, match.executablePath, null))) {
     return false;
   }
 
   steamSyncLogger.log(
-    `Linked ${match.source} executable for imported Steam game ${game.objectId}: ${match.executablePath}`
+    `Linked ${match.source} executable for Steam game ${game.objectId}: ${match.executablePath}`
+  );
+  return true;
+};
+
+const correctCandidate = async (
+  game: Game,
+  current: string,
+  installDirectory: string,
+  appInfos: Map<string, SteamAppInfo>
+) => {
+  if (isManualExecutable(game, current)) return false;
+
+  const steamExecutable = await steamExecutableFor(
+    game.objectId,
+    current,
+    installDirectory,
+    appInfos
+  );
+  if (!steamExecutable) return false;
+  if (!isGuessedExecutable(game.objectId, current)) return false;
+  if (!(await linkExecutable(game, steamExecutable, current))) return false;
+
+  steamSyncLogger.log(
+    `Replaced executable of Steam game ${game.objectId} with Steam's launch executable: ${current} -> ${steamExecutable}`
   );
   return true;
 };
@@ -123,7 +208,7 @@ export const linkSteamGameExecutable = async (
 ): Promise<boolean> => {
   try {
     const game = await gamesSublevel.get(levelKeys.game("steam", steamAppId));
-    if (!isLinkCandidate(game)) return false;
+    if (!isSteamGame(game) || !isLinkCandidate(game)) return false;
 
     const installedApp = await findInstalledSteamApp(
       steamAppId,
@@ -156,8 +241,7 @@ const clearStaleSteamExecutable = async (steamAppId: string) => {
   const executablePath = game?.executablePath;
 
   if (
-    game?.isDeleted === true ||
-    game?.hasActiveSteamImport !== true ||
+    !isSteamGame(game) ||
     !executablePath ||
     !(await isStaleSteamLibraryExecutable(
       executablePath,
@@ -207,59 +291,105 @@ export const refreshSteamGameExecutable = async (
 };
 
 export const linkImportedSteamGameExecutables = async (
-  onProgress?: SteamExecutableLinkProgress
+  onProgress?: SteamExecutableLinkProgress,
+  options: SteamExecutableLinkOptions = {}
 ): Promise<number> => {
   try {
-    const importedGames = (await gamesSublevel.iterator().all())
+    const isCancelled = options.isCancelled ?? (() => false);
+    const steamGames = (await gamesSublevel.iterator().all())
       .map(([, game]) => game)
-      .filter(
-        (game) =>
-          game.shop === "steam" &&
-          game.isDeleted !== true &&
-          game.hasActiveSteamImport === true
-      );
-    const clearedGames = await clearMissingExecutables(importedGames);
+      .filter(isSteamGame);
+    const clearedGames = await clearMissingExecutables(steamGames);
     const clearedObjectIds = new Set(clearedGames.map((game) => game.objectId));
-    const candidates = [
-      ...importedGames.filter((game) => !clearedObjectIds.has(game.objectId)),
+    const games = [
+      ...steamGames.filter((game) => !clearedObjectIds.has(game.objectId)),
       ...clearedGames,
-    ].filter(isLinkCandidate);
+    ];
 
     const installDirectories = await getSteamAppInstallDirectories(
-      candidates.map((game) => game.objectId)
+      games.map((game) => game.objectId)
     );
-    const installedCandidates = candidates.flatMap((game) => {
+    const installed = games.flatMap((game) => {
       const installDirectory = installDirectories.get(game.objectId);
       return installDirectory ? [{ game, installDirectory }] : [];
     });
-    const total = installedCandidates.length;
+    const total = installed.length;
 
     onProgress?.(0, total);
-    if (total === 0) return 0;
+    if (total === 0 || isCancelled()) return 0;
 
     const [appInfos, hasCatalogue] = await Promise.all([
-      loadSteamAppInfo(installedCandidates.map(({ game }) => game.objectId)),
+      loadSteamAppInfo(installed.map(({ game }) => game.objectId)),
       loadExecutableCatalogue(),
     ]);
 
-    let linkedCount = 0;
-    let processed = 0;
+    const work: Array<
+      | { kind: "link"; game: Game; installDirectory: string }
+      | {
+          kind: "correct";
+          game: Game;
+          installDirectory: string;
+          current: string;
+          steamExecutable: string;
+        }
+    > = [];
+    for (const { game, installDirectory } of installed) {
+      if (isCancelled()) break;
 
-    for (const { game, installDirectory } of installedCandidates) {
-      if (await linkCandidate(game, installDirectory, appInfos, hasCatalogue)) {
-        linkedCount += 1;
+      if (isLinkCandidate(game)) {
+        work.push({ kind: "link", game, installDirectory });
+        continue;
       }
 
-      processed += 1;
-      onProgress?.(processed, total);
+      const current = game.executablePath;
+      if (!current || isManualExecutable(game, current)) continue;
+
+      const steamExecutable = await steamExecutableFor(
+        game.objectId,
+        current,
+        installDirectory,
+        appInfos
+      );
+      if (steamExecutable) {
+        work.push({
+          kind: "correct",
+          game,
+          installDirectory,
+          current,
+          steamExecutable,
+        });
+      }
+    }
+
+    let linkedCount = 0;
+    const skipped = total - work.length;
+    onProgress?.(skipped, total);
+
+    for (let index = 0; index < work.length; index += 1) {
+      if (isCancelled()) break;
+
+      const item = work[index];
+      const changed =
+        item.kind === "link"
+          ? await linkCandidate(
+              item.game,
+              item.installDirectory,
+              appInfos,
+              hasCatalogue
+            )
+          : await correctCandidate(
+              item.game,
+              item.current,
+              item.installDirectory,
+              appInfos
+            );
+      if (changed) linkedCount += 1;
+      onProgress?.(skipped + index + 1, total);
     }
 
     return linkedCount;
   } catch (error) {
-    steamSyncLogger.error(
-      "Failed to auto-detect imported Steam executables",
-      error
-    );
+    steamSyncLogger.error("Failed to auto-detect Steam executables", error);
     return 0;
   }
 };

@@ -8,9 +8,14 @@ import {
   STEAM_APP_INFO_MAGIC_V39,
   STEAM_APP_INFO_MAGIC_V40,
   STEAM_APP_INFO_MAGIC_V41,
+  STEAM_APP_INFO_MAGIC_V42,
+  appInfoShard,
+  loadSteamAppInfoFromSteam,
   parseBinaryKeyValues,
+  parseSteamAppInfoShard,
   readSteamAppInfo,
   resolveSteamAppExecutable,
+  resolveSteamAppLaunchExecutables,
   selectSteamLaunchCandidates,
   toSteamExecutableSegments,
   type SteamAppInfo,
@@ -422,5 +427,156 @@ describe("resolveSteamAppExecutable", () => {
       ),
       null
     );
+  });
+
+  it("returns every launch executable that exists in priority order", async (t) => {
+    const installDirectory = await fs.promises.mkdtemp(
+      path.join(os.tmpdir(), "hydra-steam-multi-")
+    );
+    t.after(() =>
+      fs.promises.rm(installDirectory, { recursive: true, force: true })
+    );
+    await fs.promises.writeFile(path.join(installDirectory, "game.exe"), "");
+    await fs.promises.writeFile(
+      path.join(installDirectory, "launcher.exe"),
+      ""
+    );
+
+    const executables = await resolveSteamAppLaunchExecutables(
+      makeAppInfo([
+        { executable: "missing.exe", type: "default" },
+        { executable: "game.exe", type: "option1" },
+        { executable: "launcher.exe", type: "option2" },
+      ]),
+      installDirectory,
+      process.platform,
+      "x64"
+    );
+
+    assert.deepEqual(
+      executables.map((executable) => path.basename(executable)),
+      ["game.exe", "launcher.exe"]
+    );
+  });
+});
+
+const buildShard = (
+  appId: number,
+  shardIndex: number,
+  executable: string
+): Buffer => {
+  const strings = [
+    "appinfo",
+    "appid",
+    "common",
+    "type",
+    "config",
+    "launch",
+    "0",
+    "executable",
+    "oslist",
+  ];
+  const key = (kind: number, name: string) =>
+    Buffer.concat([Buffer.from([kind]), uint32(strings.indexOf(name))]);
+  const text = (value: string) => cString(value);
+  const kv = Buffer.concat([
+    key(0x00, "appinfo"),
+    key(0x02, "appid"),
+    uint32(appId),
+    key(0x00, "common"),
+    key(0x01, "type"),
+    text("Game"),
+    Buffer.from([0x08]),
+    key(0x00, "config"),
+    key(0x00, "launch"),
+    key(0x00, "0"),
+    key(0x01, "executable"),
+    text(executable),
+    key(0x00, "config"),
+    key(0x01, "oslist"),
+    text("windows,linux,macos"),
+    Buffer.from([0x08, 0x08, 0x08, 0x08, 0x08, 0x08]),
+  ]);
+  const data = Buffer.concat([Buffer.alloc(20, 0xab), kv]);
+  const index = Buffer.concat([
+    uint32(appId),
+    uint32(0),
+    uint32(data.length),
+    uint32(68),
+    Buffer.alloc(68),
+  ]);
+  const table = Buffer.concat(strings.map(cString));
+  const header = Buffer.concat(
+    [
+      STEAM_APP_INFO_MAGIC_V42,
+      1,
+      shardIndex,
+      256,
+      1,
+      index.length,
+      strings.length,
+      table.length,
+      data.length,
+      0,
+      0,
+    ].map(uint32)
+  );
+
+  return Buffer.concat([header, index, table, data]);
+};
+
+describe("Steam sharded appinfo", () => {
+  it("maps app ids to Steam's shard file", () => {
+    assert.equal(appInfoShard(2_028_850), 0x02);
+  });
+
+  it("parses a launch entry from a shard", () => {
+    const buffer = buildShard(1_245_620, 0, "game\\Binaries\\Game.exe");
+    const infos = parseSteamAppInfoShard(buffer, new Set([1_245_620]));
+    const info = infos.get("1245620");
+
+    assert.equal(info?.type, "game");
+    assert.equal(info?.launch.length, 1);
+    assert.equal(info?.launch[0].executable, "game\\Binaries\\Game.exe");
+    assert.equal(parseSteamAppInfoShard(buffer, new Set([10])).size, 0);
+  });
+
+  it("rejects a truncated shard", () => {
+    const buffer = buildShard(10, 0, "hl.exe");
+    assert.throws(() =>
+      parseSteamAppInfoShard(
+        buffer.subarray(0, buffer.length - 4),
+        new Set([10])
+      )
+    );
+  });
+
+  it("reads shards from the Steam folder and falls back to the legacy file", async (t) => {
+    const steam = await fs.promises.mkdtemp(
+      path.join(os.tmpdir(), "hydra-appinfo-shard-")
+    );
+    t.after(() => fs.promises.rm(steam, { recursive: true, force: true }));
+    const folder = path.join(steam, "appcache", "appinfo");
+    await fs.promises.mkdir(folder, { recursive: true });
+    const appId = 1_245_620;
+    const index = appInfoShard(appId);
+    await fs.promises.writeFile(
+      path.join(folder, `appinfo_${index.toString(16).padStart(2, "0")}.vdf`),
+      buildShard(appId, index, "Game.exe")
+    );
+    await fs.promises.writeFile(
+      path.join(steam, "appcache", "appinfo.vdf"),
+      buildAppInfoFile(STEAM_APP_INFO_MAGIC_V41, sampleApps)
+    );
+
+    const infos = await loadSteamAppInfoFromSteam(steam, [
+      String(appId),
+      "620",
+      "1070560",
+    ]);
+
+    assert.equal(infos.get(String(appId))?.launch[0].executable, "Game.exe");
+    assert.equal(infos.get("620")?.name, "Portal 2");
+    assert.equal(infos.get("1070560")?.type, "tool");
   });
 });

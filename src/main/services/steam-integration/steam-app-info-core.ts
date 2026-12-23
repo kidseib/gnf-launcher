@@ -4,6 +4,10 @@ import path from "node:path";
 export const STEAM_APP_INFO_MAGIC_V39 = 0x07564427;
 export const STEAM_APP_INFO_MAGIC_V40 = 0x07564428;
 export const STEAM_APP_INFO_MAGIC_V41 = 0x07564429;
+export const STEAM_APP_INFO_MAGIC_V42 = 0x0756442a;
+
+const SHARD_HEADER_SIZE = 44;
+const SHARD_BLOB_HASH_SIZE = 20;
 
 const READ_CHUNK_SIZE = 4 * 1024 * 1024;
 
@@ -92,10 +96,9 @@ const readWideString = (buffer: Buffer, offset: number) => {
   return { value: buffer.toString("utf16le", offset, end), next: end + 2 };
 };
 
-export const parseSteamStringTable = (buffer: Buffer): string[] => {
-  const count = buffer.readUInt32LE(0);
+const readStrings = (buffer: Buffer, count: number): string[] => {
   const strings: string[] = [];
-  let offset = 4;
+  let offset = 0;
 
   for (let index = 0; index < count; index += 1) {
     const { value, next } = readCString(buffer, offset);
@@ -104,6 +107,11 @@ export const parseSteamStringTable = (buffer: Buffer): string[] => {
   }
 
   return strings;
+};
+
+export const parseSteamStringTable = (buffer: Buffer): string[] => {
+  const count = buffer.readUInt32LE(0);
+  return readStrings(buffer.subarray(4), count);
 };
 
 export const parseBinaryKeyValues = (
@@ -366,6 +374,200 @@ export const readSteamAppInfo = async (
   return appInfos;
 };
 
+export const appInfoShard = (appId: number): number => {
+  let hash = appId >>> 0;
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b) >>> 0;
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35) >>> 0;
+  hash ^= hash >>> 16;
+  return hash & 0xff;
+};
+
+const readShardField = (buffer: Buffer, index: number): number | null => {
+  const start = index * 4;
+  if (start + 4 > buffer.length) return null;
+  return buffer.readUInt32LE(start);
+};
+
+export const parseSteamAppInfoShard = (
+  buffer: Buffer,
+  wanted: ReadonlySet<number>
+): Map<string, SteamAppInfo> => {
+  const truncated = () => new RangeError("steam-appinfo-shard-truncated");
+  const magic = readShardField(buffer, 0);
+  if (magic == null) throw truncated();
+  if (magic !== STEAM_APP_INFO_MAGIC_V42) {
+    throw new Error(
+      `unsupported-steam-appinfo-shard-version:${magic.toString(16)}`
+    );
+  }
+
+  const apps = readShardField(buffer, 4);
+  const indexSize = readShardField(buffer, 5);
+  const stringCount = readShardField(buffer, 6);
+  const stringsSize = readShardField(buffer, 7);
+  const dataSize = readShardField(buffer, 8);
+  if (
+    apps == null ||
+    indexSize == null ||
+    stringCount == null ||
+    stringsSize == null ||
+    dataSize == null
+  ) {
+    throw truncated();
+  }
+
+  const indexEnd = SHARD_HEADER_SIZE + indexSize;
+  const stringsEnd = indexEnd + stringsSize;
+  const dataEnd = stringsEnd + dataSize;
+  if (dataEnd > buffer.length) throw truncated();
+
+  const infos = new Map<string, SteamAppInfo>();
+  if (apps === 0 || wanted.size === 0) return infos;
+
+  let strings: string[];
+  try {
+    strings = readStrings(buffer.subarray(indexEnd, stringsEnd), stringCount);
+  } catch {
+    throw new Error("steam-appinfo-shard-string-table");
+  }
+
+  const data = buffer.subarray(stringsEnd, dataEnd);
+  const index = buffer.subarray(SHARD_HEADER_SIZE, indexEnd);
+  const word = (at: number): number | null => {
+    if (at + 4 > index.length) return null;
+    return index.readUInt32LE(at);
+  };
+  let position = 0;
+
+  for (let entry = 0; entry < apps; entry += 1) {
+    const appId = word(position);
+    const offset = word(position + 4);
+    const size = word(position + 8);
+    const summary = word(position + 12);
+    if (appId == null || offset == null || size == null || summary == null) {
+      throw truncated();
+    }
+    position += 16 + summary;
+    if (position > index.length) throw truncated();
+
+    if (!wanted.has(appId)) continue;
+
+    const blobEnd = offset + size;
+    if (blobEnd > data.length) throw truncated();
+    const blob = data.subarray(offset, blobEnd);
+    if (blob.length <= SHARD_BLOB_HASH_SIZE) continue;
+
+    try {
+      const keyValues = parseBinaryKeyValues(
+        blob,
+        SHARD_BLOB_HASH_SIZE,
+        strings
+      );
+      const id = String(appId);
+      infos.set(id, toSteamAppInfo(id, keyValues));
+    } catch {
+      // One unreadable entry must not hide the rest of the shard.
+    }
+  }
+
+  return infos;
+};
+
+const steamAppIds = (appIds: Iterable<string>) =>
+  [...appIds].filter(
+    (appId) => /^\d+$/.test(appId) && Number(appId) <= 0xffffffff
+  );
+
+export const readSteamAppInfoShards = async (
+  directory: string,
+  appIds: Iterable<string>
+): Promise<Map<string, SteamAppInfo>> => {
+  const byShard = new Map<number, Set<number>>();
+
+  for (const id of steamAppIds(appIds)) {
+    const number = Number(id);
+    const shard = appInfoShard(number);
+    const wanted = byShard.get(shard) ?? new Set<number>();
+    wanted.add(number);
+    byShard.set(shard, wanted);
+  }
+
+  const infos = new Map<string, SteamAppInfo>();
+
+  for (const [shard, wanted] of byShard) {
+    const file = path.join(
+      directory,
+      `appinfo_${shard.toString(16).padStart(2, "0")}.vdf`
+    );
+    let buffer: Buffer;
+    try {
+      buffer = await fs.promises.readFile(file);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") continue;
+      continue;
+    }
+
+    try {
+      for (const [appId, info] of parseSteamAppInfoShard(buffer, wanted)) {
+        infos.set(appId, info);
+      }
+    } catch {
+      // A damaged shard must not hide the legacy file or the other shards.
+    }
+  }
+
+  return infos;
+};
+
+const isDirectory = (directory: string) =>
+  fs.promises
+    .stat(directory)
+    .then((stats) => stats.isDirectory())
+    .catch(() => false);
+
+const isFile = (file: string) =>
+  fs.promises
+    .stat(file)
+    .then((stats) => stats.isFile())
+    .catch(() => false);
+
+/**
+ * Steam's app info, which newer clients shard per app id under
+ * `appcache/appinfo/appinfo_XX.vdf`. Older installs keep the single
+ * `appcache/appinfo.vdf`, which also covers apps a shard lacks.
+ */
+export const loadSteamAppInfoFromSteam = async (
+  steamDirectory: string,
+  appIds: Iterable<string>
+): Promise<Map<string, SteamAppInfo>> => {
+  const requested = steamAppIds(appIds);
+  if (requested.length === 0) return new Map();
+
+  const appcache = path.join(steamDirectory, "appcache");
+  const legacyPath = path.join(appcache, "appinfo.vdf");
+  const shardsPath = path.join(appcache, "appinfo");
+
+  if (!(await isDirectory(shardsPath))) {
+    return readSteamAppInfo(legacyPath, requested);
+  }
+
+  const infos = await readSteamAppInfoShards(shardsPath, requested);
+  const missing = requested.filter((appId) => !infos.has(appId));
+
+  if (missing.length > 0 && (await isFile(legacyPath))) {
+    try {
+      const legacy = await readSteamAppInfo(legacyPath, missing);
+      for (const [appId, info] of legacy) infos.set(appId, info);
+    } catch {
+      // The shards already gave what they could.
+    }
+  }
+
+  return infos;
+};
+
 const FALLBACK_LAUNCH_TYPE_PRIORITY = 10;
 
 const getLaunchTypePriority = (type: string | null) => {
@@ -450,7 +652,7 @@ export interface SteamLaunchExecutable {
   appType: string | null;
 }
 
-const isFile = (filePath: string) =>
+const isFilePath = (filePath: string) =>
   fs.promises
     .stat(filePath)
     .then((stats) => stats.isFile())
@@ -470,7 +672,7 @@ export const resolvePathIgnoringCase = async (
 ): Promise<string | null> => {
   const exactPath = path.join(root, ...segments);
 
-  if (await isFile(exactPath)) return exactPath;
+  if (await isFilePath(exactPath)) return exactPath;
   if (platform === "win32") return null;
 
   let current = root;
@@ -484,15 +686,17 @@ export const resolvePathIgnoringCase = async (
     current = path.join(current, match);
   }
 
-  return (await isFile(current)) ? current : null;
+  return (await isFilePath(current)) ? current : null;
 };
 
-export const resolveSteamAppExecutable = async (
+export const resolveSteamAppLaunchExecutables = async (
   appInfo: SteamAppInfo,
   installDirectory: string,
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch
-): Promise<string | null> => {
+): Promise<string[]> => {
+  const executables: string[] = [];
+
   for (const candidate of selectSteamLaunchCandidates(
     appInfo,
     platform,
@@ -507,11 +711,26 @@ export const resolveSteamAppExecutable = async (
       platform
     );
 
-    if (executablePath) return executablePath;
+    if (executablePath) executables.push(executablePath);
   }
 
-  return null;
+  return executables;
 };
+
+export const resolveSteamAppExecutable = async (
+  appInfo: SteamAppInfo,
+  installDirectory: string,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): Promise<string | null> =>
+  (
+    await resolveSteamAppLaunchExecutables(
+      appInfo,
+      installDirectory,
+      platform,
+      arch
+    )
+  )[0] ?? null;
 
 export const resolveSteamLaunchExecutables = async (
   appInfos: Map<string, SteamAppInfo>,
