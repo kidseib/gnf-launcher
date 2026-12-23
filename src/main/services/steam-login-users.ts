@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import WinReg from "winreg";
 
 import type { KnownStoreAccount, StoreUserContext } from "@types";
+
+export interface SteamLoginUserOptions {
+  platform?: NodeJS.Platform;
+  readActiveAccountId?: () => Promise<number | null>;
+}
 
 type VdfValue = string | VdfObject;
 interface VdfObject {
@@ -179,16 +185,76 @@ export const parseActiveSteamUserId = (content: string): string | undefined => {
   return parseSteamStoreUserContext(content).active?.steamId64;
 };
 
-export const getSteamStoreUserContext = async (
-  steamPath: string
+const validActiveAccountId = (value: unknown): value is number =>
+  typeof value === "number" &&
+  Number.isInteger(value) &&
+  value > 0 &&
+  value <= 0xffffffff;
+
+/**
+ * `HKCU\Software\Valve\Steam\ActiveProcess\ActiveUser`: the account id of the
+ * user signed in to Steam, 0 when Steam isn't running.
+ */
+const readWindowsActiveSteamAccountId = async (): Promise<number | null> => {
+  if (process.platform !== "win32") return null;
+
+  return new Promise((resolve) => {
+    try {
+      const key = new WinReg({
+        hive: WinReg.HKCU,
+        key: "\\Software\\Valve\\Steam\\ActiveProcess",
+      });
+      key.get("ActiveUser", (error, item) => {
+        if (error || !item) {
+          resolve(null);
+          return;
+        }
+        const value = Number(item.value);
+        resolve(validActiveAccountId(value) ? value : null);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+};
+
+/**
+ * On Windows the signed-in account comes from the registry, never from
+ * `config/loginusers.vdf`: security tools flag a process that reads that file
+ * as a Steam stealer. Other accounts still come from the `userdata` folders.
+ */
+const readLoginUserContext = async (
+  steamPath: string,
+  platform: NodeJS.Platform,
+  readActiveAccountId: () => Promise<number | null>
 ): Promise<StoreUserContext> => {
+  if (platform === "win32") {
+    const id = await readActiveAccountId().catch(() => null);
+    if (!validActiveAccountId(id)) return { known: [] };
+    const account = toSteamAccountFromAccountId(String(id));
+    if (!account) return { known: [] };
+    const active = { ...account, source: "active-login" as const };
+    return { active, known: [active] };
+  }
+
   const loginUsersPath = path.join(steamPath, "config", "loginusers.vdf");
   const content = await fs.promises
     .readFile(loginUsersPath, "utf8")
     .catch(() => null);
-  const context = content
+  return content
     ? parseSteamStoreUserContext(content)
     : ({ known: [] } satisfies StoreUserContext);
+};
+
+export const getSteamStoreUserContext = async (
+  steamPath: string,
+  options: SteamLoginUserOptions = {}
+): Promise<StoreUserContext> => {
+  const context = await readLoginUserContext(
+    steamPath,
+    options.platform ?? process.platform,
+    options.readActiveAccountId ?? readWindowsActiveSteamAccountId
+  );
   const userdataPath = path.join(steamPath, "userdata");
   const entries = await fs.promises
     .readdir(userdataPath, { withFileTypes: true })
@@ -215,8 +281,17 @@ export const getSteamStoreUserContext = async (
 };
 
 export const getActiveSteamUserId = async (
-  steamPath: string
+  steamPath: string,
+  options: SteamLoginUserOptions = {}
 ): Promise<string | undefined> => {
+  if ((options.platform ?? process.platform) === "win32") {
+    const id = await (
+      options.readActiveAccountId ?? readWindowsActiveSteamAccountId
+    )().catch(() => null);
+    if (!validActiveAccountId(id)) return undefined;
+    return toSteamAccountFromAccountId(String(id))?.steamId64 ?? undefined;
+  }
+
   const loginUsersPath = path.join(steamPath, "config", "loginusers.vdf");
   const content = await fs.promises
     .readFile(loginUsersPath, "utf8")

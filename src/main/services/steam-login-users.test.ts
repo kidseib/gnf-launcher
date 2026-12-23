@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 import {
+  getActiveSteamUserId,
   getSteamStoreUserContext,
   parseActiveSteamUserId,
   parseSteamStoreUserContext,
@@ -100,5 +101,74 @@ describe("Steam login user detection", () => {
       ["12345", "12346"]
     );
     assert.equal(context.known[1].source, "userdata-folder");
+  });
+
+  it("reads the signed-in Windows account from the registry, not loginusers.vdf", async (t) => {
+    const steamPath = await fs.promises.mkdtemp(
+      path.join(os.tmpdir(), "hydra-steam-users-win-")
+    );
+    t.after(() => fs.promises.rm(steamPath, { recursive: true, force: true }));
+    await fs.promises.mkdir(path.join(steamPath, "config"), {
+      recursive: true,
+    });
+    await fs.promises.mkdir(path.join(steamPath, "userdata", "12345"), {
+      recursive: true,
+    });
+    await fs.promises.mkdir(path.join(steamPath, "userdata", "12346"), {
+      recursive: true,
+    });
+    await fs.promises.writeFile(
+      path.join(steamPath, "config", "loginusers.vdf"),
+      loginUsers(["76561197960278073", "1"], ["76561197960278074", "0"])
+    );
+
+    const context = await getSteamStoreUserContext(steamPath, {
+      platform: "win32",
+      readActiveAccountId: async () => 12345,
+    });
+
+    assert.equal(context.active?.steamId64, "76561197960278073");
+    assert.equal(context.active?.source, "active-login");
+    assert.deepEqual(
+      context.known.map((account) => account.accountId32),
+      ["12345", "12346"]
+    );
+    assert.equal(context.known[0].source, "active-login");
+    assert.equal(context.known[1].source, "userdata-folder");
+    assert.equal(
+      await getActiveSteamUserId(steamPath, {
+        platform: "win32",
+        readActiveAccountId: async () => 12345,
+      }),
+      "76561197960278073"
+    );
+  });
+
+  it("reads no active Windows account when Steam is closed", async (t) => {
+    const steamPath = await fs.promises.mkdtemp(
+      path.join(os.tmpdir(), "hydra-steam-users-win-off-")
+    );
+    t.after(() => fs.promises.rm(steamPath, { recursive: true, force: true }));
+    await fs.promises.mkdir(path.join(steamPath, "userdata", "12346"), {
+      recursive: true,
+    });
+
+    const context = await getSteamStoreUserContext(steamPath, {
+      platform: "win32",
+      readActiveAccountId: async () => 0,
+    });
+
+    assert.equal(context.active, undefined);
+    assert.deepEqual(
+      context.known.map((account) => account.accountId32),
+      ["12346"]
+    );
+    assert.equal(
+      await getActiveSteamUserId(steamPath, {
+        platform: "win32",
+        readActiveAccountId: async () => 0,
+      }),
+      undefined
+    );
   });
 });
