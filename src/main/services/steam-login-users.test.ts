@@ -93,7 +93,9 @@ describe("Steam login user detection", () => {
       loginUsers(["76561197960278073", "1"])
     );
 
-    const context = await getSteamStoreUserContext(steamPath);
+    const context = await getSteamStoreUserContext(steamPath, {
+      platform: "linux",
+    });
 
     assert.equal(context.active?.accountId32, "12345");
     assert.deepEqual(
