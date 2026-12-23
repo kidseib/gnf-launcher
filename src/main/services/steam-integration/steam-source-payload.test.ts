@@ -122,6 +122,30 @@ describe("parseSteamSourceLibrary", () => {
     );
   });
 
+  it("falls back to minutes when explicit seconds are impossible", () => {
+    assert.deepEqual(
+      parseSteamSourceLibrary({
+        response: {
+          games: [
+            {
+              appid: 1546320,
+              playTimeInSeconds: 257_569_510_020,
+              playtime_forever: 90,
+            },
+          ],
+        },
+      }),
+      [
+        {
+          steamAppId: "1546320",
+          name: "",
+          playTimeInSeconds: 5400,
+          lastPlayedAt: null,
+        },
+      ]
+    );
+  });
+
   it("drops games without a valid steamAppId", () => {
     assert.deepEqual(
       parseSteamSourceLibrary({

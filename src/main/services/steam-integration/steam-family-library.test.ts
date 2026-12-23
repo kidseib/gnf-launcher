@@ -465,6 +465,43 @@ describe("Steam family playtime plausibility", () => {
       0
     );
     assert.equal(
+      parseSteamFamilyPlaytimeByAppId(
+        {
+          response: {
+            entries: [
+              {
+                appid: 620,
+                steamid: steamId64,
+                seconds: 257_569_510_020,
+                seconds_played: 3600,
+              },
+            ],
+          },
+        },
+        steamId64
+      ).get("620")?.playTimeInSeconds,
+      3600
+    );
+    assert.equal(
+      parseSteamFamilyPlaytimeByAppId(
+        {
+          response: {
+            entries: [
+              {
+                appid: 620,
+                steamid: steamId64,
+                seconds: 257_569_510_020,
+                seconds_played: 257_569_510_020,
+                playtime_forever: 90,
+              },
+            ],
+          },
+        },
+        steamId64
+      ).get("620")?.playTimeInSeconds,
+      5400
+    );
+    assert.equal(
       parseSteamLastPlayedTimes({
         response: {
           games: [

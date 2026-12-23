@@ -48,6 +48,9 @@ export const MAX_PLAY_TIME_SECONDS = 2147483647;
 const plausiblePlayTime = (seconds: number): number =>
   seconds > MAX_PLAY_TIME_SECONDS ? 0 : seconds;
 
+const isPlausiblePlayTime = (seconds: number): boolean =>
+  seconds <= MAX_PLAY_TIME_SECONDS;
+
 const saturatingMultiply = (value: number, factor: number): number =>
   Math.min(value * factor, Number.MAX_SAFE_INTEGER);
 
@@ -178,19 +181,24 @@ export const parseSteamSharedLibraryApps = (
     return app ? [app] : [];
   });
 
+const readPlausibleSeconds = (value: unknown): number | null => {
+  const seconds = readNonNegativeInt(value);
+  return seconds != null && isPlausiblePlayTime(seconds) ? seconds : null;
+};
+
 const readPlayTimeInSeconds = (item: Record<string, unknown>): number => {
-  const seconds =
-    readNonNegativeInt(item.seconds) ?? readNonNegativeInt(item.seconds_played);
-  if (seconds != null) {
-    return plausiblePlayTime(seconds);
-  }
-
   const playtimeForever = readNonNegativeInt(item.playtime_forever);
-  if (playtimeForever != null) {
-    return plausiblePlayTime(minutesToSeconds(playtimeForever));
-  }
+  const foreverSeconds =
+    playtimeForever != null ? minutesToSeconds(playtimeForever) : null;
 
-  return 0;
+  return (
+    readPlausibleSeconds(item.seconds) ??
+    readPlausibleSeconds(item.seconds_played) ??
+    (foreverSeconds != null && isPlausiblePlayTime(foreverSeconds)
+      ? foreverSeconds
+      : null) ??
+    0
+  );
 };
 
 const parseFamilyPlaytimeEntry = (

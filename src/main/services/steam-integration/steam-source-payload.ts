@@ -76,13 +76,16 @@ export const MAX_PLAY_TIME_SECONDS = 2147483647;
 const plausiblePlayTime = (seconds: number): number =>
   seconds > MAX_PLAY_TIME_SECONDS ? 0 : seconds;
 
+const isPlausiblePlayTime = (seconds: number): boolean =>
+  seconds <= MAX_PLAY_TIME_SECONDS;
+
 const saturatingMultiply = (value: number, factor: number): number =>
   Math.min(value * factor, Number.MAX_SAFE_INTEGER);
 
 const readSteamPlayTimeInSeconds = (item: Record<string, unknown>): number => {
   const explicitSeconds = readNonNegativeInt(item.playTimeInSeconds);
-  if (explicitSeconds != null) {
-    return plausiblePlayTime(explicitSeconds);
+  if (explicitSeconds != null && isPlausiblePlayTime(explicitSeconds)) {
+    return explicitSeconds;
   }
 
   const foreverMinutes = readNonNegativeInt(item.playtime_forever) ?? 0;
