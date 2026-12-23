@@ -4,18 +4,36 @@ Read `START_HERE.md` at the repository root first, then this file. The dated
 sections below preserve the Beta.7 transition and each later release for
 history.
 
-**Current release: `1.0.13`** (Windows x64 and Linux x64), 2026-12-12.
+**Current release: `1.0.15`** (Windows x64 and Linux x64), 2026-12-23.
 Beta.7 was never published. **1.0.8 never shipped**; its empty draft release and
 stray tag were deleted on 2026-12-09.
-
-1.0.13 is a maintenance release. It carries the download-page fix (the release
-script keeps the VirusTotal counts already in `README.md`, and a run before the
-tag writes the buttons instead of failing) and the achievements repair carried
-over from 1.0.12.
 
 **Still open:** the Windows builds are unsigned, and nobody has clicked through
 an installed build by hand. The packaged runtime checks in CI are not a manual
 GUI test.
+
+## 1.0.15 upstream fixes session — 2026-12-23
+
+Base `47de6dcbe` (1.0.14). Upstream Hydra is now the native Rust 5.x app, so
+these are adapted ports in the Electron/TypeScript code, not cherry-picks.
+
+**Came in:** Steam sharded appinfo and linking/correcting installed games to
+Steam executables (90ad5c991, 5ea269cd5, b4b02c5f7) with hand-picked paths kept
+(7e68ca806); Steam playtime plausibility and fallback (7def07be9, e3b9f7f49);
+Steam cloud-save account from the Windows registry (85cf2fbb5); Windows
+elevation without `-EncodedCommand`/`-ExecutionPolicy Bypass` (f4ae24faa);
+game-page tabs, centering and description handling (794e9bca5, 7b30df1e4);
+download ETA meter and pause reset (80d2ac213, 183218d60 estimate part,
+3aedab526); download-source startup refresh, serialized writes and removed
+sources staying removed (3b598608c, ed0b367b5, e74a3bc8a); Windows shortcuts
+opening the deep link alone (f4cb7157f, cf153dda5, f13066e48).
+
+**Skipped:** overlay, AMD legacy-GPU rendering, WebView2 runtime wait, clipboard
+DIB handling and torrent failed-save retry (native-only); profile widgets/web
+profile, recomp/PS4, save-stats, download-sources local index, Developer
+section, upstream CI changes (out of scope or needs new services). Native-only
+parts of the game-page fixes (842b49774, 423927313, fbc58c8c4) do not exist in
+the Electron renderer; 7b30df1e4 centering was adapted to media.
 
 ## 1.0.9 release-reliability session — 2026-12-09
 
