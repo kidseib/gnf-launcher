@@ -1,7 +1,10 @@
 import os from "node:os";
 import path from "node:path";
+import WinReg from "winreg";
 
 export const DEEP_LINK_PATTERN = /^hydralauncher:\/\//i;
+
+export const PROTOCOL_HANDLER_COMMAND_KEY = String.raw`\Software\Classes\hydralauncher\shell\open\command`;
 
 /**
  * Windows may hand the URL to `argv` quoted (`"hydralauncher://run?..."`).
@@ -10,6 +13,77 @@ export const DEEP_LINK_PATTERN = /^hydralauncher:\/\//i;
  */
 export const stripArgumentQuotes = (value: string) =>
   value.trim().replace(/^"+/, "").replace(/"+$/, "");
+
+export const formatProtocolOpenCommand = (executablePath: string) =>
+  `"${executablePath}" "%1"`;
+
+/** `.url` Internet Shortcut content, with CRLF as Windows writes it. */
+export const buildInternetShortcutContent = (
+  deepLink: string,
+  iconPath: string
+) =>
+  `[InternetShortcut]\r\nURL=${deepLink}\r\nIconFile=${iconPath}\r\nIconIndex=0\r\n`;
+
+/** ASCII stays UTF-8; anything else is UTF-16LE with a BOM so Windows keeps the path. */
+export const encodeInternetShortcut = (
+  deepLink: string,
+  iconPath: string
+): Buffer => {
+  const content = buildInternetShortcutContent(deepLink, iconPath);
+  if (/^[\u0000-\u007f]*$/.test(content)) {
+    return Buffer.from(content, "utf8");
+  }
+  return Buffer.concat([
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from(content, "utf16le"),
+  ]);
+};
+
+/**
+ * True when the registered handler runs this executable with the deep link
+ * alone. Windows writes `"<exe>" "%1"` for that; a development build adds the
+ * app entry before `%1`, and a portable build registers the stable launcher
+ * while `execPath` is the temporary extraction.
+ */
+export const isProtocolCommandForExecutable = (
+  command: string | null | undefined,
+  executablePath: string
+) =>
+  typeof command === "string" &&
+  command.trim().toLowerCase() ===
+    formatProtocolOpenCommand(executablePath).toLowerCase();
+
+const readWindowsProtocolCommand = () =>
+  new Promise<string | null>((resolve) => {
+    try {
+      const key = new WinReg({
+        hive: WinReg.HKCU,
+        key: PROTOCOL_HANDLER_COMMAND_KEY,
+      });
+      key.get("", (error, item) => {
+        if (error || !item || typeof item.value !== "string") {
+          resolve(null);
+          return;
+        }
+        resolve(item.value);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
+
+export const isProtocolRegisteredToExecutable = async (
+  executablePath: string,
+  readCommand: () => Promise<string | null> = readWindowsProtocolCommand,
+  platform: NodeJS.Platform = process.platform
+): Promise<boolean> => {
+  if (platform !== "win32") return false;
+  try {
+    return isProtocolCommandForExecutable(await readCommand(), executablePath);
+  } catch {
+    return false;
+  }
+};
 
 export const findDeepLinkArgument = (
   args: readonly (string | undefined)[]

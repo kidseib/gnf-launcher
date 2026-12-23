@@ -17,6 +17,10 @@ import {
   getHydraShortcutTarget,
   getWindowsVbsPath,
 } from "@main/helpers/shortcut-launch";
+import {
+  encodeInternetShortcut,
+  isProtocolRegisteredToExecutable,
+} from "@main/helpers/protocol-registration";
 
 const isValidUrl = (url: string | null | undefined): url is string => {
   return (
@@ -104,7 +108,7 @@ const downloadIcon = async (
 const createUrlShortcut = (
   shortcutPath: string,
   url: string,
-  iconPath?: string | null
+  iconPath: string
 ): boolean => {
   try {
     fs.mkdirSync(path.dirname(shortcutPath), { recursive: true });
@@ -114,16 +118,10 @@ const createUrlShortcut = (
       fs.unlinkSync(shortcutPath);
     }
 
-    let content = `[InternetShortcut]\nURL=${url}\n`;
-
-    if (iconPath) {
-      content += `IconFile=${iconPath}\nIconIndex=0\n`;
-    }
-
     logger.log(`Creating shortcut at: ${shortcutPath}`);
-    logger.log(`Shortcut content:\n${content}`);
+    logger.log(`Shortcut URL: ${url}`);
 
-    fs.writeFileSync(shortcutPath, content);
+    fs.writeFileSync(shortcutPath, encodeInternetShortcut(url, iconPath));
     return true;
   } catch (error) {
     logger.error("Failed to create URL shortcut", error);
@@ -158,14 +156,14 @@ const getShortcutOutputPath = (location: ShortcutLocation) =>
     ? getWindowsOutputPath(location)
     : SystemPath.getPath("desktop");
 
-const createWindowsShortcut = (
+const createWindowsShortcut = async (
   shortcutName: string,
   outputPath: string,
   deepLink: string,
   iconPath: string | null | undefined,
   executablePath: string,
   shortcutArguments: string
-) => {
+): Promise<boolean> => {
   const windowVbsPath = getWindowsVbsPath();
 
   const linkPath = path.join(outputPath, `${shortcutName}.lnk`);
@@ -174,13 +172,22 @@ const createWindowsShortcut = (
   deleteIfExists(linkPath);
   deleteIfExists(urlPath);
 
+  const icon = iconPath ?? executablePath;
+
+  // With the protocol registered to this executable the deep link opens the
+  // game alone. Development builds and portable extractions keep a `.lnk`
+  // that runs the launcher with the link.
+  if (await isProtocolRegisteredToExecutable(process.execPath)) {
+    return createUrlShortcut(urlPath, deepLink, icon);
+  }
+
   const nativeShortcutCreated = createDesktopShortcut({
     windows: {
       filePath: executablePath,
       arguments: shortcutArguments,
       name: shortcutName,
       outputPath,
-      icon: iconPath ?? executablePath,
+      icon,
       VBScriptPath: windowVbsPath,
     },
   });
@@ -189,7 +196,7 @@ const createWindowsShortcut = (
     return true;
   }
 
-  return createUrlShortcut(urlPath, deepLink, iconPath ?? executablePath);
+  return createUrlShortcut(urlPath, deepLink, icon);
 };
 
 const createGameShortcut = async (
@@ -241,7 +248,7 @@ const createGameShortcut = async (
   ]);
 
   if (process.platform === "win32") {
-    const success = createWindowsShortcut(
+    const success = await createWindowsShortcut(
       shortcutName,
       outputPath,
       deepLink,

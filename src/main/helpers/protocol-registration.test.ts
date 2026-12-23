@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   findDeepLinkArgument,
+  isProtocolCommandForExecutable,
+  isProtocolRegisteredToExecutable,
   isTemporaryExecutablePath,
   resolveProtocolHandlerTarget,
   stripArgumentQuotes,
@@ -71,6 +73,70 @@ describe("portable deep link registration", () => {
     });
 
     assert.deepEqual(result, { target: null, reason: "temporary-executable" });
+  });
+});
+
+describe("protocol handler ownership", () => {
+  it("matches the handler that runs this executable with the link alone", () => {
+    assert.equal(
+      isProtocolCommandForExecutable(
+        `"${installedExecutable}" "%1"`,
+        installedExecutable
+      ),
+      true
+    );
+    assert.equal(
+      isProtocolCommandForExecutable(
+        `"${installedExecutable.toUpperCase()}" "%1"`,
+        installedExecutable
+      ),
+      true
+    );
+  });
+
+  it("keeps a .lnk when the protocol points at another executable or takes arguments", () => {
+    assert.equal(
+      isProtocolCommandForExecutable(
+        `"${portableExecutable}" "%1"`,
+        extractedExecutable
+      ),
+      false
+    );
+    assert.equal(
+      isProtocolCommandForExecutable(
+        `"${process.execPath}" "app.js" "%1"`,
+        process.execPath
+      ),
+      false
+    );
+    assert.equal(
+      isProtocolCommandForExecutable(null, installedExecutable),
+      false
+    );
+    assert.equal(
+      isProtocolCommandForExecutable("", installedExecutable),
+      false
+    );
+  });
+
+  it("reads the registered command only on Windows", async () => {
+    const read = async () => `"${installedExecutable}" "%1"`;
+    assert.equal(
+      await isProtocolRegisteredToExecutable(
+        installedExecutable,
+        read,
+        "win32"
+      ),
+      true
+    );
+    assert.equal(
+      await isProtocolRegisteredToExecutable(
+        installedExecutable,
+        read,
+        "linux"
+      ),
+      false
+    );
   });
 });
 
