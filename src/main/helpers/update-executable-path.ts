@@ -1,5 +1,12 @@
 import type { Game } from "@types";
 
+export function isManualExecutable<TGame extends Game>(
+  game: TGame,
+  executablePath: string
+): boolean {
+  return game.manualExecutablePath === executablePath;
+}
+
 export function updateGameExecutablePath<TGame extends Game>(
   game: TGame,
   executablePath: string | null

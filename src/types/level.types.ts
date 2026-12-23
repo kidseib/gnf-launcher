@@ -90,6 +90,8 @@ export interface Game extends LibraryCatalogueMetadata {
   protonPath?: string | null;
   executablePath?: string | null;
   executablePathUpdatedAt?: Date | null;
+  /** Executable picked by the user, kept when Steam auto-linking runs. */
+  manualExecutablePath?: string | null;
   trackingExecutablePaths?: string[] | null;
   trackingExecutablePathsUpdatedAt?: Date | null;
   launchOptions?: string | null;

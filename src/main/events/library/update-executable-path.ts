@@ -33,6 +33,7 @@ const updateExecutablePath = async (
   // Update immediately without size so UI responds fast
   await updateGameRecord(gameKey, (current) => ({
     ...updateGameExecutablePath(current, parsedPath),
+    manualExecutablePath: parsedPath,
     installedSizeInBytes: parsedPath ? game.installedSizeInBytes : null,
     automaticCloudSync:
       executablePath === null ? false : game.automaticCloudSync,

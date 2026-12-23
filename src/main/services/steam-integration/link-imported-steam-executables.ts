@@ -1,6 +1,9 @@
 import path from "node:path";
 import { findGameExecutableInFolder } from "@main/helpers/find-game-executable";
-import { updateGameExecutablePath } from "@main/helpers/update-executable-path";
+import {
+  isManualExecutable,
+  updateGameExecutablePath,
+} from "@main/helpers/update-executable-path";
 import { gamesSublevel, levelKeys } from "@main/level";
 import type { Game } from "@types";
 import { runAutomaticCloudSaveSync } from "../cloud-save";
@@ -27,10 +30,6 @@ export type SteamExecutableLinkProgress = (
   processed: number,
   total: number
 ) => void;
-
-type GameWithManualExecutable = Game & {
-  manualExecutablePath?: string | null;
-};
 
 export interface SteamExecutableLinkOptions {
   isCancelled?: () => boolean;
@@ -59,9 +58,6 @@ const isSteamGame = (game: Game | undefined): game is Game =>
 
 const isLinkCandidate = (game: Game): boolean =>
   isSteamGame(game) && !game.executablePath;
-
-const isManualExecutable = (game: Game, executable: string) =>
-  (game as GameWithManualExecutable).manualExecutablePath === executable;
 
 const sameFile = (left: string, right: string) => {
   const normalize = (value: string) => {
@@ -142,10 +138,9 @@ const linkExecutable = async (
     if (game.isDeleted || game.shop !== "steam") return {};
     if ((game.executablePath ?? null) !== previous) return {};
 
-    const manualPath = (game as GameWithManualExecutable).manualExecutablePath;
     if (previous === null) {
-      if (manualPath) return {};
-    } else if (manualPath === previous) {
+      if (game.manualExecutablePath) return {};
+    } else if (isManualExecutable(game, previous)) {
       return {};
     }
 
@@ -320,7 +315,13 @@ export const linkImportedSteamGameExecutables = async (
     cleared = clearedGames.length;
     const clearedObjectIds = new Set(clearedGames.map((game) => game.objectId));
     const games = [
-      ...steamGames.filter((game) => !clearedObjectIds.has(game.objectId)),
+      ...steamGames.filter(
+        (game) =>
+          !clearedObjectIds.has(game.objectId) &&
+          !(
+            game.executablePath && isManualExecutable(game, game.executablePath)
+          )
+      ),
       ...clearedGames,
     ];
 

@@ -3,7 +3,10 @@ import fs from "node:fs/promises";
 import { createReadStream, createWriteStream } from "node:fs";
 import { registerEvent } from "../register-event";
 import { gamesSublevel, downloadsSublevel, levelKeys } from "@main/level";
-import { updateGameExecutablePath } from "@main/helpers/update-executable-path";
+import {
+  isManualExecutable,
+  updateGameExecutablePath,
+} from "@main/helpers/update-executable-path";
 import { findGameRootFromExe } from "../helpers/find-game-root";
 import { getDirectorySize } from "../helpers/get-directory-size";
 import { WindowManager } from "@main/services/window-manager";
@@ -280,6 +283,9 @@ async function updateDatabaseAfterTransfer(
 
   await gamesSublevel.put(gameKey, {
     ...updateGameExecutablePath(game, newExePath),
+    ...(game.executablePath && isManualExecutable(game, game.executablePath)
+      ? { manualExecutablePath: newExePath }
+      : {}),
     installedSizeInBytes,
   });
 
