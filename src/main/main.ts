@@ -155,6 +155,14 @@ export const loadState = async () => {
         await migrateDownloadSources().catch((error) =>
           logger.error("Failed to migrate download sources", error)
         );
+        // Refresh the stored sources' fingerprints at startup, also for
+        // signed-out users; a removed source stays removed.
+        const { syncDownloadSources } = await import(
+          "./services/download-sources-sync"
+        );
+        await syncDownloadSources().catch((error) =>
+          logger.error("Failed to refresh download sources", error)
+        );
         await DownloadSourcesChecker.checkForChanges();
       })();
     }

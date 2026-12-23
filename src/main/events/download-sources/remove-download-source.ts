@@ -1,5 +1,5 @@
 import { HydraApi } from "@main/services";
-import { downloadSourcesSublevel } from "@main/level";
+import { removeDownloadSourceEntries } from "@main/services/download-sources-sync";
 import { registerEvent } from "../register-event";
 
 const removeDownloadSource = async (
@@ -17,11 +17,7 @@ const removeDownloadSource = async (
     void HydraApi.delete(`/profile/download-sources?${params.toString()}`);
   }
 
-  if (removeAll) {
-    await downloadSourcesSublevel.clear();
-  } else if (downloadSourceId) {
-    await downloadSourcesSublevel.del(downloadSourceId);
-  }
+  await removeDownloadSourceEntries(removeAll, downloadSourceId);
 };
 
 registerEvent("removeDownloadSource", removeDownloadSource);

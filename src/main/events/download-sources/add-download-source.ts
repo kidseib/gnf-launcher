@@ -1,5 +1,6 @@
 import { registerEvent } from "../register-event";
 import { HydraApi } from "@main/services/hydra-api";
+import { withDownloadSourcesWrite } from "@main/services/download-sources-sync";
 import { downloadSourcesSublevel } from "@main/level";
 import type { DownloadSource } from "@types";
 import { logger } from "@main/services";
@@ -92,11 +93,13 @@ const addDownloadSource = async (
       }
     }
 
-    await downloadSourcesSublevel.put(downloadSource.id, {
-      ...downloadSource,
-      isRemote: true,
-      createdAt: new Date().toISOString(),
-    });
+    await withDownloadSourcesWrite(() =>
+      downloadSourcesSublevel.put(downloadSource.id, {
+        ...downloadSource,
+        isRemote: true,
+        createdAt: new Date().toISOString(),
+      })
+    );
 
     return downloadSource;
   } catch (error) {
