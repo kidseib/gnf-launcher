@@ -1,6 +1,6 @@
 import { updateGameRecord } from "@main/services/game-record-updater";
 import { registerEvent } from "../register-event";
-import path from "node:path";
+import { getPinnedWinePrefixPath } from "./pin-wine-prefix";
 
 import type { Game, UserPreferences } from "@types";
 import i18next from "i18next";
@@ -39,11 +39,9 @@ const updateLanguagePreference = async (language: string | undefined) => {
 };
 
 const pinGameWinePrefix = async (game: Game) => {
-  if (game.winePrefixPath || !game.executablePath) return;
-  if (path.extname(game.executablePath).toLowerCase() !== ".exe") return;
-
-  const resolvedWinePrefixPath = Wine.getDefaultPrefixPathForGame(
-    game.objectId
+  const resolvedWinePrefixPath = getPinnedWinePrefixPath(
+    game,
+    Wine.getDefaultPrefixPath()
   );
   if (!resolvedWinePrefixPath) return;
 
