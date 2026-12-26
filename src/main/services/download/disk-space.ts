@@ -1,4 +1,4 @@
-import { Downloader, MINIMUM_FREE_DISK_SPACE_BYTES } from "@shared";
+import { Downloader, getRequiredFreeDiskSpaceBytes } from "@shared";
 import path from "node:path";
 import { getReusableEpicDiskBytes } from "../epic/download";
 import type { Download } from "@types";
@@ -48,7 +48,7 @@ export const getDownloadDiskSpace = async (
             ))
         )
       : getRemainingBytes(download, live);
-  const requiredBytes = Math.max(remaining, MINIMUM_FREE_DISK_SPACE_BYTES);
+  const requiredBytes = getRequiredFreeDiskSpaceBytes(remaining);
 
   return {
     freeBytes: usage.free,

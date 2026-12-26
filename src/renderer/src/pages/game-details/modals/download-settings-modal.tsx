@@ -28,9 +28,9 @@ import { useSubscription } from "@renderer/hooks/use-subscription";
 import {
   DownloadError,
   Downloader,
-  MINIMUM_FREE_DISK_SPACE_BYTES,
   formatBytes,
   getDownloadersForUri,
+  getRequiredFreeDiskSpaceBytes,
   parseBytes,
 } from "@shared";
 import type { GameRepack, TorrentFile, TorrentFilesResponse } from "@types";
@@ -485,7 +485,7 @@ export function DownloadSettingsModal({
   const hasEnoughDiskSpace = useMemo(() => {
     if (diskFreeSpace === null || requiredSpace === null) return true;
 
-    return diskFreeSpace >= requiredSpace + MINIMUM_FREE_DISK_SPACE_BYTES;
+    return diskFreeSpace >= getRequiredFreeDiskSpaceBytes(requiredSpace);
   }, [diskFreeSpace, requiredSpace]);
 
   const torrentTree = useMemo(
@@ -1231,7 +1231,9 @@ export function DownloadSettingsModal({
 
     if (!hasEnoughDiskSpace) {
       return t("not_enough_space_on_disk", {
-        required: formatBytes(requiredSpace ?? 0),
+        required: formatBytes(
+          getRequiredFreeDiskSpaceBytes(requiredSpace ?? 0)
+        ),
         available: formatBytes(diskFreeSpace ?? 0),
       });
     }
@@ -1585,7 +1587,9 @@ export function DownloadSettingsModal({
               {!hasEnoughDiskSpace && (
                 <span className="download-settings-modal__torrent-files-space-error">
                   {t("not_enough_space_on_disk", {
-                    required: formatBytes(requiredSpace ?? 0),
+                    required: formatBytes(
+                      getRequiredFreeDiskSpaceBytes(requiredSpace ?? 0)
+                    ),
                     available: formatBytes(diskFreeSpace ?? 0),
                   })}
                 </span>

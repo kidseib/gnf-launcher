@@ -12,7 +12,7 @@ import type {
 } from "../../../types/epic-managed.types";
 import {
   Downloader,
-  MINIMUM_FREE_DISK_SPACE_BYTES,
+  getRequiredFreeDiskSpaceBytes,
 } from "../../../shared/constants.js";
 import { isRecord } from "./auth-protocol.js";
 import {
@@ -646,7 +646,7 @@ export class EpicDownloadService {
     );
     if (
       !disk ||
-      disk.free < Math.max(size - used, MINIMUM_FREE_DISK_SPACE_BYTES)
+      disk.free < getRequiredFreeDiskSpaceBytes(Math.max(0, size - used))
     )
       throw new EpicManagedError("insufficient-space");
   }

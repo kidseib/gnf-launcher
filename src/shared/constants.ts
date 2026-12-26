@@ -106,6 +106,13 @@ export enum DownloadError {
 }
 
 export const MINIMUM_FREE_DISK_SPACE_BYTES = 512 * 1024 * 1024;
+export const DOWNLOAD_ENGINE_MINIMUM_FREE_DISK_SPACE_BYTES = 1024 * 1024 * 1024;
+
+export const getRequiredFreeDiskSpaceBytes = (requiredBytes: number) =>
+  Math.max(
+    Math.max(0, requiredBytes) + MINIMUM_FREE_DISK_SPACE_BYTES,
+    DOWNLOAD_ENGINE_MINIMUM_FREE_DISK_SPACE_BYTES
+  );
 
 export const FILE_EXTENSIONS_TO_EXTRACT = [".rar", ".zip", ".7z"];
 
