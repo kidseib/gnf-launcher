@@ -4,13 +4,40 @@ Read `START_HERE.md` at the repository root first, then this file. The dated
 sections below preserve the Beta.7 transition and each later release for
 history.
 
-**Current release: `1.0.15`** (Windows x64 and Linux x64), 2026-12-23.
+**Current release: `1.0.16`** (Windows x64 and Linux x64), 2026-12-26.
 Beta.7 was never published. **1.0.8 never shipped**; its empty draft release and
 stray tag were deleted on 2026-12-09.
 
 **Still open:** the Windows builds are unsigned, and nobody has clicked through
 an installed build by hand. The packaged runtime checks in CI are not a manual
 GUI test.
+
+## 1.0.16 upstream fixes session — 2026-12-26
+
+Base `15154d594` (1.0.15). Upstream Hydra is the native Rust 5.x app, so these
+are adapted ports in the Electron/TypeScript code, not cherry-picks.
+
+**Came in:** managed Epic games keep their own Wine prefix when the default
+prefix folder changes (5ea75f8b2); the play time of an emulator game still
+running when the launcher quits is saved as local and unsynced play time
+(10d9b077e); downloads require the remaining size plus the 512 MB margin and
+the download engine's 1 GB minimum free space in the dialog, queue and Epic
+installs (535113eb0 free-space part).
+
+**Skipped:** Proton log opt-in setting (1b735668d; new compatibility settings
+and UI in the main window and Big Picture, GNF keeps Proton logs on); the
+one-time prompt to recover an already-wrong Epic Wine prefix pin (a4e202807;
+new UI flow, so an affected game must pick its prefix in Game options →
+Compatibility); Big Picture features and fixes for the Rust app (collections,
+torrent file selection, notifications, Guide button, quit menu, file picker,
+Linux compatibility settings and others); profile widgets and web profile
+(Hades, Resident Evil 7, Nine Sols, Hollow Knight, Dave the Diver and others);
+recomp mods/settings/API; save-stats; Instant Gaming prices and download
+option; download-sources local index/matcher (8d196b1cf) and account import;
+i18n daylight-saving fixes (c47d4d252, 95657aa5f) exist only in Hydra's Rust
+date code while GNF uses date-fns in JavaScript; archive password cleanup
+(f142a3c9a) is a refactor with no behavior change; upstream CI and release
+changes.
 
 ## 1.0.15 upstream fixes session — 2026-12-23
 
