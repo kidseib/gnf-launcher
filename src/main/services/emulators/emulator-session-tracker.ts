@@ -502,3 +502,38 @@ const finalizeEmulatorSession = async (gameKey: string): Promise<void> => {
       });
   }
 };
+
+export const saveEmulatorPlaytimeOnQuit = async (): Promise<void> => {
+  if (emulatorSessions.size === 0) return;
+
+  await Promise.all(
+    Array.from(emulatorSessions, async ([gameKey, session]) => {
+      try {
+        const game = await gamesSublevel.get(gameKey);
+        if (!game) return;
+
+        const deltaMs = (await resolveSessionPlaytimeSeconds(session)) * 1000;
+        if (deltaMs <= 0) return;
+
+        const updated: Game = {
+          ...game,
+          playTimeInMilliseconds: (game.playTimeInMilliseconds ?? 0) + deltaMs,
+          lastTimePlayed: new Date(),
+          ...(game.shop === "custom"
+            ? {}
+            : {
+                unsyncedDeltaPlayTimeInMilliseconds:
+                  (game.unsyncedDeltaPlayTimeInMilliseconds ?? 0) + deltaMs,
+              }),
+        };
+
+        await gamesSublevel.put(gameKey, updated);
+        logger.info(
+          `[EmulatorSession] ${gameKey} still running at quit (+${Math.round(deltaMs / 1000)}s)`
+        );
+      } catch (error) {
+        logger.error("Failed to save emulator playtime on quit", error);
+      }
+    })
+  );
+};

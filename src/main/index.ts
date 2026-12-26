@@ -605,6 +605,7 @@ app.on("before-quit", async (e) => {
       ),
       clearGamesPlaytime(),
       saveRecompilationPlaytimeOnQuit(),
+      emulators.saveEmulatorPlaytimeOnQuit(),
       emulators.stopAllEmulatorSouvenirCaptureSessions(),
       flushScreenshotTelemetry(SCREENSHOT_TELEMETRY_QUIT_FLUSH_TIMEOUT_MS),
     ]);
